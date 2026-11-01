@@ -762,15 +762,6 @@ class AiReportEngine @Inject constructor(
         builder.appendLine()
     }
 
-
-    fun calculateSessionMax(workouts: List<WorkoutWithExercisesAndSetsManual>): Map<Pair<LocalDate, Long>, Double> = workouts
-        .flatMap { w ->
-            w.exercises.map { ex ->
-                (w.workout.scheduledDate to ex.exercise.exerciseId) to
-                    (ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0)
-            }
-        }.toMap()
-
     /** The report's one definition of a logged set: the set log, DATA QUALITY and the CSV export use it. */
     fun isLoggedSet(set: SetInput, exMax: Double): Boolean =
         isLoggedSet(set.isCompleted, set.weight, exMax)

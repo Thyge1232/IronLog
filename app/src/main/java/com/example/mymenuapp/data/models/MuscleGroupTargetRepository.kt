@@ -12,7 +12,7 @@ import javax.inject.Singleton
 @Singleton
 class MuscleGroupTargetRepository @Inject constructor(
     private val dao: MuscleGroupTargetDao,
-    private val timeSource: TimeSource? = null
+    private val timeSource: TimeSource
 ) {
     fun getAllTargetsFlow(): Flow<Map<MuscleGroup, Int>> =
         dao.getAllTargetsFlow().map { list ->
@@ -24,7 +24,7 @@ class MuscleGroupTargetRepository @Inject constructor(
         }
 
     suspend fun saveTargets(targets: Map<MuscleGroup, Int>) {
-        val now = timeSource?.wallClockMs() ?: System.currentTimeMillis()
+        val now = timeSource.wallClockMs()
         val entities = targets.map { (muscle, target) ->
             MuscleGroupTarget(
                 muscleGroup = muscle.name,

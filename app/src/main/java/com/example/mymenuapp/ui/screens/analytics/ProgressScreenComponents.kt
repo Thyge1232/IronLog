@@ -1,6 +1,10 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +29,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +70,7 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
+import com.example.mymenuapp.ui.theme.motionEnabled
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -385,3 +404,134 @@ internal fun sparklineFractions(series: List<Float>): List<Float> {
 
 internal val PROGRESS_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+
+/** Aktie-stil trend-afgørelse (#108): sand hvis serien har ≥ 2 punkter og slutter ≥ starten.
+ *  Styrer slutpunktet; linje og fyld farves pr. side af startlinjen (#110). */
+internal fun sparklineIsGain(series: List<Float>): Boolean =
+    series.size >= 2 && series.last() >= series.first()
+
+/** Startværdi for tal-optælling: første visning tæller fra 0, senere fra forrige værdi. */
+internal fun countUpStart(previousTarget: Float?): Float = previousTarget ?: 0f
+
+/** Afgør om en sparkline skal tegnes ind: kun når serien ikke allerede er tegnet. */
+internal fun sparklineShouldAnimate(playedHash: Int?, seriesHash: Int): Boolean = playedHash != seriesHash
+
+/** Tæller op til [target] (~400 ms); første gang fra 0, ved ændring fra forrige værdi. */
+@Composable
+internal fun animatedCountUp(target: Float): Float {
+    if (!motionEnabled()) return target
+    var previous by rememberSaveable { mutableStateOf<Float?>(null) }
+    val anim = remember { Animatable(countUpStart(previous)) }
+    LaunchedEffect(target) {
+        previous = target
+        anim.animateTo(target, tween(400, easing = FastOutSlowInEasing))
+    }
+    return anim.value
+}
+
+@Composable
+internal fun E1rmSparkline(
+    series: List<Float>,
+    modifier: Modifier = Modifier,
+    isRelativeStrength: Boolean = false
+) {
+    if (series.isEmpty()) return
+    val isGain = sparklineIsGain(series)
+    val gainColor = MaterialTheme.colorScheme.tertiary
+    val lossColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val trendColor = if (isGain) gainColor else lossColor
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val density = LocalDensity.current
+    val dashEffect = remember(density) {
+        with(density) {
+            PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+        }
+    }
+    val description = if (isRelativeStrength) {
+        String.format(Locale.US, "Relative strength %.2f×BW to %.2f×BW", series.first(), series.last())
+    } else {
+        "e1RM ${formatE1rm(series.first())} to ${formatE1rm(series.last())}\u00A0kg"
+    }
+    val hash = series.hashCode()
+    var playedHash by rememberSaveable { mutableStateOf<Int?>(null) }
+    val animate = motionEnabled() && sparklineShouldAnimate(playedHash, hash)
+    val progress = remember(hash) { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(hash) {
+        val run = animate
+        playedHash = hash
+        if (run) progress.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+    }
+    Canvas(modifier.semantics { contentDescription = description }) {
+        val p = progress.value
+        val fractions = sparklineFractions(series)
+        if (fractions.isEmpty()) return@Canvas
+        val pad = 3.dp.toPx()
+        val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
+        val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
+        val stepX = if (fractions.size > 1) usableWidth / (fractions.size - 1) else 0f
+        val points = fractions.mapIndexed { index, fraction ->
+            val x = if (fractions.size > 1) pad + index * stepX else size.width / 2f
+            Offset(x, pad + (1f - fraction) * usableHeight)
+        }
+        if (points.size > 1) {
+            val baselineY = points.first().y
+            if (p >= 1f) {
+                drawLine(
+                    color = outlineColor,
+                    start = Offset(pad, baselineY),
+                    end = Offset(size.width - pad, baselineY),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = dashEffect
+                )
+            }
+            val fillPath = Path().apply {
+                moveTo(points.first().x, points.first().y)
+                points.drop(1).forEach { lineTo(it.x, it.y) }
+                lineTo(points.last().x, baselineY)
+                lineTo(points.first().x, baselineY)
+                close()
+            }
+            val linePath = Path().apply {
+                moveTo(points.first().x, points.first().y)
+                points.drop(1).forEach { lineTo(it.x, it.y) }
+            }
+            val stroke = Stroke(
+                width = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+            // Farve pr. side af startlinjen: under = onSurfaceVariant, over = tertiary. Den øvre
+            // klipning når en halv stregbredde under startlinjen, så en flad serie står helt i tertiary.
+            val bottomY = pad + usableHeight
+            clipRect(right = pad + usableWidth * p) {
+                clipRect(top = baselineY, bottom = size.height) {
+                    if (bottomY > baselineY) {
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(lossColor.copy(alpha = 0f), lossColor.copy(alpha = 0.32f)),
+                                startY = baselineY,
+                                endY = bottomY
+                            )
+                        )
+                    }
+                    drawPath(path = linePath, color = lossColor, style = stroke)
+                }
+                clipRect(top = 0f, bottom = baselineY + stroke.width / 2f) {
+                    if (baselineY > pad) {
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(gainColor.copy(alpha = 0.32f), gainColor.copy(alpha = 0f)),
+                                startY = pad,
+                                endY = baselineY
+                            )
+                        )
+                    }
+                    drawPath(path = linePath, color = gainColor, style = stroke)
+                }
+            }
+        }
+        if (p >= 1f) drawCircle(color = trendColor, radius = 2.5.dp.toPx(), center = points.last())
+    }
+}

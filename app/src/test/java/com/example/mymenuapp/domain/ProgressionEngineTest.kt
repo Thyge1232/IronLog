@@ -634,7 +634,7 @@ class ProgressionEngineTest {
     }
 
     @Test
-    fun `a full rep range with one missing RPE holds the weight and caps the reps`() {
+    fun `a full rep range with one missing RPE still increments weight per #118`() {
         val sets = listOf(
             set(1, weight = 100.0, reps = 12, rpe = 7.5f),
             set(2, weight = 100.0, reps = 12, rpe = null),
@@ -647,8 +647,8 @@ class ProgressionEngineTest {
             prescribedWeight = 100.0
         )
 
-        assertEquals(100.0, target.weight, 0.0)
-        assertEquals(12, target.reps)
+        assertEquals(102.5, target.weight, 0.0)
+        assertEquals(8, target.reps)
     }
 
     @Test
