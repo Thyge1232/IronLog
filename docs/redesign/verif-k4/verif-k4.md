@@ -25,7 +25,7 @@ Verificeret mod `ad371b6d` (`redesign`) af 4 uafhængige verifikatorer (`V1`–`
 | `BUG-07` | sandt nu | `ProgressionEngine.kt:242-285`, `WorkoutSessionFinish.kt:252-263` | Kræv `working.size >= targetSets` og `!underPrescribed` før `+1 rep`, tillad vægthop ved `rpe == null`, `isOverTargetEffort`, clamp range (#118) | `k4-domain-analytics` |
 | `BUG-08` | sandt nu | `ProgramBuilderViewModel.kt:210-222` | Brug `RotationCalculator.rotationLength` i `ProgramBuilderViewModel` | `k4-builder` |
 | `BUG-09` | sandt nu | `WorkoutExerciseSetJoin.kt:6-44`, `AnalyticsDao.kt:218-339`, `AnalyticsRepository.kt:141` | Tilføj `pe.progression_preset AS peProgressionPreset` i DAO og map i `AnalyticsRepository` | `k4-domain-analytics` |
-| `BUG-10` | sandt nu | `ProgramRepository.kt:32-58` vs. `88-134` | Synkronisér åbne `PlannedExercise`-rækker i `saveFullProgram` når programmet er aktivt | `k4-repo-dao` |
+| `BUG-10` | [LUKKET 2026-11-01 — `027cd041`+`f501a447`; `syncOpenPlannedExercisesForDays` i `saveFullProgram`] | `ProgramRepository.kt:32-58` vs. `88-134` | Synkronisér åbne `PlannedExercise`-rækker i `saveFullProgram` når programmet er aktivt | `k4-repo-dao` |
 | `BUG-11` | sandt nu | `AiExportDataLoader.kt:327`, `AiReportEngine.kt:418` | Brug `ProgressionEngine.generatedSetCount(effectiveStrategy, slot.targetSets)` i `buildNextSession` | `k4-ai-backup` |
 | `BUG-12` | sandt nu | `WorkoutSessionObservers.kt:259, 273`, `AiExportDataLoader.kt:411` | Filtrér dage med `slots.isEmpty()` fra ved beregning af `trainingDays` | `k4-log-ui` + `k4-ai-backup` |
 | `BUG-13` | sandt nu | `CyclePlan.kt:39-41`, `VolumeCockpitViewModel.kt:263`, `WorkoutSessionObservers.kt:359` | Clamp `weekInBlock.coerceIn(1, block.maxWeeks)` i `CyclePlan.currentWeekIndex` | `k4-builder` |
@@ -54,7 +54,7 @@ Verificeret mod `ad371b6d` (`redesign`) af 4 uafhængige verifikatorer (`V1`–`
 | `PERF-02` | sandt nu | `WorkoutSetRowComponents.kt:172-186, 434-436` | Filtrér `activeInputFlow` pr. række/celle med `map { ... }.distinctUntilChanged()` | `k4-log-ui` |
 | `PERF-03` | falsk præmis | `ExerciseGridCard.kt:246-265` | Udgår (`ExerciseCard.kt`, `cardHeightPx` og `onGloballyPositioned` findes ikke) | — |
 | `PERF-04` | delvist sandt | `PlannedExercise.kt:17-20`, `AppDatabase.kt` | Tilføj sammensat `Index(value = ["workoutId", "order"])` på `PlannedExercise` (`MIGRATION_44_45`; `PlannedWorkout` har allerede `idx_pw_date_completed`) | `k4-schema-docs` |
-| `PERF-05` | delvist sandt | `ProgramRepository.kt:103-132` | Batch-opdatering i `db.withTransaction` i `advanceProgramToWeek` (`saveWorkoutTemplate` findes ikke) | `k4-repo-dao` |
+| `PERF-05` | [LUKKET 2026-11-01 — `027cd041`+`f501a447`; batch `updateSlots` i `db.withTransaction`] | `ProgramRepository.kt:103-132` | Batch-opdatering i `db.withTransaction` i `advanceProgramToWeek` (`saveWorkoutTemplate` findes ikke) | `k4-repo-dao` |
 | `PERF-06` | rettet i kode | `ExerciseDao.kt:20-31` (`7c46be6d`) | Udgår (allerede omskrevet til ét `LEFT JOIN` med `si.isCompleted = 1`) | — |
 | `PERF-07` | sandt nu | `BackupRepository.kt:145, 225`, `BackupScreen.kt:108-115, 202` | Fjern dublet `withZeroIdsNormalized()` på `:225`, og flyt `pickedFileName` til `ioDispatcher` i `BackupViewModel` | `k4-ai-backup` |
 | `PERF-08` | sandt nu | `WorkoutSessionScreen.kt:236-280`, `ProgramBuilderScreen.kt:424-486` | Tilføj `contentType` på `item`/`items` i begge `LazyColumn`s | `k4-log-ui` + `k4-builder` |
