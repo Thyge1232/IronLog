@@ -22,9 +22,10 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.screens.training.program.create.BlockDefaultPreview
-import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
-import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgressionStrategySheet
+import com.example.mymenuapp.ui.screens.training.volume.BlockSyncSummary
+import com.example.mymenuapp.ui.screens.training.volume.CycleWeekLine
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -99,21 +100,25 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
                     title = "Cycle & block",
                     titleStyle = MaterialTheme.typography.titleSmall
                 ) {
-                    PeriodizationPanel(
-                        blockType = BlockType.ACCUMULATION,
-                        weekInBlock = 2,
-                        onApply = { _, _ -> },
-                        onAdvance = {},
-                        followsBlock = BlockSyncSummary(
-                            syncedCount = 1,
-                            totalCount = 4,
-                            dayName = "Push",
-                            syncedExerciseNames = listOf("Bench Press")
-                        )
+                    CycleWeekLine(
+                        selectedIndex = 1,
+                        currentIndex = 0,
+                        editorHost = SampleHost
                     )
                 }
             }
         }
+    }
+
+    private object SampleHost : VolumeCockpitEditorHost {
+        override fun setRestDaysPerRotation(days: Int) {}
+        override fun requestFocusDay(dayId: Long, slotId: Long) {}
+        override fun blockSyncSummary() = BlockSyncSummary(
+            syncedCount = 1,
+            totalCount = 4,
+            dayName = "Push",
+            syncedExerciseNames = listOf("Bench Press")
+        )
     }
 
     private fun showDoubleProgression(dark: Boolean = false) {

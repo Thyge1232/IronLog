@@ -31,7 +31,6 @@ import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.ui.screens.training.program.create.DayTabsRow
 import com.example.mymenuapp.ui.screens.training.program.create.DayTabsRowTag
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
-import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationChipTag
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderActions
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderContent
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderUiState
@@ -391,23 +390,6 @@ class ProgramBuilderScreenshotTest {
     fun `program builder day tabs large font dark`() =
         captureDayTabs("program-builder-day-tabs-large-font-dark", dark = true)
 
-    /** Chippen havde fast højde 32dp; ved fontScale 2,0 skal den kunne vokse med teksten. */
-    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
-    @Test
-    fun `periodization chip does not clip at fontScale 1_5`() {
-        showBuilder(populatedState)
-
-        assertPeriodizationChipIsNotClipped()
-    }
-
-    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
-    @Test
-    fun `periodization chip does not clip at fontScale 2_0`() {
-        showBuilder(populatedState)
-
-        assertPeriodizationChipIsNotClipped()
-    }
-
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
     @Test
     fun `program builder header large font light`() =
@@ -438,32 +420,6 @@ class ProgramBuilderScreenshotTest {
         assertTrue(
             "navnefeltet (${fieldHeight}dp) er lavere end teksten (${textHeight}dp)",
             fieldHeight >= textHeight
-        )
-    }
-
-    private fun assertPeriodizationChipIsNotClipped() {
-        val node = compose.onNodeWithText("ACC · week 1/4", useUnmergedTree = true)
-        val results = mutableListOf<TextLayoutResult>()
-        node.fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult]
-            .action!!
-            .invoke(results)
-        val layout = results.first()
-
-        assertEquals("chippen skal stå på én linje", 1, layout.lineCount)
-        assertFalse("chippen må ikke klippes lodret", layout.didOverflowHeight)
-        // didOverflowWidth måler den tilbudte bredde, ikke den brugte; mål den tegnede linje i stedet.
-        val inkWidth = layout.getLineRight(0) - layout.getLineLeft(0)
-        assertTrue(
-            "chippen må ikke klippes vandret: tekst ${inkWidth}px i ${layout.size.width}px",
-            inkWidth <= layout.size.width + 0.5f
-        )
-        // Fast højde klipper, når teksten vokser: chipfladen skal rumme tekstens målte højde.
-        val text = node.getUnclippedBoundsInRoot()
-        val chip = compose.onNodeWithTag(PeriodizationChipTag).getUnclippedBoundsInRoot()
-        assertTrue(
-            "chippen skal rumme teksten: chip ${chip.height} mod tekst ${text.height}",
-            text.top >= chip.top - 0.5.dp && text.bottom <= chip.bottom + 0.5.dp
         )
     }
 }

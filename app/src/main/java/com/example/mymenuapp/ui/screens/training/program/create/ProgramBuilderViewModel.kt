@@ -19,6 +19,7 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
+import com.example.mymenuapp.ui.screens.training.volume.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.SimpleDateFormat
@@ -494,7 +495,6 @@ class ProgramBuilderViewModel @Inject constructor(
     fun updatePeriodization(blockType: BlockType, progressionScheme: String, weekInBlock: Int) =
         presets.updatePeriodization(blockType, progressionScheme, weekInBlock)
     fun advancePeriodization() = presets.advancePeriodization()
-    override fun advanceProgramWeek() = presets.advancePeriodization()
     override fun blockSyncSummary(): BlockSyncSummary? {
         val state = _uiState.value
         val day = state.days.firstOrNull { it.id == state.expandedDayId } ?: state.days.firstOrNull()

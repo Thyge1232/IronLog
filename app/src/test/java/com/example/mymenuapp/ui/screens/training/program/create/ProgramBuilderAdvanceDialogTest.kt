@@ -3,14 +3,12 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.IronLogTheme
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -83,64 +81,6 @@ class ProgramBuilderAdvanceDialogTest {
     }
 
     @Test
-    fun `selecting block segment clamps week and applies changes on apply`() {
-        var savedBlockType: BlockType? = null
-        var savedWeek: Int? = null
-
-        compose.setContent {
-            IronLogTheme {
-                PeriodizationPanel(
-                    blockType = BlockType.ACCUMULATION,
-                    weekInBlock = 4,
-                    onApply = { block, week ->
-                        savedBlockType = block
-                        savedWeek = week
-                    },
-                    onAdvance = {}
-                )
-            }
-        }
-
-        compose.onNodeWithContentDescription("Intensification")
-            .performSemanticsAction(SemanticsActions.OnClick)
-
-        val expectedWeek = BlockType.INTENSIFICATION.maxWeeks
-        val applyButton = compose.onNodeWithText("Apply Intensification, week $expectedWeek")
-        applyButton.assertExists()
-        applyButton.performSemanticsAction(SemanticsActions.OnClick)
-
-        assertEquals(BlockType.INTENSIFICATION, savedBlockType)
-        assertEquals(expectedWeek, savedWeek)
-    }
-
-    @Test
-    fun `adjusting week switches action to apply and cancel reverts to advance`() {
-        compose.setContent {
-            IronLogTheme {
-                PeriodizationPanel(
-                    blockType = BlockType.ACCUMULATION,
-                    weekInBlock = 1,
-                    onApply = { _, _ -> },
-                    onAdvance = {}
-                )
-            }
-        }
-
-        compose.onNodeWithText(advanceLabel(weekOne)).assertExists()
-
-        compose.onNodeWithContentDescription("Next program week")
-            .performSemanticsAction(SemanticsActions.OnClick)
-
-        compose.onNodeWithText("Apply Accumulation, week 2").assertExists()
-
-        compose.onNodeWithText("Cancel")
-            .performSemanticsAction(SemanticsActions.OnClick)
-
-        compose.onNodeWithText(advanceLabel(weekOne)).assertExists()
-        compose.onNodeWithText("Cancel").assertDoesNotExist()
-    }
-
-    @Test
     fun `block rollover changes only exercises on the block scheme`() {
         show(weekOne.copy(weekInBlock = 4))
 
@@ -150,26 +90,5 @@ class ProgramBuilderAdvanceDialogTest {
         compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
         compose.onNodeWithText("HIT, straight sets, manual, custom and double progression keep their own scheme", substring = true).assertExists()
         compose.onNodeWithText("All exercises change", substring = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun `advance button in the periodization panel advances at once without a confirmation`() {
-        var advanced = 0
-        compose.setContent {
-            IronLogTheme {
-                PeriodizationPanel(
-                    blockType = BlockType.ACCUMULATION,
-                    weekInBlock = 1,
-                    onApply = { _, _ -> },
-                    onAdvance = { advanced++ }
-                )
-            }
-        }
-
-        compose.onNodeWithText("Advance to week 2").performSemanticsAction(SemanticsActions.OnClick)
-
-        assertEquals(1, advanced)
-        compose.onNodeWithText("Advance to week 2?").assertDoesNotExist()
-        compose.onNodeWithText("Change week…").assertDoesNotExist()
     }
 }

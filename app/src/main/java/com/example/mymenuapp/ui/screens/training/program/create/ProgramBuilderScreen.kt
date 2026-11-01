@@ -359,11 +359,7 @@ fun ProgramBuilderContent(
                     actions.onUndo()
                 },
                 onNameChange = actions.onProgramNameChange,
-                onNameEditEnd = actions.onNameEditEnd,
-                onPeriodizationClick = {
-                    haptic.perform(TouchRole.TICK)
-                    actions.onOpenVolumeCockpit()
-                }
+                onNameEditEnd = actions.onNameEditEnd
             )
         },
         snackbarHost = {
