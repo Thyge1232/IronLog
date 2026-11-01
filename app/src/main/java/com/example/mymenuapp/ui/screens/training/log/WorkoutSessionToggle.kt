@@ -115,10 +115,16 @@ internal class WorkoutSessionToggle(
                             startTimerChangedTo = newSessionStartTime
                         }
 
-                        val persistentCache =
+                        val hadPr = freshPage.exercises.find { ex -> ex.sets.any { s -> s.id == setId } }?.isPrInSession == true
+                        val hasPr = mutation.exercises.find { ex -> ex.sets.any { s -> s.id == setId } }?.isPrInSession == true
+                        val isNewPr = hasPr && !hadPr
+                        val baseCache = if (isNewPr) {
+                            (state.pageCache as PersistentMap<LocalDate, WorkoutPageState>).filterKeys { it == date }.toPersistentMap()
+                        } else {
                             state.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                        }
                         state.copy(
-                            pageCache = persistentCache.put(
+                            pageCache = baseCache.put(
                                 date, freshPage.copy(
                                     exercises = mutation.exercises,
                                     totalVolume = mutation.totalVolume
@@ -159,12 +165,6 @@ internal class WorkoutSessionToggle(
                     ); invalidateCache(date); return@launch
                 }
             }
-            if (shouldStartTimer) {
-                // A length chosen for this exercise wins; it must not overwrite the global default.
-                val own = timerTemplateId?.let { userPrefsRepository.getExerciseRestSeconds(it).first() }
-                if (own != null) startExerciseRestTimer(own) else startRestTimer(timerDuration)
-            }
-            if (shouldStopTimer) stopRestTimer()
             val capturedRemove = backoffsToRemove
             val capturedPersist = backoffsToPersist
             val capturedExId = exerciseId
@@ -328,6 +328,12 @@ internal class WorkoutSessionToggle(
                     invalidateCache(date)
                 }
             }
+            if (shouldStartTimer) {
+                // A length chosen for this exercise wins; it must not overwrite the global default.
+                val own = timerTemplateId?.let { userPrefsRepository.getExerciseRestSeconds(it).first() }
+                if (own != null) startExerciseRestTimer(own) else startRestTimer(timerDuration)
+            }
+            if (shouldStopTimer) stopRestTimer()
         }
     }
 }

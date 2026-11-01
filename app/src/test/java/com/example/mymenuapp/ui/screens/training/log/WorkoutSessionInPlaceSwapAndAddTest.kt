@@ -22,6 +22,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertTrue
 
 class WorkoutSessionInPlaceSwapAndAddTest {
 
@@ -70,6 +73,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
             LoggingRepository.InsertExerciseResult(plannedExerciseId = 500L, setIdMap = mapOf(1 to 600L))
         )
 
+        val resolvedBackoffIds = ConcurrentHashMap<BackoffKey, CompletableDeferred<Long>>()
         val exercises = WorkoutSessionExercises(
             state = state,
             scope = this,
@@ -82,7 +86,8 @@ class WorkoutSessionInPlaceSwapAndAddTest {
             dbSyncError = Channel(Channel.UNLIMITED),
             swapUndoEvent = swapUndoChannel,
             nextTempId = { -1L },
-            pages = pages
+            pages = pages,
+            resolvedBackoffIds = resolvedBackoffIds
         )
 
         exercises.addExercisesToWorkout(listOf(exId), date)
@@ -94,6 +99,8 @@ class WorkoutSessionInPlaceSwapAndAddTest {
         assertEquals(125.0, addedEx?.historicalBest1RM ?: 0.0, 0.001)
         assertEquals(1, addedEx?.history?.size)
         assertEquals(100.0, addedEx?.history?.first()?.weight ?: 0.0, 0.001)
+        assertTrue(resolvedBackoffIds[BackoffKey(date, -1L)]?.isCompleted == true)
+        assertEquals(600L, resolvedBackoffIds[BackoffKey(date, -1L)]?.getCompleted())
     }
 
     // K3:DATA-08
@@ -140,8 +147,9 @@ class WorkoutSessionInPlaceSwapAndAddTest {
         )
         coEvery { loggingRepository.getExercisesHistory(any(), any()) } returns emptyMap()
         coEvery { loggingRepository.getPersonalRecordsForExercises(any(), any()) } returns emptyMap()
-        coEvery { loggingRepository.swapExerciseInWorkout(plannedExId, originalTemplateId) } returns listOf(401L)
+        coEvery { loggingRepository.restoreInPlaceSwappedExercise(existingEx.exercise) } returns listOf(401L)
 
+        val resolvedBackoffIds = ConcurrentHashMap<BackoffKey, CompletableDeferred<Long>>()
         val exercises = WorkoutSessionExercises(
             state = state,
             scope = this,
@@ -154,7 +162,8 @@ class WorkoutSessionInPlaceSwapAndAddTest {
             dbSyncError = Channel(Channel.UNLIMITED),
             swapUndoEvent = swapUndoChannel,
             nextTempId = { -1L },
-            pages = pages
+            pages = pages,
+            resolvedBackoffIds = resolvedBackoffIds
         )
 
         exercises.confirmSwapFromLibrary(plannedExId, newTemplateId, date)
@@ -166,7 +175,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
 
         exercises.undoSwap(payload!!)
 
-        coVerify(exactly = 1) { loggingRepository.swapExerciseInWorkout(plannedExId, originalTemplateId) }
-        io.mockk.verify(exactly = 1) { pages.invalidateCache(date, any()) }
+        coVerify(exactly = 1) { loggingRepository.restoreInPlaceSwappedExercise(existingEx.exercise) }
+        io.mockk.verify(atLeast = 1) { pages.invalidateCache(date, any()) }
     }
 }

@@ -121,7 +121,7 @@ internal fun computeToggleMutationFor(
         // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
         val sessionBest = ex.sets
             .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-            .maxOfOrNull { it.estimated1RM } ?: 0.0
+            .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
         return ex.copy(
             isPrInSession = PrCalculator.isNewPr(sessionBest, ex.historicalBest1RM)
         )

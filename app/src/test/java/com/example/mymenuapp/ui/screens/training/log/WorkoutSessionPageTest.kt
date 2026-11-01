@@ -1,6 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
+import android.content.Intent
+import com.example.mymenuapp.services.WorkoutTimerService
+import io.mockk.anyConstructed
+import io.mockk.mockkConstructor
+import io.mockk.unmockkConstructor
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -2109,6 +2114,43 @@ class WorkoutSessionPageTest {
         val meta = viewModel.uiMetaFlow.value
         assertTrue(meta.isSessionFinished)
         assertNull(meta.errorMessage)
+    }
+
+    @Test
+    fun `toggleSetCompleted still writes to DB when starting the timer service throws IllegalStateException`() {
+        observePages()
+        givenPageWithOneOpenSet(weight = 100.0, reps = 5)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        every { context.startForegroundService(any()) } throws IllegalStateException("not allowed")
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        assertTrue(sets().single().isCompleted)
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+    }
+
+    @Test
+    fun `toggleSetCompleted starts timer service with Go line intent extras`() {
+        mockkConstructor(Intent::class)
+        try {
+            observePages()
+            givenPageWithTwoOpenSets()
+            viewModel.preloadDates(setOf(day))
+            settle()
+
+            viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+            settle()
+
+            verify {
+                anyConstructed<Intent>().action = "ACTION_START"
+                anyConstructed<Intent>().putExtra("SECONDS", any<Int>())
+                anyConstructed<Intent>().putExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 2)
+            }
+        } finally {
+            unmockkConstructor(Intent::class)
+        }
     }
 
     @Test
