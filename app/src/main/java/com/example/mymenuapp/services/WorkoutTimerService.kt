@@ -37,6 +37,8 @@ class WorkoutTimerService : Service() {
     lateinit var timerManager: com.example.mymenuapp.domain.TimerManager
     @Inject
     lateinit var userPrefsRepository: com.example.mymenuapp.data.repository.UserPreferencesRepository
+    @Inject
+    lateinit var timeSource: com.example.mymenuapp.domain.TimeSource
 
     private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
@@ -221,6 +223,11 @@ class WorkoutTimerService : Service() {
                     restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
                 )
                 postForeground(NOTIFICATION_ID, notification)
+                if (::timerManager.isInitialized && !timerManager.timerState.value.isRunning) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
             }
             "ACTION_ADD_30S" -> {
                 abandonAudioFocus()
@@ -256,9 +263,9 @@ class WorkoutTimerService : Service() {
     // to wall clock here, in one place; falls back to the whole seconds if no live deadline exists.
     private fun restEndsAtWallClockMs(seconds: Int): Long? {
         if (seconds <= 0) return null
-        val nowWall = System.currentTimeMillis()
-        // Uden injiceret TimerManager (fx i tests) tæller notifikationen fra de viste sekunder.
-        val leftMs = if (::timerManager.isInitialized) timerManager.deadline - SystemClock.elapsedRealtime() else 0L
+        val nowWall = if (::timeSource.isInitialized) timeSource.wallClockMs() else System.currentTimeMillis()
+        val nowElapsed = if (::timeSource.isInitialized) timeSource.elapsedRealtimeMs() else SystemClock.elapsedRealtime()
+        val leftMs = if (::timerManager.isInitialized) timerManager.deadline - nowElapsed else 0L
         return nowWall + if (leftMs > 0L) leftMs else seconds * 1000L
     }
 
@@ -281,7 +288,6 @@ class WorkoutTimerService : Service() {
         }
 
     override fun onDestroy() {
-        timerManager.stopTimer()
         stopForeground(STOP_FOREGROUND_REMOVE)
         serviceScope.cancel()
         abandonAudioFocus()

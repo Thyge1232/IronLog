@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -109,19 +110,22 @@ internal fun RestTimerBar(
     onAdd30: () -> Unit,
     onSkip: () -> Unit,
     applyNavigationPadding: Boolean = false,
-    remainingMs: (() -> Long)? = null
+    remainingMs: (() -> Long)? = null,
+    totalSeconds: Int = 0
 ) {
     val scheme = MaterialTheme.colorScheme
+    val effectiveDuration = totalSeconds.takeIf { it > 0 } ?: selectedDuration
     // Added time belongs to this rest; a new rest starts at the selected preset again.
     var addedSeconds by rememberSaveable { mutableIntStateOf(0) }
     // +30 pressed half a minute into a rest leaves exactly the preset on the clock, which looks
     // like a restart. Remember our own tap so the reset below cannot take the added time back.
     var justAdded by remember { mutableStateOf(false) }
-    LaunchedEffect(secondsRemaining, selectedDuration) {
-        if (secondsRemaining == selectedDuration && !justAdded) addedSeconds = 0
+    LaunchedEffect(secondsRemaining, effectiveDuration) {
+        if (secondsRemaining == effectiveDuration && !justAdded) addedSeconds = 0
         justAdded = false
     }
-    val totalDuration = selectedDuration + addedSeconds
+    // Live TimerManager already includes +30 in totalSeconds; addedSeconds is for stateless callers.
+    val totalDuration = if (totalSeconds > 0) totalSeconds else selectedDuration + addedSeconds
     val timeText = formatRestTime(secondsRemaining)
     val selectedText = formatRestTime(totalDuration)
     val elapsed = if (totalDuration > 0) {
@@ -200,7 +204,7 @@ internal fun RestTimerBar(
                 val motion = motionEnabled()
                 val smoothProgress = rememberFrameProgress(elapsed, totalDuration, remainingMs, motion)
                 RestTimerProgress(
-                    progress = smoothProgress,
+                    progressState = smoothProgress,
                     pulse = motion && shouldPulse(secondsRemaining),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -354,32 +358,35 @@ internal fun smoothElapsed(totalSeconds: Int, remainingMs: Long): Float {
     return ((totalMs - remainingMs) / totalMs).coerceIn(0f, 1f)
 }
 
-/**
- * Pr. frame ud fra timerens deadline, så stregen følger tallet i stedet for at glide mod næste tick.
- * +30 s og nulstilling flytter deadline/total og giver derfor direkte et spring. Uden bevægelse
- * (eller uden [remainingMs]) bruges tick-værdien.
- */
+/** Pr. frame ud fra timerens deadline. Uden bevægelse eller [remainingMs] bruges tick-værdien. */
 @Composable
 private fun rememberFrameProgress(
     tickProgress: Float,
     totalSeconds: Int,
     remainingMs: (() -> Long)?,
     motion: Boolean
-): Float {
+): State<Float> {
     val active = motion && remainingMs != null
-    var progress by remember { mutableFloatStateOf(tickProgress) }
+    val progress = remember { mutableFloatStateOf(tickProgress) }
     val total by rememberUpdatedState(totalSeconds)
     val source by rememberUpdatedState(remainingMs)
+    if (!active && progress.floatValue != tickProgress) {
+        progress.floatValue = tickProgress
+    }
     LaunchedEffect(active) {
         while (active) {
-            withFrameMillis { source?.let { progress = smoothElapsed(total, it()) } }
+            withFrameMillis { source?.let { progress.floatValue = smoothElapsed(total, it()) } }
         }
     }
-    return if (active) progress else tickProgress
+    return progress
 }
 
 @Composable
-private fun RestTimerProgress(progress: Float, pulse: Boolean, modifier: Modifier = Modifier) {
+private fun RestTimerProgress(
+    progressState: State<Float>,
+    pulse: Boolean,
+    modifier: Modifier = Modifier
+) {
     val pulseAlpha = if (pulse) {
         rememberInfiniteTransition(label = "restPulse").animateFloat(
             initialValue = 1f,
@@ -393,20 +400,25 @@ private fun RestTimerProgress(progress: Float, pulse: Boolean, modifier: Modifie
     } else 1f
     val used = MaterialTheme.colorScheme.primary
     val remaining = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-    Canvas(modifier = modifier.height(3.dp).graphicsLayer { alpha = pulseAlpha }) {
-        val stroke = size.height
-        val y = stroke / 2f
-        val start = 0f
-        val end = size.width
-        val fraction = progress.coerceIn(0f, 1f)
-        val split = start + (end - start) * fraction
-        when {
-            fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke)
-            fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke)
-            else -> {
-                drawLine(used, Offset(start, y), Offset(split, y), stroke)
-                drawLine(remaining, Offset(split, y), Offset(end, y), stroke)
+    Box(
+        modifier = modifier
+            .height(3.dp)
+            .graphicsLayer { alpha = pulseAlpha }
+            .drawBehind {
+                val stroke = size.height
+                val y = stroke / 2f
+                val start = 0f
+                val end = size.width
+                val fraction = progressState.value.coerceIn(0f, 1f)
+                val split = start + (end - start) * fraction
+                when {
+                    fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke)
+                    fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke)
+                    else -> {
+                        drawLine(used, Offset(start, y), Offset(split, y), stroke)
+                        drawLine(remaining, Offset(split, y), Offset(end, y), stroke)
+                    }
+                }
             }
-        }
-    }
+    )
 }

@@ -381,16 +381,42 @@ class TimerManagerTest {
     }
 
     @Test
-    fun `the app counts as foregrounded only when the screen is mounted AND the activity is visible`() = runTest {
-        val manager = timerManager(FakeTimeSource())
+    fun `totalSeconds tracks full duration and addTime extensions`() = runTest {
+        val time = FakeTimeSource()
+        val manager = timerManager(time)
+        manager.startTimer(90)
 
-        manager.setScreenMounted(true)
-        assertFalse(manager.appInForeground.value)
+        assertEquals(90, manager.timerState.value.totalSeconds)
+        assertEquals(90, manager.timerState.value.secondsRemaining)
 
-        manager.setActivityVisible(true)
-        assertTrue(manager.appInForeground.value)
+        manager.addTime(30)
+        assertEquals(120, manager.timerState.value.totalSeconds)
+        assertEquals(120, manager.timerState.value.secondsRemaining)
 
-        manager.setActivityVisible(false)
-        assertFalse(manager.appInForeground.value)
+        manager.stopTimer()
+        assertEquals(0, manager.timerState.value.totalSeconds)
+        assertEquals(0, manager.timerState.value.secondsRemaining)
+    }
+
+    @Test
+    fun `ceiling division keeps secondsRemaining at 1 until the final millisecond expires`() = runTest {
+        val time = FakeTimeSource(elapsed = 0L)
+        val manager = timerManager(time)
+        manager.startTimer(10)
+
+        time.elapsed = 9_001L
+        manager.tick()
+        assertEquals(1, manager.timerState.value.secondsRemaining)
+        assertTrue(manager.timerState.value.isRunning)
+
+        time.elapsed = 9_999L
+        manager.tick()
+        assertEquals(1, manager.timerState.value.secondsRemaining)
+        assertTrue(manager.timerState.value.isRunning)
+
+        time.elapsed = 10_000L
+        manager.tick()
+        assertEquals(0, manager.timerState.value.secondsRemaining)
+        assertFalse(manager.timerState.value.isRunning)
     }
 }

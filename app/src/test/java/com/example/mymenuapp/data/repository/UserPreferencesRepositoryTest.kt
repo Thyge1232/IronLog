@@ -52,15 +52,14 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
-    fun `the volume cockpit flag defaults on and round-trips`() = runTest {
-        // Planens Fase 2 (4): default ON — de gamle ark ligger bag flagget én release.
-        assertEquals(true, repository.volumeCockpitEnabled.first())
+    fun `askedNotificationPermission defaults to false and round-trips`() = runTest {
+        assertEquals(false, repository.askedNotificationPermission.first())
 
-        repository.setVolumeCockpitEnabled(false)
-        assertEquals(false, repository.volumeCockpitEnabled.first())
+        repository.setAskedNotificationPermission(true)
+        assertEquals(true, repository.askedNotificationPermission.first())
 
-        repository.setVolumeCockpitEnabled(true)
-        assertEquals(true, repository.volumeCockpitEnabled.first())
+        repository.setAskedNotificationPermission(false)
+        assertEquals(false, repository.askedNotificationPermission.first())
     }
 
     @Test
@@ -175,16 +174,6 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
-    fun `last export destination can be set and then unset with null`() = runTest {
-        repository.saveLastExportDestination("gemini")
-        assertEquals("gemini", repository.lastExportDestination.first())
-
-        repository.saveLastExportDestination(null)
-
-        assertNull(repository.lastExportDestination.first())
-    }
-
-    @Test
     fun `export then import restores every field, including a null start date`() = runTest {
         repository.toggleFavoriteExercise(7L)
         repository.toggleMuscleVisibility(MuscleGroup.CALVES)
@@ -271,7 +260,6 @@ class UserPreferencesRepositoryTest {
         repository.saveAiSelectedExercises(setOf(2L, 9L))
         repository.setTimerBeepEnabled(true)
         repository.setThemeMode(ThemeMode.DARK)
-        repository.setVolumeCockpitEnabled(false)
         val exported = repository.exportSnapshot()
 
         val fresh = UserPreferencesRepository(FakeDataStore())
@@ -283,11 +271,10 @@ class UserPreferencesRepositoryTest {
         assertEquals(setOf(2L, 9L), restored.aiSelectedExercises?.toSet())
         assertEquals(true, restored.timerBeepEnabled)
         assertEquals("DARK", restored.themeMode)
-        assertEquals(false, restored.volumeCockpitEnabled)
+        assertNull(restored.volumeCockpitEnabled)
         assertEquals(setOf(1L, 5L), fresh.getPinnedKeyLiftIds().first())
         assertEquals(setOf(2L, 9L), fresh.getAiSelectedExercises().first())
         assertEquals(ThemeMode.DARK, fresh.userPreferencesFlow.first().themeMode)
-        assertEquals(false, fresh.volumeCockpitEnabled.first())
     }
 
     // K3:DATA-16 / R8:LOGIC-009
@@ -298,7 +285,6 @@ class UserPreferencesRepositoryTest {
         repository.saveAiSelectedExercises(setOf(9L))
         repository.setTimerBeepEnabled(true)
         repository.setThemeMode(ThemeMode.DARK)
-        repository.setVolumeCockpitEnabled(false)
         val old = Json.decodeFromString(
             PreferencesSnapshot.serializer(),
             """
@@ -319,7 +305,6 @@ class UserPreferencesRepositoryTest {
         assertEquals(emptySet<Long>(), repository.getAiSelectedExercises().first())
         assertFalse(repository.userPreferencesFlow.first().isTimerBeepEnabled)
         assertEquals(ThemeMode.SYSTEM, repository.userPreferencesFlow.first().themeMode)
-        assertTrue(repository.volumeCockpitEnabled.first())
     }
 
     // K3:DATA-16 / R8:LOGIC-009

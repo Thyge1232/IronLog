@@ -73,10 +73,10 @@ fun SettingsScreen(
     onNavigateToBackup: () -> Unit,
     onNavigateToAiExport: () -> Unit,
     appVersion: String,
-    // Pinned by goldens; reading the clock inside drifts the relative label.
-    nowMillis: Long = System.currentTimeMillis(),
     modifier: Modifier = Modifier,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    // Pinned by goldens; reading the clock inside drifts the relative label.
+    nowMillis: Long = viewModel.nowMillis()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
@@ -221,7 +221,7 @@ fun SettingsScreen(
                             label = "Backup & Restore",
                             subtitle = state.lastBackupAt?.let {
                                 "${backupAgeLabel(it, nowMillis)} · " +
-                                    "${backupStatusLabel(it, nowMillis)}\n${backupDateLabel(it)}"
+                                        "${backupStatusLabel(it, nowMillis)}\n${backupDateLabel(it)}"
                             } ?: "No backup yet",
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,

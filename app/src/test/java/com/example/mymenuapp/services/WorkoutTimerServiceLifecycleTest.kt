@@ -1,10 +1,13 @@
 package com.example.mymenuapp.services
 
+import android.app.Service
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TimerManager
@@ -35,27 +38,40 @@ import kotlin.coroutines.ContinuationInterceptor
 @Config(sdk = [34])
 class WorkoutTimerServiceLifecycleTest {
 
-    private class FixedClock : TimeSource {
-        override fun elapsedRealtimeMs(): Long = 0L
-        override fun wallClockMs(): Long = 0L
+    private class FixedClock(var nowMs: Long = 0L) : TimeSource {
+        override fun elapsedRealtimeMs(): Long = nowMs
+        override fun wallClockMs(): Long = nowMs
     }
 
     private lateinit var service: WorkoutTimerService
     private lateinit var timerManager: TimerManager
     private lateinit var audioManager: AudioManager
+    private lateinit var clock: FixedClock
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val prefs = mockk<UserPreferencesRepository>()
+        val prefs = mockk<UserPreferencesRepository>(relaxed = true)
         every { prefs.getTimerDeadline() } returns flowOf(null)
+        every { prefs.userPreferencesFlow } returns flowOf(
+            UserPreferences(
+                startDate = null,
+                nextWorkoutIndex = 0,
+                hasSeenAiDisclaimer = false,
+                isTimerSoundEnabled = true,
+                isTimerBeepEnabled = false
+            )
+        )
         coEvery { prefs.saveTimerDeadline(any()) } just Runs
         coEvery { prefs.clearTimerDeadline() } just Runs
-        timerManager = TimerManager(prefs, FixedClock(), UnconfinedTestDispatcher())
+        clock = FixedClock()
+        timerManager = TimerManager(prefs, clock, UnconfinedTestDispatcher())
         audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         service = Robolectric.buildService(WorkoutTimerService::class.java).get()
         service.timerManager = timerManager
+        service.userPrefsRepository = prefs
+        service.timeSource = clock
         setPrivate("audioManager", audioManager)
     }
 
@@ -150,5 +166,45 @@ class WorkoutTimerServiceLifecycleTest {
 
         assertTrue(timerManager.timerState.value.isRunning)
         assertEquals(90, timerManager.timerState.value.secondsRemaining)
+    }
+
+    @Test
+    fun `onStartCommand with ACTION_START when timer is not running stops foreground and self immediately`() {
+        val intent = Intent(service, WorkoutTimerService::class.java).apply {
+            action = "ACTION_START"
+            putExtra("SECONDS", 60)
+        }
+        val result = service.onStartCommand(intent, 0, 1)
+
+        assertEquals(Service.START_NOT_STICKY, result)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test
+    fun `onDestroy while a rest is running does not stop TimerManager`() {
+        timerManager.startTimer(120)
+        assertTrue(timerManager.timerState.value.isRunning)
+
+        service.onDestroy()
+
+        assertTrue(timerManager.timerState.value.isRunning)
+        assertEquals(120, timerManager.timerState.value.secondsRemaining)
+    }
+
+    @Test
+    fun `collector path without beep ducks audio for full window and releases focus without tone`() {
+        service.onCreate()
+        timerManager.startTimer(1)
+        clock.nowMs = 1_000L
+        timerManager.tick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNotNull(shadowOf(audioManager).lastAudioFocusRequest)
+
+        shadowOf(Looper.getMainLooper()).idleFor(1500, TimeUnit.MILLISECONDS)
+        assertNull(shadowOf(audioManager).lastAbandonedAudioFocusRequest)
+
+        shadowOf(Looper.getMainLooper()).idleFor(1200, TimeUnit.MILLISECONDS)
+        assertNotNull(shadowOf(audioManager).lastAbandonedAudioFocusRequest)
     }
 }
