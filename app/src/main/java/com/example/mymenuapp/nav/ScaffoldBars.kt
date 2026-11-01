@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -125,7 +124,8 @@ internal fun RestTimerBar(
         if (secondsRemaining == effectiveDuration && !justAdded) addedSeconds = 0
         justAdded = false
     }
-    val totalDuration = effectiveDuration + addedSeconds
+    // Live TimerManager already includes +30 in totalSeconds; addedSeconds is for stateless callers.
+    val totalDuration = if (totalSeconds > 0) totalSeconds else selectedDuration + addedSeconds
     val timeText = formatRestTime(secondsRemaining)
     val selectedText = formatRestTime(totalDuration)
     val elapsed = if (totalDuration > 0) {
@@ -370,10 +370,8 @@ private fun rememberFrameProgress(
     val progress = remember { mutableFloatStateOf(tickProgress) }
     val total by rememberUpdatedState(totalSeconds)
     val source by rememberUpdatedState(remainingMs)
-    LaunchedEffect(tickProgress) {
-        if (!active) {
-            progress.floatValue = tickProgress
-        }
+    if (!active && progress.floatValue != tickProgress) {
+        progress.floatValue = tickProgress
     }
     LaunchedEffect(active) {
         while (active) {
@@ -407,11 +405,20 @@ private fun RestTimerProgress(
             .height(3.dp)
             .graphicsLayer { alpha = pulseAlpha }
             .drawBehind {
-                drawRect(color = remaining)
-                drawRect(
-                    color = used,
-                    size = size.copy(width = size.width * progressState.value.coerceIn(0f, 1f))
-                )
+                val stroke = size.height
+                val y = stroke / 2f
+                val start = 0f
+                val end = size.width
+                val fraction = progressState.value.coerceIn(0f, 1f)
+                val split = start + (end - start) * fraction
+                when {
+                    fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke)
+                    fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke)
+                    else -> {
+                        drawLine(used, Offset(start, y), Offset(split, y), stroke)
+                        drawLine(remaining, Offset(split, y), Offset(end, y), stroke)
+                    }
+                }
             }
     )
 }

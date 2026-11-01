@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TimerManager
@@ -37,28 +38,40 @@ import kotlin.coroutines.ContinuationInterceptor
 @Config(sdk = [34])
 class WorkoutTimerServiceLifecycleTest {
 
-    private class FixedClock : TimeSource {
-        override fun elapsedRealtimeMs(): Long = 0L
-        override fun wallClockMs(): Long = 0L
+    private class FixedClock(var nowMs: Long = 0L) : TimeSource {
+        override fun elapsedRealtimeMs(): Long = nowMs
+        override fun wallClockMs(): Long = nowMs
     }
 
     private lateinit var service: WorkoutTimerService
     private lateinit var timerManager: TimerManager
     private lateinit var audioManager: AudioManager
+    private lateinit var clock: FixedClock
 
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val prefs = mockk<UserPreferencesRepository>()
+        val prefs = mockk<UserPreferencesRepository>(relaxed = true)
         every { prefs.getTimerDeadline() } returns flowOf(null)
+        every { prefs.userPreferencesFlow } returns flowOf(
+            UserPreferences(
+                startDate = null,
+                nextWorkoutIndex = 0,
+                hasSeenAiDisclaimer = false,
+                isTimerSoundEnabled = true,
+                isTimerBeepEnabled = false
+            )
+        )
         coEvery { prefs.saveTimerDeadline(any()) } just Runs
         coEvery { prefs.clearTimerDeadline() } just Runs
-        timerManager = TimerManager(prefs, FixedClock(), UnconfinedTestDispatcher())
+        clock = FixedClock()
+        timerManager = TimerManager(prefs, clock, UnconfinedTestDispatcher())
         audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         service = Robolectric.buildService(WorkoutTimerService::class.java).get()
         service.timerManager = timerManager
-        service.timeSource = FixedClock()
+        service.userPrefsRepository = prefs
+        service.timeSource = clock
         setPrivate("audioManager", audioManager)
     }
 
@@ -180,9 +193,10 @@ class WorkoutTimerServiceLifecycleTest {
 
     @Test
     fun `collector path without beep ducks audio for full window and releases focus without tone`() {
-        setPrivate("isSoundEnabled", true)
-        setPrivate("isBeepEnabled", false)
-        finishRest()
+        service.onCreate()
+        timerManager.startTimer(1)
+        clock.nowMs = 1_000L
+        timerManager.tick()
         shadowOf(Looper.getMainLooper()).idle()
 
         assertNotNull(shadowOf(audioManager).lastAudioFocusRequest)
