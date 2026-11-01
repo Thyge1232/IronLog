@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -135,6 +136,7 @@ class VolumeCockpitViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun retryLoad() {
+        retryBaselines()
         boundHost?.let { bind(it) }
     }
 
@@ -144,15 +146,23 @@ class VolumeCockpitViewModel @Inject constructor(
     }
 
     private val baselinesError = MutableStateFlow(false)
+    private val retryTrigger = MutableStateFlow(0)
 
+    fun retryBaselines() {
+        retryTrigger.update { it + 1 }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val rawBaselines: StateFlow<Map<MuscleGroup, Int>> =
-        targetsRepository.getAllTargetsFlow()
-            .catch { e ->
-                Log.e("IronLog", "VolumeCockpit targets flow crashed", e)
-                baselinesError.value = true
-                emit(emptyMap())
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        retryTrigger.flatMapLatest {
+            baselinesError.value = false
+            targetsRepository.getAllTargetsFlow()
+                .catch { e ->
+                    Log.e("IronLog", "VolumeCockpit targets flow crashed", e)
+                    baselinesError.value = true
+                    emit(emptyMap())
+                }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     // ── Ugevalg ──
     fun selectWeek(index: Int) {
@@ -198,7 +208,7 @@ class VolumeCockpitViewModel @Inject constructor(
                 val delta = computeDeltaLine(unsorted, week1Rows, CyclePlan.cycle.first())
                 CockpitState(
                     week = wk,
-                    currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock),
+                    currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock, clamp = true),
                     rows = sorted,
                     inBandCount = unsorted.inBandCount(),
                     restDaysPerRotation = inp.restDaysPerRotation,
@@ -260,7 +270,7 @@ internal fun selectedWeekRange(
     selectedWeekIndex: Int,
     today: LocalDate
 ): RotationRange? {
-    val currentIndex = CyclePlan.currentWeekIndex(inputs.blockType, inputs.weekInBlock) ?: return null
+    val currentIndex = CyclePlan.currentWeekIndex(inputs.blockType, inputs.weekInBlock, clamp = true) ?: return null
     var weeksBack = currentIndex - selectedWeekIndex
     if (weeksBack < 0) return null
     var anchor = today

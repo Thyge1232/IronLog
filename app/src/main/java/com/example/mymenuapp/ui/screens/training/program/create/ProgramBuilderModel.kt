@@ -146,6 +146,7 @@ data class WorkoutDayDraft(
 
 data class ExerciseSlotDraft(
     val id: Long = generateTempId(),
+    val uiKey: Long = id,
     val exerciseId: Long,
     val exerciseName: String = "",
     val brand: String? = null,

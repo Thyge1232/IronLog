@@ -1101,6 +1101,43 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
+    fun `an edit during an in-flight save preserves isDirty = true`() = runTest(testDispatcher) {
+        val saveEntered = CompletableDeferred<Unit>()
+        val saveRelease = CompletableDeferred<Unit>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            saveEntered.complete(Unit)
+            saveRelease.await()
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            42L to days.map { 100L to emptyList<Long>() }
+        }
+
+        viewModel.onProgramNameChange("Initial")
+        viewModel.addDay()
+        viewModel.flushPendingSave()
+        saveEntered.await()
+
+        viewModel.onProgramNameChange("Edited During Save")
+        assertTrue(viewModel.uiState.value.isDirty)
+
+        saveRelease.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue("isDirty must stay true when edited during save", viewModel.uiState.value.isDirty)
+    }
+
+    @Test
+    fun `pendingAddExerciseDayId is persisted in savedStateHandle`() {
+        val handle = SavedStateHandle()
+        val vm = ProgramBuilderViewModel(
+            json, programRepository, exerciseRepository, trainingProgramRepository,
+            loggingRepository, targetRepository, userPrefsRepository, testDispatcher, timeSource, handle
+        )
+        vm.beginAddExercise(123L)
+        assertEquals(123L, handle.get<Long>("pending_add_exercise_day_id"))
+        assertEquals(123L, vm.pendingAddExerciseDayId.value)
+    }
+
+    @Test
     fun `deleting the last day reaches the database`() = runTest(testDispatcher) {
         val dayCounts = mutableListOf<Int>()
         coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
@@ -1550,12 +1587,19 @@ class ProgramBuilderViewModelTest {
 
     // ── PR-10: the effective target map is built by computeEffectiveTarget ──
 
-    private fun viewModelWithBaselines(baselines: Map<MuscleGroup, Int>): ProgramBuilderViewModel {
+    private fun viewModelWithBaselines(
+        baselines: Map<MuscleGroup, Int>,
+        trainingDays: Int = 4,
+        restDaysPerRotation: Int = -1
+    ): ProgramBuilderViewModel {
         every { targetRepository.getAllTargetsFlow() } returns flowOf(baselines)
-        return ProgramBuilderViewModel(
+        val vm = ProgramBuilderViewModel(
             json, programRepository, exerciseRepository, trainingProgramRepository,
             loggingRepository, targetRepository, userPrefsRepository, testDispatcher, timeSource
         )
+        repeat(trainingDays) { vm.addDay() }
+        vm.setRestDaysPerRotation(restDaysPerRotation)
+        return vm
     }
 
     @Test

@@ -43,9 +43,18 @@ object PlannedVolumeCalculator {
             .filter { slot -> daysById[slot.dayId]?.isRestDay == false }
             .sortedBy { slot -> daysById[slot.dayId]?.orderIndex ?: Int.MAX_VALUE }
             .forEach { slot ->
-                val strategy = parseStrategy(slot.strategyJson)
+                val rawStrategy = parseStrategy(slot.strategyJson)
+                val strategy = rawStrategy
                     ?.let { if (slot.followsWeekConfig) it.applyWeekConfig(weekConfig) else it }
-                val counted = countedSetsFor(slot, strategy)
+                val effectiveSlot = if (slot.followsWeekConfig &&
+                    !ProgressionEngine.producesBackoffs(strategy) &&
+                    ProgressionEngine.producesBackoffs(rawStrategy)
+                ) {
+                    slot.copy(declaredSets = ProgressionEngine.generatedSetCount(rawStrategy, slot.declaredSets))
+                } else {
+                    slot
+                }
+                val counted = countedSetsFor(effectiveSlot, strategy)
                 if (counted <= 0) return@forEach
                 val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }  // D5
                 muscles.forEach { muscle ->

@@ -233,12 +233,12 @@ fun VolumeCockpitScreen(
                         haptic.perform(TouchRole.TICK)
                         vm.toggleExpanded(it)
                     },
-                    onSupplier = if (editorHost != null) { sup ->
+                    onSupplier = if (editorHost != null && state?.week != null) { sup ->
                         editingSupplier = sup
                     } else null,
                     onInfo = { showCalculationInfo = true },
                     onEditMuscles = { showTargetEditor = true },
-                    onRetry = { vm.retryLoad() }
+                    onRetry = { vm.retryLoad(); vm.retryBaselines() }
                 )
             }
 
@@ -249,20 +249,18 @@ fun VolumeCockpitScreen(
     }
 
     val activeSupplier = editingSupplier
-    if (activeSupplier != null && editorHost != null) {
+    val currentWeek = state?.week
+    if (activeSupplier != null && editorHost != null && currentWeek != null) {
         SupplierSetEditorSheet(
             supplier = activeSupplier,
             onUpdateSets = { newSets ->
-                val week = state?.week
-                if (week != null) {
-                    editorHost.updateSlotSets(
-                        activeSupplier.dayId,
-                        activeSupplier.slotId,
-                        newSets,
-                        week.block,
-                        week.weekInBlock
-                    )
-                }
+                editorHost.updateSlotSets(
+                    activeSupplier.dayId,
+                    activeSupplier.slotId,
+                    newSets,
+                    currentWeek.block,
+                    currentWeek.weekInBlock
+                )
             },
             onDismiss = {
                 editorHost.finishSupplierEditSession()
@@ -272,9 +270,11 @@ fun VolumeCockpitScreen(
     }
 
     if (showTargetEditor && editorHost != null) {
+        val currentBaselines = remember(state) { editorHost.currentBaselines() }
+        val hiddenMuscles = remember(state) { editorHost.hiddenMuscles() }
         MuscleTargetEditorSheet(
-            currentBaselines = editorHost.currentBaselines(),
-            hiddenMuscles = editorHost.hiddenMuscles(),
+            currentBaselines = currentBaselines,
+            hiddenMuscles = hiddenMuscles,
             activeBlock = state?.week?.block ?: editorHost.activeBlock(),
             volumeMultiplier = state?.week?.multiplier,
             rotationDays = state?.rotationDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS,
@@ -364,7 +364,8 @@ private fun CycleBlockCard(
         CycleWeekLine(
             selectedIndex = selectedWeek,
             currentIndex = s.currentIndex,
-            editorHost = editorHost
+            editorHost = editorHost,
+            blockSyncSummary = remember(s) { editorHost?.blockSyncSummary() }
         )
         val note = weekCountNote(
             block = s.week.block,
@@ -391,11 +392,12 @@ internal fun CycleWeekLine(
     selectedIndex: Int,
     currentIndex: Int?,
     editorHost: VolumeCockpitEditorHost?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    blockSyncSummary: BlockSyncSummary? = remember(editorHost, selectedIndex, currentIndex) { editorHost?.blockSyncSummary() }
 ) {
     val haptic = LocalHapticFeedback.current
     val week = CyclePlan.cycle.getOrNull(selectedIndex) ?: return
-    val followsBlock = editorHost?.blockSyncSummary()
+    val followsBlock = blockSyncSummary
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = SecondaryActionHeight),

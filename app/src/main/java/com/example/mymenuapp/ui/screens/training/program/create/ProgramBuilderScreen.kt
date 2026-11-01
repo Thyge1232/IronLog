@@ -130,9 +130,13 @@ fun ProgramBuilderScreen(
     val pendingAddExerciseDayId by viewModel.pendingAddExerciseDayId.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedIds, pendingAddExerciseDayId) {
-        val dayId = pendingAddExerciseDayId ?: return@LaunchedEffect
-        if (selectedIds == null) return@LaunchedEffect
-        viewModel.onExercisesBatchSelected(dayId, selectedIds)
+        val ids = selectedIds ?: return@LaunchedEffect
+        val dayId = pendingAddExerciseDayId
+        if (dayId == null) {
+            navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
+            return@LaunchedEffect
+        }
+        viewModel.onExercisesBatchSelected(dayId, ids)
         navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
     }
 
@@ -421,7 +425,7 @@ fun ProgramBuilderContent(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding + LocalBottomBarPadding.current)
             ) {
-                item(key = "day_tabs") {
+                item(key = "day_tabs", contentType = "day_tabs") {
                     DayTabsRow(
                         days = uiState.days,
                         selectedDayId = selectedDay?.id,
@@ -444,7 +448,7 @@ fun ProgramBuilderContent(
                 }
 
                 if (!uiState.isLoading && uiState.days.isEmpty()) {
-                    item(key = "empty_days") {
+                    item(key = "empty_days", contentType = "empty_state") {
                         EmptyStateCompact(
                             title = "No days yet",
                             subtitle = "Add a training day to start building this program.",
@@ -455,7 +459,7 @@ fun ProgramBuilderContent(
                 }
 
                 if (hasExercises) {
-                    item(key = "volume_card") {
+                    item(key = "volume_card", contentType = "volume_card") {
                         VolumeRotationCard(
                             summary = volumeSummary,
                             onOpen = {
@@ -469,7 +473,7 @@ fun ProgramBuilderContent(
 
                 if (selectedDay != null) {
                     if (selectedDay.exercises.isEmpty()) {
-                        item(key = "empty_day") {
+                        item(key = "empty_day", contentType = "empty_day") {
                             EmptyDayCard(
                                 dayName = selectedDay.name,
                                 onAddExercise = {
@@ -483,7 +487,7 @@ fun ProgramBuilderContent(
                     // Kortene er ReorderableItems: biblioteket (3.0.0) anbringer selv animateItem() på ikke-trukne
                     // kort og slår det fra for det trukne kort, så træk-animationen ikke forstyrres. Vi sender
                     // modifieren eksplicit for at kunne slå den fra via motionEnabled().
-                    items(selectedDay.exercises, key = { it.id }) { slot ->
+                    items(selectedDay.exercises, key = { it.uiKey }, contentType = { "exercise_slot" }) { slot ->
                         val slotIndex = selectedDay.exercises.indexOfFirst { it.id == slot.id }
                         val onCellTap = remember(selectedDay.id, slot.id) {
                             { field: SlotField ->
@@ -524,7 +528,7 @@ fun ProgramBuilderContent(
 
                         ReorderableItem(
                             reorderableState,
-                            key = slot.id,
+                            key = slot.uiKey,
                             animateItemModifier = if (motion) Modifier.animateItem() else Modifier
                         ) { isDragging ->
                             val dragHaptic = LocalHapticFeedback.current
