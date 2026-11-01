@@ -91,10 +91,6 @@ import java.time.LocalDate
 
 internal val METRIC_TYPES = MetricType.entries
 
-/** BUG-05: a share sheet that cannot open must not read as a successful share. */
-internal const val SHARE_SHEET_FAILED =
-    "Could not open the share sheet. Use Copy prompt instead."
-
 // design-rules:allow GRID-4dp — 6dp lodret er tavlens tab-pille (R6:UI-008b).
 private val StudioTabPillVerticalPadding = 6.dp
 
@@ -152,20 +148,6 @@ fun AiExportScreen(
                     if (result == SnackbarResult.ActionPerformed) {
                         viewModel.restoreExercises(event.exerciseIds)
                     }
-                }
-                is ExportEvent.SharePrompt -> {
-                    haptic.perform(TouchRole.COMMIT)
-                    val send = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, event.prompt)
-                    }
-                    val opened = try {
-                        context.startActivity(Intent.createChooser(send, "Share prompt"))
-                        true
-                    } catch (e: ActivityNotFoundException) {
-                        false
-                    }
-                    if (!opened) snackbarHostState.showSnackbar(SHARE_SHEET_FAILED)
                 }
                 is ExportEvent.CopyAndOpenChatGpt -> {
                     haptic.perform(TouchRole.COMMIT)

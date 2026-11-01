@@ -122,14 +122,6 @@ internal fun IronLogFilterChip(
 }
 
 @Composable
-internal fun ironLogAssistChipColors(): ChipColors =
-    AssistChipDefaults.assistChipColors(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        trailingIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-    )
-
-@Composable
 internal fun IronLogRemovableChip(
     label: String,
     onRemove: () -> Unit,
@@ -191,15 +183,6 @@ internal fun IronLogRemovableChip(
         } else null
     )
 }
-
-@Composable
-internal fun ironLogAssistChipOutlineColors(): ChipColors =
-    AssistChipDefaults.assistChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        labelColor = TextBlue,
-        leadingIconContentColor = TextBlue,
-        trailingIconContentColor = TextBlue
-    )
 
 /** Lige brede periodechips i én række; uden flueben, som klippede "12W" ved stor skrift. */
 @Composable

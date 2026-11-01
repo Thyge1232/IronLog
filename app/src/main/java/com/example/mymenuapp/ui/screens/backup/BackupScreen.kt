@@ -37,9 +37,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import java.time.ZoneId
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,15 +106,6 @@ internal fun restoreExportedAtLabel(fileName: String): String? {
         ?: return null
     return exportedAt.format(BACKUP_DATE_TIME_STAMP)
 }
-
-/** SAF exposes the picked file's real name through DISPLAY_NAME; the Uri path is only a fallback. */
-private fun pickedFileName(context: Context, uri: Uri): String =
-    runCatching {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-    }.getOrNull()
-        ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
-        ?: uri.toString()
 
 /** Same 24-hour unit as the Today banner: one backup has one age across the app. */
 internal fun backupAgeLabel(lastBackupAt: Long?, nowMillis: Long): String {
@@ -192,6 +186,7 @@ fun BackupScreen(
         mutableStateOf<PreRestoreCopy?>(null)
     }
 
+    val scope = rememberCoroutineScope()
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { viewModel.onBackupUri(it) }
@@ -199,8 +194,12 @@ fun BackupScreen(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
-            val fileName = pickedFileName(context, uri)
-            pendingRestore = PendingRestore(uri, fileName, restoreExportedAtLabel(fileName))
+            scope.launch {
+                val fileName = viewModel.pickedFileName(uri).ifBlank {
+                    uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: uri.toString()
+                }
+                pendingRestore = PendingRestore(uri, fileName, restoreExportedAtLabel(fileName))
+            }
         }
     }
 
@@ -287,7 +286,10 @@ fun BackupScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 IronLogPrimaryButton(
-                    onClick = { backupLauncher.launch(backupFileName(LocalDateTime.now())) },
+                    onClick = {
+                        val now = Instant.ofEpochMilli(clockMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+                        backupLauncher.launch(backupFileName(now))
+                    },
                     enabled = !uiState.isWorking,
                     height = PrimaryActionHeight,
                     shape = PillShape,

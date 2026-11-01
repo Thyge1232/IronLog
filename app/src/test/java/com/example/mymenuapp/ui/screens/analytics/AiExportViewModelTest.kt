@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -275,7 +276,7 @@ class AiExportViewModelTest {
 
         clock.nowMs += java.time.Duration.ofDays(1).toMillis()
         collectEvents()
-        viewModel.onSharePromptClicked()
+        viewModel.onOpenInChatGptClicked()
 
         assertEquals(listOf(today, today.plusDays(1)), days)
         assertEquals(
@@ -284,7 +285,7 @@ class AiExportViewModelTest {
         )
         assertEquals(
             "after midnight",
-            emitted.filterIsInstance<ExportEvent.SharePrompt>().single().prompt
+            emitted.filterIsInstance<ExportEvent.CopyAndOpenChatGpt>().single().prompt
         )
     }
 
@@ -293,8 +294,8 @@ class AiExportViewModelTest {
     // "did the dialog appear" is not enough — nothing may be emitted before consent.
 
     @Test
-    fun `sharing before consent opens the privacy dialog instead of exporting`() {
-        viewModel.onSharePromptClicked()
+    fun `copying prompt before consent opens the privacy dialog instead of exporting`() {
+        viewModel.onCopyPromptClicked()
 
         assertTrue(viewModel.uiState.value.showPrivacyDialog)
     }
@@ -322,8 +323,8 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `sharing the prompt sets pendingAction to PROMPT`() {
-        viewModel.onSharePromptClicked()
+    fun `copying the prompt sets pendingAction to PROMPT`() {
+        viewModel.onCopyPromptClicked()
 
         assertTrue(viewModel.uiState.value.showPrivacyDialog)
         assertEquals(AiExportPendingAction.PROMPT, viewModel.uiState.value.pendingAction)
@@ -331,7 +332,7 @@ class AiExportViewModelTest {
 
     @Test
     fun `accepting privacy records the consent and closes the dialog`() {
-        viewModel.onSharePromptClicked() // opens the dialog
+        viewModel.onCopyPromptClicked() // opens the dialog
 
         viewModel.acceptPrivacy()
 
@@ -343,12 +344,12 @@ class AiExportViewModelTest {
 
     @Test
     fun `dismissing the dialog does NOT grant consent, so the next attempt is gated again`() {
-        viewModel.onSharePromptClicked()
+        viewModel.onCopyPromptClicked()
 
         viewModel.dismissPrivacyDialog()
         assertFalse(viewModel.uiState.value.hasAcceptedPrivacy)
 
-        viewModel.onSharePromptClicked()
+        viewModel.onCopyPromptClicked()
 
         assertTrue(viewModel.uiState.value.showPrivacyDialog)
     }
@@ -359,18 +360,18 @@ class AiExportViewModelTest {
         collectEvents()
         val prompt = viewModel.uiState.value.generatedPrompt
 
-        viewModel.onSharePromptClicked()
+        viewModel.onOpenInChatGptClicked()
         assertTrue("nothing is shared before consent", emitted.isEmpty())
 
         viewModel.acceptPrivacy()
 
         // Accepting is the tap: the CTA must not have to be pressed a second time.
-        assertEquals(1, emitted.filterIsInstance<ExportEvent.SharePrompt>().count { it.prompt == prompt })
+        assertEquals(1, emitted.filterIsInstance<ExportEvent.CopyAndOpenChatGpt>().count { it.prompt == prompt })
 
         // A double tap on Continue must not replay the stored export.
         viewModel.acceptPrivacy()
 
-        assertEquals(1, emitted.filterIsInstance<ExportEvent.SharePrompt>().count { it.prompt == prompt })
+        assertEquals(1, emitted.filterIsInstance<ExportEvent.CopyAndOpenChatGpt>().count { it.prompt == prompt })
     }
 
     @Test
@@ -378,7 +379,7 @@ class AiExportViewModelTest {
         buildViewModelWithPrompt(hasSeenAiDisclaimer = false)
         collectEvents()
 
-        viewModel.onSharePromptClicked()
+        viewModel.onOpenInChatGptClicked()
         viewModel.dismissPrivacyDialog()
         viewModel.acceptPrivacy()
 
@@ -734,7 +735,7 @@ class AiExportViewModelTest {
 
     @Test
     fun `the export no longer writes a last destination, because nothing reads it`() {
-        viewModel.onSharePromptClicked()
+        viewModel.onCopyPromptClicked()
         viewModel.acceptPrivacy()
         viewModel.onOpenInGeminiClicked()
 
@@ -1488,6 +1489,79 @@ class AiExportViewModelTest {
         // Once for the program context and once for the rotation slicer on each load.
         verify(exactly = 4) { trainingProgramRepository.getWorkoutDaysForProgram(1L) }
     }
+
+    // K4:DATA-09
+    @Test
+    fun `syncStrategyJson updates DoubleProgression expanding min and max reps and setting rpe`() {
+        val initialJson = Json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 7.5f)
+        )
+
+        val updatedLow = viewModel.patchHandler.syncStrategyJson(initialJson, reps = 6, rpe = 8.5f)
+        val strategyLow = Json.decodeFromString<ProgressionStrategy>(updatedLow!!)
+            as ProgressionStrategy.DoubleProgression
+        assertEquals(6, strategyLow.minReps)
+        assertEquals(12, strategyLow.maxReps)
+        assertEquals(8.5f, strategyLow.targetRpe, 0.001f)
+
+        val updatedHigh = viewModel.patchHandler.syncStrategyJson(initialJson, reps = 14, rpe = null)
+        val strategyHigh = Json.decodeFromString<ProgressionStrategy>(updatedHigh!!)
+            as ProgressionStrategy.DoubleProgression
+        assertEquals(8, strategyHigh.minReps)
+        assertEquals(14, strategyHigh.maxReps)
+        assertEquals(7.5f, strategyHigh.targetRpe, 0.001f)
+    }
+
+    // K4:DATA-09 / HYG-03
+    @Test
+    fun `syncStrategyJson preserves default values via encodeDefaults`() {
+        val defaultStrategy = ProgressionStrategy.RpeAuto(
+            targetRpe = 8.0f,
+            targetReps = 8,
+            backoffPercentage = 0.85f,
+            backoffSetCount = 2,
+            smallestIncrementKg = 2.5f
+        )
+        val json = Json.encodeToString(ProgressionStrategy.serializer(), defaultStrategy)
+        val synced = viewModel.patchHandler.syncStrategyJson(json, reps = 10, rpe = 8.0f)
+
+        assertTrue("synced json must contain targetRpe even though it equals default 8.0", synced!!.contains("\"targetRpe\":8.0"))
+    }
+
+    // K4:DATA-09
+    @Test
+    fun `an adjust target rewrites DoubleProgression inside the strategy json`() {
+        val strategyJson = Json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 7.0f)
+        )
+        val strategySlot = slot.copy(progressionStrategyJson = strategyJson)
+        val strategyRow = openPlannedExercise.copy(progressionStrategyJson = strategyJson)
+        stubProgramWithSlot(strategySlot)
+        coEvery { programDao.getSlotById(21L) } returns strategySlot
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns listOf(strategyRow)
+
+        parseAndApplyAdjustTarget()
+
+        val updatedSlot = io.mockk.slot<ExerciseSlot>()
+        coVerify { programDao.updateSlot(capture(updatedSlot)) }
+        val slotStrategy = Json.decodeFromString<ProgressionStrategy>(
+            updatedSlot.captured.progressionStrategyJson!!
+        ) as ProgressionStrategy.DoubleProgression
+        assertEquals(6, slotStrategy.minReps)
+        assertEquals(12, slotStrategy.maxReps)
+        assertEquals(8.0f, slotStrategy.targetRpe, 0.001f)
+
+        val updatedRow = io.mockk.slot<PlannedExercise>()
+        coVerify { workoutDao.updatePlannedExercise(capture(updatedRow)) }
+        val rowStrategy = Json.decodeFromString<ProgressionStrategy>(
+            updatedRow.captured.progressionStrategyJson!!
+        ) as ProgressionStrategy.DoubleProgression
+        assertEquals(6, rowStrategy.minReps)
+        assertEquals(12, rowStrategy.maxReps)
+        assertEquals(8.0f, rowStrategy.targetRpe, 0.001f)
+    }
 }
 
 /** R2-SEC-02: kun CSV-eksporten i `cacheDir/exports` er eksponeret via file_paths.xml.
@@ -1614,5 +1688,66 @@ class AiExportCsvFileProviderTest {
         ) {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", prompt)
         }
+    }
+
+    // K4:BUG-01
+    @Test
+    fun `CSV export calculates exMax per session exercise instead of globally across all sessions`() {
+        val rowSession1 = loggedSet.copy(
+            workoutId = 10L,
+            baseExerciseId = 7L,
+            exerciseId = 7L,
+            weight = 80.0,
+            setCompleted = true
+        )
+        val rowSession1Max = loggedSet.copy(
+            workoutId = 10L,
+            baseExerciseId = 7L,
+            exerciseId = 7L,
+            weight = 100.0,
+            setCompleted = true
+        )
+        val rowSession2Max = loggedSet.copy(
+            workoutId = 20L,
+            baseExerciseId = 7L,
+            exerciseId = 7L,
+            weight = 150.0,
+            setCompleted = true
+        )
+
+        every { analyticsRepository.exportWorkoutDataFlow(any(), any(), any()) } returns
+            flowOf(listOf(rowSession1, rowSession1Max, rowSession2Max))
+
+        val capturedExMax = mutableListOf<Double>()
+        every {
+            promptEngine.isLoggedSet(
+                isCompleted = any(),
+                weight = any(),
+                exMax = capture(capturedExMax)
+            )
+        } returns true
+
+        viewModel.onShareCsvClicked()
+
+        assertTrue("exMax for session 1 must be 100.0 instead of global 150.0", capturedExMax.contains(100.0))
+        assertTrue("exMax for session 2 must be 150.0", capturedExMax.contains(150.0))
+    }
+
+    // K4:SEC-02
+    @Test
+    fun `onCleared deletes prompt cache and exports directory`() {
+        val prompt = File(context.cacheDir, "ironlog_prompt_latest.txt")
+            .apply { writeText("cached prompt") }
+        val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val csv = File(exportsDir, "ironlog_export_latest.csv")
+            .apply { writeText("date,exercise,...") }
+
+        assertTrue(prompt.exists())
+        assertTrue(csv.exists())
+
+        viewModel.onCleared()
+
+        assertFalse("prompt cache must be deleted on cleared", prompt.exists())
+        assertFalse("exports directory must be deleted on cleared", exportsDir.exists())
     }
 }

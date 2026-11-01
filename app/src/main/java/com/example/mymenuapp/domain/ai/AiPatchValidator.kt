@@ -76,6 +76,14 @@ object AiPatchValidator {
                         return@forEachIndexed
                     }
 
+                    if (rawAction.targetWeightKg == null && rawAction.targetReps == null && rawAction.targetRpe == null) {
+                        unresolvableErrors.add(
+                            "ADJUST_TARGET for '${exercise.displayName()}' on '${day.name}' specifies no targets: " +
+                                "weight, reps, and RPE are all null."
+                        )
+                        return@forEachIndexed
+                    }
+
                     // Before = what Today shows: a complete computed target wins over the slot's
                     // stored prescription (buildTargetDisplay, WorkoutPageBuilders.kt:78).
                     val planned = context.latestPlannedByDay[day.id to exercise.id]
