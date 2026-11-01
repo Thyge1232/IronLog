@@ -388,8 +388,15 @@ internal class WorkoutSessionSets(
                     val hasCompletedSets =
                         updatedExercises.flatMap { it.sets }.any { it.isCompleted }
 
-                    val persistentCache =
+                    val prChanged = page.exercises.zip(updatedExercises).any { (oldEx, newEx) ->
+                        oldEx.isPrInSession != newEx.isPrInSession
+                    }
+                    val persistentCache = if (prChanged) {
+                        (currentState.pageCache as PersistentMap<LocalDate, WorkoutPageState>)
+                            .filterKeys { it == date }.toPersistentMap()
+                    } else {
                         currentState.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                    }
                     currentState.copy(
                         pageCache = persistentCache.put(
                             date, page.copy(

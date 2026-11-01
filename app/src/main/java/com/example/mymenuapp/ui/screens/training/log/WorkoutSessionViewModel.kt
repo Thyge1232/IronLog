@@ -617,7 +617,7 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     private fun refreshCalendarDates() {
-        pages.preloadCompletedDayTypes()
+        pages.refreshCalendarDates()
     }
 
 
@@ -644,13 +644,7 @@ class WorkoutSessionViewModel @Inject constructor(
         if (_state.value.errorMessage != null) _state.update { it.copy(errorMessage = null) }
     }
 
-    fun dismissUndoSnackbar() {
-        _state.update {
-            it.copy(
-                showUndoSnackbar = false, deletedExerciseId = null, deletedDate = null
-            )
-        }
-    }
+    fun dismissUndoSnackbar() = exercises.dismissUndoSnackbar()
 
 
 

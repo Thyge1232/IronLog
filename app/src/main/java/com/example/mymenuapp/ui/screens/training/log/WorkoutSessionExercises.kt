@@ -58,7 +58,7 @@ internal class WorkoutSessionExercises(
     // data end en tom søgning. Debounced: arket emitterer pr. tast, og kilden er et fuldt
     // DB-JOIN, så kun den sidste søgning må ramme den — den forrige cancels med sit job.
     private val inPlaceSwapUndos = mutableMapOf<Long, InPlaceSwapUndo>()
-    private val deletedExercisesStack = ArrayDeque<Pair<Long, LocalDate>>()
+    private val deletedExercisesQueue = ArrayDeque<Pair<Long, LocalDate>>()
     private var pickerSearchJob: Job? = null
 
     fun addExercisesToWorkout(exerciseIds: List<Long>, date: LocalDate) {
@@ -380,10 +380,6 @@ internal class WorkoutSessionExercises(
                 ); return@launch
             }
             val oldEx = state.value.pageCache[date]?.exercises?.firstOrNull { it.exercise.id == plannedExerciseId }
-            val oldExerciseId = oldEx?.exercise?.exerciseId ?: 0L
-            val oldTargetWeight = oldEx?.exercise?.targetWeight
-            val oldTargetReps = oldEx?.exercise?.targetReps ?: 8
-            val oldTargetRpe = oldEx?.exercise?.targetRpe
             val oldTargetSets = oldEx?.exercise?.targetSets ?: 1
             val oldSets = oldEx?.sets.orEmpty()
             try {
@@ -395,6 +391,11 @@ internal class WorkoutSessionExercises(
                     // Logged sets stay on the old row; the new lift is a new row, so reload the page.
                     caches.putTemplate(newTemplateId, newTemplate)
                     caches.clearPersonalRecords()
+                    state.update { s ->
+                        val pruned = (s.pageCache as PersistentMap<LocalDate, WorkoutPageState>)
+                            .filterKeys { it == date }.toPersistentMap()
+                        s.copy(pageCache = pruned)
+                    }
                     pages.invalidateCache(date)
                     swapUndoEvent.trySend(
                         SwapUndoPayload(
@@ -524,7 +525,7 @@ internal class WorkoutSessionExercises(
     }
 
     fun deleteExercise(plannedExerciseId: Long, date: LocalDate) {
-        deletedExercisesStack.addLast(plannedExerciseId to date)
+        deletedExercisesQueue.addLast(plannedExerciseId to date)
         state.update { s ->
             val page = s.pageCache[date] ?: return@update s
             val updated = page.exercises.filter { it.exercise.id != plannedExerciseId }
@@ -545,10 +546,16 @@ internal class WorkoutSessionExercises(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error deleting exercise", e)
+                deletedExercisesQueue.remove(plannedExerciseId to date)
+                val next = deletedExercisesQueue.lastOrNull()
                 dbSyncError.trySend("Exercise not deleted — try again")
                 state.update {
-                    if (it.deletedExerciseId == plannedExerciseId) {
-                        it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
+                    if (it.deletedExerciseId == plannedExerciseId || next == null) {
+                        it.copy(
+                            deletedExerciseId = next?.first,
+                            deletedDate = next?.second,
+                            showUndoSnackbar = next != null
+                        )
                     } else it
                 }
                 pages.invalidateCache(date)
@@ -556,23 +563,42 @@ internal class WorkoutSessionExercises(
         }
     }
 
+    fun dismissUndoSnackbar() {
+        deletedExercisesQueue.removeFirstOrNull()
+        val next = deletedExercisesQueue.lastOrNull()
+        state.update {
+            it.copy(
+                showUndoSnackbar = next != null,
+                deletedExerciseId = next?.first,
+                deletedDate = next?.second
+            )
+        }
+    }
+
     fun undoDeleteExercise(exerciseId: Long? = null, targetDate: LocalDate? = null) {
         scope.launch {
             val popped = if (exerciseId != null) {
-                exerciseId to (targetDate ?: state.value.deletedDate ?: return@launch)
+                val resolvedDate = targetDate ?: state.value.deletedDate ?: return@launch
+                deletedExercisesQueue.remove(exerciseId to resolvedDate)
+                exerciseId to resolvedDate
             } else {
-                deletedExercisesStack.removeLastOrNull()
+                deletedExercisesQueue.removeFirstOrNull()
                     ?: (state.value.deletedExerciseId to state.value.deletedDate)
                         .takeIf { it.first != null && it.second != null }
                         ?.let { it.first!! to it.second!! }
                     ?: return@launch
             }
             val (toRestoreId, date) = popped
+            val next = deletedExercisesQueue.lastOrNull()
             try {
                 loggingRepository.restoreExercise(toRestoreId)
                 state.update {
-                    if (it.deletedExerciseId == toRestoreId) {
-                        it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
+                    if (it.deletedExerciseId == toRestoreId || next == null) {
+                        it.copy(
+                            deletedExerciseId = next?.first,
+                            deletedDate = next?.second,
+                            showUndoSnackbar = next != null
+                        )
                     } else it
                 }
                 pages.invalidateCache(date)
@@ -580,8 +606,12 @@ internal class WorkoutSessionExercises(
                 Log.e(TAG, "Error restoring exercise", e)
                 dbSyncError.trySend("Undo failed — the exercise is still deleted")
                 state.update {
-                    if (it.deletedExerciseId == toRestoreId) {
-                        it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
+                    if (it.deletedExerciseId == toRestoreId || next == null) {
+                        it.copy(
+                            deletedExerciseId = next?.first,
+                            deletedDate = next?.second,
+                            showUndoSnackbar = next != null
+                        )
                     } else it
                 }
                 pages.invalidateCache(date)
