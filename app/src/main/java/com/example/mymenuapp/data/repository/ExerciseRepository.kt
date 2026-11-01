@@ -38,7 +38,7 @@ class ExerciseRepository @Inject constructor(
     suspend fun insertOrUpdateExercise(exercise: Exercise): Long {
         suspend fun execute(): Long {
             val stored = if (exercise.id != 0L) exerciseDao.getExerciseById(exercise.id) else null
-            val merged = stored?.let { exercise.copy(notes = it.notes, isDeleted = it.isDeleted) } ?: exercise
+            val merged = stored?.let { exercise.copy(notes = it.notes, isDeleted = it.isDeleted, isCustom = it.isCustom) } ?: exercise
             return exerciseDao.insertExercise(merged)
         }
         return if (db != null) db.withTransaction { execute() } else execute()

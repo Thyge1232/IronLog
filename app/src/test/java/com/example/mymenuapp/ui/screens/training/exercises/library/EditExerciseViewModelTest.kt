@@ -704,6 +704,36 @@ class EditExerciseViewModelTest {
         assertTrue(viewModel.uiState.value.isSaved)
     }
 
+    // DATA-08 / IMPL-07
+    @Test
+    fun `update existing on built-in duplicate preserves isCustom false`() = runTest(testDispatcher) {
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        coEvery { exerciseRepository.getExerciseById(5L) } returns Exercise(
+            id = 5L,
+            name = "Squat",
+            primaryMuscles = listOf(MuscleGroup.QUADS),
+            isCustom = false
+        )
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            ExerciseWithMeta(
+                exercise = Exercise(id = 5L, name = "Squat", primaryMuscles = listOf(MuscleGroup.QUADS), isCustom = false),
+                lastWeight = null,
+                lastReps = null
+            )
+        )
+        viewModel.loadExercise(-1L)
+        viewModel.updateName("Squat")
+        viewModel.togglePrimary(MuscleGroup.QUADS)
+        viewModel.saveExercise()
+
+        viewModel.updateExistingDuplicate()
+
+        assertEquals(5L, captured.captured.id)
+        assertFalse("Built-in duplicate must keep isCustom = false", captured.captured.isCustom)
+        assertTrue(viewModel.uiState.value.isSaved)
+    }
+
     // R8:LOGIC-014
     @Test
     fun `cancelling the duplicate dialog keeps the form and writes nothing`() {

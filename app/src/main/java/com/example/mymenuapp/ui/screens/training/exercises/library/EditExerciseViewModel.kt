@@ -289,6 +289,13 @@ class EditExerciseViewModel @Inject constructor(
                 }
                 val primaries = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles)
                     .distinct()
+                val targetIsCustom = if (isNew) {
+                    true
+                } else if (existingId != null) {
+                    exerciseRepository.getExerciseById(existingId)?.isCustom ?: false
+                } else {
+                    state.originalIsCustom
+                }
                 val exerciseToSave = Exercise(
                     id = existingId ?: if (isNew) 0L else currentExerciseId,
                     name = state.name.trim(),
@@ -296,7 +303,7 @@ class EditExerciseViewModel @Inject constructor(
                     primaryMuscles = primaries.toImmutableList(),
                     // Sekundære må ikke gentage nogen primær, heller ikke den ekstra primære.
                     secondaryMuscles = state.secondaryMuscles.filter { it !in primaries }.toImmutableList(),
-                    isCustom = if (isNew) true else state.originalIsCustom,
+                    isCustom = targetIsCustom,
                     equipment = state.equipment,
                     brand = state.brand.trim().ifBlank { null },
                     preferredIncrementKg = state.preferredIncrementKg,
