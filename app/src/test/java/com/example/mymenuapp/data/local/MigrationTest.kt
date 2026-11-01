@@ -486,6 +486,12 @@ class MigrationTest {
             "index_planned_exercises_workoutId_order missing in 44 -> 45",
             "index_planned_exercises_workoutId_order" in indices
         )
+        val indexedCols = mutableListOf<String>()
+        migrated.query("PRAGMA index_info(`index_planned_exercises_workoutId_order`)").use { c ->
+            val nameIndex = c.getColumnIndexOrThrow("name")
+            while (c.moveToNext()) indexedCols += c.getString(nameIndex)
+        }
+        assertEquals(listOf("workoutId", "order"), indexedCols)
         migrated.close()
     }
 

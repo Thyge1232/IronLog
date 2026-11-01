@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 45,
-    "identityHash": "f3d9d52821935d2e3525e8e98084fcfe",
+    "identityHash": "088d870abd5144bc2ffc65ddb138cf64",
     "entities": [
       {
         "tableName": "planned_workouts",
@@ -768,7 +768,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f3d9d52821935d2e3525e8e98084fcfe')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '088d870abd5144bc2ffc65ddb138cf64')"
     ]
   }
 }
