@@ -41,6 +41,13 @@ android {
     }
 
     buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
         // Optimeret som release, men debug-signeret og med samme pakke-id, så den kan
         // installeres oven på debug-versionen uden datatab: `assembleProfile`.
         create("profile") {
@@ -48,13 +55,6 @@ android {
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             isDebuggable = false
-        }
-        release {
-            isMinifyEnabled = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
         }
     }
 

@@ -37,3 +37,5 @@
 -keep @dagger.hilt.android.lifecycle.HiltViewModel class * {
     @javax.inject.Inject <init>(...);
 }
+# Enums (ThemeMode, BlockType, ProgressionPreset, MuscleGroup)
+-keepclassmembers enum com.example.mymenuapp.** { *; }
