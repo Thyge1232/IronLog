@@ -49,7 +49,7 @@ Verificeret mod `ad371b6d` (`redesign`) af 4 uafhængige verifikatorer (`V1`–`
 | `CACHE-03` | sandt nu | `WorkoutSessionWorkout.kt:207`, `WorkoutSetUpdates.kt:67-93`, `WorkoutSessionLogic.kt:120-132` | Invalider øvrige cachede datoer i `pageCache` ved ny PR, `deleteWorkout`, `deleteExercise` og swap | `k4-log-vm` |
 | `CACHE-04` | falsk præmis | `WorkoutSessionObservers.kt:259, 351` | Udgår (`getWorkoutDaysForProgram` er allerede en `Flow` og ikke filtreret af `:351`) | — |
 | `CACHE-05` | sandt nu | `AnalyticsViewModel.kt:200-202, 418-442, 460-476` | Kobl `_allExercises` og `_prHistory` på reaktive Room-Flows (`exerciseRepository.allExercises` / `completedWorkoutDates`) | `k4-domain-analytics` |
-| `CACHE-06` | sandt nu | `ExerciseLibraryViewmodel.kt:67-68, 170-195` | Send `created_exercise_id` retur via `SavedStateHandle` og slet `idsBeforeCreate` | `k4-library-seed` |
+| `CACHE-06` | [LUKKET 2026-11-01 — `cef214ed`+`dff6ca9d`; `created_exercise_id` i `SavedStateHandle`] | `ExerciseLibraryViewmodel.kt:67-68, 170-195` | Send `created_exercise_id` retur via `SavedStateHandle` og slet `idsBeforeCreate` | `k4-library-seed` |
 | `PERF-01` | sandt nu | `ScaffoldBars.kt:127-129, 146-149, 201, 363-379` | Returnér `State<Float>` fra `rememberFrameProgress` og læs kun i draw-fasen (`Modifier.drawBehind`) | `k4-timer-scaffold` |
 | `PERF-02` | sandt nu | `WorkoutSetRowComponents.kt:172-186, 434-436` | Filtrér `activeInputFlow` pr. række/celle med `map { ... }.distinctUntilChanged()` | `k4-log-ui` |
 | `PERF-03` | falsk præmis | `ExerciseGridCard.kt:246-265` | Udgår (`ExerciseCard.kt`, `cardHeightPx` og `onGloballyPositioned` findes ikke) | — |
