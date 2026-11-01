@@ -1,6 +1,7 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -92,7 +93,7 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
 
     @Composable
     private fun PeriodizationSample() {
-        Surface(color = MaterialTheme.colorScheme.background) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Box(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
                 IndustrialSectionCard(
                     title = "Cycle & block",
