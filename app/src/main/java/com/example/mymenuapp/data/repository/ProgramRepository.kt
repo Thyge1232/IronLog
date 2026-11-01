@@ -60,7 +60,7 @@ class ProgramRepository @Inject constructor(
                     val daysForSync = saved.mapIndexed { index, (dayId, _) ->
                         dayId to daysWithSlots[index].second
                     }
-                    syncOpenPlannedExercisesForDays(storedId, daysForSync)
+                    syncOpenPlannedExercisesForDays(daysForSync)
                 }
                 storedId to saved
             } else {
@@ -84,13 +84,12 @@ class ProgramRepository @Inject constructor(
             val daysForSync = dayIds.mapIndexed { index, (dayId, _) ->
                 dayId to daysWithSlots[index].second
             }
-            syncOpenPlannedExercisesForDays(programId, daysForSync)
+            syncOpenPlannedExercisesForDays(daysForSync)
         }
         return programId to dayIds
     }
 
     private suspend fun syncOpenPlannedExercisesForDays(
-        programId: Long,
         daysWithSlots: List<Pair<Long, List<ExerciseSlot>>>
     ) {
         val now = timeSource.wallClockMs()
@@ -166,7 +165,7 @@ class ProgramRepository @Inject constructor(
             if (allUpdatedSlots.isNotEmpty()) {
                 programDao.updateSlots(allUpdatedSlots)
             }
-            syncOpenPlannedExercisesForDays(program.id, updatedDaysWithSlots)
+            syncOpenPlannedExercisesForDays(updatedDaysWithSlots)
         }
     }
 
