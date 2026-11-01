@@ -18,30 +18,18 @@ import java.time.LocalDate
 
 @Dao
 interface ProgramDao {
-    // I ProgramDao.kt
-
     @Query("SELECT * FROM program_templates WHERE isActive = 1 LIMIT 1")
     fun getActiveProgramFlow(): Flow<ProgramTemplate?>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertProgram(program: ProgramTemplate): Long
 
-    @Query("UPDATE program_templates SET weekInBlock = :week WHERE id = :programId")
-    suspend fun updateWeekInBlock(programId: Long, week: Int)
-
-    @Query("UPDATE program_templates SET blockType = :blockType WHERE id = :programId")
-    suspend fun updateProgramBlockType(programId: Long, blockType: String)
-
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertWorkoutDay(day: WorkoutDayTemplate): Long
-
-    @Insert(onConflict = OnConflictStrategy.ABORT)
-    suspend fun insertWorkoutDays(days: List<WorkoutDayTemplate>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExerciseSlots(slots: List<ExerciseSlot>)
 
-    // I ProgramDao.kt
     data class ProgramSummary(
         @Embedded val program: ProgramTemplate,
         val dayNames: String?,
@@ -49,6 +37,7 @@ interface ProgramDao {
         val exerciseCount: Int,            // COUNT exercise_slots pr. program (via day)
         val lastTrainedDate: LocalDate?    // MAX(planned_workouts.scheduledDate) WHERE isCompleted=1; null = aldrig kørt
     )
+
     @Query("""
     SELECT 
         pt.*,
@@ -81,10 +70,8 @@ interface ProgramDao {
     @Query("SELECT * FROM workout_day_templates WHERE id = :dayId")
     suspend fun getWorkoutDayWithSlotsSync(dayId: Long): WorkoutDayWithSlots
 
-    // Hjælpe-metode hvis vi kun skal bruge slots (bruges i import-motoren)
     @Query("SELECT * FROM exercise_slots WHERE workoutDayId = :dayId ORDER BY orderIndex ASC")
     suspend fun getSlotsForDaySync(dayId: Long): List<ExerciseSlot>
-
 
     @Query("SELECT * FROM program_templates WHERE isDraft = 0 ORDER BY createdAt DESC")
     fun getAllPrograms(): Flow<List<ProgramTemplate>>
@@ -134,26 +121,8 @@ interface ProgramDao {
     @Query("SELECT * FROM workout_day_templates WHERE programId = :programId ORDER BY orderIndex ASC")
     suspend fun getDaysWithSlotsForProgramSync(programId: Long): List<WorkoutDayWithSlots>
 
-    data class ProgramWithCount(
-        @Embedded val program: ProgramTemplate,
-        val dayCount: Int
-    )
-
-    @Query("""
-        SELECT *, 
-        (SELECT COUNT(*) FROM workout_day_templates WHERE programId = program_templates.id) as dayCount 
-        FROM program_templates 
-        WHERE isDraft = 0 
-        ORDER BY createdAt DESC
-    """)
-    fun getAllProgramsWithCount(): Flow<List<ProgramWithCount>>
-
-
     @Update
     suspend fun updateProgram(program: ProgramTemplate)
-
-    @Query("DELETE FROM workout_day_templates WHERE programId = :programId")
-    suspend fun deleteDaysForProgram(programId: Long)
 
     @Insert
     suspend fun insertDay(day: WorkoutDayTemplate): Long
@@ -175,6 +144,9 @@ interface ProgramDao {
 
     @Update
     suspend fun updateSlot(slot: ExerciseSlot)
+
+    @Update
+    suspend fun updateSlots(slots: List<ExerciseSlot>)
 
     /**
      * Diffs against the stored program so ids survive; an id that is gone is inserted again.
@@ -224,21 +196,14 @@ interface ProgramDao {
     @Query("SELECT * FROM program_templates WHERE isActive = 1 LIMIT 1")
     suspend fun getActiveProgram(): ProgramTemplate?
 
-
-
     @Query("SELECT * FROM exercises WHERE id = :exerciseId")
     suspend fun getExerciseById(exerciseId: Long): Exercise?
 
     @Query("SELECT * FROM exercise_slots WHERE workoutDayId = :dayId ORDER BY orderIndex ASC")
     suspend fun getSlotsForDay(dayId: Long): List<ExerciseSlot>
 
-
     @Query("SELECT * FROM planned_workouts WHERE programId = :programId AND isCompleted = 1 ORDER BY scheduledDate DESC LIMIT 1")
     suspend fun getLastCompletedWorkoutForProgram(programId: Long): PlannedWorkout?
-
-// ═══════════════════════════════════════════════════════════
-    // AUTO-SYNC TARGETS (Optimerede direkte UPDATE queries)
-    // ═══════════════════════════════════════════════════════════
 
     @Query("UPDATE exercise_slots SET targetWeight = :weight WHERE id = :slotId")
     suspend fun updateSlotWeightDirect(slotId: Long, weight: Double?)
@@ -259,49 +224,11 @@ interface ProgramDao {
     @Query("UPDATE exercise_slots SET exerciseId = :exerciseId WHERE id = :slotId")
     suspend fun updateSlotExerciseIdDirect(slotId: Long, exerciseId: Long)
 
-    @Query("""
-    UPDATE exercise_slots SET targetWeight = :weight
-    WHERE exerciseId = :exerciseId
-    AND workoutDayId IN (
-        SELECT wdt.id FROM workout_day_templates wdt
-        JOIN program_templates pt ON pt.id = wdt.programId
-        WHERE pt.isActive = 1
-    )
-    """)
-    suspend fun updateActiveProgramSlotWeightByExerciseId(exerciseId: Long, weight: Double?)
+    @Deprecated("Død DAO-metode (HYG-02). Beholdt midlertidigt for bagudkompatibilitet.")
+    suspend fun updateActiveProgramSlotWeightByExerciseId(exerciseId: Long, weight: Double?) {}
 
-    @Query("""
-    UPDATE exercise_slots SET targetRpe = :rpe
-    WHERE exerciseId = :exerciseId
-    AND workoutDayId IN (
-        SELECT wdt.id FROM workout_day_templates wdt
-        JOIN program_templates pt ON pt.id = wdt.programId
-        WHERE pt.isActive = 1
-    )
-    """)
-    suspend fun updateActiveProgramSlotRpeByExerciseId(exerciseId: Long, rpe: Float?)
-
-    @Query("""
-    UPDATE exercise_slots SET targetReps = :reps
-    WHERE exerciseId = :exerciseId
-    AND workoutDayId IN (
-        SELECT wdt.id FROM workout_day_templates wdt
-        JOIN program_templates pt ON pt.id = wdt.programId
-        WHERE pt.isActive = 1
-    )
-    """)
-    suspend fun updateActiveProgramSlotRepsByExerciseId(exerciseId: Long, reps: Int)
-
-    @Query("""
-    SELECT * FROM exercise_slots
-    WHERE exerciseId = :exerciseId
-    AND workoutDayId IN (
-        SELECT wdt.id FROM workout_day_templates wdt
-        JOIN program_templates pt ON pt.id = wdt.programId
-        WHERE pt.isActive = 1
-    )
-    """)
-    suspend fun getActiveProgramSlotsForExercise(exerciseId: Long): List<ExerciseSlot>
+    @Deprecated("Død DAO-metode (HYG-02). Beholdt midlertidigt for bagudkompatibilitet.")
+    suspend fun getActiveProgramSlotsForExercise(exerciseId: Long): List<ExerciseSlot> = emptyList()
 
     @Query("SELECT * FROM exercise_slots WHERE id = :slotId")
     suspend fun getSlotById(slotId: Long): ExerciseSlot?
@@ -323,9 +250,4 @@ interface ProgramDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSlots(slots: List<ExerciseSlot>): List<Long>
-
-    @Query("DELETE FROM workout_day_templates WHERE programId = :programId")
-    suspend fun deleteDaysByProgramId(programId: Long)
-
 }
-
