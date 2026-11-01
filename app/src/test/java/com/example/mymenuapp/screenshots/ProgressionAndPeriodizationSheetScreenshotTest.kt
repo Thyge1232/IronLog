@@ -21,6 +21,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.screens.training.program.create.BlockDefaultPreview
+import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgressionStrategySheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -101,7 +102,13 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
                         blockType = BlockType.ACCUMULATION,
                         weekInBlock = 2,
                         onApply = { _, _ -> },
-                        onAdvance = {}
+                        onAdvance = {},
+                        followsBlock = BlockSyncSummary(
+                            syncedCount = 1,
+                            totalCount = 4,
+                            dayName = "Push",
+                            syncedExerciseNames = listOf("Bench Press")
+                        )
                     )
                 }
             }

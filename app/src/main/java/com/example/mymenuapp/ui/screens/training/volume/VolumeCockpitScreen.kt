@@ -383,7 +383,8 @@ private fun CycleBlockCard(
                 onApply = { block, week ->
                     CyclePlan.currentWeekIndex(block, week)?.let { editorHost.setProgramWeekIndex(it) }
                 },
-                onAdvance = { editorHost.advanceProgramWeek() }
+                onAdvance = { editorHost.advanceProgramWeek() },
+                followsBlock = editorHost.blockSyncSummary()
             )
         }
     }

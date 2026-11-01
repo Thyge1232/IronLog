@@ -495,6 +495,18 @@ class ProgramBuilderViewModel @Inject constructor(
         presets.updatePeriodization(blockType, progressionScheme, weekInBlock)
     fun advancePeriodization() = presets.advancePeriodization()
     override fun advanceProgramWeek() = presets.advancePeriodization()
+    override fun blockSyncSummary(): BlockSyncSummary? {
+        val state = _uiState.value
+        val day = state.days.firstOrNull { it.id == state.expandedDayId } ?: state.days.firstOrNull()
+            ?: return null
+        val synced = day.exercises.filter { it.progressionPreset == ProgressionPreset.BLOCK_DEFAULT }
+        return BlockSyncSummary(
+            syncedCount = synced.size,
+            totalCount = day.exercises.size,
+            dayName = day.name,
+            syncedExerciseNames = synced.map { it.exerciseName }
+        )
+    }
     fun applyCustomStrategy(
         dayId: Long, slotId: Long,
         json: String, rpe: String, reps: String, increment: Float

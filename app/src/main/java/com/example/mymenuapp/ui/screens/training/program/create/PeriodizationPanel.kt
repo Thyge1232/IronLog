@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,7 +64,8 @@ fun PeriodizationPanel(
     weekInBlock: Int,
     onApply: (BlockType, Int) -> Unit,
     onAdvance: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    followsBlock: BlockSyncSummary? = null
 ) {
     var selectedBlockType by remember(blockType, weekInBlock) { mutableStateOf(blockType) }
     var week by remember(blockType, weekInBlock) { mutableIntStateOf(weekInBlock) }
@@ -122,6 +124,13 @@ fun PeriodizationPanel(
                 showClampMessage = false
             }
         }
+        if (followsBlock != null) {
+            Text(
+                text = followsBlockText(followsBlock),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -147,6 +156,27 @@ fun PeriodizationPanel(
             }
         }
     }
+}
+
+/** Antal øvelser på dagens program, der følger blokken; udelades når kalderen ikke har dagene. */
+@Immutable
+data class BlockSyncSummary(
+    val syncedCount: Int,
+    val totalCount: Int,
+    val dayName: String,
+    val syncedExerciseNames: List<String> = emptyList()
+)
+
+private fun followsBlockText(summary: BlockSyncSummary): String {
+    val names = summary.syncedExerciseNames.filter { it.isNotBlank() }
+    val scope = when {
+        summary.syncedCount <= 0 -> "0 of ${summary.totalCount} exercises on ${summary.dayName}"
+        names.isEmpty() -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName}"
+        else -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName} " +
+            "(${names.joinToString(", ")})"
+    }
+    return "Only Block sync exercises change: $scope. HIT, Straight sets, Manual, Custom and " +
+        "Double progression keep their own scheme."
 }
 
 @Composable

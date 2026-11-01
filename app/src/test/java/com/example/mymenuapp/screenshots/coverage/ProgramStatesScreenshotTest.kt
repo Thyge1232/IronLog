@@ -25,6 +25,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.program.create.CustomProgressionBottomSheet
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
 import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
@@ -154,7 +155,9 @@ class ProgramStatesScreenshotTest {
         )
     )
 
-    private fun periodizationPanel(): @Composable () -> Unit = {
+    private fun periodizationPanel(
+        followsBlock: BlockSyncSummary? = null
+    ): @Composable () -> Unit = {
         Box(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
             IndustrialSectionCard(
                 title = "Cycle & block",
@@ -164,7 +167,8 @@ class ProgramStatesScreenshotTest {
                     blockType = BlockType.ACCUMULATION,
                     weekInBlock = 2,
                     onApply = { _, _ -> },
-                    onAdvance = {}
+                    onAdvance = {},
+                    followsBlock = followsBlock
                 )
             }
         }
@@ -218,6 +222,19 @@ class ProgramStatesScreenshotTest {
                 .performSemanticsAction(SemanticsActions.OnClick)
         },
         content = periodizationPanel()
+    )
+
+    @Test
+    fun `program builder periodization follows block`() = captureBoth(
+        name = "program-builder-periodization-follows-block",
+        content = periodizationPanel(
+            followsBlock = BlockSyncSummary(
+                syncedCount = 2,
+                totalCount = 4,
+                dayName = "Push A",
+                syncedExerciseNames = listOf("Bench Press", "Overhead Press")
+            )
+        )
     )
 
     @Test
