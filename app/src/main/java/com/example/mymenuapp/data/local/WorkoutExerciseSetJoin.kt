@@ -20,6 +20,7 @@ data class WorkoutExerciseSetJoin(
     val sessionStartedAt: Long?,
     val exerciseId: Long?,
     val baseExerciseId: Long?,
+    val peProgressionPreset: String? = null,
     val workoutIdRef: Long?,
     val order: Int?,
     val targetSets: Int?,

@@ -165,7 +165,7 @@ class ActualRepPrCalculatorTest {
     @Test
     fun `a light warm-up single does not outrank the working sets`() {
         val sets = listOf(
-            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 40.0, reps = 1, rpe = 3.0f, date = jan1),
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 40.0, reps = 1, rpe = 3.0f, date = feb1),
             RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 120.0, reps = 5, rpe = 8.0f, date = feb1)
         )
 
@@ -178,10 +178,23 @@ class ActualRepPrCalculatorTest {
     @Test
     fun `a set at exactly 40 percent of the heaviest is still work`() {
         val sets = listOf(
-            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 48.0, reps = 1, rpe = 6.0f, date = jan1),
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 48.0, reps = 1, rpe = 6.0f, date = feb1),
             RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 120.0, reps = 5, rpe = 8.0f, date = feb1)
         )
 
         assertEquals(1, ActualRepPrCalculator.calculate(sets)!!.reps)
+    }
+
+    @Test
+    fun `a lighter session is not filtered out by a heavier session on another day`() {
+        val sets = listOf(
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 55.0, reps = 3, rpe = 8.0f, date = jan1),
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 150.0, reps = 5, rpe = 9.0f, date = feb1)
+        )
+
+        val pr = ActualRepPrCalculator.calculate(sets)
+
+        assertEquals(3, pr!!.reps)
+        assertEquals(55.0, pr.weightKg, 0.001)
     }
 }

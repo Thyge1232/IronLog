@@ -263,7 +263,7 @@ class AiReportEngineTest {
     }
 
     @Test
-    fun `a session with only warm-up sets gets no adherence line`() {
+    fun `a lighter session is not dropped due to an earlier heavier session`() {
         val prompt = engine.generatePrompt(
             workouts = listOf(
                 workoutWith(
@@ -289,16 +289,12 @@ class AiReportEngineTest {
             weeklyVolume = emptyMap()
         ).first
 
-        // The light day has no working sets, so an adherence figure for it describes nothing;
-        // 0% would read as a failed session rather than as a technique day. Only the training-log
-        // rows count: the closing INSTRUCTIONS directive names "RPE adherence" on its own line.
         val lines = prompt.lineSequence().filter { it.startsWith(" > RPE adherence:") }.toList()
-        assertEquals("only the session with working sets carries the line", 1, lines.size)
-        assertTrue(lines.single(), lines.single().contains("(1/1 rated sets)"))
+        assertEquals("both sessions carry adherence lines when session sets are working sets", 2, lines.size)
     }
 
     @Test
-    fun `a session of warm-ups alone states that it has no working sets`() {
+    fun `a session on lighter weight states its working sets instead of being dropped as warmups`() {
         val prompt = engine.generatePrompt(
             workouts = listOf(
                 workoutWith(
@@ -324,20 +320,41 @@ class AiReportEngineTest {
             weeklyVolume = emptyMap()
         ).first
 
-        // A dated heading with nothing under it read as a session that lost its data; saying
-        // "warm-ups only" keeps the session visible without inventing work.
         val lines = prompt.lineSequence().toList()
         val lightHeader = lines.indexOf("## 2026-07-21")
         assertTrue("the session must still be dated", lightHeader >= 0)
-        assertTrue(
-            lines[lightHeader + 1],
-            lines[lightHeader + 1].startsWith(" > No working sets logged")
-        )
         assertEquals(
-            "a warm-up-only session must not print an exercise row",
-            1,
+            "both sessions must print an exercise row",
+            2,
             lines.count { it.startsWith("- Bench Press") }
         )
+    }
+
+    @Test
+    fun `a session with both a 40 kg warmup set and a 120 kg working set filters the warmup`() {
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                workoutWith(
+                    date = LocalDate.parse("2026-07-21"),
+                    exerciseName = "Bench Press",
+                    strategyJson = null,
+                    preset = null,
+                    sets = listOf(
+                        loggedSet(1, 40.0, 5, 6.0f),
+                        loggedSet(2, 120.0, 5, 8.0f)
+                    )
+                )
+            ),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        val lines = prompt.lineSequence().toList()
+        val benchLine = lines.firstOrNull { it.startsWith("- Bench Press") }
+        org.junit.Assert.assertNotNull("Bench Press must be logged", benchLine)
+        assertTrue("only the 120 kg working set is listed", benchLine!!.contains("120.0 kg × 5"))
+        assertFalse("the 40 kg warmup set is excluded", benchLine.contains("40.0 kg"))
     }
 
     @Test

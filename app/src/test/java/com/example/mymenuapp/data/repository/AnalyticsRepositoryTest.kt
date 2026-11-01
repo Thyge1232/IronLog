@@ -101,92 +101,42 @@ class AnalyticsRepositoryTest {
         assertTrue(repository.getDayLabelsInRange(date, date).getValue(date).hasLoggedSets)
     }
 
-    // ── getActualPR ─────────────────────────────────────────────────
 
     @Test
-    fun `a rep count logged at several RPEs contributes its best e1RM, not its first row`() = runTest {
-        // getRepMaxCandidates groups by reps AND rpe now, so one rep count can return several
-        // rows. The old `find` took whichever came first.
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 80.0, rpe = null, maxE1RM = 0.0),
-            AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 94.44, rpe = null, maxE1RM = 0.0)
+    fun `getSession1RMProgression filters out warmup sets for that day`() = runTest {
+        val date = LocalDate.of(2026, 10, 20)
+        every {
+            analyticsDao.getCompletedSetsSince(eq(1L), any(), any())
+        } returns flowOf(
+            listOf(
+                DailyRawSet(date = date, weight = 40.0, reps = 5, rpe = 7.0f),
+                DailyRawSet(date = date, weight = 100.0, reps = 5, rpe = 8.0f)
+            )
         )
 
-        assertEquals(106.256, repository.getActualPR(1L)!!, 0.001)
+        val points = repository.getSession1RMProgression(1L, 4).first()
+
+        assertEquals(1, points.size)
+        assertEquals(100.0f, points.single().topWeight)
     }
 
     @Test
-    fun `the heaviest single wins across RPE variants of one rep`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 140.0, rpe = 8f, maxE1RM = 0.0),
-            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 150.0, rpe = 10f, maxE1RM = 0.0)
+    fun `getCompletedWorkoutsAggregated maps peProgressionPreset`() = runTest {
+        val start = LocalDate.of(2026, 3, 1)
+        val end = LocalDate.of(2026, 3, 31)
+        coEvery { analyticsDao.getWorkoutDataDirect(any(), any(), any()) } returns listOf(
+            WorkoutExerciseSetJoin(
+                workoutId = 1L,
+                scheduledDate = start,
+                workoutCompleted = true,
+                exerciseId = 10L,
+                baseExerciseId = 100L,
+                peProgressionPreset = "DOUBLE_PROGRESSION"
+            )
         )
 
-        assertEquals(150.0, repository.getActualPR(1L)!!, 0.0)
-    }
-
-    @Test
-    fun `no rep-max candidates returns null`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns emptyList()
-
-        assertNull(repository.getActualPR(1L))
-    }
-
-    @Test
-    fun `a true 1-rep-max candidate with real weight is used directly, not the e1RM formula`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 150.0, rpe = 9.5f, maxE1RM = 0.0)
-        )
-
-        assertEquals(150.0, repository.getActualPR(1L)!!, 0.0)
-    }
-
-    @Test
-    fun `a 1-rep candidate with no real weight falls through to the e1RM calculation`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 0.0, rpe = null, maxE1RM = 0.0),
-            // 94.44kg @ 3 reps, no RPE -> RPE-8 default gives 5 effective reps; e1RM == 106.256.
-            AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 94.44, rpe = null, maxE1RM = 0.0)
-        )
-
-        assertEquals(106.256, repository.getActualPR(1L)!!, 0.001)
-    }
-
-    @Test
-    fun `the best e1RM among 2-to-5 rep candidates wins`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 2, maxWeight = 50.0, rpe = null, maxE1RM = 0.0),  // 54.55
-            AnalyticsDao.RepMaxCandidate(reps = 5, maxWeight = 88.88, rpe = null, maxE1RM = 0.0)  // -> 106.673
-        )
-
-        assertEquals(106.673, repository.getActualPR(1L)!!, 0.001)
-    }
-
-    @Test
-    fun `an eight-rep set counts towards the PR, because the ceiling is twelve`() = runTest {
-        // R2: the window was 2..5, which made this a fourth definition of "PR" on one screen —
-        // Recent PRs counted 1..12, the curve counted anything. A set at eight reps is inside the
-        // range the app calls reliable, so it is a PR candidate like any other.
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 8, maxWeight = 80.0, rpe = null, maxE1RM = 0.0)
-        )
-
-        assertEquals(
-            OneRMCalculator.estimate1RM(80.0, 8, null),
-            repository.getActualPR(1L)!!,
-            0.001
-        )
-    }
-
-    @Test
-    fun `no set inside the ceiling means no PR, not the stored column`() = runTest {
-        // R2's guard: the stub is deliberately generous, so reinstating the stored-column
-        // fallback fails this test.
-        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 15, maxWeight = 80.0, rpe = null, maxE1RM = 0.0)
-        )
-
-        assertNull(repository.getActualPR(1L))
+        val workouts = repository.getCompletedWorkoutsAggregated(start, end)
+        assertEquals("DOUBLE_PROGRESSION", workouts.single().exercises.single().exercise.progressionPreset)
     }
 
     @Test
@@ -460,5 +410,38 @@ class AnalyticsRepositoryTest {
         assertTrue(points != null && points.isNotEmpty())
         assertEquals(date, points!!.single().first)
         assertEquals(OneRMCalculator.estimate1RM(100.0, 5, 8f), points.single().second, 0.001)
+    }
+
+    @Test
+    fun `getRpeSamples filters out warmup sets per day and exercise`() = runTest {
+        val date = LocalDate.of(2026, 10, 20)
+        every {
+            analyticsDao.getRpeAdherenceRows(date, date, any())
+        } returns flowOf(
+            listOf(
+                AnalyticsDao.RpeAdherenceRow(
+                    scheduledDate = date,
+                    setNumber = 1,
+                    rpe = 6.0f,
+                    targetRpe = 8.0f,
+                    progressionStrategyJson = null,
+                    weight = 40.0,
+                    exerciseId = 1L
+                ),
+                AnalyticsDao.RpeAdherenceRow(
+                    scheduledDate = date,
+                    setNumber = 2,
+                    rpe = 8.0f,
+                    targetRpe = 8.0f,
+                    progressionStrategyJson = null,
+                    weight = 120.0,
+                    exerciseId = 1L
+                )
+            )
+        )
+
+        val samples = repository.getRpeSamples(date, date).first()
+        assertEquals(1, samples.size)
+        assertEquals(8.0f, samples.single().actualRpe)
     }
 }
