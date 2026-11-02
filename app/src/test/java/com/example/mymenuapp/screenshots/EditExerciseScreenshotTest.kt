@@ -24,6 +24,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.any
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -205,6 +206,43 @@ class EditExerciseScreenshotTest {
 
         verify { viewModel.dismissDuplicate() }
     }
+
+    // R9:UX-026
+    @Test
+    fun `the brand change dialog offers update, save as new and cancel`() {
+        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+
+        compose.onNodeWithText("Update existing").assertExists()
+        compose.onNodeWithText("Save as new").assertExists()
+        compose.onNodeWithText("Cancel").assertExists()
+
+        compose.onNodeWithText("Save as new").performClick()
+        verify { viewModel.saveExercise(asNew = true) }
+    }
+
+    @Test
+    fun `cancel in the brand change dialog leaves the exercise unchanged`() {
+        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+
+        compose.onNodeWithText("Cancel").performClick()
+
+        verify { viewModel.dismissBrandChange() }
+        verify(exactly = 0) { viewModel.saveExercise(any(), any()) }
+    }
+
+    @Test
+    fun `brand change dialog light`() = capture(
+        "edit-exercise-brand-change-dialog-light",
+        dark = false,
+        state = editState.copy(showBrandChangeDialog = true)
+    )
+
+    @Test
+    fun `brand change dialog dark`() = capture(
+        "edit-exercise-brand-change-dialog-dark",
+        dark = true,
+        state = editState.copy(showBrandChangeDialog = true)
+    )
 
     // R7:LOGIC-012
     @Test
