@@ -248,16 +248,19 @@ internal fun RestTimerBar(
     }
 }
 
-/** Kun tiden; ejeren afviste "Rest"-labelen (#89). */
+/** Kun tiden; ejeren afviste "Rest"-labelen (#89). DS-007: aflæsningen er `onSurface`, ikke en handling. */
 @Composable
 private fun TimerReadout(timeText: String, description: String = "Rest time remaining $timeText") {
     Text(
         text = timeText,
         style = MaterialTheme.typography.displayLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = timerReadoutColor(MaterialTheme.colorScheme),
         modifier = Modifier.semantics { contentDescription = description }
     )
 }
+
+/** DS-007: primærfarven betyder "tryk her"; aflæsningen er et tal og bærer tekstfarven. */
+internal fun timerReadoutColor(scheme: ColorScheme): Color = scheme.onSurface
 
 // Knapperne (56dp, DESIGN.md:271) sidder 8dp inde i en 72dp-pille; ellers klipper pillens hjørner "Skip".
 private val TimerActionHeight = PrimaryActionHeight

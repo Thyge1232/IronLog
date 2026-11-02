@@ -6,12 +6,16 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 /** UX-003, UX-004, UX-005, UX-006, UX-011, UI-002: skallens regler uden rendering. */
 @RunWith(AndroidJUnit4::class)
@@ -192,4 +196,71 @@ class ShellChromeRulesTest {
             sharedNavLabelFontSize(labels, 12.sp, 4.sp, budgetPx = 10f, measureWidthPx = measure)
         )
     }
+
+    @Test
+    fun `today-hovedet hedder fanen og viser program og blok`() {
+        val header = logTopBarHeader(
+            isToday = true,
+            periodization = periodization(),
+            date = LocalDate.of(2026, 10, 28),
+            dayType = "Push A",
+            isEditingCompletedSession = false
+        )
+        assertEquals("Today", header.title)
+        assertEquals("Upper Lower · Accumulation · Wk 3", header.subtitle)
+    }
+
+    @Test
+    fun `et pas fra en anden dag viser datoen i stedet for blok og uge`() {
+        val header = logTopBarHeader(
+            isToday = false,
+            periodization = periodization(),
+            date = LocalDate.of(2026, 10, 21),
+            dayType = "Push A",
+            isEditingCompletedSession = false
+        )
+        assertEquals("Today", header.title)
+        assertEquals("Wed 21 Oct · Push A", header.subtitle)
+    }
+
+    @Test
+    fun `redigering af et afsluttet pas markeres i undertitlen`() {
+        val header = logTopBarHeader(
+            isToday = false,
+            periodization = periodization(),
+            date = LocalDate.of(2026, 10, 21),
+            dayType = "Push A",
+            isEditingCompletedSession = true
+        )
+        assertEquals("Wed 21 Oct · Push A · Editing", header.subtitle)
+    }
+
+    @Test
+    fun `uden program og dag staar titlen alene`() {
+        val header = logTopBarHeader(
+            isToday = true,
+            periodization = null,
+            date = null,
+            dayType = null,
+            isEditingCompletedSession = false
+        )
+        assertEquals("Today", header.title)
+        assertNull(header.subtitle)
+    }
+
+    @Test
+    fun `timeraflaesningen er onSurface i begge temaer`() {
+        listOf(lightColorScheme(), darkColorScheme()).forEach { scheme ->
+            assertEquals(scheme.onSurface, timerReadoutColor(scheme))
+        }
+    }
+
+    private fun periodization() = ProgramPeriodization(
+        programId = 1L,
+        programName = "Upper Lower",
+        blockType = BlockType.ACCUMULATION,
+        weekInBlock = 3,
+        currentWeek = 3,
+        progressionScheme = "rpe"
+    )
 }

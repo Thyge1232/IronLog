@@ -89,6 +89,7 @@ import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
@@ -329,42 +330,17 @@ fun IronLogScaffold(navController: NavHostController) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
-                val periodization = scaffoldState.activeProgramPeriodization
-
-                val topTitle: String
-                val editingTag = if (scaffoldState.isEditingCompletedSession) " · Editing" else ""
-                val blockLine = when {
-                    periodization == null -> {
-                        topTitle = "Workout"
-                        if (scaffoldState.isEditingCompletedSession) "Editing" else null
-                    }
-                    else -> {
-                        topTitle = periodization.programName
-                        formatPeriodizationTag(
-                            periodization.blockType.displayName,
-                            periodization.weekInBlock
-                        ) + editingTag
-                    }
-                }
-
-                // B11-P2-8: "Today" står i datostriben; topbaren gentager den kun, når striben er skjult.
-                val dateLine = scaffoldState.currentPageDate?.let {
-                    val todayPart = "Today".takeIf {
-                        scaffoldState.currentPageIsToday && scaffoldState.isExerciseCardExpanded
-                    }
-                    val dayTypePart = scaffoldState.currentPageDayType
-                        ?.takeIf { type -> type.isNotBlank() }
-                    listOfNotNull(todayPart, dayTypePart)
-                        .takeIf { parts -> parts.isNotEmpty() }
-                        ?.joinToString(" · ")
-                }
-                val topSubtitle = listOfNotNull(blockLine, dateLine)
-                    .takeIf { it.isNotEmpty() }
-                    ?.joinToString(" · ")
+                val header = logTopBarHeader(
+                    isToday = scaffoldState.currentPageIsToday,
+                    periodization = scaffoldState.activeProgramPeriodization,
+                    date = scaffoldState.currentPageDate,
+                    dayType = scaffoldState.currentPageDayType,
+                    isEditingCompletedSession = scaffoldState.isEditingCompletedSession
+                )
 
                 WorkoutLogTopBar(
-                    title = topTitle,
-                    subtitle = topSubtitle,
+                    title = header.title,
+                    subtitle = header.subtitle,
                     state = scaffoldState,
                     canFinish = canFinish,
                     timerSecondsRemaining = if (timerState.isRunning && scaffoldState.isNumpadOpen) timerState.secondsRemaining else null,
@@ -593,6 +569,38 @@ internal fun WorkoutBottomSlot(
 internal fun countLoggedSets(page: WorkoutPageState?): Int =
     page?.exercises?.sumOf { exercise -> exercise.sets.count { it.isCompleted } } ?: 0
 
+/** LOGIC-008/DS-001: Today-fanens hoved. Titlen er fanens navn, ikke programmet. */
+internal data class LogTopBarHeader(val title: String, val subtitle: String?)
+
+internal const val LogTopBarTitle = "Today"
+private const val EditingTopBarTag = "Editing"
+private val TOP_BAR_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+
+/** LOGIC-008: blok/uge gælder kun i dag; et pas fra en anden dag viser sin egen dato og dagtype. */
+internal fun logTopBarHeader(
+    isToday: Boolean,
+    periodization: ProgramPeriodization?,
+    date: LocalDate?,
+    dayType: String?,
+    isEditingCompletedSession: Boolean
+): LogTopBarHeader {
+    val editing = EditingTopBarTag.takeIf { isEditingCompletedSession }
+    val parts = if (isToday) {
+        listOfNotNull(
+            periodization?.programName,
+            periodization?.let { formatPeriodizationTag(it.blockType.displayName, it.weekInBlock) },
+            editing
+        )
+    } else {
+        listOfNotNull(
+            date?.format(TOP_BAR_DATE_FORMATTER),
+            dayType?.takeIf { it.isNotBlank() },
+            editing
+        )
+    }
+    return LogTopBarHeader(LogTopBarTitle, parts.joinToString(" · ").ifEmpty { null })
+}
+
 @Composable
 internal fun WorkoutLogTopBar(
     title: String,
@@ -610,6 +618,8 @@ internal fun WorkoutLogTopBar(
     CompactIndustrialTopBar(
         title = title,
         subtitle = subtitle,
+        // DS-001: Today er en rodfane og bærer samme 32 sp-titel som de øvrige faner.
+        titleStyle = MaterialTheme.typography.displaySmall,
         modifier = Modifier.statusBarsPadding(),
         actions = {
             if (timerSecondsRemaining != null) {

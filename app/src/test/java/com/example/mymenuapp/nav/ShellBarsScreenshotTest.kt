@@ -32,8 +32,10 @@ import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.theme.ActionShape
@@ -264,12 +266,13 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
-    fun `log top bar carries the program subtitle and both actions`() {
+    fun `log top bar carries the tab name and the program subtitle`() {
         compose.setContent {
             IronLogTheme { RootTopBarSample() }
         }
-        compose.onNodeWithText("Upper Lower").assertExists()
-        compose.onNodeWithText("Hypertrophy · W3 · Today").assertExists()
+        // UX-007/LOGIC-008: samme linjer som appen bygger — ikke en "Hypertrophy · W3", den ikke kan lave.
+        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("Upper Lower · Accumulation · Wk 3").assertExists()
         compose.onNodeWithContentDescription("Settings").assertExists()
         compose.onNodeWithContentDescription("More options").assertExists()
 
@@ -354,9 +357,23 @@ class ShellBarsScreenshotTest {
 
     @Composable
     private fun RootTopBarSample() {
+        val header = logTopBarHeader(
+            isToday = true,
+            periodization = ProgramPeriodization(
+                programId = 1L,
+                programName = "Upper Lower",
+                blockType = BlockType.ACCUMULATION,
+                weekInBlock = 3,
+                currentWeek = 3,
+                progressionScheme = "rpe"
+            ),
+            date = LocalDate.of(2026, 10, 28),
+            dayType = "Push A",
+            isEditingCompletedSession = false
+        )
         WorkoutLogTopBar(
-            title = "Upper Lower",
-            subtitle = "Hypertrophy · W3 · Today",
+            title = header.title,
+            subtitle = header.subtitle,
             state = ScaffoldUiState(hasActiveWorkout = true, currentPageIsToday = true),
             canFinish = true,
             onSettingsClick = {},
