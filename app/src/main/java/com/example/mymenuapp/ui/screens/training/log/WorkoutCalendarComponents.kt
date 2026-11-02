@@ -270,6 +270,39 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, isDeloadWeek: 
 internal fun rotationVolumeNote(isDeloadWeek: Boolean): String? =
     if (isDeloadWeek) DELOAD_NOT_COUNTED else null
 
+/** UX-001: påmindelsen står kun, mens ugen ikke er rykket frem; fremrykningen nulstiller tælleren. */
+internal fun shouldOfferWeekAdvance(sessionsDone: Int, sessionsTotal: Int): Boolean =
+    sessionsTotal > 0 && sessionsDone >= sessionsTotal
+
+@Composable
+fun WeekAdvanceReminder(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Week complete",
+            style = IronLogDataLabel,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(
+            onClick = onClick,
+            modifier = Modifier.heightIn(min = SecondaryActionHeight),
+            contentPadding = PaddingValues(horizontal = 12.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight(650),
+                color = TextBlue
+            )
+        }
+    }
+}
+
 internal fun rotationVolumeLine(muscleVolumes: List<MuscleVolume>): String =
     muscleVolumes.joinToString(" · ") { volume ->
         val name = volume.muscleGroup.displayName()

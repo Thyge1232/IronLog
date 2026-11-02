@@ -57,7 +57,8 @@ class WorkoutCalendarScreenshotTest {
         volumes: ImmutableList<MuscleVolume> = rotationMuscles,
         hideChrome: Boolean = false,
         hasProgram: Boolean = true,
-        nextUpDayName: String? = null
+        nextUpDayName: String? = null,
+        weekAdvanceLabel: String? = null
     ) {
         compose.setContent {
             val today = fixedDate
@@ -108,7 +109,8 @@ class WorkoutCalendarScreenshotTest {
                         muscleVolumes = volumes,
                         hideDateChrome = hideChrome,
                         hasProgram = hasProgram,
-                        nextUpDayName = nextUpDayName
+                        nextUpDayName = nextUpDayName,
+                        weekAdvanceLabel = weekAdvanceLabel
                     )
                 }
             }
@@ -238,8 +240,7 @@ class WorkoutCalendarScreenshotTest {
         volumes = persistentListOf()
     )
 
-    private val partialYesterday = fixedDate.minusDays(1)
-    private val partialCache = mapOf(
+    private val partialYesterday = fixedDate.minusDays(1)    private val partialCache = mapOf(
         partialYesterday to testPage(
             partialYesterday,
             exercises = listOf(testExercise(sets = listOf(testSet(id = 1L, isCompleted = true))))
@@ -257,5 +258,18 @@ class WorkoutCalendarScreenshotTest {
     fun `workout calendar partial day dark`() = capture(
         "workout-calendar-partial-dark", dark = true, dayOffset = -1,
         cache = partialCache, labels = partialLabels, volumes = persistentListOf()
+    )
+
+    // UX-001: påmindelsen på Today, mens ugen ikke er rykket frem.
+    @Test
+    fun `workout calendar week complete light`() = capture(
+        "workout-calendar-week-complete-light", dark = false,
+        weekAdvanceLabel = "Advance to Peak week 1"
+    )
+
+    @Test
+    fun `workout calendar week complete dark`() = capture(
+        "workout-calendar-week-complete-dark", dark = true,
+        weekAdvanceLabel = "Advance to Peak week 1"
     )
 }

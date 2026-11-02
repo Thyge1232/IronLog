@@ -103,6 +103,8 @@ fun WorkoutCalendarContent(
     onSetExerciseRestSeconds: (Long, Int) -> Unit,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
     isDeloadWeek: Boolean = false,
+    weekAdvanceLabel: String? = null,
+    onAdvanceWeek: () -> Unit = {},
     hideDateChrome: Boolean = false,
     hasProgram: Boolean = true,
     hasWorkoutHistory: Boolean = true,
@@ -137,6 +139,15 @@ fun WorkoutCalendarContent(
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {
             RotationVolumeBar(muscleVolumes = muscleVolumes, isDeloadWeek = isDeloadWeek)
+        }
+        AnimatedVisibility(
+            visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today &&
+                weekAdvanceLabel != null
+        ) {
+            // UX-001: påmindelsen bliver stående, indtil ugen er rykket frem.
+            weekAdvanceLabel?.let { label ->
+                WeekAdvanceReminder(label = label, onClick = onAdvanceWeek)
+            }
         }
         HorizontalPager(
             state = pagerState,

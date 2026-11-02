@@ -46,6 +46,8 @@ import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
+import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
+import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -233,6 +235,19 @@ fun WorkoutCalendarScreen(
         }
     }
 
+    // UX-001: fremrykningen kan fortrydes, også når den sker fra Today; rapporten har sin egen lytter.
+    LaunchedEffect(uiMeta.isSessionFinished) {
+        if (uiMeta.isSessionFinished) return@LaunchedEffect
+        viewModel.weekAdvancedEvent.collect { payload ->
+            val result = snackbarHostState.showReplacing(
+                message = weekAdvancedMessage(payload),
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoAdvanceWeek(payload)
+        }
+    }
+
     val expandedStates = rememberExpandedStates()
     val anyExpandedOnSettled by remember {
         derivedStateOf {
@@ -312,6 +327,10 @@ fun WorkoutCalendarScreen(
         uiMeta.availableTemplatesByProgram.values.flatten().firstOrNull { it.id == nextDayId }
     }
     var discardPartialDate by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
+    val weekAdvanceLabel = uiMeta.activeProgramPeriodization
+        ?.takeIf { shouldOfferWeekAdvance(uiMeta.weekSessionsDone, uiMeta.weekSessionsTotal) }
+        ?.let { advanceLabel(it) }
 
     var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTemplatePicker by rememberSaveable { mutableStateOf(false) }
@@ -472,6 +491,18 @@ fun WorkoutCalendarScreen(
             icon = Lucide.CalendarX2
         )
     }
+    if (showAdvanceConfirm) {
+        uiMeta.activeProgramPeriodization?.let { current ->
+            AdvancePeriodizationDialog(
+                current = current,
+                onConfirm = {
+                    showAdvanceConfirm = false
+                    viewModel.advanceToNextWeek()
+                },
+                onDismiss = { showAdvanceConfirm = false }
+            )
+        }
+    }
     if (uiMeta.showTemplateOverwriteDialog) {
         IronLogConfirmDialog(
             title = "Replace workout?",
@@ -588,6 +619,8 @@ fun WorkoutCalendarScreen(
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     muscleVolumes = muscleVolumes,
                     isDeloadWeek = uiMeta.activeProgramPeriodization?.blockType == BlockType.DELOAD,
+                    weekAdvanceLabel = weekAdvanceLabel,
+                    onAdvanceWeek = { showAdvanceConfirm = true },
                     hideDateChrome = anyExpandedOnSettled,
                     hasProgram = hasProgram,
                     hasWorkoutHistory = recentSessions.isNotEmpty(),
