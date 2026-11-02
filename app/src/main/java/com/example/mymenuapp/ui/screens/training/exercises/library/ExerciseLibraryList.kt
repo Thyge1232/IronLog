@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
@@ -33,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -381,15 +384,39 @@ private fun GroupedSelectableRow(
                 TitleAlignedSubtitle(supportingText, indented = indentedSubtitle)
             }
         }
-        if (selected) {
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Lucide.Check,
-                contentDescription = null,
-                tint = colors.onSecondaryContainer,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        Spacer(Modifier.width(8.dp))
+        SelectionIndicator(
+            selected = selected,
+            selectedTint = colors.onSecondaryContainer,
+            idleTint = colors.onSurfaceVariant
+        )
+    }
+}
+
+internal const val SelectionIndicatorTag = "exercise-library-selection-indicator"
+
+private val SelectionIndicatorSize = 20.dp
+private val SelectionIndicatorStroke = 2.dp
+
+/** Tom cirkel på uvalgte rækker: rækken skal læses som valgbar før første tryk (A11Y-013). */
+@Composable
+private fun SelectionIndicator(selected: Boolean, selectedTint: Color, idleTint: Color) {
+    if (selected) {
+        Icon(
+            imageVector = Lucide.Check,
+            contentDescription = null,
+            tint = selectedTint,
+            modifier = Modifier
+                .size(SelectionIndicatorSize)
+                .testTag(SelectionIndicatorTag)
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(SelectionIndicatorSize)
+                .border(SelectionIndicatorStroke, idleTint, CircleShape)
+                .testTag(SelectionIndicatorTag)
+        )
     }
 }
 
