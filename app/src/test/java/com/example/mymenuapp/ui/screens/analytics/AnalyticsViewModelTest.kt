@@ -843,6 +843,30 @@ class AnalyticsViewModelTest {
         assertNull(vm.uiState.value.exerciseDetail)
     }
 
+    // R9:LOGIC-020
+    @Test
+    fun `opening an exercise outside the key lifts resolves its xBW per date`() {
+        coEvery { analyticsRepository.getRawPrSetsForExercises(listOf(4L)) } returns listOf(
+            RawPrSet(4L, "Barbell Row", 80.0, 8, 8f, today.minusWeeks(2)),
+            RawPrSet(4L, "Barbell Row", 85.0, 8, 8f, today.minusDays(2))
+        )
+        every { analyticsRepository.getBodyweightInRange(any(), any()) } returns flowOf(
+            listOf(
+                BodyweightReading(today.minusWeeks(2), 80f),
+                BodyweightReading(today.minusDays(2), 90f)
+            )
+        )
+
+        val vm = createVm()
+        vm.openExerciseDetail(4L, "Barbell Row")
+        dispatcher.scheduler.runCurrent()
+
+        val detail = vm.uiState.value.exerciseDetail!!
+        assertEquals(2, detail.relativeSeries!!.size)
+        assertEquals(detail.e1rmSeries[0] / 80f, detail.relativeSeries!![0], 0.001f)
+        assertEquals(detail.e1rmSeries[1] / 90f, detail.relativeSeries!![1], 0.001f)
+    }
+
     @Test
     fun `saving a weigh-in leaves a confirmation that can be consumed`() {
         val vm = createVm()
