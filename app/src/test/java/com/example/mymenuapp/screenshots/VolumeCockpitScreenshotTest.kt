@@ -134,7 +134,7 @@ class VolumeCockpitScreenshotTest {
         compose.waitForIdle()
 
         // #116: den valgte uges tal på én linje; panelets "Now: …"-række er væk.
-        compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Volume +40% · RPE 7.5 · 3 back-offs at 85%", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Now: ", substring = true, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertDoesNotExist()
     }

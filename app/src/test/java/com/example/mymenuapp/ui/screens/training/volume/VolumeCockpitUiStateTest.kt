@@ -146,7 +146,7 @@ class VolumeCockpitUiStateTest {
     @Test
     fun `the cycle card shows one week line instead of the periodization panel`() {
         setContent(editorHost = RecordingEditorHost())
-        compose.onAllNodesWithText("×1.40 · RPE", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Volume +40% · RPE", substring = true).onFirst().assertExists()
         compose.onNodeWithText("Now:", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Advance to week", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Intensification").assertDoesNotExist()

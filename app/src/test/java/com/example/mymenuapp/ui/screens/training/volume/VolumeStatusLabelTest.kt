@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.ChainOperator
 import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -80,6 +81,27 @@ class VolumeStatusLabelTest {
     @Test fun `in band names the tolerance in words`() {
         assertEquals("2 muscles in band (±20%, rounded outward)", inBandSummary(2))
         assertEquals("0 muscles in band (±20%, rounded outward)", inBandSummary(0))
+    }
+
+    @Test fun `uge-linjen viser volumen som procent og back-offs i ord (UX-021)`() {
+        assertEquals(
+            "Volume +40% · RPE 7.5 · 3 back-offs at 85%",
+            cycleWeekLineText(BlockType.ACCUMULATION.weekConfig(3))
+        )
+        assertEquals(
+            "Volume −10% · RPE 9",
+            cycleWeekLineText(BlockType.INTENSIFICATION.weekConfig(3))
+        )
+        assertEquals(
+            "Volume −45% · RPE 8.5",
+            cycleWeekLineText(BlockType.PEAK.weekConfig(1))
+        )
+    }
+
+    @Test fun `volumenfaktoren vises som ændring mod 1,0`() {
+        assertEquals("+40%", volumeShiftLabel(1.40f))
+        assertEquals("−10%", volumeShiftLabel(0.90f))
+        assertEquals("0%", volumeShiftLabel(1.0f))
     }
 
     @Test fun `et per-muskel-mål er baseline gange blok gange rotation`() {

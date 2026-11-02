@@ -84,10 +84,8 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
-import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
-import com.example.mymenuapp.ui.screens.training.program.create.backoffLabel
 import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -95,6 +93,7 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -348,11 +347,6 @@ private fun CycleBlockCard(
                 value = "${s.trainingDaysPerRotation}",
                 modifier = Modifier.weight(1f)
             )
-            StatColumn(
-                label = "Volume ×",
-                value = formatMultiplier(s.week.multiplier),
-                modifier = Modifier.weight(1f)
-            )
         }
         Spacer(Modifier.height(12.dp))
         CycleStrip(
@@ -437,11 +431,25 @@ internal fun CycleWeekLine(
     }
 }
 
-/** Deload har ingen back-offs; da udelades delen frem for at vise "—". */
+/** UX-021: én linje med volumenændringen som procent, RPE og back-offs. */
 internal fun cycleWeekLineText(config: WeekConfig): String {
-    val base = "×${formatMultiplier(config.volumeMultiplier)} · RPE ${formatRpe(config.baseRpe)}"
-    val backoff = backoffLabel(config)
-    return if (backoff.isBlank() || backoff == "—") base else "$base · $backoff"
+    val base = "Volume ${volumeShiftLabel(config.volumeMultiplier)} · RPE ${formatRpe(config.baseRpe)}"
+    val backoff = if (config.backoffSets > 0) {
+        "${config.backoffSets} back-offs at ${formatPercent(config.backoffPercent * 100)}"
+    } else {
+        null
+    }
+    return if (backoff == null) base else "$base · $backoff"
+}
+
+/** Volumenfaktoren er intern aritmetik; brugeren ser ændringen mod 1,0. */
+internal fun volumeShiftLabel(multiplier: Float): String {
+    val percent = ((multiplier - 1f) * 100f).roundToInt()
+    return when {
+        percent > 0 -> "+$percent%"
+        percent < 0 -> "−${abs(percent)}%"
+        else -> "0%"
+    }
 }
 
 internal fun followsBlockText(summary: BlockSyncSummary): String {

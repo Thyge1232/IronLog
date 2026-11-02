@@ -72,6 +72,24 @@ class CycleStripLabelMappingTest {
     fun `week number labels never overlap at large font on a normal screen`() = assertNoOverlap()
 
     @Test
+    fun `block boundaries are labelled under the bars (UX-021)`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                CycleStrip(
+                    cycle = CyclePlan.cycle,
+                    selectedIndex = 0,
+                    currentIndex = null,
+                    onSelect = {}
+                )
+            }
+        }
+
+        listOf("ACC", "INT", "PEAK", "DEL").forEach { code ->
+            compose.onNodeWithText(code).assertExists()
+        }
+    }
+
+    @Test
     fun `compact status pill keeps block, week and cycle`() {
         val week = CyclePlan.cycle[2]
         assertEquals(
