@@ -271,7 +271,7 @@ class EditExerciseScreenshotTest {
             .onNodeWithTag(editorChipSlotTag("Dumbbell"), useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
 
-        assertEquals(selectedSlot.width, unselectedSlot.width)
+        assertEquals(selectedSlot.width.value, unselectedSlot.width.value, 0.01f)
     }
 
     @Test

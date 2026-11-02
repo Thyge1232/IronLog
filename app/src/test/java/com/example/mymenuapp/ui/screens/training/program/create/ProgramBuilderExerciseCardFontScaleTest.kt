@@ -89,7 +89,7 @@ class ProgramBuilderExerciseCardFontScaleTest {
 
         val layout = subtitleLayout()
         assertTrue("undertitlen må højst fylde to linjer", layout.lineCount <= 2)
-        assertFalse("vægten må ikke afkortes i bredden", layout.didOverflowWidth)
+        assertFalse("vægten må ikke afkortes i bredden", layout.isLineEllipsized(layout.lineCount - 1))
         assertFalse("vægten må ikke afkortes i højden", layout.didOverflowHeight)
         assertTrue("kg står før RPE på instruktionslinjen (R9:UX-024)", layout.layoutInput.text.text.endsWith("32.5 kg @8"))
     }

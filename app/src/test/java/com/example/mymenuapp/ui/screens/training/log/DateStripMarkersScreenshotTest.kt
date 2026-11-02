@@ -64,9 +64,9 @@ class DateStripMarkersScreenshotTest {
             selectedDate = today,
             dayLabels = mapOf(
                 today.minusDays(3) to DayLabel(dayType = "Push A", isCompleted = true),
-                today.minusDays(2) to DayLabel(dayType = "Pull A", hasLoggedSets = true),
-                today.minusDays(1) to DayLabel(dayType = "Legs A"),
-                today.plusDays(1) to DayLabel(dayType = "Push B")
+                today.minusDays(2) to DayLabel(dayType = "Pull A", isCompleted = false, hasLoggedSets = true),
+                today.minusDays(1) to DayLabel(dayType = "Legs A", isCompleted = false),
+                today.plusDays(1) to DayLabel(dayType = "Push B", isCompleted = false)
             ),
             onDateSelected = {}
         )

@@ -440,7 +440,7 @@ class ProgramBuilderSemanticsTest {
         val accWeek2 = CyclePlan.currentWeekIndex(BlockType.ACCUMULATION, 2)!!
         showWeekLine(selected = accWeek2, current = accWeek2, host = RecordingHost())
 
-        compose.onNodeWithText("×1.25 · RPE 7.5 · 2 × 85%").assertExists()
+        compose.onNodeWithText("Volume +25% · RPE 7.5 · 2 back-offs at 85%").assertExists()
         compose.onAllNodesWithText("Volume target").assertCountEquals(0)
         compose.onNodeWithText("Now:", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
@@ -451,7 +451,7 @@ class ProgramBuilderSemanticsTest {
         val deload = CyclePlan.currentWeekIndex(BlockType.DELOAD, 1)!!
         showWeekLine(selected = deload, current = 0, host = null)
 
-        compose.onNodeWithText("×0.50 · RPE 6.5").assertExists()
+        compose.onNodeWithText("Volume −50% · RPE 6.5").assertExists()
         compose.onNodeWithText("—", substring = true).assertDoesNotExist()
     }
 
@@ -472,7 +472,7 @@ class ProgramBuilderSemanticsTest {
         val selected = CyclePlan.currentWeekIndex(BlockType.PEAK, 1)!!
         showWeekLine(selected = selected, current = 0, host = null)
 
-        compose.onNodeWithText("×", substring = true).assertExists()
+        compose.onNodeWithText("Volume ", substring = true).assertExists()
         compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
         compose.onNodeWithText("Only Block sync exercises change", substring = true).assertDoesNotExist()
     }

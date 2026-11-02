@@ -151,7 +151,7 @@ internal class WorkoutSessionToggle(
 
                     if (isCompleted) {
                         // The last logged set ends the session: a rest timer there stacks under the finish bar.
-                        if (!mutation.allDone) {
+                        if (!mutation.allSetsLogged) {
                             shouldStartTimer = true; timerDuration = state.value.restTimerDuration
                             timerTemplateId = mutation.exercises
                                 .firstOrNull { ex -> ex.sets.any { it.id == setId } }?.exercise?.exerciseId

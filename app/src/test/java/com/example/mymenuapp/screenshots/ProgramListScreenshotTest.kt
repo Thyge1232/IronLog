@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -383,7 +384,7 @@ class ProgramListScreenshotTest {
 
         assertTrue(
             "pillen skal stå ved navnet: navn højre ${name.right}, pille venstre ${pill.left}",
-            name.right <= pill.left + 1f
+            name.right <= pill.left + 1.dp
         )
     }
 
@@ -402,7 +403,7 @@ class ProgramListScreenshotTest {
 
         assertTrue(
             "pillen skal under navnet ved 1,3x: navn bund ${name.bottom}, pille top ${pill.top}",
-            pill.top >= name.bottom - 1f
+            pill.top >= name.bottom - 1.dp
         )
         assertTrue(
             "navnet skal beholde kortets bredde: ${name.right - name.left} af ${card.right - card.left}",

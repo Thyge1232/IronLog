@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-11-02 (verif-r9 bølge 2: 17 spor, 113 ID) | **2735** | 269 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; 17 grene flettet + rettelser (6 compile, 3 gitter, 8 tests); goldens 280 (12 nye, 268 ændrede; `docs/redesign/golden-manifest-2026-11-02-r9b2.json`, #126) |
 | 2026-11-02 (verif-r9 bølge 1: LOGIC-001/002/003, UX-001, A11Y-001) | **2553** | 245 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; 4 grene flettet, +8 tests; mutation af 3 regler gav 5 røde; goldens 8 ændrede (`docs/redesign/golden-manifest-2026-11-02-r9b1.json`) |
 | 2026-11-01 (K4 + IMPL + #120 high-rep dæmpning) | **2545** | 244 | `testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle 81 rækker fra `review-kode-4.md` + `implementation_log.md` (10 spor flettet) + high-rep dæmpning `> 10` effektive reps i `OneRMCalculator`; Room 44→45; 0 røde goldens |
 | 2026-11-01 (#116 peri-slim) | **2516** | 246 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; merge `5372048a`; periodisering som én linje + Set as current, builder-chip fjernet; goldens 31 ændrede (`docs/redesign/golden-manifest-2026-11-01-peri-slim.json`) |
 | 2026-11-01 (peri-cockpit: periodisering inline i cockpit) | **2519** | 246 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; merge `83b66a0e`, KpiDashboard fjernet, PeriodizationPanel inline; goldens 21 ændrede (`docs/redesign/golden-manifest-2026-11-01-peri.json`) |
-| 2026-10-31 (#110–#115 motion-runde + logo) | **2518** | 247 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; sparkline pr. side, dagvælger FlowRow, Best this period, 7 motion-spor, timer-notifikation med chronometer, nyt app-ikon; goldens 42 ændrede (`docs/redesign/golden-manifest-2026-10-31-motion.json`) |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
@@ -24,6 +24,7 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
+| 2026-11-02 (verif-r9 bølge 2) | **0 / 335 filer** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2735 failures=0`) | design-system (chips, ikoner, gitter), datofarver (#125.1), cockpit (blok-etiketter, procentlinje), skal (bundplads, tonal Finish), post-session, programliste, AI-eksport m.fl.; ejer godkendt (#126) | ejerens telefon-godkendelse |
 | 2026-11-02 (verif-r9 bølge 1) | **0 / 327** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2553 failures=0`) | timerknapper `primaryContainer`/`onPrimaryContainer` uden kant (A11Y-001, 6 PNG); fremrykning over NextSessionCard i sidste pas (UX-001, 2 PNG); `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71) | ejerens telefon-godkendelse |
 | 2026-11-01 (#116 peri-slim) | **0 / 327** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2516 failures=0`) | cockpit: én linje `×vol · RPE[ · back-offs]` + Set as current; builder uden periodiserings-chip; `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71/#116) | ejerens telefon-godkendelse |
 | 2026-11-01 (peri-cockpit) | **0 / 327** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2519 failures=0`) | Planned/target-kort fjernet, periodiseringspanel inline i Cycle & block, bundark → kort-wrapper (mørk wrapper rettet til fuld skærm); `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71) | ejerens telefon-godkendelse |

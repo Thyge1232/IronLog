@@ -179,17 +179,27 @@ fun NoWorkoutContent(
     }
 }
 
-/** UX-010: banneret er ren status; Finish ligger i afslut-baren, Discard i topmenuen. */
+/** UX-010: banneret er ren status; afslut-baren er skærmens eneste Finish. */
 @Composable
-fun PartialDayBanner(loggedSets: Int, totalSets: Int) {
-    Text(
-        text = partialDayStatus(loggedSets, totalSets),
+fun PartialDayBanner(loggedSets: Int, totalSets: Int, onDiscard: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = partialDayStatus(loggedSets, totalSets),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        EmptyDayTextAction(
+            text = "Discard",
+            onClick = onDiscard,
+            contentColor = MaterialTheme.colorScheme.error
+        )
+    }
 }
 
 internal fun partialDayStatus(loggedSets: Int, totalSets: Int): String =
@@ -250,7 +260,7 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, isDeloadWeek: 
         rotationVolumeNote(isDeloadWeek)?.let { note ->
             Text(
                 text = note,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 4.dp),
                 style = IronLogDataLabel,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

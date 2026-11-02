@@ -742,15 +742,16 @@ internal fun BottomNavBar(
     BoxWithConstraints(modifier = modifier) {
         val labelStyle = MaterialTheme.typography.labelSmall
         val labelMeasurer = rememberTextMeasurer()
+        val labelMinFontSize = NavLabelMinFontSize
         val density = LocalDensity.current
         val labelBudgetPx = with(density) {
             ((maxWidth - NavLabelSlotBudget) / bottomNavItems.size).toPx()
         }
-        val labelFontSize = remember(labelStyle, labelBudgetPx, density.fontScale) {
+        val labelFontSize = remember(labelStyle, labelMinFontSize, labelBudgetPx, density.fontScale) {
             sharedNavLabelFontSize(
                 labels = bottomNavItems.map { it.label },
                 maxFontSize = labelStyle.fontSize,
-                minFontSize = NavLabelMinFontSize,
+                minFontSize = labelMinFontSize,
                 budgetPx = labelBudgetPx,
                 measureWidthPx = { text, fontSize ->
                     labelMeasurer.measure(
@@ -841,6 +842,6 @@ internal fun sharedNavLabelFontSize(
     return minFontSize
 }
 
-/** M3's NavigationBar-kant plus 2dp luft pr. label; budgettet holdes bevidst lavt, så teksten ikke klippes. */
-private val NavLabelSlotBudget = 40.dp
+/** Bredde uden for labels: M3-barens kant og 8 dp mellem fem faner plus 2 dp luft på hver side af hver label (≈ 68 dp). */
+private val NavLabelSlotBudget = 72.dp
 private const val LabelFontStepSp = 0.5f

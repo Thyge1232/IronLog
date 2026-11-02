@@ -598,7 +598,8 @@ private fun KeyLiftRowItem(
                     ?: "No 1\u201312 rep set in period",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                // Two lines: at 1.3× and up the weight wraps instead of being clipped off.
+                maxLines = 2
             )
         }
         if (isRelativeStrength) {

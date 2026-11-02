@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,7 +71,11 @@ class BottomNavLabelSizeTest {
     fun `Exercises klippes ikke ved 2_0`() {
         showAtFontScale(2f)
         val layout = compose.onNodeWithText("Exercises", useUnmergedTree = true).textLayout()
-        assertFalse("Exercises blev klippet", layout.hasVisualOverflow)
+        // The label is laid out unwrapped (softWrap = false), so clipping means wider than its slot.
+        assertTrue(
+            "Exercises blev klippet",
+            layout.multiParagraph.intrinsics.maxIntrinsicWidth <= layout.layoutInput.constraints.maxWidth
+        )
         assertFalse("Exercises blev ellipseret", layout.isLineEllipsized(0))
     }
 

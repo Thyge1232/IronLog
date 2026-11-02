@@ -111,6 +111,7 @@ fun WorkoutCalendarContent(
     nextUpDayName: String? = null,
     onStartNextUp: (LocalDate) -> Unit = {},
     onCreateProgram: () -> Unit = {},
+    onDiscardPartial: (LocalDate) -> Unit = {},
     onEditExercise: (Long) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
@@ -132,7 +133,8 @@ fun WorkoutCalendarContent(
             val settledSets = pageCache[settled]?.exercises.orEmpty().flatMap { it.sets }
             PartialDayBanner(
                 loggedSets = settledSets.count { it.isCompleted },
-                totalSets = settledSets.size
+                totalSets = settledSets.size,
+                onDiscard = { onDiscardPartial(settled) }
             )
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {

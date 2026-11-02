@@ -181,7 +181,7 @@ fun CycleStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 2.dp)
+                .padding(top = 4.dp)
         ) {
             cycleBlockGroups(cycle).forEach { (block, weeks) ->
                 Text(

@@ -479,6 +479,8 @@ class WorkoutSessionViewModelTest {
         viewModel.onContextSub()
         assertEquals("1000", viewModel.activeInput.value!!.currentValue)
 
+        // A re-tap on the open cell keeps its digits, so the cell is closed before the next value.
+        viewModel.clearActiveInput()
         activateWeightInput("1000.5")
         viewModel.onContextAdd()
         assertEquals("1003", viewModel.activeInput.value!!.currentValue)

@@ -441,7 +441,7 @@ fun VolumeCockpitSkeleton(
                         .background(MaterialTheme.colorScheme.surfaceContainer, shape)
                         .cardBorder(shape)
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

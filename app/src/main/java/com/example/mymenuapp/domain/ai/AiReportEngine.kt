@@ -559,11 +559,11 @@ class AiReportEngine @Inject constructor(
     }
 
     /** The dates a volume row covers: a rotation starts at its key, an ISO week at its Monday. */
-    private fun volumeWindow(key: Int, data: WeeklyVolumeData): ClosedRange<LocalDate>? =
+    private fun volumeWindow(key: Int, data: WeeklyVolumeData): ClosedRange<LocalDate>? {
         if (data.label != null) {
             val start = runCatching { LocalDate.ofEpochDay(key.toLong()) }.getOrNull()
                 ?: return null
-            start..start.plusDays((data.windowDays - 1).coerceAtLeast(0).toLong())
+            return start..start.plusDays((data.windowDays - 1).coerceAtLeast(0).toLong())
         } else {
             val year = key / 100
             val week = key % 100
@@ -576,8 +576,9 @@ class AiReportEngine @Inject constructor(
             val sameWeek = monday.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) == year &&
                 monday.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR) == week
             if (!sameWeek) return null
-            monday..monday.plusDays(6)
+            return monday..monday.plusDays(6)
         }
+    }
 
     /** The volume multiplier of the newest session inside [window]; null when none carries one. */
     private fun frozenVolumeMultiplier(
@@ -585,10 +586,10 @@ class AiReportEngine @Inject constructor(
         window: ClosedRange<LocalDate>
     ): Float? = workouts
         .filter { it.workout.scheduledDate in window }
-        .sortedBy { it.workout.scheduledDate }
-        .lastNotNullOfOrNull { w ->
-            val week = w.workout.weekInBlock ?: return@lastNotNullOfOrNull null
-            val raw = w.workout.blockType ?: return@lastNotNullOfOrNull null
+        .sortedByDescending { it.workout.scheduledDate }
+        .firstNotNullOfOrNull { w ->
+            val week = w.workout.weekInBlock ?: return@firstNotNullOfOrNull null
+            val raw = w.workout.blockType ?: return@firstNotNullOfOrNull null
             BlockType.fromString(raw).weekConfig(week).volumeMultiplier
         }
 

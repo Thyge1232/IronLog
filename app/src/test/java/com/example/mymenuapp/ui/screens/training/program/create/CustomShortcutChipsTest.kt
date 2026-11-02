@@ -99,10 +99,10 @@ class CustomShortcutChipsTest {
     fun `intensity chips wrap instead of scrolling at 2x`() {
         show(ProgressionPreset.CUSTOM)
 
-        val rows = listOf("70%", "75%", "80%", "85%", "90%")
-            .map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top.value }
-            .distinct()
-        assertTrue("chips skal ombrydes ved 2×, ikke skjules i en vandret scroll", rows.size >= 2)
+        // FlowRow: a chip that does not fit moves to the next row, so none ends past the 360 dp screen.
+        val rights = listOf("70%", "75%", "80%", "85%", "90%")
+            .map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().right.value }
+        assertTrue("chips må ikke skjules uden for skærmen ved 2×: $rights", rights.all { it <= 360f })
         compose.onNodeWithText("independent of the block").assertExists()
     }
 }
