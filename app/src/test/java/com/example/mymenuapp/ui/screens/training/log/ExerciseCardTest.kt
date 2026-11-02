@@ -270,7 +270,7 @@ class ExerciseCardTest {
             expanded = true
         )
 
-        compose.onNodeWithText("40 kg/side: 20 + 20", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("40 kg/side: 2 x 20", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
