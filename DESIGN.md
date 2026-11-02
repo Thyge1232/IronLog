@@ -23,7 +23,7 @@ colors:
   dark-on-background: "#E6E8EC"
   dark-surface: "#121418"
   dark-on-surface: "#E6E8EC"
-  dark-surface-variant: "#1C2026"
+  dark-surface-variant: "#262B33"
   dark-on-surface-variant: "#A3AAB5"
   dark-inverse-surface: "#E6E8EC"
   dark-inverse-on-surface: "#2A2F36"
@@ -62,7 +62,7 @@ colors:
   light-on-background: "#14171C"
   light-surface: "#F9FAFB"
   light-on-surface: "#14171C"
-  light-surface-variant: "#E6E9EE"
+  light-surface-variant: "#DEE3EA"
   light-on-surface-variant: "#555D6B"
   light-inverse-surface: "#2A2F36"
   light-inverse-on-surface: "#EEF1F5"
@@ -227,7 +227,7 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 - **Destruktiv flade (#76):** `DestructiveFill` = `#C62828` lyst / `#EF5350` mørkt; `OnDestructiveFill` = `#FFFFFF` lyst / `#1C2026` mørkt. Mørkt måler 4,08:1 mod `surfaceContainerHigh` og 4,69:1 tekst.
 - **Sekundærflade i mørkt (UI-004):** mørk `primaryContainer` = `#1A3F63`, målt **1,51:1** mod `surfaceContainer` (og 1,70:1 mod `surface`), så fladen læses som knap og ikke som en tekstlabel; `TextBlue` på den måler 7,70:1.
 
-- **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `surfaceVariant` og `surfaceContainer` er samme farve i begge temaer og ellers giver `contentColorFor` → `onSurfaceVariant`; kort mod skærmbaggrund måler 1,16:1 (lys) / 1,13:1 (mørk).
+- **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceVariant` = `surfaceContainerHigh` (#128.3); `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `contentColorFor(surfaceContainer)` ellers giver `onSurfaceVariant`; kort mod skærmbaggrund måler 1,16:1 (lys) / 1,13:1 (mørk).
 **Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt`).
 
 - **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til hairline-adskillelse.

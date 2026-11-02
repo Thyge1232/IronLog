@@ -53,7 +53,6 @@ import com.example.mymenuapp.ui.theme.AccentBarWidth
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -359,8 +358,7 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        // #4: TextBlue ≈8.7:1 (lys) / ≈9:1 (mørk) — 7:1-målet under genskin.
-        color = TextBlue,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
