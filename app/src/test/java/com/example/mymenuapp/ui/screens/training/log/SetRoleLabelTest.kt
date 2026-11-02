@@ -29,6 +29,27 @@ class SetRoleLabelTest {
     }
 
     @Test
+    fun `the back-off names the top set its percentage is taken from`() {
+        // "85%" alone left the figure floating: 85% of what? (LOGIC-024)
+        assertEquals(
+            SetRoleLabel("Back-off", "set 2 · 85% of 100 kg"),
+            setRoleLabel(2, backoff, topWeightKg = 100.0)
+        )
+        assertEquals("set 2 · 90% of 102.5 kg", setRoleLabel(2, backoff.copy(backoffPercentage = 0.9f), 102.5)!!.subtitle)
+    }
+
+    @Test
+    fun `an unknown top-set weight leaves the percentage unqualified`() {
+        assertEquals("set 2 · 85%", setRoleLabel(2, backoff, topWeightKg = null)!!.subtitle)
+        assertEquals("set 2 · 85%", setRoleLabel(2, backoff, topWeightKg = 0.0)!!.subtitle)
+    }
+
+    @Test
+    fun `the top set is never qualified with its own weight`() {
+        assertEquals(SetRoleLabel("Top set", "set 1"), setRoleLabel(1, backoff, topWeightKg = 100.0))
+    }
+
+    @Test
     fun `no back-offs leaves the set number unlabelled`() {
         assertNull(setRoleLabel(1, backoff.copy(backoffSetCount = 0)))
         assertNull(setRoleLabel(2, backoff.copy(backoffSetCount = 0)))
