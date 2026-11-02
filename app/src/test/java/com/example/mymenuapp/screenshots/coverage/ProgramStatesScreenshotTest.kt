@@ -252,7 +252,7 @@ class ProgramStatesScreenshotTest {
     fun `program builder custom progression discard`() = captureBoth(
         name = "program-builder-custom-progression-discard",
         interact = {
-            compose.onNodeWithText("6.5").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithText("7.5").performSemanticsAction(SemanticsActions.OnClick)
             compose.onNodeWithText("Cancel").performSemanticsAction(SemanticsActions.OnClick)
         },
         content = customProgression()

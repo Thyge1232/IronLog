@@ -81,7 +81,7 @@ class ProgramBuilderSheetPreviewTest {
         onFetchNextSessionRpe: suspend (Long) -> Float? = { null }
     ) {
         showCard(slot, onFetchNextSessionReps, onFetchNextSessionRpe)
-        compose.onNodeWithText("Bench Press").performClick()
+        compose.onNodeWithText("Bench Press", substring = true).performClick()
         compose.waitForIdle()
     }
 
@@ -91,23 +91,25 @@ class ProgramBuilderSheetPreviewTest {
         openEditSheet(bench)
 
         compose.onNodeWithText("What the log will show").assertExists()
-        compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
-        compose.onNodeWithText("2 × 6 @7 · 85 kg").assertExists()
-        compose.onNodeWithText("85% → 85, rounded down").assertExists()
+        compose.onNodeWithText("1 × 6 · 102.5 kg @8").assertExists()
+        compose.onNodeWithText("2 × 6 · 85 kg @7").assertExists()
+        compose.onNodeWithText("85% of 102.5 kg = 87.1 → 85 kg").assertExists()
     }
 
     @Test
     fun `slot edit previews the reps the log will start the next session with`() {
         openEditSheet(bench, onFetchNextSessionReps = { 8 })
 
-        compose.onNodeWithText("1 × 8 @8 · 102.5 kg").assertExists()
+        // R9:UX-039: feltet bærer overleveringen, så det ikke står som et tredje rep-tal.
+        compose.onNodeWithText("6→8", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("1 × 8 · 102.5 kg @8").assertExists()
     }
 
     @Test
     fun `slot edit keeps the slot reps when there is no history`() {
         openEditSheet(bench, onFetchNextSessionReps = { null })
 
-        compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
+        compose.onNodeWithText("1 × 6 · 102.5 kg @8").assertExists()
     }
 
     // R7:LOGIC-009: Sets-cellen beskriver slottets reps; kun top-sæt-previewen må bruge næste pas.
@@ -117,7 +119,7 @@ class ProgramBuilderSheetPreviewTest {
 
         compose.onNodeWithText("1 × 6 + 2 back-off", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("1 × 8 + 2 back-off", useUnmergedTree = true).assertCountEquals(0)
-        compose.onNodeWithText("1 × 8 @9 · 102.5 kg").assertExists()
+        compose.onNodeWithText("1 × 8 · 102.5 kg @9").assertExists()
         compose.onNodeWithText("From last session").assertExists()
         compose.onNodeWithText("Sets follow the block", substring = true).assertExists()
     }
@@ -165,7 +167,7 @@ class ProgramBuilderSheetPreviewTest {
             }
         }
 
-        compose.onNodeWithText("Bench Press").performClick()
+        compose.onNodeWithText("Bench Press", substring = true).performClick()
         compose.onNodeWithText("Reps").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
@@ -206,7 +208,7 @@ class ProgramBuilderSheetPreviewTest {
             }
         }
 
-        compose.onNodeWithText("Bench Press").performClick()
+        compose.onNodeWithText("Bench Press", substring = true).performClick()
         compose.onNodeWithText("Reps").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
@@ -270,17 +272,16 @@ class ProgramBuilderSheetPreviewTest {
     fun `custom progression subtitle names the day and preview explains the back-off weight`() {
         showCustomSheet(dayName = "Push A")
 
-        compose.onNodeWithText("Bench Press · Push A · independent of the block", useUnmergedTree = true)
-            .assertExists()
-        compose.onNodeWithText("2 × 6 @7 · 85 kg", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("85% → 85, rounded down", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Bench Press · Push A", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("independent of the block", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("2 × 6 · 85 kg @7", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("85% of 102.5 kg = 87.1 → 85 kg", useUnmergedTree = true).assertExists()
     }
 
     @Test
-    fun `custom progression subtitle without a day keeps a single separator`() {
+    fun `custom progression subtitle without a day names only the exercise`() {
         showCustomSheet(dayName = null)
 
-        compose.onNodeWithText("Bench Press · independent of the block", useUnmergedTree = true)
-            .assertExists()
+        compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
     }
 }

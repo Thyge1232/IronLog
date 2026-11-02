@@ -1,8 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,21 +16,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
@@ -53,18 +48,17 @@ import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.coroutines.flow.first
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.serialization.json.Json
 import java.util.Locale
-import kotlin.math.roundToInt
 
 private val RPE_PRESETS = persistentListOf(6.5f, 7.0f, 7.5f, 8.0f, 8.5f, 9.0f)
 
@@ -73,8 +67,40 @@ private val BACKOFF_PRESETS = persistentListOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f
 /** Ved 2,0×skrift er der ikke plads til to kort à 2×48dp + værdiboks; de stables i fuld bredde. */
 private const val StepperStackFontScale = 2.0f
 
-private fun sanitizeBackoffInvariant(s: ProgressionStrategy.RpeAuto): ProgressionStrategy.RpeAuto =
-    if (s.backoffSetCount > 0 && s.backoffPercentage <= 0f) s.copy(backoffPercentage = 0.85f) else s
+/** Back-offs gulves ved RPE 7, så et top-sæt under 7 gør back-offen hårdere end top-sættet og tæller 0 i volumen
+ *  (R9:LOGIC-017). Derfor løftes top-RPE, og kun de RPE'er der holder top-sættet over tærsklen udbydes. */
+internal fun sanitizeCustomStrategy(s: ProgressionStrategy.RpeAuto): ProgressionStrategy.RpeAuto {
+    val withBackoffs =
+        if (s.backoffSetCount > 0 && s.backoffPercentage <= 0f) s.copy(backoffPercentage = 0.85f) else s
+    return if (withBackoffs.backoffSetCount > 0) {
+        withBackoffs.copy(targetRpe = withBackoffs.targetRpe.coerceAtLeast(HardSetConstants.RPE_THRESHOLD))
+    } else {
+        withBackoffs
+    }
+}
+
+internal fun customRpePresets(backoffCount: Int) =
+    if (backoffCount > 0) RPE_PRESETS.filter { it >= HardSetConstants.RPE_THRESHOLD }.toPersistentList()
+    else RPE_PRESETS
+
+/** Back-off-RPE'en er top-RPE − 2 gulvet ved 7, så afstanden afhænger af top-sættet; teksten siger den faktiske. */
+internal fun backoffHelpText(topRpe: Float): String {
+    val backoff = ProgressionEngine.backoffRpe(topRpe)
+    val gap = topRpe - backoff
+    val relation = when {
+        gap <= 0f -> "the same RPE as the top set"
+        gap == 0.5f -> "0.5 RPE under the top set"
+        else -> "${formatRpe(gap)} RPE under the top set"
+    }
+    return "Back-offs are at ${formatRpeTarget(backoff)} — $relation — so they count as volume."
+}
+
+/** Top-sættet tæller, fordi arket gulver dets RPE ved 7; hver back-off gør det samme (R9:LOGIC-017). */
+internal fun volumeSetsText(backoffCount: Int): String {
+    val backoffs = if (backoffCount == 1) "1 back-off" else "$backoffCount back-offs"
+    return "1 top set + $backoffs = ${backoffCount + 1} hard sets in volume."
+}
+
 private val RpeAutoSaver = listSaver<ProgressionStrategy.RpeAuto, Any>(
     save = { listOf(it.targetRpe, it.targetReps, it.backoffPercentage, it.backoffSetCount, it.smallestIncrementKg) },
     restore = { list ->
@@ -88,7 +114,7 @@ private val RpeAutoSaver = listSaver<ProgressionStrategy.RpeAuto, Any>(
     }
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CustomProgressionBottomSheet(
     jsonParser: Json,
@@ -114,40 +140,24 @@ fun CustomProgressionBottomSheet(
     var strategy by rememberSaveable(slot.uiKey, initialJson, stateSaver = RpeAutoSaver) {
         mutableStateOf(
             if (initialJson.isNullOrEmpty()) {
-                ProgressionStrategy.RpeAuto(
-                    targetRpe = slot.rpe.toFloatOrNull() ?: 9.0f,
-                    targetReps = slot.reps.toIntOrNull() ?: 8,
-                    backoffPercentage = 0.85f,
-                    backoffSetCount = 1,
-                    smallestIncrementKg = slot.preferredIncrementKg
+                sanitizeCustomStrategy(
+                    ProgressionStrategy.RpeAuto(
+                        targetRpe = slot.rpe.toFloatOrNull() ?: 9.0f,
+                        targetReps = slot.reps.toIntOrNull() ?: 8,
+                        backoffPercentage = 0.85f,
+                        backoffSetCount = 1,
+                        smallestIncrementKg = slot.preferredIncrementKg
+                    )
                 )
             } else {
                 val parsed = ProgressionStrategyParser.parseOrNull(initialJson, jsonParser)
                     as? ProgressionStrategy.RpeAuto
                     ?: defaultStrategy()
-                sanitizeBackoffInvariant(parsed.copy(backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)))
+                sanitizeCustomStrategy(parsed.copy(backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)))
             }
         )
     }
 
-    val backoffScrollState = rememberScrollState()
-    val backoffChipBounds = remember { mutableStateMapOf<Float, Pair<Float, Float>>() }
-    var backoffRowWidthPx by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(strategy.backoffPercentage) {
-        // Vent på at row width er kendt (onGloballyPositioned kan ikke være kaldt endnu)
-        snapshotFlow { backoffRowWidthPx }
-            .first { it > 0f }
-        // Vent på at chip bounds er kendt for den valgte procent
-        snapshotFlow { backoffChipBounds[strategy.backoffPercentage] }
-            .first { it != null }
-        val bounds = backoffChipBounds[strategy.backoffPercentage] ?: return@LaunchedEffect
-        val (left, right) = bounds
-        val target = ((left + right) / 2f - backoffRowWidthPx / 2f)
-            .coerceAtLeast(0f)
-            .roundToInt()
-        backoffScrollState.scrollTo(target)
-    }
     // P14: veto i confirmValueChange, ikke onDismissRequest — M3 skjuler arket før
     // onDismissRequest kaldes (samme som MuscleTargetEditorSheet).
     val initialStrategyJson = rememberSaveable(slot.uiKey, initialJson) {
@@ -194,15 +204,22 @@ fun CustomProgressionBottomSheet(
                 },
                 subtitle = listOfNotNull(
                     slot.exerciseName,
-                    dayName?.takeIf { it.isNotBlank() },
-                    "independent of the block"
+                    dayName?.takeIf { it.isNotBlank() }
                 ).joinToString(" · "),
                 closeContentDescription = "Close custom progression"
             ) {
-                Text(
-                    "Custom progression",
-                    modifier = Modifier.semantics { heading() }
-                )
+                Column {
+                    Text(
+                        "Custom progression",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    // Egen linje: delt med navnet blev "independent of the block" klippet ved 2× (R9:A11Y-006).
+                    Text(
+                        text = "independent of the block",
+                        style = IronLogSheetSubtitle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         },
         footer = {
@@ -236,7 +253,11 @@ fun CustomProgressionBottomSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetGroupLabel("SHORTCUTS")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     CUSTOM_SHORTCUT_PRESETS.forEach { preset ->
                         IronLogFilterChip(
                             selected = currentPreset == preset,
@@ -252,9 +273,9 @@ fun CustomProgressionBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetGroupLabel("TARGET RPE (TOP SET)")
                 FlowChipGroup(
-                    items = RPE_PRESETS,
+                    items = customRpePresets(strategy.backoffSetCount),
                     selected = setOf(strategy.targetRpe),
-                    onSelect = { rpe -> strategy = strategy.copy(targetRpe = rpe) },
+                    onSelect = { rpe -> strategy = sanitizeCustomStrategy(strategy.copy(targetRpe = rpe)) },
                     label = { formatRpe(it) }
                 )
             }
@@ -285,26 +306,15 @@ fun CustomProgressionBottomSheet(
             if (strategy.backoffSetCount > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SheetGroupLabel("BACK-OFF INTENSITY")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
-                            .scrollAwareFadeEdges(
-                                SheetContainer,
-                                canScrollLeft = backoffScrollState.canScrollBackward,
-                                canScrollRight = backoffScrollState.canScrollForward
-                            )
-                            .horizontalScroll(backoffScrollState),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         BACKOFF_PRESETS.forEach { pct ->
                             IronLogFilterChip(
                                 selected = strategy.backoffPercentage == pct,
                                 onClick = { strategy = strategy.copy(backoffPercentage = pct) },
-                                modifier = Modifier.onGloballyPositioned { coords ->
-                                    val left = coords.positionInParent().x
-                                    backoffChipBounds[pct] = left to (left + coords.size.width)
-                                },
                                 label = {
                                     Text(formatPercent(pct * 100))
                                 }
@@ -339,8 +349,9 @@ fun CustomProgressionBottomSheet(
                     PreviewRow(
                         label = "Top set",
                         value = buildString {
-                            append("1 × ${strategy.targetReps} ${formatRpeTarget(strategy.targetRpe)}")
+                            append("1 × ${strategy.targetReps}")
                             if (topWeight != null) append(" · ${formatWeight(topWeight)} kg")
+                            append(" ${formatRpeTarget(strategy.targetRpe)}")
                         }
                     )
                     PreviewRow(
@@ -348,17 +359,21 @@ fun CustomProgressionBottomSheet(
                         value = if (backoff != null) {
                             logBackoffLine(backoff, strategy.backoffSetCount)
                         } else {
-                            "${strategy.backoffSetCount} × ${strategy.targetReps} " +
-                                "${formatRpeTarget(ProgressionEngine.backoffRpe(strategy.targetRpe))} · " +
-                                formatPercent(strategy.backoffPercentage * 100)
+                            "${strategy.backoffSetCount} × ${strategy.targetReps} · " +
+                                formatPercent(strategy.backoffPercentage * 100) +
+                                " ${formatRpeTarget(ProgressionEngine.backoffRpe(strategy.targetRpe))}"
                         },
                         detail = if (backoff != null && topWeight != null) {
                             backoffPercentLine(topWeight, strategy.backoffPercentage, strategy.smallestIncrementKg)
                         } else null
                     )
                     Text(
-                        text = "Back-offs run 2 RPE under the top set, never below " +
-                            "${formatRpe(HardSetConstants.RPE_THRESHOLD)}, so they count as volume.",
+                        text = backoffHelpText(strategy.targetRpe),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = volumeSetsText(strategy.backoffSetCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -386,7 +401,7 @@ private fun RepsAndBackoffsSteppers(
         label = "Back-offs",
         onIncrease = {
             onStrategyChange(
-                sanitizeBackoffInvariant(
+                sanitizeCustomStrategy(
                     strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
                 )
             )

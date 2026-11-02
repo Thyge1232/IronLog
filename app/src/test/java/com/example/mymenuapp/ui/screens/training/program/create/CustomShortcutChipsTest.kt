@@ -2,8 +2,11 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -11,6 +14,7 @@ import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,7 +72,7 @@ class CustomShortcutChipsTest {
     fun `the active shortcut is marked`() {
         show(ProgressionPreset.HIT_STANDARD)
 
-        compose.onNodeWithText("HIT").assertIsSelected()
+        compose.onNodeWithText("Heavy top set").assertIsSelected()
     }
 
     @Test
@@ -78,13 +82,27 @@ class CustomShortcutChipsTest {
         compose.onNodeWithText("Double progression").assertIsSelected()
     }
 
-    // K3:DATA-10
+    // K3:DATA-10 + R9:LOGIC-017: et gemt top-sæt under 7 løftes til gulvet, fordi back-offs gulves ved 7.
     @Test
-    fun `a legacy strategy json opens on its stored target rpe`() {
+    fun `a legacy strategy json below the volume floor opens on RPE 7`() {
         val legacy = """{"targetRpe":6.5,"targetReps":8,"backoffPercentage":0.85,""" +
             """"backoffSetCount":1,"smallestIncrementKg":2.5}"""
         show(ProgressionPreset.CUSTOM, initialJson = legacy)
 
-        compose.onNodeWithText("6.5").assertIsSelected()
+        compose.onNodeWithText("7").assertIsSelected()
+        compose.onAllNodesWithText("6.5").assertCountEquals(0)
+    }
+
+    // R9:A11Y-006: intensiteten ombrydes i stedet for at gemme 70/75 % bag en vandret scroll.
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `intensity chips wrap instead of scrolling at 2x`() {
+        show(ProgressionPreset.CUSTOM)
+
+        val rows = listOf("70%", "75%", "80%", "85%", "90%")
+            .map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top.value }
+            .distinct()
+        assertTrue("chips skal ombrydes ved 2×, ikke skjules i en vandret scroll", rows.size >= 2)
+        compose.onNodeWithText("independent of the block").assertExists()
     }
 }
