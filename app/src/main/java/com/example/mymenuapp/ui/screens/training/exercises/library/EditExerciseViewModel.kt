@@ -193,7 +193,8 @@ class EditExerciseViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 exerciseRepository.softDeleteExercise(deleted.id)
-                updateState { it.copy(deletedExercise = deleted) }
+                // Intet er tilbage at gemme: ellers spørger Back om "Discard changes?" på en slettet øvelse.
+                updateState { it.copy(deletedExercise = deleted, isDirty = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -445,6 +445,7 @@ class EditExerciseViewModelTest {
         coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
         coEvery { exerciseRepository.softDeleteExercise(5L) } returns Unit
         viewModel.loadExercise(5L)
+        viewModel.setBrand("Watson")
 
         viewModel.deleteExercise()
 
@@ -452,6 +453,7 @@ class EditExerciseViewModelTest {
             LibraryDeleteRequest(5L, "Bench Press"),
             viewModel.uiState.value.deletedExercise
         )
+        assertFalse("en slettet øvelse har intet at gemme", viewModel.uiState.value.isDirty)
         coVerify(exactly = 1) { exerciseRepository.softDeleteExercise(5L) }
     }
 

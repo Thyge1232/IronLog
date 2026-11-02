@@ -32,6 +32,7 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.nav.exerciseEditorHandler
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -235,6 +236,7 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
         every { viewModel.deletedExercise } returns MutableStateFlow(deleted)
+        every { viewModel.exerciseDetail } returns MutableStateFlow<ExerciseDetailState?>(null)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
@@ -278,6 +280,7 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
         every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.exerciseDetail } returns MutableStateFlow<ExerciseDetailState?>(null)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
