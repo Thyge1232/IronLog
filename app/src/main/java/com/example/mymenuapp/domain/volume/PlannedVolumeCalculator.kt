@@ -2,7 +2,6 @@ package com.example.mymenuapp.domain.volume
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
-import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -53,8 +52,6 @@ object PlannedVolumeCalculator {
                             ProgressionEngine.topSetCount(strategy, slot.declaredSets)
                         ProgressionEngine.producesBackoffs(rawStrategy) ->
                             ProgressionEngine.generatedSetCount(rawStrategy, slot.declaredSets)
-                        slot.declaredSets == 1 ->
-                            1 + BlockType.ACCUMULATION.weekConfig(1).backoffSets
                         else -> slot.declaredSets
                     }
                     slot.copy(declaredSets = effectiveDeclared)
