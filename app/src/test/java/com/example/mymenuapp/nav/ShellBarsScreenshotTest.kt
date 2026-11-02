@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -148,13 +147,15 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
-    fun `finish bar explains itself until a set is logged`() {
+    fun `finish bar is absent until a set is logged`() {
         compose.setContent {
             IronLogTheme {
-                FinishWorkoutBar(loggedSetCount = 0, onFinish = {})
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    FinishWorkoutBar(loggedSetCount = 0, onFinish = {})
+                }
             }
         }
-        compose.onNodeWithText("Log a set first").assertIsNotEnabled()
+        compose.onNodeWithText("Finish workout").assertDoesNotExist()
     }
 
     @Test
