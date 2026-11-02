@@ -91,4 +91,16 @@ class WorkoutSessionEmptyStateTest {
         compose.onNodeWithText("Add exercise").assertIsDisplayed()
         compose.onNodeWithText("Jump to today").assertDoesNotExist()
     }
+
+    // DS-009: tom-tilstanden er samme system som en tom dag, og sletning er et eget (destruktivt) link.
+    @Test
+    fun `delete workout stays a separate destructive action in the empty state`() {
+        val actions = mutableListOf<EmptyWorkoutAction>()
+        show(isToday = false, onAction = { actions += it })
+
+        compose.onNodeWithText("Delete workout").assertIsDisplayed().performClick()
+
+        assertEquals(1, actions.size)
+        assertTrue(actions.single() is EmptyWorkoutAction.DeleteWorkout)
+    }
 }

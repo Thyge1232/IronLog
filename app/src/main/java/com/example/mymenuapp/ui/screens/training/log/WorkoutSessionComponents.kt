@@ -1,21 +1,12 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,11 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
 import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
-import com.example.mymenuapp.ui.theme.EmptyStatePadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.WarningIndicator
 
@@ -56,71 +44,6 @@ internal fun freshExerciseOrder(
     val freshByClientId = page.associateBy { it.clientId }
     return order.map { freshByClientId[it.clientId] ?: it }
 }
-
-/** Én fyldt CTA med resten som tekstlinks; rækkefølgen ejes af kalderen, stilen af layoutet. */
-@Composable
-internal fun EmptyStateLayout(
-    title: String,
-    subtitle: String?,
-    primaryButtonText: String,
-    onPrimaryClick: () -> Unit,
-    links: List<EmptyStateLink>,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(EmptyStatePadding),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.FitnessCenter,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight(650),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(32.dp))
-        IronLogPrimaryButton(
-            text = primaryButtonText,
-            onClick = onPrimaryClick,
-            icon = Icons.Default.Add,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        links.forEach { link ->
-            TextButton(
-                onClick = link.onClick,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight),
-                colors = ButtonDefaults.textButtonColors(contentColor = TextBlue)
-            ) {
-                Text(
-                    text = link.text,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight(650)
-                )
-            }
-        }
-    }
-}
-
-internal data class EmptyStateLink(val text: String, val onClick: () -> Unit)
 
 /** PR-06: RECENT <14 dage, DUE 14-29, OVERDUE 30-89, CRITICAL ≥90. */
 internal enum class BackupAge { RECENT, DUE, OVERDUE, CRITICAL, NEVER }

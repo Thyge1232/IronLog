@@ -40,11 +40,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.ClipboardX
 import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
+import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
+import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -57,17 +60,27 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** What Back closes on the calendar; `null` means Back leaves the screen. */
-internal enum class WorkoutBackAction { CLOSE_NUMPAD, CLOSE_CARD, GO_TO_TODAY }
+internal enum class WorkoutBackAction { COMMIT_NUMPAD, CLOSE_CARD, GO_TO_TODAY }
 
 internal fun workoutBackAction(
     numpadOpen: Boolean,
     cardExpanded: Boolean,
     settledIsToday: Boolean
 ): WorkoutBackAction? = when {
-    numpadOpen -> WorkoutBackAction.CLOSE_NUMPAD
+    numpadOpen -> WorkoutBackAction.COMMIT_NUMPAD
     cardExpanded -> WorkoutBackAction.CLOSE_CARD
     !settledIsToday -> WorkoutBackAction.GO_TO_TODAY
     else -> null
+}
+
+/** K-A-1: en ny besked erstatter den viste, så to hurtige sletninger ikke venter 4 s hver. */
+internal suspend fun SnackbarHostState.showReplacing(
+    message: String,
+    actionLabel: String? = null,
+    duration: SnackbarDuration = SnackbarDuration.Short
+): SnackbarResult {
+    currentSnackbarData?.dismiss()
+    return showSnackbar(message = message, actionLabel = actionLabel, duration = duration)
 }
 
 @OptIn(
@@ -171,14 +184,14 @@ fun WorkoutCalendarScreen(
 
     LaunchedEffect(uiMeta.errorMessage) {
         uiMeta.errorMessage?.let {
-            snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
+            snackbarHostState.showReplacing(message = it, duration = SnackbarDuration.Long)
             viewModel.clearError()
         }
     }
 
     LaunchedEffect(Unit) {
         viewModel.exerciseDeletedEvent.collect { payload ->
-            val result = snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showReplacing(
                 message = exerciseDeletedMessage(payload.exercise?.template?.name),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
@@ -191,18 +204,18 @@ fun WorkoutCalendarScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.notesSaved.collect { msg -> snackbarHostState.showSnackbar(msg) }
+        viewModel.notesSaved.collect { msg -> snackbarHostState.showReplacing(msg) }
     }
 
     LaunchedEffect(Unit) {
         viewModel.dbSyncError.collect { msg ->
-            snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Long)
+            snackbarHostState.showReplacing(message = msg, duration = SnackbarDuration.Long)
         }
     }
 
     LaunchedEffect(Unit) {
         viewModel.setDeletedEvent.collect { payload ->
-            val result = snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showReplacing(
                 message = setDeletedMessage(payload, pageCache[payload.date]?.exercises.orEmpty()),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
@@ -213,12 +226,25 @@ fun WorkoutCalendarScreen(
 
     LaunchedEffect(Unit) {
         viewModel.swapUndoEvent.collect { payload ->
-            val result = snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showReplacing(
                 message = swapUndoMessage(payload, pageCache[payload.date]?.exercises.orEmpty()),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) viewModel.undoSwap(payload)
+        }
+    }
+
+    // UX-001: fremrykningen kan fortrydes, også når den sker fra Today; rapporten har sin egen lytter.
+    LaunchedEffect(uiMeta.isSessionFinished) {
+        if (uiMeta.isSessionFinished) return@LaunchedEffect
+        viewModel.weekAdvancedEvent.collect { payload ->
+            val result = snackbarHostState.showReplacing(
+                message = weekAdvancedMessage(payload),
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoAdvanceWeek(payload)
         }
     }
 
@@ -237,7 +263,8 @@ fun WorkoutCalendarScreen(
         onDispose { viewModel.setExerciseCardExpanded(false) }
     }
 
-    // LX2: numpad og udvidet kort skal kunne lukkes med BACK; numpad lukker uden at gemme (UX-008).
+    // LX2/UX-009: kun Cancel kasserer. Back gemmer feltet som de øvrige udgange, og lukker numpaden
+    // før kortet, dagsskiftet og appen.
     val numpadOpen by remember(viewModel) {
         viewModel.activeInput.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
@@ -256,7 +283,8 @@ fun WorkoutCalendarScreen(
     )
     BackHandler(enabled = backAction != null) {
         when (backAction) {
-            WorkoutBackAction.CLOSE_NUMPAD -> viewModel.clearActiveInput()
+            WorkoutBackAction.COMMIT_NUMPAD ->
+                viewModel.commitActiveInput(currentPageDateState.value)
             WorkoutBackAction.CLOSE_CARD -> expandedStates.clear()
             WorkoutBackAction.GO_TO_TODAY -> viewModel.requestScrollToToday()
             null -> Unit
@@ -299,6 +327,18 @@ fun WorkoutCalendarScreen(
         uiMeta.availableTemplatesByProgram.values.flatten().firstOrNull { it.id == nextDayId }
     }
     var discardPartialDate by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
+    val periodization = uiMeta.activeProgramPeriodization
+    val weekComplete = shouldOfferWeekAdvance(uiMeta.weekSessionsDone, uiMeta.weekSessionsTotal)
+    // UX-001: husk hvilken programuge der blev fuldført, så fremrykningen fjerner påmindelsen.
+    var weekWhenCompleted by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(weekComplete, periodization?.currentWeek) {
+        if (!weekComplete) weekWhenCompleted = null
+        else if (weekWhenCompleted == null) weekWhenCompleted = periodization?.currentWeek
+    }
+    val weekAdvanceLabel = periodization
+        ?.takeIf { weekAdvanceReminderVisible(weekComplete, it.currentWeek, weekWhenCompleted) }
+        ?.let { advanceLabel(it) }
 
     var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTemplatePicker by rememberSaveable { mutableStateOf(false) }
@@ -459,6 +499,18 @@ fun WorkoutCalendarScreen(
             icon = Lucide.CalendarX2
         )
     }
+    if (showAdvanceConfirm) {
+        uiMeta.activeProgramPeriodization?.let { current ->
+            AdvancePeriodizationDialog(
+                current = current,
+                onConfirm = {
+                    showAdvanceConfirm = false
+                    viewModel.advanceToNextWeek()
+                },
+                onDismiss = { showAdvanceConfirm = false }
+            )
+        }
+    }
     if (uiMeta.showTemplateOverwriteDialog) {
         IronLogConfirmDialog(
             title = "Replace workout?",
@@ -574,6 +626,9 @@ fun WorkoutCalendarScreen(
                     isEditingCompletedSession = uiMeta.isEditingCompletedSession,
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     muscleVolumes = muscleVolumes,
+                    isDeloadWeek = uiMeta.activeProgramPeriodization?.blockType == BlockType.DELOAD,
+                    weekAdvanceLabel = weekAdvanceLabel,
+                    onAdvanceWeek = { showAdvanceConfirm = true },
                     hideDateChrome = anyExpandedOnSettled,
                     hasProgram = hasProgram,
                     hasWorkoutHistory = recentSessions.isNotEmpty(),
@@ -582,10 +637,6 @@ fun WorkoutCalendarScreen(
                         nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }
                     },
                     onCreateProgram = onCreateProgram,
-                    onFinishPartial = { date ->
-                        viewModel.finishWorkout(date = date, sleep = null, stress = null, fatigueRating = null)
-                    },
-                    onDiscardPartial = { date -> discardPartialDate = date.toEpochDay() },
                     onDateSelected = { selectedDate ->
                         val targetPage =
                             PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()

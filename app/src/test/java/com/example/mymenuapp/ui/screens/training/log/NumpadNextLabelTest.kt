@@ -15,4 +15,10 @@ class NumpadNextLabelTest {
         assertEquals("Next", numpadNextLabel(AdjustType.WEIGHT))
         assertEquals("Next", numpadNextLabel(AdjustType.REPS))
     }
+
+    // UX-009: kun Cancel kasserer, så afslut-knappen må ikke hedde Close.
+    @Test
+    fun `numpadens afslut-knap hedder Save fordi den gemmer`() {
+        assertEquals("Save", NUMPAD_DONE_LABEL)
+    }
 }

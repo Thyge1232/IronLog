@@ -58,6 +58,9 @@ import java.util.Locale
 /** Pages the pager composes on each side of the visible one; their dates must be preloaded too. */
 internal const val PAGER_BEYOND_VIEWPORT_COUNT = 2
 
+/** UX-009: alle udgange gemmer undtagen Cancel; knappen hedder derfor Save, ikke Close. */
+internal const val NUMPAD_DONE_LABEL = "Save"
+
 /** Every date the pager currently has composed, centred on the page the lifter is looking at. */
 internal fun visibleDatesAround(page: Int, pageToDate: (Int) -> LocalDate): Set<LocalDate> =
     (-PAGER_BEYOND_VIEWPORT_COUNT..PAGER_BEYOND_VIEWPORT_COUNT)
@@ -99,14 +102,15 @@ fun WorkoutCalendarContent(
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
     onSetExerciseRestSeconds: (Long, Int) -> Unit,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
+    isDeloadWeek: Boolean = false,
+    weekAdvanceLabel: String? = null,
+    onAdvanceWeek: () -> Unit = {},
     hideDateChrome: Boolean = false,
     hasProgram: Boolean = true,
     hasWorkoutHistory: Boolean = true,
     nextUpDayName: String? = null,
     onStartNextUp: (LocalDate) -> Unit = {},
     onCreateProgram: () -> Unit = {},
-    onFinishPartial: (LocalDate) -> Unit = {},
-    onDiscardPartial: (LocalDate) -> Unit = {},
     onEditExercise: (Long) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
@@ -125,13 +129,23 @@ fun WorkoutCalendarContent(
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) in partialDates) {
             val settled = pageToDate(pagerState.settledPage)
+            val settledSets = pageCache[settled]?.exercises.orEmpty().flatMap { it.sets }
             PartialDayBanner(
-                onFinish = { onFinishPartial(settled) },
-                onDiscard = { onDiscardPartial(settled) }
+                loggedSets = settledSets.count { it.isCompleted },
+                totalSets = settledSets.size
             )
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {
-            RotationVolumeBar(muscleVolumes = muscleVolumes)
+            RotationVolumeBar(muscleVolumes = muscleVolumes, isDeloadWeek = isDeloadWeek)
+        }
+        AnimatedVisibility(
+            visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today &&
+                weekAdvanceLabel != null
+        ) {
+            // UX-001: påmindelsen bliver stående, indtil ugen er rykket frem.
+            weekAdvanceLabel?.let { label ->
+                WeekAdvanceReminder(label = label, onClick = onAdvanceWeek)
+            }
         }
         HorizontalPager(
             state = pagerState,
@@ -306,7 +320,7 @@ internal fun NumpadOverlay(
                     echoContext = echoContext,
                     echoWarning = weightEchoWarning(input),
                     nextLabel = numpadNextLabel(input.type),
-                    doneLabel = "Close",
+                    doneLabel = NUMPAD_DONE_LABEL,
                     showNextButton = true,
                     showDoneButton = true,
                     onKeyPress = viewModel::onNumpadKey,
