@@ -27,7 +27,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** UX-046: pin the scaffold's rest/finish bars; same slot as IronLogScaffold.kt:388-415. */
+/** UX-046: pin the scaffold's rest/finish bars; same slot as IronLogScaffold.kt:388-415.
+ * Roborazzi 1.72 rejects any pixel farther than 0,007 from the golden, so a green verify proves
+ * nothing when it runs after the round's own record — then it compares a file with itself. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
