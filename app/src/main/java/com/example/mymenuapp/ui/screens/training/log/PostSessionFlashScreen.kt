@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -24,13 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -75,6 +70,7 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
@@ -128,7 +124,6 @@ fun PostSessionFlashScreen(
     }
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
     var showMetrics by rememberSaveable { mutableStateOf(false) }
-    var showOverflow by remember { mutableStateOf(false) }
     // Svarene huskes her, så arket åbner forudfyldt og intet går tabt, hvis gemningen fejler.
     var savedAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
         mutableStateOf(storedSurveyAnswers(completedWorkout))
@@ -205,27 +200,6 @@ fun PostSessionFlashScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                IconButton(onClick = { showOverflow = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
-                }
-                DropdownMenu(expanded = showOverflow, onDismissRequest = { showOverflow = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Export CSV") },
-                        onClick = {
-                            showOverflow = false
-                            onExport()
-                        }
-                    )
-                }
-            }
-        },
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -243,6 +217,13 @@ fun PostSessionFlashScreen(
                         onBackup = onNavigateToBackup,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
+                    IronLogTertiaryButton(
+                        text = "Export CSV",
+                        onClick = onExport,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = SecondaryActionHeight
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     IronLogPrimaryButton(
                         text = "Done",
                         onClick = onDone,
@@ -580,7 +561,7 @@ private fun PeriodizationCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Session $sessionsDone of $sessionsTotal in this rotation",
+                        text = "Session $sessionsDone of $sessionsTotal this week",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
@@ -589,7 +570,7 @@ private fun PeriodizationCard(
             }
             Spacer(modifier = Modifier.height(12.dp))
             IronLogTertiaryButton(
-                text = "Advance rotation early",
+                text = "Advance week early",
                 onClick = advance,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -671,6 +652,8 @@ internal fun expectsLowerVolumeNote(
     val delta = summary.volumeDeltaKg ?: return false
     if (delta >= 0.0) return false
     val previous = summary.previousSessionTonnage?.takeIf { it > 0.0 } ?: return false
+    // Same cutoff as the volume footnote: an interrupted session is already explained as shorter.
+    if (summary.totalTonnage / previous < PARTIAL_SESSION_VOLUME_RATIO) return false
     if (abs(delta) / previous < EXPLAINED_VOLUME_DROP) return false
     val currentMultiplier = block.weekConfig(current.weekInBlock).volumeMultiplier
     return currentMultiplier < previousWeekMultiplier(block, current.weekInBlock) - 1e-6f

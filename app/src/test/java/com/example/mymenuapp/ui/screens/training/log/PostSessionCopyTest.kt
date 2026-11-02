@@ -113,6 +113,26 @@ class PostSessionCopyTest {
     }
 
     @Test
+    fun `an interrupted session is called shorter, not expected`() {
+        assertFalse(
+            expectsLowerVolumeNote(
+                periodization(BlockType.INTENSIFICATION, week = 3),
+                summary(total = 4_000.0, previous = 10_000.0)
+            )
+        )
+    }
+
+    @Test
+    fun `the note still earns its place at exactly half the previous volume`() {
+        assertTrue(
+            expectsLowerVolumeNote(
+                periodization(BlockType.INTENSIFICATION, week = 3),
+                summary(total = 5_000.0, previous = 10_000.0)
+            )
+        )
+    }
+
+    @Test
     fun `the first week of a harder block explains the drop against the block before`() {
         assertTrue(
             expectsLowerVolumeNote(

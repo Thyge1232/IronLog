@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -304,6 +305,7 @@ fun <T> SegmentedGridRow(
             options.forEachIndexed { index, option ->
                 SegmentedGridCell(
                     text = display(option),
+                    label = label,
                     isSelected = selectedValue == option,
                     shape = when {
                         index == 0 -> RoundedCornerShape(
@@ -356,6 +358,7 @@ internal fun segmentCellBorder(isSelected: Boolean): BorderStroke =
 @Composable
 private fun SegmentedGridCell(
     text: String,
+    label: String,
     isSelected: Boolean,
     shape: Shape,
     onClick: () -> Unit,
@@ -370,6 +373,10 @@ private fun SegmentedGridCell(
             .clip(shape)
             .background(bgColor)
             .border(segmentCellBorder(isSelected), shape)
+            // A11Y-009: the scale name rides on the cell. It goes in contentDescription, not
+            // stateDescription: TalkBack reads stateDescription *instead of* the state, which
+            // would swallow the "selected" the radio already reports.
+            .semantics { contentDescription = "$label, $text" }
             .selectable(
                 selected = isSelected,
                 role = Role.RadioButton,
