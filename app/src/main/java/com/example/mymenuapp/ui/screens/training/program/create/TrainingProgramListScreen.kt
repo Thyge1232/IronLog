@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -129,6 +128,7 @@ internal const val ProgramCardTestTagPrefix = "program-card-"
 fun TrainingProgramListScreen(
     onNavigateToProgramBuilder: (Long) -> Unit,
     onCreateNewProgram: () -> Unit,
+    // UX-040: intet kort starter et pas herfra; parameteren er beholdt for kalderne.
     onStartWorkout: (Long) -> Unit,
     onOpenSettings: () -> Unit = {},
     viewModel: TrainingProgramListViewModel = hiltViewModel()
@@ -342,8 +342,7 @@ fun TrainingProgramListScreen(
                             viewModel.onEvent(
                                 TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
                             )
-                        },
-                        onStartWorkout = { programId -> onStartWorkout(programId) }
+                        }
                     )
                 }
             }
@@ -442,7 +441,6 @@ private fun ProgramCard(
     onActivate: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
-    onStartWorkout: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -505,20 +503,7 @@ private fun ProgramCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (active) {
-                    IronLogPrimaryButton(
-                        text = "Continue",
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            onStartWorkout(summary.program.id)
-                        },
-                        icon = Icons.Default.PlayArrow,
-                        height = SecondaryActionHeight,
-                        shape = PillShape,
-                        contentPadding = PaddingValues(horizontal = 16.dp)
-                    )
-                    Spacer(Modifier.weight(1f))
-                } else {
+                if (!active) {
                     IronLogTertiaryButton(
                         text = "Activate",
                         onClick = {
@@ -529,8 +514,8 @@ private fun ProgramCard(
                         shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 20.dp)
                     )
-                    Spacer(Modifier.weight(1f))
                 }
+                Spacer(Modifier.weight(1f))
                 Box(contentAlignment = Alignment.Center) {
                     IconButton(
                         onClick = {

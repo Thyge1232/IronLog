@@ -205,7 +205,6 @@ class ProgramListScreenshotTest {
         val viewModel = render(dark = false, state = populatedState)
 
         compose.onAllNodesWithText("Edit program").assertCountEquals(0)
-        compose.onAllNodesWithText("Continue").assertCountEquals(1)
 
         compose.onNodeWithContentDescription(
             "More options for Upper/Lower Bench Specialization"
@@ -214,6 +213,17 @@ class ProgramListScreenshotTest {
         compose.onAllNodesWithText("Edit program").assertCountEquals(1)
         compose.onNodeWithText("Edit program").performClick()
 
+        verify { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(1L)) }
+    }
+
+    @Test
+    fun `the active card has no Continue button duplicating the bottom nav`() {
+        val viewModel = render(dark = false, state = populatedState)
+
+        // Knappen lovede et pas, den aldrig startede, og gik samme vej som bundnav (R9:UX-040).
+        compose.onAllNodesWithText("Continue").assertCountEquals(0)
+        compose.onNodeWithTag("${ProgramCardTestTagPrefix}1").performClick()
+        compose.waitForIdle()
         verify { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(1L)) }
     }
 
