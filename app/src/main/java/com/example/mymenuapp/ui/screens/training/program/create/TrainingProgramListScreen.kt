@@ -101,6 +101,7 @@ internal fun formatRecency(lastTrainedDate: LocalDate?, today: LocalDate): Strin
 internal fun programMeta(summary: ProgramSummary): String {
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = summary.daysCount,
+        restDaysInList = summary.restDaysInList,
         restDaysPerRotation = summary.program.restDaysPerRotation
     )
     return buildString {

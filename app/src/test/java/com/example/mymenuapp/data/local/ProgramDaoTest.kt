@@ -56,6 +56,21 @@ class ProgramDaoTest {
     }
 
     @Test
+    fun `the summary counts rest days in the list for the rotation length`() = runTest {
+        // Rotationen skal regnes som i cockpittet (R9:LOGIC-016).
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        dao.insertDay(WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0))
+        dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Rest", orderIndex = 1, isRestDay = true)
+        )
+
+        val summary = dao.getAllProgramsDaySummary().first().single()
+
+        assertEquals(1, summary.daysCount)
+        assertEquals(1, summary.restDaysInList)
+    }
+
+    @Test
     fun `the summary includes drafts so none is orphaned`() = runTest {
         dao.insertProgram(ProgramTemplate(name = "Unfinished", isDraft = true))
 
