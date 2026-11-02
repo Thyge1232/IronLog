@@ -87,7 +87,7 @@ internal fun FinishWorkoutBar(
         IronLogPrimaryButton(
             text = finishBarText(allSetsLogged),
             onClick = onFinish,
-            height = 52.dp,
+            height = PrimaryActionHeight,
             colors = finishBarButtonColors(allSetsLogged),
             modifier = Modifier
                 .fillMaxWidth()
