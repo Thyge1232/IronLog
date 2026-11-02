@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -404,6 +407,71 @@ class ProgressScreenScreenshotTest {
 
         compose.onNodeWithText("No sets in 1\u201312 reps with load this period").assertExists()
         compose.onNodeWithText("No sets logged in period").assertDoesNotExist()
+    }
+
+    // R9:A11Y-007
+    @Test
+    fun `kg and xBW are selectable segments with 48 dp targets`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("kg")
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+            .assertIsSelected()
+        compose.onNodeWithText("×BW")
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+            .assertIsNotSelected()
+    }
+
+    @Test
+    fun `xBW segment reports the selected relative mode`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(isRelativeStrength = true)) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("×BW").assertIsSelected()
+        compose.onNodeWithText("kg").assertIsNotSelected()
+    }
+
+    // R9:LOGIC-021
+    @Test
+    fun `relative row without sets shows a dash instead of asking for a weigh-in`() {
+        val noSets = uiState.copy(
+            isRelativeStrength = true,
+            keyLifts = listOf(
+                KeyLiftRow(exerciseId = 5L, exerciseName = "Overhead Press", topSet = null)
+            )
+        )
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(noSets) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Overhead Press"))
+
+        compose.onNodeWithText("Log bodyweight to see").assertDoesNotExist()
+        compose.onNodeWithContentDescription("No e1RM for Overhead Press").assertExists()
+    }
+
+    @Test
+    fun `relative row with sets but no weigh-in asks for a weigh-in`() {
+        val withoutWeighIn = uiState.copy(
+            isRelativeStrength = true,
+            keyLifts = listOf(
+                uiState.keyLifts.first().copy(relativeTrend = KeyLiftE1rmTrend())
+            )
+        )
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(withoutWeighIn) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("Log bodyweight to see").assertExists()
+        // A11Y-007: linket er en 48 dp-knap, ikke 8×4 dp tekst.
+        compose.onNodeWithText("Log bodyweight to see").assertHeightIsAtLeast(48.dp)
     }
 
     @Test

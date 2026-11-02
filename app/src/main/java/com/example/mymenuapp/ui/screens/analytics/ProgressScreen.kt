@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -39,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -444,53 +448,10 @@ private fun KeyLiftsCard(
                 }
                 if (bodyweightKg != null && bodyweightKg > 0.0) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = PillShape
-                            )
-                            // design-rules:allow GRID-4dp — segmented pill inner track inset (2dp)
-                            .padding(2.dp),
-                        // design-rules:allow GRID-4dp — segmented pill inner option gap (2dp)
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = if (!isRelativeStrength) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                                    shape = PillShape
-                                )
-                                .clickable { onToggleRelativeStrength(false) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "kg",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (!isRelativeStrength) FontWeight(650) else FontWeight(500),
-                                color = if (!isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = if (isRelativeStrength) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                                    shape = PillShape
-                                )
-                                .clickable { onToggleRelativeStrength(true) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "×BW",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isRelativeStrength) FontWeight(650) else FontWeight(500),
-                                color = if (isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    KeyLiftUnitToggle(
+                        isRelativeStrength = isRelativeStrength,
+                        onToggle = onToggleRelativeStrength
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 IronLogTertiaryButton(
@@ -525,6 +486,61 @@ private fun KeyLiftsCard(
                 }
             }
         }
+    }
+}
+
+/** kg/×BW som én segmenteret kontrol: valgt-tilstand og 48 dp trykflade pr. halvdel (A11Y-007). */
+@Composable
+private fun KeyLiftUnitToggle(
+    isRelativeStrength: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = PillShape
+            )
+            // design-rules:allow GRID-4dp — segmented pill inner track inset (2dp)
+            .padding(2.dp)
+            .selectableGroup(),
+        // design-rules:allow GRID-4dp — segmented pill inner option gap (2dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        UnitToggleSegment(
+            label = "kg",
+            selected = !isRelativeStrength,
+            onClick = { onToggle(false) }
+        )
+        UnitToggleSegment(
+            label = "×BW",
+            selected = isRelativeStrength,
+            onClick = { onToggle(true) }
+        )
+    }
+}
+
+@Composable
+private fun UnitToggleSegment(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            // Semantik uden på 48 dp-fladen, så både trykflade og TalkBack ser hele målet (A11Y-007).
+            .clip(PillShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .background(
+                color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+            )
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight(650) else FontWeight(500),
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -574,7 +590,7 @@ private fun KeyLiftRowItem(
         }
         if (isRelativeStrength) {
             val relTrend = row.relativeTrend
-            if (relTrend.series.isNotEmpty()) {
+            if (relativeRowState(row) == RelativeRowState.LOADED) {
                 E1rmSparkline(
                     series = relTrend.series,
                     isRelativeStrength = true,
@@ -615,7 +631,7 @@ private fun KeyLiftRowItem(
                         )
                     }
                 }
-            } else {
+            } else if (relativeRowState(row) == RelativeRowState.MISSING_BODYWEIGHT) {
                 Text(
                     text = "Log bodyweight to see",
                     style = MaterialTheme.typography.labelSmall,
@@ -624,9 +640,17 @@ private fun KeyLiftRowItem(
                     maxLines = 2,
                     textAlign = TextAlign.End,
                     modifier = Modifier
-                        .clickable(onClick = onOpenBodyweightSheet)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "Log bodyweight",
+                            onClick = onOpenBodyweightSheet
+                        )
+                        .minimumInteractiveComponentSize()
                         .padding(4.dp)
                 )
+            } else {
+                // Ingen sæt i perioden: samme "—" som kg-kolonnen, ikke en opfordring til vejning (LOGIC-021).
+                EmptyTrendValue(row.exerciseName)
             }
         } else {
             val trend = row.trend
@@ -681,22 +705,28 @@ private fun KeyLiftRowItem(
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier.widthIn(min = 72.dp),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text(
-                        text = "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight(650),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.semantics {
-                            contentDescription = "No e1RM for ${row.exerciseName}"
-                        }
-                    )
-                }
+                EmptyTrendValue(row.exerciseName)
             }
         }
+    }
+}
+
+/** Tom trendkolonne: en tankestreg, aldrig et nul (R7:LOGIC-007). */
+@Composable
+private fun EmptyTrendValue(exerciseName: String) {
+    Column(
+        modifier = Modifier.widthIn(min = 72.dp),
+        horizontalAlignment = Alignment.End
+    ) {
+        Text(
+            text = "—",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight(650),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.semantics {
+                contentDescription = "No e1RM for $exerciseName"
+            }
+        )
     }
 }

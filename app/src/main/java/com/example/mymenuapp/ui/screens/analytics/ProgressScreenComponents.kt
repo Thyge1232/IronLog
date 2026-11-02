@@ -385,6 +385,15 @@ internal fun EmptySectionText(text: String) {
 internal fun bodyweightSub(weighIns: List<Float>, span: String): String =
     if (weighIns.size >= 2) "${formatDeltaKg(weighIns.last() - weighIns.first())} · $span" else "\u00A0kg"
 
+/** Hvad den relative kolonne kan vise: kun et sæt uden vejning må bede om en vejning (LOGIC-021). */
+internal enum class RelativeRowState { LOADED, MISSING_BODYWEIGHT, NO_SETS }
+
+internal fun relativeRowState(row: KeyLiftRow): RelativeRowState = when {
+    row.relativeTrend.series.isNotEmpty() -> RelativeRowState.LOADED
+    row.trend.series.isNotEmpty() -> RelativeRowState.MISSING_BODYWEIGHT
+    else -> RelativeRowState.NO_SETS
+}
+
 /** Progression may be green; a regression is neutral, never a danger signal (DESIGN.md:206). */
 internal fun deltaSignalRole(delta: Float): SignalRole =
     if (delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
