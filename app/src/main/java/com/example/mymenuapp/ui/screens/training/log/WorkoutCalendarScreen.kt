@@ -58,14 +58,14 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** What Back closes on the calendar; `null` means Back leaves the screen. */
-internal enum class WorkoutBackAction { CLOSE_NUMPAD, CLOSE_CARD, GO_TO_TODAY }
+internal enum class WorkoutBackAction { COMMIT_NUMPAD, CLOSE_CARD, GO_TO_TODAY }
 
 internal fun workoutBackAction(
     numpadOpen: Boolean,
     cardExpanded: Boolean,
     settledIsToday: Boolean
 ): WorkoutBackAction? = when {
-    numpadOpen -> WorkoutBackAction.CLOSE_NUMPAD
+    numpadOpen -> WorkoutBackAction.COMMIT_NUMPAD
     cardExpanded -> WorkoutBackAction.CLOSE_CARD
     !settledIsToday -> WorkoutBackAction.GO_TO_TODAY
     else -> null
@@ -238,7 +238,8 @@ fun WorkoutCalendarScreen(
         onDispose { viewModel.setExerciseCardExpanded(false) }
     }
 
-    // LX2: numpad og udvidet kort skal kunne lukkes med BACK; numpad lukker uden at gemme (UX-008).
+    // LX2/UX-009: kun Cancel kasserer. Back gemmer feltet som de øvrige udgange, og lukker numpaden
+    // før kortet, dagsskiftet og appen.
     val numpadOpen by remember(viewModel) {
         viewModel.activeInput.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
@@ -257,7 +258,8 @@ fun WorkoutCalendarScreen(
     )
     BackHandler(enabled = backAction != null) {
         when (backAction) {
-            WorkoutBackAction.CLOSE_NUMPAD -> viewModel.clearActiveInput()
+            WorkoutBackAction.COMMIT_NUMPAD ->
+                viewModel.commitActiveInput(currentPageDateState.value)
             WorkoutBackAction.CLOSE_CARD -> expandedStates.clear()
             WorkoutBackAction.GO_TO_TODAY -> viewModel.requestScrollToToday()
             null -> Unit

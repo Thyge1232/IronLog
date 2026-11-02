@@ -7,9 +7,9 @@ import org.junit.Test
 class WorkoutBackActionTest {
 
     @Test
-    fun `an open numpad closes before anything else`() {
+    fun `an open numpad saves and closes before anything else`() {
         assertEquals(
-            WorkoutBackAction.CLOSE_NUMPAD,
+            WorkoutBackAction.COMMIT_NUMPAD,
             workoutBackAction(numpadOpen = true, cardExpanded = true, settledIsToday = false)
         )
     }

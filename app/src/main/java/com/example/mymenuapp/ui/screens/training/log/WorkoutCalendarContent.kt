@@ -58,6 +58,9 @@ import java.util.Locale
 /** Pages the pager composes on each side of the visible one; their dates must be preloaded too. */
 internal const val PAGER_BEYOND_VIEWPORT_COUNT = 2
 
+/** UX-009: alle udgange gemmer undtagen Cancel; knappen hedder derfor Save, ikke Close. */
+internal const val NUMPAD_DONE_LABEL = "Save"
+
 /** Every date the pager currently has composed, centred on the page the lifter is looking at. */
 internal fun visibleDatesAround(page: Int, pageToDate: (Int) -> LocalDate): Set<LocalDate> =
     (-PAGER_BEYOND_VIEWPORT_COUNT..PAGER_BEYOND_VIEWPORT_COUNT)
@@ -307,7 +310,7 @@ internal fun NumpadOverlay(
                     echoContext = echoContext,
                     echoWarning = weightEchoWarning(input),
                     nextLabel = numpadNextLabel(input.type),
-                    doneLabel = "Close",
+                    doneLabel = NUMPAD_DONE_LABEL,
                     showNextButton = true,
                     showDoneButton = true,
                     onKeyPress = viewModel::onNumpadKey,
