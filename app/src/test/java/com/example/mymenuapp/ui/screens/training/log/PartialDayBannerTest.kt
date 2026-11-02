@@ -2,17 +2,15 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** UX-010: banneret er ren status; afslut-baren er skærmens eneste Finish. */
+/** UX-010/#126.2: banneret er ren status; Discard bor i topmenuen. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class PartialDayBannerTest {
@@ -20,10 +18,10 @@ class PartialDayBannerTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(logged: Int, total: Int, onDiscard: () -> Unit = {}) {
+    private fun show(logged: Int, total: Int) {
         compose.setContent {
             IronLogTheme {
-                PartialDayBanner(loggedSets = logged, totalSets = total, onDiscard = onDiscard)
+                PartialDayBanner(loggedSets = logged, totalSets = total)
             }
         }
     }
@@ -44,11 +42,9 @@ class PartialDayBannerTest {
     }
 
     @Test
-    fun `discard still leaves the banner`() {
-        var discarded = 0
-        show(logged = 3, total = 8, onDiscard = { discarded++ })
+    fun `discard lives in the top menu and not in the banner`() {
+        show(logged = 3, total = 8)
 
-        compose.onNodeWithText("Discard").performClick()
-        assertEquals(1, discarded)
+        compose.onNodeWithText("Discard").assertDoesNotExist()
     }
 }

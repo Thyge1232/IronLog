@@ -634,7 +634,6 @@ fun WorkoutCalendarScreen(
                         nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }
                     },
                     onCreateProgram = onCreateProgram,
-                    onDiscardPartial = { date -> discardPartialDate = date.toEpochDay() },
                     onDateSelected = { selectedDate ->
                         val targetPage =
                             PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()

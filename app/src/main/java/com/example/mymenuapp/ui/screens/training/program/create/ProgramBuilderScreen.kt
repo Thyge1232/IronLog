@@ -193,7 +193,7 @@ fun ProgramBuilderScreen(
                     event.withUndo -> "Undo"
                     else -> null
                 },
-                duration = if (event.retry != null) SnackbarDuration.Long
+                duration = if (event.withUndo || event.retry != null) SnackbarDuration.Long
                 else SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
