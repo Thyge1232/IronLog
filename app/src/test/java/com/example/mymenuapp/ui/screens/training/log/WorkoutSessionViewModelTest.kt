@@ -546,6 +546,35 @@ class WorkoutSessionViewModelTest {
         )
     }
 
+    // LOGIC-026: the process can be killed while stopped, so ON_STOP commits what was typed.
+    @Test
+    fun `stopping the screen commits the typed value so process death cannot lose it`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, weight = 100.0)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "120")
+
+        viewModel.onScreenStopped()
+        settle()
+
+        assertNull(viewModel.activeInput.value)
+        assertEquals(
+            120.0,
+            viewModel.state.value.pageCache[day]!!.exercises.single().sets.single().weight,
+            0.001
+        )
+        coVerify { loggingRepository.updateSetAtomically(1000L, 120.0, any(), any()) }
+    }
+
     @Test
     fun `Done commits weights with and without decimals and refuses one above 500 kg`() {
         val day = LocalDate.of(2026, 3, 4)

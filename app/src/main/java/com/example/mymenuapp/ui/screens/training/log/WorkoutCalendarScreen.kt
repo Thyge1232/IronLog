@@ -154,7 +154,11 @@ fun WorkoutCalendarScreen(
                     viewModel.loadRecentCompletedSessions()
                 }
                 Lifecycle.Event.ON_START -> viewModel.timerManager.setActivityVisible(true)
-                Lifecycle.Event.ON_STOP -> viewModel.timerManager.setActivityVisible(false)
+                Lifecycle.Event.ON_STOP -> {
+                    // LOGIC-026: the process may die while stopped; the typed value is committed first.
+                    viewModel.onScreenStopped()
+                    viewModel.timerManager.setActivityVisible(false)
+                }
                 else -> Unit
             }
         }
@@ -587,16 +591,12 @@ fun WorkoutCalendarScreen(
                 surveySaveState = surveySaveState,
                 onSurveySaveHandled = viewModel::consumeSurveySaveResult,
                 onDone = { viewModel.dismissSessionSummary() },
-                completedWorkout = pageCache[sessionDate]?.workout,
-                askMetricsFirst = true)
+                completedWorkout = pageCache[sessionDate]?.workout
+            )
         } else {
             if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
-                val title =
-                    if (incompleteSets == 1) "1 set not logged" else "$incompleteSets sets not logged"
-                IronLogConfirmDialog(
-                    title = title,
-                    body = "Unfinished sets stay in the log but don't count toward this workout's totals.",
-                    confirmLabel = "Finish",
+                UnfinishedSetsDialog(
+                    incompleteSets = incompleteSets,
                     onConfirm = {
                         viewModel.finishWorkout(
                             date = currentPageDateState.value,
@@ -605,10 +605,7 @@ fun WorkoutCalendarScreen(
                             fatigueRating = null
                         )
                     },
-                    onDismiss = { viewModel.closeSurvey() },
-                    dismissLabel = "Cancel",
-                    destructive = false,
-                    icon = Lucide.ClipboardX
+                    onDismiss = { viewModel.closeSurvey() }
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {
@@ -733,6 +730,25 @@ fun WorkoutCalendarScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
+}
+
+/** UX-018: the one finish confirmation; the screenshot test renders this instead of keeping its own copy. */
+@Composable
+internal fun UnfinishedSetsDialog(
+    incompleteSets: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    IronLogConfirmDialog(
+        title = if (incompleteSets == 1) "1 set not logged" else "$incompleteSets sets not logged",
+        body = "Unfinished sets stay in the log but don't count toward this workout's totals.",
+        confirmLabel = "Finish",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dismissLabel = "Cancel",
+        destructive = false,
+        icon = Lucide.ClipboardX
+    )
 }
 
 /** The pager's zero point, saved so process death cannot re-centre it on the clock's today. */

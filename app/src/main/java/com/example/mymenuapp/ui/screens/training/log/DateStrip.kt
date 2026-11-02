@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -77,6 +78,12 @@ private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale
 private val DateStripGutter = 8.dp
 private const val STRIP_TOTAL_DAYS = 7000
 private const val STRIP_CENTER_INDEX = STRIP_TOTAL_DAYS / 2
+
+/** UX-002: 16 (label) + 2 + 40 (number) + 2 + 14 (marker) = 74 dp; striben ejer ingen bundgutter. */
+private val DateStripCellHeight = 74.dp
+private val DateStripCellGap = 2.dp
+
+internal const val DateStripTag = "date-strip"
 
 @Composable
 fun DateStrip(
@@ -110,7 +117,8 @@ fun DateStrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = DateStripGutter, end = DateStripGutter, bottom = 8.dp)
+            .padding(start = DateStripGutter, end = DateStripGutter)
+            .testTag(DateStripTag)
     ) {
         val cellWidth = maxWidth / 7
         LazyRow(
@@ -204,9 +212,9 @@ private fun DayCell(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 74.dp),
+                .heightIn(min = DateStripCellHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top)
+            verticalArrangement = Arrangement.spacedBy(DateStripCellGap, Alignment.Top)
         ) {
             val labelMax = MaterialTheme.typography.labelMedium.fontSize
             Text(
