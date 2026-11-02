@@ -19,7 +19,7 @@ class ProgramBuilderCardTextTest {
             weight = "26"
         )
 
-        assertEquals("3 × 10 @8 · 26 kg", prescriptionText(slot, backoffCount = null))
+        assertEquals("3 × 10 · 26 kg @8", prescriptionText(slot, backoffCount = null))
     }
 
     @Test
@@ -32,7 +32,7 @@ class ProgramBuilderCardTextTest {
             weight = "100"
         )
 
-        assertEquals("1 × 5 + 2 back-off @7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
+        assertEquals("1 × 5 + 2 back-off · 100 kg @7.5", prescriptionText(slot, backoffCount = 2))
     }
 
     @Test
@@ -72,7 +72,7 @@ class ProgramBuilderCardTextTest {
             weight = "130"
         )
 
-        assertEquals("1 × 5 + 1 back-off @8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
+        assertEquals("1 × 5 + 1 back-off · 130 kg @8.5", prescriptionText(slot, backoffCount = 1))
     }
 
     @Test
@@ -123,12 +123,12 @@ class ProgramBuilderCardTextTest {
     @Test
     fun `the back-off percent line floors to one decimal before the weight step`() {
         assertEquals(
-            "85% → 87.1, rounded down",
+            "85% of 102.5 kg = 87.1 kg",
             backoffPercentLine(topWeight = 102.5, percentage = 0.85f)
         )
-        // Rammer trinnet et helt tal, vises hverken ".0" eller "rounded down" (IL-140, LOGIC-017c).
+        // Rammer trinnet et helt tal, vises hverken ".0" eller en pil (IL-140, LOGIC-017c).
         assertEquals(
-            "80% → 82",
+            "80% of 102.5 kg = 82 kg",
             backoffPercentLine(topWeight = 102.5, percentage = 0.8f)
         )
     }
@@ -141,8 +141,8 @@ class ProgramBuilderCardTextTest {
             val whole = ProgressionEngine.BackoffMetrics(weight = 85.0, reps = 6, rpe = 7.0f)
             val fractional = ProgressionEngine.BackoffMetrics(weight = 87.1, reps = 6, rpe = 7.0f)
 
-            assertEquals("2 × 6 @7 · 85 kg", logBackoffLine(whole, count = 2))
-            assertEquals("2 × 6 @7 · 87.1 kg", logBackoffLine(fractional, count = 2))
+            assertEquals("2 × 6 · 85 kg @7", logBackoffLine(whole, count = 2))
+            assertEquals("2 × 6 · 87.1 kg @7", logBackoffLine(fractional, count = 2))
         } finally {
             Locale.setDefault(originalLocale)
         }
@@ -169,23 +169,23 @@ class ProgramBuilderCardTextTest {
 
     @Test
     fun `the back-off percent line names rounding only when the step changes the weight`() {
-        assertEquals("85% → 85", backoffPercentLine(topWeight = 100.0, percentage = 0.85f))
-        assertEquals("85% → 87.1, rounded down", backoffPercentLine(topWeight = 102.5, percentage = 0.85f))
+        assertEquals("85% of 100 kg = 85 kg", backoffPercentLine(topWeight = 100.0, percentage = 0.85f))
+        assertEquals("85% of 102.5 kg = 87.1 kg", backoffPercentLine(topWeight = 102.5, percentage = 0.85f))
     }
 
     // R8:LOGIC-007: trinnet er strategiens smallestIncrementKg, ikke en fast 0,1 kg.
     @Test
     fun `the back-off percent line floors to the strategy's smallest increment`() {
         assertEquals(
-            "85% → 85, rounded down",
+            "85% of 102.5 kg = 87.1 → 85 kg",
             backoffPercentLine(topWeight = 102.5, percentage = 0.85f, smallestIncrementKg = 2.5f)
         )
         assertEquals(
-            "85% → 87, rounded down",
+            "85% of 102.5 kg = 87.1 → 87 kg",
             backoffPercentLine(topWeight = 102.5, percentage = 0.85f, smallestIncrementKg = 0.5f)
         )
         assertEquals(
-            "85% → 85",
+            "85% of 100 kg = 85 kg",
             backoffPercentLine(topWeight = 100.0, percentage = 0.85f, smallestIncrementKg = 2.5f)
         )
     }
@@ -193,25 +193,35 @@ class ProgramBuilderCardTextTest {
     @Test
     fun `sets text names the block only for the block default`() {
         assertEquals(
-            "Sets follow the block (Peak, Week 2 of 4): 2 back-offs. Change Progression to Manual to set them yourself.",
+            "Sets follow the block (Peak, Week 2 of 4): 2 back-offs. Change Progression to Custom to set them yourself.",
             setsFollowText(ProgressionPreset.BLOCK_DEFAULT, "Peak, Week 2 of 4", 2)
         )
         assertEquals(
-            "Sets follow the block: 1 back-off. Change Progression to Manual to set them yourself.",
+            "Sets follow the block: 1 back-off. Change Progression to Custom to set them yourself.",
             setsFollowText(ProgressionPreset.BLOCK_DEFAULT, null, 1)
         )
         assertEquals(
-            "Sets follow the progression: 2 back-offs. Change Progression to Manual to set them yourself.",
+            "Sets follow the progression: 2 back-offs. Change Progression to Custom to set them yourself.",
             setsFollowText(ProgressionPreset.HIT_STANDARD, "Peak, Week 2 of 4", 2)
         )
+    }
+
+    // R9:UX-039: feltet bærer overleveringen, så felt, top-sæt og back-off ikke giver tre tal.
+    @Test
+    fun `the reps cell carries the next session's reps over`() {
+        val slot = ExerciseSlotDraft(exerciseId = 1L, reps = "6", rpe = "8.0")
+
+        assertEquals("6→8", repsCellText(slot, nextSessionReps = 8))
+        assertEquals("6", repsCellText(slot, nextSessionReps = 6))
+        assertEquals("6", repsCellText(slot, nextSessionReps = null))
     }
 
     @Test
     fun `top set line uses the next session rpe over the slot rpe`() {
         val slot = ExerciseSlotDraft(exerciseId = 1L, reps = "6", rpe = "8.0")
 
-        assertEquals("1 × 6 @8 · 100 kg", logTopSetLine(slot, 100.0, "6"))
-        assertEquals("1 × 6 @9 · 100 kg", logTopSetLine(slot, 100.0, "6", nextRpe = 9.0f))
+        assertEquals("1 × 6 · 100 kg @8", logTopSetLine(slot, 100.0, "6"))
+        assertEquals("1 × 6 · 100 kg @9", logTopSetLine(slot, 100.0, "6", nextRpe = 9.0f))
     }
 
     @Test

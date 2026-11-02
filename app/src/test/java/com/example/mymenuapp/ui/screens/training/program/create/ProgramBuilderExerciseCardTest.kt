@@ -83,7 +83,7 @@ class ProgramBuilderExerciseCardTest {
         val card = compose.onNodeWithTag("card", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val handle = compose.onNodeWithContentDescription("Reorder Squat", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val title = compose.onNodeWithText("Squat", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Squat · Barbell", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val subtitle = compose.onNodeWithText("3 × 5", substring = true, useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val chip = compose.onNode(hasText("Block sync") and hasClickAction())
@@ -118,7 +118,7 @@ class ProgramBuilderExerciseCardTest {
         showCard()
 
         val card = compose.onNodeWithTag("card", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val title = compose.onNodeWithText("Squat", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Squat · Barbell", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val chip = compose.onNode(hasText("Block sync") and hasClickAction())
             .getUnclippedBoundsInRoot()
 
@@ -140,6 +140,15 @@ class ProgramBuilderExerciseCardTest {
         showCard(slot.copy(progressionStrategyJson = legacy))
 
         compose.onNodeWithText("1 × 5 + 2 back-off", substring = true).assertExists()
+    }
+
+    // R9:UX-024: udstyret hører til titlen, så kg (det man leder efter) står før RPE på instruktionslinjen.
+    @Test
+    fun `equipment shares the title line and the load comes before the rpe`() {
+        showCard()
+
+        compose.onNodeWithText("Squat · Barbell", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("3 × 5 · 140 kg @8", useUnmergedTree = true).assertExists()
     }
 
     private fun assertOnGrid(value: Float, what: String) {
