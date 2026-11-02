@@ -179,27 +179,17 @@ fun NoWorkoutContent(
     }
 }
 
-/** UX-010: banneret er ren status; afslut-baren er skærmens eneste Finish. */
+/** UX-010: banneret er ren status; Finish ligger i afslut-baren, Discard i topmenuen. */
 @Composable
-fun PartialDayBanner(loggedSets: Int, totalSets: Int, onDiscard: () -> Unit) {
-    Row(
+fun PartialDayBanner(loggedSets: Int, totalSets: Int) {
+    Text(
+        text = partialDayStatus(loggedSets, totalSets),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = partialDayStatus(loggedSets, totalSets),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        EmptyDayTextAction(
-            text = "Discard",
-            onClick = onDiscard,
-            contentColor = MaterialTheme.colorScheme.error
-        )
-    }
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 internal fun partialDayStatus(loggedSets: Int, totalSets: Int): String =
