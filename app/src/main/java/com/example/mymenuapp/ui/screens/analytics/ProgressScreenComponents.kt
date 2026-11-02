@@ -85,7 +85,8 @@ internal fun PersonalRecordsCard(prs: List<PrRow>, span: String, onOpenDetail: (
             // recentPrs har alle øvelser; PR-mærket kun hvor sættet også er all-time rekord (#112).
             SectionHeader(title = "Best this period", caption = "best set · last $span")
             if (prs.isEmpty()) {
-                EmptySectionText("No sets logged in period")
+                // Kun løftede sæt i 1–12 reps tæller: 0 kg og højrep forsvinder ellers uset (LOGIC-022).
+                EmptySectionText("No sets in 1\u201312 reps with load this period")
             } else {
                 prs.forEach { pr -> RecordRow(pr, onClick = { onOpenDetail(pr.exerciseId, pr.exerciseName) }) }
             }

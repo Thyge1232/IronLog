@@ -564,8 +564,9 @@ private fun KeyLiftRowItem(
                 if (row.isPr) RecordBadge()
             }
             Text(
-                text = row.topSet?.let { "top set ${formatWeight(it.weightKg)}\u00A0kg × ${it.reps}" }
-                    ?: "No top set in period",
+                // #14/#47: sættet er periodens færreste reps, ikke den viste e1RM; navngiv det (LOGIC-006).
+                text = row.topSet?.let { "best ${it.reps}-rep set · ${formatWeight(it.weightKg)}\u00A0kg" }
+                    ?: "No 1\u201312 rep set in period",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1

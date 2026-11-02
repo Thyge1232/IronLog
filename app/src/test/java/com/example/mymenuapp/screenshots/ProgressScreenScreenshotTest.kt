@@ -383,6 +383,30 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
+    fun `progress key lift names the set it shows and the 1-12 rep rule`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        // #14/#47 står: periodens færreste reps er sættet, så etiketten siger det i stedet for "top set".
+        compose.onNodeWithText("best 8-rep set · 100\u00A0kg").assertExists()
+        compose.onNodeWithText("top set", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No 1\u201312 rep set in period").assertExists()
+    }
+
+    @Test
+    fun `progress empty records card names the 1-12 rep rule`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(recentPrs = emptyList())) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Best this period"))
+
+        compose.onNodeWithText("No sets in 1\u201312 reps with load this period").assertExists()
+        compose.onNodeWithText("No sets logged in period").assertDoesNotExist()
+    }
+
+    @Test
     fun `progress records card carries the period caption and a badge only on record rows`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
