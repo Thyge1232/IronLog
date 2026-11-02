@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -36,25 +38,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Afløser `RestDaysSheetTest` (FUS-2). Arket blev erstattet af en inline stepper-række i
- * Zone 4, og de to tests der vogtede arkets discard-guard er slettet frem for vendt om:
- * mekanismen findes ikke længere. Belæg — `grep -rln "Discard changes?\|KEEP EDITING"
- * app/src/main/` rammer fire filer (`IronLogConfirmDialog`, `EditExerciseScreen`,
- * `WorkoutSessionComponents`, `CustomProgressionBottomSheet`), og INGEN af dem ligger på
- * rest-days-vejen; stepperen skriver direkte gennem `editorHost.setRestDaysPerRotation`.
- *
- * #VC-10-vagten er derimod bevaret — den overlevede flytningen fra RotationChips til arket
- * og overlever nu flytningen fra arket til rækken. Den måles skarpere end før: arkets test
- * sammenlignede chip-HØJDER som stedfortræder for "én linje"; her aflæses linjeantallet
- * direkte af `TextLayoutResult`.
- *
- * `[UMÅLT]` — selve stepper-TRYKKET drives ikke her. `RepeatablePressBox` med
- * contentDescription på boksen (ikke på ikon-childet) leverer måleligt intet trin under
- * Robolectric; efterprøvet i `VolumeCockpitSupplierSheetTest` for præcis denne widget-form.
- * Trin-matematikken (Auto ↔ 0-grænsen, klemning ved 7) sidder som inline lambdaer i
- * `VolumeCockpitScreen.kt:454-473` og er dermed utestet — kandidatfund, ikke bygget om her.
- */
+/** #VC-10: linjeantal aflæses af TextLayoutResult. Stepper-trykket drives ikke under
+ *  Robolectric (RepeatablePressBox, se VolumeCockpitSupplierSheetTest). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -81,9 +66,11 @@ class RestDaysStepperTest {
 
     private fun inputs(restDays: Int, trainingDays: Int) = ProgramVolumeInputs(
         days = (0 until trainingDays).map { DayInput(it.toLong(), "Dag $it", it, false) },
-        slots = listOf(
-            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0)
-        ),
+        // Tomme dage er ikke træningsdage (R3:LOGIC-010c, ProgramVolumeInputs.withoutEmptyDays);
+        // hver dag skal have et slot, ellers resolver Auto til 7 − 1 i stedet for 7 − 4.
+        slots = (0 until trainingDays).map { day ->
+            SlotInput(day + 1L, day + 1L, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, day.toLong())
+        },
         restDaysPerRotation = restDays,
         blockType = BlockType.ACCUMULATION,
         weekInBlock = 1,
@@ -97,7 +84,7 @@ class RestDaysStepperTest {
     ) {
         val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
         every { targets.getAllTargetsFlow() } returns flowOf(mapOf(MuscleGroup.CHEST to 10))
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -126,7 +113,7 @@ class RestDaysStepperTest {
     fun `Auto viser den resolvede vaerdi paa raekken`() {
         setContent(restDays = -1, trainingDays = 4, editorHost = FakeEditorHost())
 
-        compose.onNodeWithText("Rest days").assertIsDisplayed()
+        compose.onAllNodesWithText("Rest days").onFirst().assertIsDisplayed()
         compose.onNodeWithText("Auto · 3").assertIsDisplayed()
     }
 

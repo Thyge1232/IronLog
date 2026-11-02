@@ -193,6 +193,29 @@ class ProgressionEngineTest {
         )
     }
 
+    @Test
+    fun `an exercise with only unperformed sets changes neither target nor failure count`() {
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 0, rpe = null, completed = false),
+            set(2, weight = 100.0, reps = 0, rpe = null, completed = false),
+        )
+
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = 100.0)
+        )
+
+        val next = ProgressionEngine.calculateNextSessionTarget(
+            strategy = defaultStrategy,
+            sets = sets,
+            failureStreak = 2,
+            prescribedWeight = 100.0
+        )
+        // 0.0 = ingen historik (ProgressionEngine.kt:309); WorkoutSessionViewModel.kt:2398
+        // springer øvelsen over, så værdien når aldrig databasen.
+        assertEquals(0.0, next.weight, 0.0)
+    }
+
     // ── a set with no RPE cannot be measured ────────────────────────────────
 
     @Test
@@ -370,13 +393,12 @@ class ProgressionEngineTest {
     // ── one failure threshold, not two ──────────────────────────────────────
 
     @Test
-    fun `missing reps at exactly target RPE is not a failure in either place`() {
+    fun `missing reps at exactly target RPE holds the weight`() {
         // The streak counter used `rpe >= targetRpe` while the weight drop used
         // `rpe > targetRpe + 0.25`. In the band between them the streak grew every session and the
         // weight never came down — a lifter could accumulate failures forever with nothing happening.
         val sets = listOf(set(1, reps = 5, rpe = 8.0f))
 
-        assertFalse(ProgressionEngine.isFailedSession(defaultStrategy, sets))
         assertEquals(
             SessionVerdict.HOLD,
             ProgressionEngine.evaluateSession(defaultStrategy, sets)
@@ -392,10 +414,13 @@ class ProgressionEngineTest {
     }
 
     @Test
-    fun `the streak counter and the weight drop agree on what a failure is`() {
+    fun `a failed RPE session drops the weight one step`() {
         val failed = listOf(set(1, reps = 5, rpe = 9.5f))
 
-        assertTrue(ProgressionEngine.isFailedSession(defaultStrategy, failed))
+        assertEquals(
+            SessionVerdict.REGRESS,
+            ProgressionEngine.evaluateSession(defaultStrategy, failed)
+        )
         assertEquals(
             97.5,
             ProgressionEngine.calculateNextSessionTarget(
@@ -494,5 +519,224 @@ class ProgressionEngineTest {
 
         assertEquals(2, ProgressionEngine.generatedSetCount(atWeek2, targetSets = 1))
         assertFalse("week 3 is main sets only", ProgressionEngine.producesBackoffs(atWeek3))
+    }
+
+    // ── double progression ──────────────────────────────────────────────────
+
+    private val doubleProgression = ProgressionStrategy.DoubleProgression(
+        minReps = 8,
+        maxReps = 12,
+        targetRpe = 8.0f,
+        smallestIncrementKg = 2.5f
+    )
+
+    @Test
+    fun `double progression with no history returns a zero target`() {
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = emptyList(),
+            prescribedWeight = 100.0
+        )
+
+        assertEquals(0.0, target.weight, 0.0)
+        assertEquals(8, target.reps)
+    }
+
+    @Test
+    fun `topping the rep range at target RPE adds an increment and resets the reps`() {
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 12, rpe = 7.5f),
+            set(2, weight = 100.0, reps = 12, rpe = 8.0f),
+            set(3, weight = 100.0, reps = 12, rpe = 7.5f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = 100.0
+        )
+
+        assertEquals(102.5, target.weight, 0.0)
+        assertEquals(8, target.reps)
+    }
+
+    @Test
+    fun `a working set below the prescription blocks the increment`() {
+        val sets = listOf(
+            set(1, weight = 97.5, reps = 12, rpe = 8.0f),
+            set(2, weight = 97.5, reps = 12, rpe = 8.0f),
+            set(3, weight = 97.5, reps = 12, rpe = 8.0f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = 100.0
+        )
+
+        assertEquals(100.0, target.weight, 0.0)
+        assertEquals(12, target.reps)
+    }
+
+    @Test
+    fun `a working set below the prescription blocks rep progression when inside range`() {
+        val sets = listOf(
+            set(1, weight = 97.5, reps = 10, rpe = 8.0f),
+            set(2, weight = 97.5, reps = 10, rpe = 8.0f),
+            set(3, weight = 97.5, reps = 10, rpe = 8.0f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = 100.0,
+            targetSets = 3
+        )
+
+        assertEquals(100.0, target.weight, 0.0)
+        assertEquals(10, target.reps)
+    }
+
+    @Test
+    fun `topping the rep range at the prescribed weight adds an increment`() {
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 12, rpe = 8.0f),
+            set(2, weight = 100.0, reps = 12, rpe = 8.0f),
+            set(3, weight = 100.0, reps = 12, rpe = 8.0f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = 100.0
+        )
+
+        assertEquals(102.5, target.weight, 0.0)
+        assertEquals(8, target.reps)
+    }
+
+    @Test
+    fun `staying inside the rep range keeps the weight and adds one rep`() {
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 10, rpe = 8.0f),
+            set(2, weight = 100.0, reps = 10, rpe = 8.0f),
+            set(3, weight = 100.0, reps = 10, rpe = 8.0f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = 100.0
+        )
+
+        assertEquals(100.0, target.weight, 0.0)
+        assertEquals(11, target.reps)
+    }
+
+    @Test
+    fun `a full rep range with one missing RPE still increments weight per #118`() {
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 12, rpe = 7.5f),
+            set(2, weight = 100.0, reps = 12, rpe = null),
+            set(3, weight = 100.0, reps = 12, rpe = 8.0f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = 100.0
+        )
+
+        assertEquals(102.5, target.weight, 0.0)
+        assertEquals(8, target.reps)
+    }
+
+    @Test
+    fun `an unknown prescription falls back to the first working set`() {
+        val sets = listOf(
+            set(1, weight = 90.0, reps = 12, rpe = 7.5f),
+            set(2, weight = 90.0, reps = 12, rpe = 7.5f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = null
+        )
+
+        assertEquals(92.5, target.weight, 0.0)
+        assertEquals(8, target.reps)
+    }
+
+    @Test
+    fun `straight sets with fewer sets than planned do not progress`() {
+        val sets = listOf(set(1), set(2))
+        assertEquals(SessionVerdict.PROGRESS, ProgressionEngine.evaluateSession(straightSets, sets, targetSets = 2))
+        assertEquals(SessionVerdict.HOLD, ProgressionEngine.evaluateSession(straightSets, sets, targetSets = 3))
+    }
+
+    @Test
+    fun `double progression needs every planned set at the top before the weight rises`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(set(1, reps = 12, rpe = 8f), set(2, reps = 12, rpe = 8f))
+        val full = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        val short = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 3)
+        assertEquals(102.5, full.weight, 1e-9)
+        assertEquals(100.0, short.weight, 1e-9)
+    }
+
+    @Test
+    fun `double progression needs every planned set before reps rise`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(set(1, reps = 10, rpe = 8f), set(2, reps = 10, rpe = 8f))
+        val full = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        val short = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 3)
+        assertEquals(11, full.reps)
+        assertEquals(10, short.reps)
+        assertEquals(100.0, short.weight, 1e-9)
+    }
+
+    @Test
+    fun `double progression at top of range with null rpe still increments weight`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 12, rpe = null),
+            set(2, weight = 100.0, reps = 12, rpe = null)
+        )
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        assertEquals(102.5, target.weight, 1e-9)
+        assertEquals(8, target.reps)
+    }
+
+    @Test
+    fun `double progression handles inverted min and max reps gracefully`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 12, maxReps = 8, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(set(1, weight = 100.0, reps = 10, rpe = 8f))
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 1)
+        assertEquals(11, target.reps)
+    }
+
+    @Test
+    fun `double progression with rpe overshoot does not add rep or increase weight`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8.5f, smallestIncrementKg = 2.5f)
+        val sets = listOf(
+            set(1, reps = 9, rpe = 8.0f),
+            set(2, reps = 9, rpe = 10.0f)
+        )
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        assertEquals(100.0, target.weight, 1e-9)
+        assertEquals(9, target.reps)
+    }
+
+    @Test
+    fun `double progression topping rep range with rpe overshoot does not increase weight`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8.5f, smallestIncrementKg = 2.5f)
+        val sets = listOf(
+            set(1, reps = 12, rpe = 8.5f),
+            set(2, reps = 12, rpe = 9.0f)
+        )
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        assertEquals(100.0, target.weight, 1e-9)
+        assertEquals(12, target.reps)
     }
 }

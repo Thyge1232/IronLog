@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.components
 
 import com.example.mymenuapp.data.local.ExerciseDao
+import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import java.time.Instant
 import java.time.LocalDate
@@ -10,10 +11,31 @@ import java.util.Locale
 
 internal fun fmtInc(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else v.toString()
+
+// Talregel for UI og eksport (Locale.US): vægt uden efterfølgende nul og med komma som tusindtal,
+// % uden mellemrum, RPE som @8 / @8.5. Alle flader læser disse funktioner.
 internal fun formatWeight(v: Double): String =
-    if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+    String.format(Locale.US, "%,.3f", v).trimEnd('0').trimEnd('.')
+
+/** Redigerbart vægtfelt: samme decimaler som [formatWeight], men uden tusindseparator, så teksten kan parses tilbage. */
+internal fun formatWeightInput(v: Double): String =
+    String.format(Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
+
+/** Beregnet kg (e1RM, trend): én decimal — regel 29 forbyder [formatWeight] på beregnede tal. */
+internal fun formatComputedKg(v: Double): String = String.format(Locale.US, "%.1f", v)
+internal fun formatCount(v: Int): String = String.format(Locale.US, "%,d", v)
+internal fun formatMultiplier(v: Float): String = String.format(Locale.US, "%.2f", v)
+internal fun formatPercent(v: Int): String = "$v%"
+internal fun formatPercent(v: Float): String = formatPercent(v.toDouble())
+internal fun formatPercent(v: Double): String =
+    String.format(Locale.US, "%.1f", v).trimEnd('0').trimEnd('.') + "%"
 internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
+internal fun formatRpeTarget(v: Float): String = "@${formatRpe(v)}"
+
+/** Lagret RPE-tekst ("9.0"/"8.5") → "@9"/"@8.5"; ikke-numerisk tekst vises uændret. */
+internal fun formatRpeText(raw: String): String =
+    raw.trim().toFloatOrNull()?.let(::formatRpeTarget) ?: raw
 
 internal fun formatPeriodizationTag(displayName: String, weekInBlock: Int): String =
     "$displayName · Wk $weekInBlock"
@@ -46,33 +68,23 @@ internal fun formatSignedRpeDev(v: Float): String = when {
     else -> "−${"%.1f".format(Locale.US, kotlin.math.abs(v))}"
 }
 
-/** Kg-søster til [formatSignedRpeDev]: ægte `−`, og nul får intet fortegn ("0.0 KG"). */
-internal fun formatSignedKg(v: Double): String {
-    val magnitude = "%.1f".format(Locale.US, kotlin.math.abs(v))
-    val sign = when {
-        v > 0.0 -> "+"
-        v < 0.0 -> "−"
-        else -> ""
+/** Fortegn med ægte minus (U+2212), fælles for stepper og delta: "+1.0", "−0.1", "0.0". */
+internal fun formatSignedDecimal(v: Double): String {
+    val magnitude = formatComputedKg(kotlin.math.abs(v))
+    return when {
+        magnitude == "0.0" -> magnitude
+        v > 0.0 -> "+$magnitude"
+        else -> "−$magnitude"
     }
-    return "$sign$magnitude KG"
 }
 
-// Kurateret 3-tegn-kode pr. muskel; exhaustive when tvinger kode for ny MuscleGroup.
-// BACK = "BCK" ("BAC" læses som et andet ord); øvrige = first-3 (uændret output).
-internal fun muscleShortCode(muscle: MuscleGroup): String = when (muscle) {
-    MuscleGroup.CHEST -> "CHE"
-    MuscleGroup.BACK -> "BCK"
-    MuscleGroup.SHOULDERS -> "SHO"
-    MuscleGroup.BICEPS -> "BIC"
-    MuscleGroup.TRICEPS -> "TRI"
-    MuscleGroup.QUADS -> "QUA"
-    MuscleGroup.HAMSTRINGS -> "HAM"
-    MuscleGroup.GLUTES -> "GLU"
-    MuscleGroup.CALVES -> "CAL"
-    MuscleGroup.CORE -> "COR"
-    MuscleGroup.FOREARMS -> "FOR"
-}
+/** Kg-søster til [formatSignedRpeDev]: ægte `−`, fortegn efter afrunding ("0.0 kg" ved nul). */
+internal fun formatSignedKg(v: Double): String = "${formatSignedDecimal(v)} kg"
 
 /** "CHEST" → "Chest" — display-label. Regel 28: eksplicit Locale. */
 internal fun MuscleGroup.displayName(): String =
+    name.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+
+/** "MACHINE" → "Machine" — display-label. Regel 28: eksplicit Locale. */
+internal fun EquipmentType.displayName(): String =
     name.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }

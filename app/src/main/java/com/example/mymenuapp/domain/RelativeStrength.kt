@@ -17,45 +17,25 @@ data class RelativeStrengthTrend(
     val bodyweightSegments: List<TrendSegment> = emptyList(),
     /** e1RM / bodyweight, split on the same breaks as the kg line. */
     val ratioSegments: List<TrendSegment> = emptyList(),
-    /**
-     * True only when BOTH layers have something to draw.
-     *
-     * One flag, not two, because the card and the ViewModel must agree: the card skips the chart
-     * host on false, and the ViewModel skips the Vico transaction on false. Vico throws
-     * `IllegalArgumentException: At least one series should be added` from its own coroutine if a
-     * layer's partial is empty, and that killed the app on device 2026-08-14.
-     */
+    // Both layers must have something to draw: Vico throws on an empty series (device 2026-08-14).
     val hasData: Boolean = false,
     val latestRatio: Float? = null,
     /** False when the latest ratio rests on an interpolated weight. Gates the headline number. */
     val latestRatioMeasured: Boolean = false,
     /** The weight [latestRatio] was divided by — not the last weigh-in, which can be a later day. */
     val latestBodyweight: Float? = null,
+    /** The newest raw reading; never the monthly mean the yearly chart plots. */
+    val latestWeighInKg: Float? = null,
     val kgRange: Pair<Float, Float>? = null,
     val ratioRange: Pair<Float, Float>? = null
 ) {
-    /**
-     * A2: a single ratio point draws nothing — a one-point line has no extent. Below two points
-     * the card drops the ratio layer, its axis and its legend entry, and the ViewModel drops the
-     * matching series, rather than showing an axis for an invisible curve.
-     */
+    // A2: below two points the card drops the ratio layer, its axis and its legend entry.
     val hasRatioLine: Boolean
         get() = ratioSegments.sumOf { it.x.size } >= 2
 }
 
 /**
- * Bodyweight and relative strength in one x-space, for one lift.
- *
- * Three rules make the interpolation compatible with a codebase that otherwise refuses to invent
- * datapoints (`PrEvent.bodyweightMultiple` returns null rather than 1.0, `FormGapCalculator`
- * plots nothing without a baseline):
- *
- * 1. Only BETWEEN two weigh-ins. Never past the last one — after it there is no bound on drift.
- * 2. A gap wider than [MAX_GAP_DAYS] is not filled, and the line breaks there.
- * 3. Measured and filled stay distinguishable: weigh-ins are dots, the fill is line only.
- *
- * `today` is a parameter for the same reason as in [OneRmTrendCalculator]: the yearly branch
- * measures against the current month and a test cannot pin `LocalDate.now()`.
+ * Bodyweight and relative strength in one x-space; gaps break the line above MAX_GAP_DAYS.
  */
 object RelativeStrengthCalculator {
 
@@ -76,12 +56,13 @@ object RelativeStrengthCalculator {
         weighIns: List<BodyweightReading>,
         startDate: LocalDate,
         periodWeeks: Int,
-        today: LocalDate = LocalDate.now(),
+        timeSource: TimeSource? = null,
+        today: LocalDate = timeSource?.today() ?: LocalDate.now(),
         maxGapDays: Long = MAX_GAP_DAYS
     ): RelativeStrengthTrend {
         val isYearly = periodWeeks >= 52
 
-        // Same right edge as StrengthCard's range provider, or points fall outside the plot.
+        // Same right edge as the plotted window, or points fall outside it.
         val maxX = if (isYearly) {
             ChronoUnit.MONTHS.between(startDate, today.withDayOfMonth(1)).toFloat()
         } else {
@@ -105,13 +86,15 @@ object RelativeStrengthCalculator {
         if (measured.isEmpty()) return RelativeStrengthTrend()
 
         fun weightOn(date: LocalDate): Weight? {
-            measured.firstOrNull { it.date == date }?.let { return Weight(it.kg, true) }
-            val before = measured.lastOrNull { it.date < date } ?: return null
-            val after = measured.firstOrNull { it.date > date } ?: return null
-            val span = ChronoUnit.DAYS.between(before.date, after.date)
-            if (span <= 0L || span > maxGapDays) return null
-            val t = ChronoUnit.DAYS.between(before.date, date).toFloat() / span.toFloat()
-            return Weight(before.kg + (after.kg - before.kg) * t, false)
+            val exact = measured.firstOrNull { it.date == date }
+            if (exact != null) return Weight(exact.kg, true)
+            val resolved = PrCalculator.resolveBodyweightOn(
+                date = date,
+                sortedMeasured = measured,
+                maxGapDays = maxGapDays,
+                carryForwardDays = 7L
+            ) ?: return null
+            return Weight(resolved.toFloat(), false)
         }
 
         // The window, plus one reading on each side so a session near the edge can still be
@@ -156,7 +139,7 @@ object RelativeStrengthCalculator {
                 )
             }
 
-        // Yearly keeps the month's best ratio, matching StrengthCard's monthly peak.
+        // Yearly keeps the month's best ratio, on the same monthly granularity as the peak.
         val ratioPoints = if (isYearly) {
             sessionRatios.groupBy { it.x }
                 .map { (_, monthPoints) -> monthPoints.maxBy { it.value } }
@@ -192,6 +175,7 @@ object RelativeStrengthCalculator {
             latestRatio = latest?.value,
             latestRatioMeasured = latest?.measured ?: false,
             latestBodyweight = latest?.kg,
+            latestWeighInKg = measured.lastOrNull()?.kg,
             kgRange = visible.takeIf { it.isNotEmpty() }
                 ?.let { it.minOf { a -> a.kg } to it.maxOf { a -> a.kg } },
             ratioRange = ratioValues.takeIf { it.isNotEmpty() }

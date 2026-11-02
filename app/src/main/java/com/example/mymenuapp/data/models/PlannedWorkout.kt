@@ -12,7 +12,11 @@ import java.time.LocalDate
 @Immutable
 @Entity(
     tableName = "planned_workouts",
-    indices = [Index(value = ["scheduledDate", "isCompleted"], name = "idx_pw_date_completed")]
+    indices = [
+        Index(value = ["scheduledDate", "isCompleted"], name = "idx_pw_date_completed"),
+        Index(value = ["dayId", "isCompleted", "scheduledDate"], name = "idx_pw_day_completed_date"),
+        Index(value = ["programId", "isCompleted", "scheduledDate"], name = "idx_pw_program_completed_date")
+    ]
 )
 data class PlannedWorkout(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -24,19 +28,9 @@ data class PlannedWorkout(
     val sleepQuality: Int? = null,
     val lifeStress: Int? = null,
     val sessionFatigueRating: Float? = null,
-    /**
-     * AC6: what the lifter weighed on the day, in kg. Null means they did not say — which is
-     * not the same as zero, and is the common case.
-     *
-     * Recorded per session rather than per day because the survey is the only moment the app
-     * already has their attention. It is the *worst* moment to weigh accurately — after
-     * training, variably fed and hydrated — so it is a trend input, not a measurement: relative
-     * strength over months, not a number to compare between two Tuesdays.
-     */
+    // AC6: Lifter's weight on the day in kg; trend input over months.
     val bodyweightKg: Double? = null,
-    // Pakke B: immutable snapshot of session context at finish time, so block-PRs and
-    // historical reports survive later program advances / deletes. All nullable -> old
-    // rows = NULL = "unknown". Written atomically with isCompleted (see migration 32->33).
+    // Pakke B: immutable snapshot of session context at finish time (migration 32->33).
     val durationMinutes: Long? = null,
     val blockType: String? = null,
     val weekInBlock: Int? = null,

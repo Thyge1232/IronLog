@@ -82,7 +82,7 @@ Version 2 (Orkestratoren 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprø
 
 | Regel | fil:linje |
 |---|---|
-| Room v41, 8 tabeller: workouts, planned_exercises, sets, exercises, programs, days, slots, muscle_targets; periodiseringstilstand ligger på programmet | `data/local/AppDatabase.kt:50-60` |
+| Room v45, 8 tabeller: workouts, planned_exercises, sets, exercises, programs, days, slots, muscle_targets; periodiseringstilstand ligger på programmet | `data/local/AppDatabase.kt:50-65` |
 | Backup indeholder alle 8 tabeller + `PreferencesSnapshot` (6 felter); mangler 6 DataStore-nøgler → Fase 0 spor F | `data/backup/BackupPayload.kt`, `data/repository/UserPreferencesRepository.kt:77-117` |
 | Gendannelse tømmer og genindsætter alle tabeller i én transaktion uden kopi først (SYS-07) → Fase 0 spor F | `data/repository/BackupRepository.kt:114-129` |
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
@@ -19,6 +20,7 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +70,7 @@ class QuickExercisePickerSheetTest {
                     onSearchChange = {},
                     onToggle = {},
                     onConfirm = {},
+                    onCreateExercise = {},
                     onDismiss = {},
                     today = LocalDate.of(2026, 1, 1),
                     isSwapMode = isSwapMode
@@ -95,6 +98,7 @@ class QuickExercisePickerSheetTest {
                     onSearchChange = {},
                     onToggle = {},
                     onConfirm = {},
+                    onCreateExercise = {},
                     onDismiss = {},
                     today = LocalDate.of(2026, 1, 1),
                     isSwapMode = true,
@@ -138,10 +142,39 @@ class QuickExercisePickerSheetTest {
     // because the equipment filter chip also says "Machine".
     @Test
     fun `a branded machine names the brand instead of the word Machine`() {
-        show(isSwapMode = true, exercise = machine(brand = "Hammer Strength"))
+        show(isSwapMode = true, exercise = machine(brand = "HAMMER_STRENGTH"))
 
         compose.onNode(hasText("Chest Press") and hasText("Hammer Strength")).assertExists()
         compose.onNode(hasText("Chest Press") and hasText("Machine")).assertDoesNotExist()
+        compose.onNodeWithText("HAMMER_STRENGTH").assertDoesNotExist()
+    }
+
+    /** SW-01: the only row in the replaced exercise's own group is the row that is hidden. */
+    @Test
+    fun `swap mode names the replaced exercise when it is the only one in the group`() {
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(
+                        MuscleGroup.CHEST to persistentListOf(bench)
+                    ),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onCreateExercise = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = true,
+                    replacing = bench.exercise
+                )
+            }
+        }
+
+        compose.onNodeWithText("Bench Press is the only exercise in this group").assertExists()
+        compose.onNodeWithText("No exercises in this group").assertDoesNotExist()
+        compose.onNodeWithText("Show all muscles").assertExists()
     }
 
     /** No brand, no substitute: the word carries the only equipment information left. */
@@ -178,5 +211,31 @@ class QuickExercisePickerSheetTest {
         show(isSwapMode = true, exercise = barbell)
 
         compose.onNode(hasText("Squat") and hasText("Barbell", substring = true) and hasText("Eleiko", substring = true)).assertExists()
+    }
+
+    /** L49: rækken kalder bibliotekets eksisterende opret-handling; den opfinder ikke sit eget ark. */
+    @Test
+    fun `create new exercise calls the create action`() {
+        var created = 0
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(MuscleGroup.CHEST to persistentListOf(bench)),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onCreateExercise = { created++ },
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = false
+                )
+            }
+        }
+
+        compose.onNodeWithText("Create new exercise").performClick()
+
+        assertEquals(1, created)
     }
 }

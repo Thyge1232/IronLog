@@ -15,7 +15,4 @@ interface MuscleGroupTargetDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveTargets(targets: List<MuscleGroupTarget>)
-
-    @Query("SELECT weeklyTarget FROM muscle_group_targets WHERE muscleGroup = :muscleGroup")
-    suspend fun getTargetForGroup(muscleGroup: String): Int?
 }

@@ -2,13 +2,8 @@ package com.example.mymenuapp.nav
 
 import kotlinx.serialization.Serializable
 
-/**
- * Every destination in the app.
- *
- * `@Serializable` on the sealed class *and* on each subclass is what type-safe Compose
- * navigation reads to build and parse routes, so it is required even on the objects that carry
- * no arguments — dropping it there fails at navigation time, not at compile time.
- */
+// Type-safe navigation needs @Serializable on the sealed class AND every subclass; without it
+// navigation fails at runtime, not at compile time.
 @Serializable
 sealed class Screen {
 
@@ -36,7 +31,13 @@ sealed class Screen {
 
     // AI EXPORT — reached from Analytics, not from the bottom bar (AC3)
     @Serializable
-    data class AiExport(val programId: Long) : Screen()
+    data class AiExport(
+        val programId: Long,
+        // ISO dates from the Progress chip; the export opens on exactly this span (R5:LOGIC-017).
+        val fromDate: String? = null,
+        val toDate: String? = null,
+        val keyLiftIds: List<Long> = emptyList()
+    ) : Screen()
 
     // SETTINGS
     @Serializable

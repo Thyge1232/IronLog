@@ -1,6 +1,8 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -8,24 +10,21 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.SessionVerdict
+import com.example.mymenuapp.ui.screens.training.log.NextSessionTargetUi
 import com.example.mymenuapp.ui.screens.training.log.PostSessionFlashScreen
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.screens.training.log.WeightDirection
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The session report, pinned to the state the owner photographed on 2026-08-15, so the recorded
- * image can be held against the phone directly.
- *
- * `weekSessionsDone = 1` of `5` is load-bearing: it puts the periodization card in its quiet
- * branch (the read-only chip) rather than the one hosting the 56dp ADVANCE TO WEEK button, so
- * nothing else on screen competes with the footer at that size.
- */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -67,11 +66,6 @@ class PostSessionFlashScreenshotTest {
         progressionScheme = "DOUBLE_PROGRESSION"
     )
 
-    /**
-     * Nothing to compare against — the first session on a program day, which the owner's phone can
-     * no longer produce. Five of the eight numbers on this screen are comparisons, so this is
-     * where it breaks; only duration, tonnage and set count survive.
-     */
     private val firstSession = AnalyticsCalculator.SessionSummary(
         durationMinutes = 57,
         totalTonnage = 7_243.0,
@@ -93,18 +87,6 @@ class PostSessionFlashScreenshotTest {
         blockLiftDeltas = emptyList()
     )
 
-    /**
-     * PSM-11: the block delta and the all-time delta are the SAME number.
-     *
-     * Not an edge case — block delta is `sessionMax − blockBest`, all-time delta is
-     * `sessionMax − historicalBest`, so they coincide whenever the lifter's all-time best for
-     * that lift was set inside the running block. For someone making progress that is the normal
-     * session, and it is what the owner's phone showed: `+27.1 KG` printed twice, four lines
-     * apart, under two labels claiming two comparisons.
-     *
-     * No golden had ever shown it, and the reason is this file: [summary]'s fixture makes the two
-     * differ (−7.9 against +3.9). A golden is only as good as its fixture.
-     */
     private val blockBestIsAllTime = summary.copy(
         topLiftName = "Lat Pulldown",
         topLiftDelta = 27.1,
@@ -119,50 +101,22 @@ class PostSessionFlashScreenshotTest {
         )
     )
 
-    /**
-     * PSM-17: a finished session that recorded nothing. `finishWorkout` has no set-count guard,
-     * and "Finish Workout" gates only on `hasActiveWorkout`, so this is reachable — but it cannot
-     * be produced on the owner's phone without abandoning a real session.
-     *
-     * Both halves of the comparison zone are gated on `totalCompletedSets > 0`, which is what
-     * left the screen saying 0 KG, 0 PRs and a dash without a word about why.
-     */
-    private val noSets = AnalyticsCalculator.SessionSummary(
-        durationMinutes = 11,
-        totalTonnage = 0.0,
-        rpeCompliancePercent = 0,
-        prsBroken = 0,
-        topLiftName = null,
-        topLiftDelta = null,
-        totalCompletedSets = 0,
-        hasRpeData = false,
-        previousSessionTonnage = null,
-        previousSessionDurationMinutes = null,
-        durationDeltaMinutes = null,
-        avgSignedRpeDeviation = null,
-        liftDeltas = emptyList(),
-        volumeDeltaKg = null,
-        blockPRsBroken = 0,
-        topBlockLiftName = null,
-        topBlockLiftDelta = null,
-        blockLiftDeltas = emptyList()
-    )
-
     private fun capture(
         name: String,
         dark: Boolean,
         state: AnalyticsCalculator.SessionSummary = summary,
-        backupAt: Long? = null
+        backupAt: Long? = null,
+        targets: List<NextSessionTargetUi> = emptyList()
     ) {
-        render(dark = dark, state = state, backupAt = backupAt)
+        render(dark = dark, state = state, backupAt = backupAt, targets = targets)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
-    /** Renders without recording, for the assertions that must not claim a second golden name. */
     private fun render(
         dark: Boolean,
         state: AnalyticsCalculator.SessionSummary = summary,
-        backupAt: Long? = null
+        backupAt: Long? = null,
+        targets: List<NextSessionTargetUi> = emptyList()
     ) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -173,9 +127,11 @@ class PostSessionFlashScreenshotTest {
                     weekSessionsDone = 1,
                     weekSessionsTotal = 5,
                     lastBackupAt = backupAt,
+                    nextSessionTargets = targets,
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
                     onDone = {}
                 )
             }
@@ -189,21 +145,28 @@ class PostSessionFlashScreenshotTest {
     fun `post session report dark`() = capture("post-session-report-dark", dark = true)
 
     @Test
+    fun `post session report header and stat tiles`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Workout complete", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Upper/Lower Bench", useUnmergedTree = true).assertExists()
+        listOf("Duration", "Volume", "RPE vs plan", "Sets").forEach { label ->
+            compose.onNodeWithText(label, useUnmergedTree = true).assertExists()
+        }
+        compose.onNodeWithText("57", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs same workout +3 min", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("83% of sets on plan", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("WORKOUT COMPLETE", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
     fun `post session report first session ever`() =
         capture("post-session-report-first-session", dark = false, state = firstSession)
 
-    /**
-     * With a recent backup, which is what the owner's phone shows: the footer loses its warning
-     * row. Pinned because that changes the footer's height — DONE's own position is unaffected,
-     * the bar being bottom-anchored, and this is the golden that keeps it that way.
-     *
-     * The wall clock appears here and is deliberately the one exception. `BackupAgeLine` takes a
-     * `nowMillis` parameter precisely so a golden can pin it, but `PostSessionFlashScreen` does not
-     * expose it, and widening a production signature for one screenshot is the wrong trade. What
-     * reaches the image is `backupAge(lastBackupAt, now)`, which buckets in DAYS — an hour lands in
-     * RECENT on any clock, and RECENT renders nothing. The output is fixed even though the input is
-     * not. If that bucket ever narrows below a day, thread `nowMillis` through instead.
-     */
+    @Test
+    fun `post session report first session ever dark`() =
+        capture("post-session-report-first-session-dark", dark = true, state = firstSession)
+
     @Test
     fun `post session report with recent backup`() = capture(
         "post-session-report-backed-up",
@@ -211,83 +174,347 @@ class PostSessionFlashScreenshotTest {
         backupAt = System.currentTimeMillis() - 3_600_000L
     )
 
-    /**
-     * PSM-11 / AC-11: the delta string appears exactly ONCE in the card.
-     *
-     * Counted, not eyeballed. The finding was two identical chips four lines apart, and a golden
-     * alone would only prove that whoever recorded it thought it looked right — `assertCountEquals`
-     * fails if a second one comes back.
-     *
-     * The unmerged tree, so each `Text` is its own node: nothing here sets `mergeDescendants`
-     * today, but a clickable ancestor added later would fold the chip into a parent and quietly
-     * change what is being counted.
-     */
+    @Test
+    fun `post session report with recent backup dark`() = capture(
+        "post-session-report-backed-up-dark",
+        dark = true,
+        backupAt = System.currentTimeMillis() - 3_600_000L
+    )
+
     @Test
     fun `post session report when block best is all time best`() {
         capture("post-session-report-block-is-alltime", dark = false, state = blockBestIsAllTime)
+    }
 
-        compose.onAllNodesWithText("+27.1 KG", useUnmergedTree = true).assertCountEquals(1)
-        // The line that replaces the repeated chip, and the caption it cannot stand beside.
-        compose.onNodeWithText("Block best is also the all-time best.", useUnmergedTree = true)
-            .assertExists()
-        compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
+    @Test
+    fun `post session report when block best is all time best dark`() {
+        capture("post-session-report-block-is-alltime-dark", dark = true, state = blockBestIsAllTime)
+
+        compose.onAllNodesWithText("+27.1 kg", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Block best is also the all-time best.", useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onAllNodesWithText("All-time — same lift", useUnmergedTree = true)
             .assertCountEquals(0)
     }
 
-    /**
-     * AC-11b, the other half of PSM-11: when the two deltas DIFFER, the card is unchanged — both
-     * chips, both labels. `post-session-report-light` is the golden that pins the pixels; this
-     * pins the count, so a fix that suppressed the all-time row unconditionally fails here rather
-     * than in a diff someone has to read.
-     */
     @Test
     fun `post session report keeps both deltas when they differ`() {
         render(dark = false)
 
-        compose.onAllNodesWithText("+3.9 KG", useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithText("−7.9 KG", useUnmergedTree = true).assertCountEquals(1)
-        compose.onNodeWithText("Block best, not all-time.", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("+3.9 kg", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("vs all-time best −7.9 kg", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("−7.9 kg", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
+            .assertCountEquals(0)
 
-        // PSM-15 / AC-15 on this same fixture. Asserted rather than read off the golden: on the
-        // light capture the periodization card sits below the fold, so the pixels cannot show it
-        // — `post-session-report-block-is-alltime` is the image that does.
-        compose.onNodeWithText("session 1 of 5", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("Wk 3 · session 1 of 5", useUnmergedTree = true)
+        compose.onNodeWithText("Session 1 of 5 this week", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Advances program", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Export CSV", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `records card has one title whatever the baseline`() {
+        render(dark = false, state = summary.copy(topBlockLiftName = null, topBlockLiftDelta = null))
+        compose.onNodeWithText("Records", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("e1RM vs All-Time Best", useUnmergedTree = true)
             .assertCountEquals(0)
     }
 
-    /**
-     * PSM-17: a session that recorded nothing says so.
-     */
     @Test
-    fun `post session report with no completed sets`() {
-        capture("post-session-report-no-sets", dark = false, state = noSets)
+    fun `a negative top lift is called closest to best, not top lift`() {
+        render(dark = false, state = summary.copy(topBlockLiftName = null, topBlockLiftDelta = null))
+        compose.onNodeWithText("Closest to best", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Top lift", useUnmergedTree = true).assertCountEquals(0)
+    }
 
-        compose.onNodeWithText("No sets completed — nothing was recorded.", useUnmergedTree = true)
-            .assertExists()
-        // UX-11's line stays withheld here: with nothing recorded, promising a baseline for next
-        // time would be false, and that reasoning is not this round's to reverse.
+    private val nextTargets = listOf(
+        NextSessionTargetUi(
+            exerciseName = "Bench Press",
+            weight = 102.5,
+            reps = 5,
+            rpe = 7f,
+            verdict = SessionVerdict.PROGRESS,
+            oldWeight = 100.0,
+            direction = WeightDirection.UP
+        ),
+        NextSessionTargetUi(
+            exerciseName = "Back Squat",
+            weight = 120.0,
+            reps = 5,
+            rpe = 7f,
+            isRpeMissing = true,
+            verdict = SessionVerdict.HOLD,
+            oldWeight = 120.0,
+            direction = WeightDirection.SAME
+        )
+    )
+
+    private val shortTargets = listOf(
+        NextSessionTargetUi(
+            exerciseName = "Triceps Pushdown",
+            weight = 27.5,
+            reps = 12,
+            rpe = 8f,
+            verdict = SessionVerdict.REGRESS,
+            failureStreak = 2,
+            oldWeight = 30.0,
+            direction = WeightDirection.DOWN
+        )
+    )
+
+    /** DoubleProgression has no streak counter, so the card must not invent an ordinal. */
+    private val doubleProgressionShortTargets = listOf(
+        NextSessionTargetUi(
+            exerciseName = "Triceps Pushdown",
+            weight = 27.5,
+            reps = 12,
+            rpe = 8f,
+            verdict = SessionVerdict.REGRESS,
+            failureStreak = 0,
+            oldWeight = 27.5,
+            direction = WeightDirection.SAME
+        )
+    )
+
+    /** A6: one row per weight direction; the middle row holds its weight. */
+    private val directionTargets = listOf(
+        NextSessionTargetUi(
+            exerciseName = "Bench Press",
+            weight = 102.5,
+            reps = 5,
+            rpe = 7f,
+            verdict = SessionVerdict.PROGRESS,
+            oldWeight = 100.0,
+            direction = WeightDirection.UP
+        ),
+        NextSessionTargetUi(
+            exerciseName = "Back Squat",
+            weight = 120.0,
+            reps = 5,
+            rpe = 7f,
+            verdict = SessionVerdict.HOLD,
+            oldWeight = 120.0,
+            direction = WeightDirection.SAME
+        ),
+        NextSessionTargetUi(
+            exerciseName = "Triceps Pushdown",
+            weight = 27.5,
+            reps = 12,
+            rpe = 8f,
+            verdict = SessionVerdict.REGRESS,
+            failureStreak = 2,
+            oldWeight = 30.0,
+            direction = WeightDirection.DOWN
+        )
+    )
+
+    @Test
+    fun `next time direction light`() =
+        capture("post-session-next-direction-light", dark = false, targets = directionTargets)
+
+    @Test
+    fun `next time direction dark`() =
+        capture("post-session-next-direction-dark", dark = true, targets = directionTargets)
+
+    @Test
+    fun `next session light`() =
+        capture("post-session-next-light", dark = false, targets = nextTargets)
+
+    @Test
+    fun `next session dark`() =
+        capture("post-session-next-dark", dark = true, targets = nextTargets)
+
+    @Test
+    fun `next time regress light`() =
+        capture("post-session-next-regress-light", dark = false, targets = shortTargets)
+
+    @Test
+    fun `next time regress dark`() =
+        capture("post-session-next-regress-dark", dark = true, targets = shortTargets)
+
+    @Test
+    fun `next time double progression regress light`() =
+        capture(
+            "post-session-next-dp-regress-light",
+            dark = false,
+            targets = doubleProgressionShortTargets
+        )
+
+    @Test
+    fun `next time double progression regress dark`() =
+        capture(
+            "post-session-next-dp-regress-dark",
+            dark = true,
+            targets = doubleProgressionShortTargets
+        )
+
+    @Test
+    fun `double progression has no ordinal because it counts no streak`() {
+        render(dark = false, targets = doubleProgressionShortTargets)
+
+        compose.onNodeWithText("Reps short", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Reps short · 1st", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Reps short · 0th", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `name verdict and weight share one line`() {
+        render(dark = false, targets = doubleProgressionShortTargets)
+
+        val name = compose.onNodeWithText("Triceps Pushdown", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val verdict = compose.onNodeWithText("Reps short", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        val centers = listOf(name, verdict).map { (it.top.value + it.bottom.value) / 2f }
+        val spread = centers.maxOrNull()!! - centers.minOrNull()!!
+        assertTrue("verdict sits on the name's line, spread ${spread}dp", spread <= 1f)
+        assertTrue("weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
+    }
+
+    @Test
+    fun `a long name ellipsizes before the verdict and weight are pushed out`() {
+        val longName = "Standing Single-Arm Cable Triceps Pushdown"
+        render(
+            dark = false,
+            targets = doubleProgressionShortTargets.map { it.copy(exerciseName = longName) }
+        )
+
+        val name = compose.onNodeWithText(longName, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val verdict = compose.onNodeWithText("Reps short", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+
+        assertTrue("the name ends before the verdict starts", name.right <= verdict.left)
+        assertTrue("the weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
+        assertTrue("the weight is not pushed out of the card", weight.right <= root.right)
+    }
+
+    /** The board has a fixed 64px weight column, so the numbers line up whatever the verdict says. */
+    @Test
+    fun `weights share one right edge even when the verdicts differ in length`() {
+        render(
+            dark = false,
+            targets = listOf(
+                doubleProgressionShortTargets.first().copy(
+                    exerciseName = "Cable Fly",
+                    weight = 25.0,
+                    verdict = SessionVerdict.PROGRESS
+                ),
+                doubleProgressionShortTargets.first()
+            )
+        )
+
+        val progressWeight = compose.onNodeWithText("25 kg × 12", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val shortWeight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        assertEquals(
+            "both weights end on the same right edge",
+            progressWeight.right.value,
+            shortWeight.right.value,
+            1f
+        )
+    }
+
+    @Test
+    fun `next session names every exercise and the weight it will start at`() {
+        render(dark = false, targets = nextTargets)
+
+        compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("written to the program", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg × 5", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("120 kg × 5", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("102.5 kg × 5 @ 7", useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onNodeWithText("Progress", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Hold", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
+            .assertCountEquals(1)
+        compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `a second short session names the streak and why the weight drops`() {
+        render(dark = false, targets = shortTargets)
+
+        compose.onNodeWithText("Reps short · 2nd", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(
+            "Short two sessions in a row, so the weight drops one step",
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `a first short session has no drop note because the weight holds`() {
+        render(dark = false, targets = shortTargets.map { it.copy(failureStreak = 1) })
+
+        compose.onNodeWithText("Reps short · 1st", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText(
-            "Nothing to compare against yet — this session sets the baseline",
+            "Short two sessions in a row, so the weight drops one step",
             useUnmergedTree = true
         ).assertCountEquals(0)
     }
 
-    /**
-     * PSM-19 (dækning): the All-Time branch of `primaryTitle` used to exist in code but in
-     * zero of seven tests — the only `periodization` fixture is INTENSIFICATION and both
-     * fixtures that render the hero card carry `topBlockLiftName != null`, so the `else`
-     * branch never executed. A re-added period would have stayed green everywhere.
-     *
-     * `topBlockLiftName = null` forces the `else`; `heroCardPresent` does not depend on it
-     * (totalCompletedSets / heroName / heroDelta), so the card still renders with its header.
-     * The block branch ("e1RM vs Intensification Best") is the one photographed in all six
-     * report goldens — the else branch is the half that had no witness at all.
-     */
     @Test
-    fun `post session report all time best title when no block lift`() {
-        render(dark = false, state = summary.copy(topBlockLiftName = null, topBlockLiftDelta = null))
-        compose.onNodeWithText("e1RM vs All-Time Best", useUnmergedTree = true)
-            .assertExists()
+    fun `a target with RPE has no hold note`() {
+        render(dark = false, targets = nextTargets.take(1))
+
+        compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg × 5", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
+            .assertCountEquals(0)
     }
+
+    /** #93.4: a long exercise name wraps to two lines while the verdict and weight stay whole. */
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `next time keeps verdict and weight whole at large font`() {
+        val longName = "Incline Dumbbell Bench Press Close Grip"
+        capture(
+            "post-session-next-large-font-light",
+            dark = false,
+            targets = shortTargets.map { it.copy(exerciseName = longName) }
+        )
+
+        val verdict = compose.onNodeWithText("Reps short · 2nd", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val name = compose.onNodeWithText(longName, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue("the verdict stays on one line", verdict.height.value < 24f * 1.3f)
+        assertTrue("the name ends before the verdict", name.right <= verdict.left)
+        assertTrue("the weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `next time keeps verdict and weight whole at large font dark`() {
+        val longName = "Incline Dumbbell Bench Press Close Grip"
+        capture(
+            "post-session-next-large-font-dark",
+            dark = true,
+            targets = shortTargets.map { it.copy(exerciseName = longName) }
+        )
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `post session report large font light`() =
+        capture("post-session-report-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `post session report large font dark`() =
+        capture("post-session-report-large-font-dark", dark = true)
 }

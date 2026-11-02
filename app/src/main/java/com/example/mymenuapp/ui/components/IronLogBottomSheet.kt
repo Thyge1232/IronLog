@@ -1,6 +1,10 @@
 package com.example.mymenuapp.ui.components
 
+import android.os.Build
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,13 +12,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -32,23 +40,30 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetGutter
 import com.example.mymenuapp.ui.theme.SheetScrim
@@ -69,16 +84,36 @@ internal fun IronLogBottomSheet(
     footer: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val sheetContainer = SheetContainer
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
         sheetState = sheetState,
         shape = SheetShape,
-        containerColor = SheetContainer,
+        containerColor = sheetContainer,
         scrimColor = SheetScrim,
-        dragHandle = { SheetDragHandle() }
+        dragHandle = { SheetDragHandle() },
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) }
     ) {
-        Column(modifier = Modifier.fillMaxWidth().imePadding()) {
+        // T-06: dialog-vinduets egen nav-bar-farve er systemgraa; faerg den som sheetet.
+        val view = LocalView.current
+        SideEffect {
+            val window = ((view.parent as? DialogWindowProvider) ?: (view as? DialogWindowProvider))?.window
+                ?: return@SideEffect
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = sheetContainer.toArgb()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars =
+                sheetContainer.luminance() > 0.5f
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+        ) {
             if (header != null) {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetGutter).padding(bottom = 12.dp)) {
                     header()
@@ -89,7 +124,7 @@ internal fun IronLogBottomSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .padding(horizontal = SheetGutter)
-                    .then(if (footer == null) Modifier.navigationBarsPadding().padding(bottom = 16.dp) else Modifier)
+                    .then(if (footer == null) Modifier.padding(bottom = 16.dp) else Modifier)
             ) {
                 content()
             }
@@ -97,9 +132,9 @@ internal fun IronLogBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .footerTopEdge()
                         .padding(horizontal = SheetGutter)
-                        .padding(top = 12.dp, bottom = 16.dp)
-                        .navigationBarsPadding(),
+                        .padding(top = 12.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     content = footer
@@ -119,7 +154,7 @@ private fun SheetDragHandle() {
             modifier = Modifier
                 .size(width = 36.dp, height = 4.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
         )
     }
 }
@@ -151,7 +186,8 @@ internal fun IronLogSheetSection(
     }
 }
 
-/** Ét udvalgsidiom til single- og multiselect; [role] sætter RadioButton eller Checkbox. */
+/** Ét udvalgsidiom til single- og multiselect; [role] sætter RadioButton eller Checkbox.
+ *  Valgt flade = `secondaryContainer` + 1dp `SelectedOutline` (DESIGN.md §Grundregler 8). */
 @Composable
 internal fun IronLogSelectableRow(
     selected: Boolean,
@@ -160,17 +196,25 @@ internal fun IronLogSelectableRow(
     supportingText: String? = null,
     role: Role = Role.RadioButton,
     leading: (@Composable () -> Unit)? = null,
+    showTrailingCheck: Boolean = true,
     title: @Composable () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
-    val contentColor = if (selected) SelectionBlueOnTint else colors.onSurface
+    val contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(SheetSectionShape)
-            .background(if (selected) colors.primaryContainer else Color.Transparent)
+            .background(if (selected) colors.secondaryContainer else Color.Transparent)
+            .then(
+                if (selected) {
+                    Modifier.border(BorderStroke(1.dp, SelectedOutline), SheetSectionShape)
+                } else {
+                    Modifier
+                }
+            )
             .selectable(
                 selected = selected,
                 role = role,
@@ -194,36 +238,37 @@ internal fun IronLogSelectableRow(
                 Text(
                     text = supportingText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) SelectionBlueOnTint else colors.onSurfaceVariant
+                    color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
                 )
             }
         }
-        if (selected) {
+        if (selected && showTrailingCheck) {
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Lucide.Check,
                 contentDescription = null,
-                tint = SelectionBlueOnTint,
+                tint = colors.onSecondaryContainer,
                 modifier = Modifier.size(20.dp)
             )
         }
     }
 }
 
-/** Søgefelt i sheet: 48dp pill på sektionsfyld, uden kant; ryd-knap når feltet har tekst. */
+/** Søgefelt: pill på surfaceContainerHighest uden kant; ryd-knap når feltet har tekst. */
 @Composable
 internal fun IronLogSheetSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search"
+    placeholder: String = "Search",
+    height: Dp = SecondaryActionHeight
 ) {
     val colors = MaterialTheme.colorScheme
-    val fieldColor = SheetSectionContainer
+    val fieldColor = colors.surfaceContainerHighest
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().height(48.dp),
+        modifier = modifier.fillMaxWidth().height(height),
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
         singleLine = true,
         cursorBrush = SolidColor(colors.primary),
@@ -267,55 +312,4 @@ internal fun IronLogSheetSearchField(
             }
         }
     )
-}
-
-/** Filterchip i sheet: 36dp pill, valgt = tint + flueben, ingen kant. */
-@Composable
-internal fun IronLogSheetFilterChip(
-    selected: Boolean,
-    onClick: () -> Unit,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    val haptic = LocalHapticFeedback.current
-    val colors = MaterialTheme.colorScheme
-    val contentColor = if (selected) SelectionBlueOnTint else colors.onSurfaceVariant
-    Box(
-        modifier = modifier
-            .heightIn(min = SecondaryActionHeight)
-            .clip(PillShape)
-            .selectable(
-                selected = selected,
-                role = Role.Checkbox,
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onClick()
-                }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            modifier = Modifier
-                .height(36.dp)
-                .clip(PillShape)
-                .background(if (selected) colors.primaryContainer else SheetSectionContainer)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = Lucide.Check,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor
-            )
-        }
-    }
 }

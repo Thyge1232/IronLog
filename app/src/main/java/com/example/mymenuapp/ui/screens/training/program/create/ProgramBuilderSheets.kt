@@ -1,25 +1,19 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingFlat
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -27,45 +21,52 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.CalendarRange
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.IronLogSelectableRow
-import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpeTarget
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
-import com.example.mymenuapp.ui.components.monoDigits
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
 import com.example.mymenuapp.ui.theme.SheetContainer
-import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import com.example.mymenuapp.ui.theme.signalPalette
-import kotlinx.coroutines.delay
-import java.util.Locale
-import kotlin.math.roundToInt
+
+/** Blokuge-data til Block sync-kortet; udelades når kalderen ikke har blokken ved hånden. */
+@Immutable
+data class BlockDefaultPreview(
+    val blockType: BlockType,
+    val weekInBlock: Int,
+    val topSetReps: String,
+    val topSetRpe: Float
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,7 +75,14 @@ internal fun ProgressionStrategySheet(
     exerciseName: String,
     onSelectPreset: (ProgressionPreset) -> Unit,
     onOpenCustom: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    equipment: String? = null,
+    dayName: String? = null,
+    blockPreview: BlockDefaultPreview? = null,
+    incrementKg: Float? = null,
+    minReps: Int = 8,
+    maxReps: Int = 12,
+    onDoubleProgressionRange: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val haptic = LocalHapticFeedback.current
     var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
@@ -93,15 +101,30 @@ internal fun ProgressionStrategySheet(
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
                 },
-                icon = Lucide.TrendingUp,
-                subtitle = exerciseName,
-                closeContentDescription = "Close progression strategy"
+                closeContentDescription = "Close progression"
             ) {
-                Text(
-                    "Progression strategy",
-                    modifier = Modifier.semantics { heading() }
-                )
+                Column {
+                    Text(
+                        "Progression",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    SheetContextLines(
+                        listOfNotNull(exerciseName, equipment)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
+                        dayName
+                    )
+                }
             }
+        },
+        footer = {
+            Text(
+                "Changes save as you pick.",
+                style = IronLogSheetSubtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
         }
     ) {
         val scrollState = rememberScrollState()
@@ -109,63 +132,35 @@ internal fun ProgressionStrategySheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .verticalScroll(scrollState)
                 .scrollAwareFadeEdgesVertical(
                     color = SheetContainer,
                     canScrollUp = scrollState.canScrollBackward,
                     canScrollDown = scrollState.canScrollForward
                 )
-                .padding(top = 8.dp)
+                .verticalScroll(scrollState)
+                .padding(top = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "Target RPE, back-off sets, and automated weight progression.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
+            SheetGroupLabel("Follows the block")
+            BlockDefaultCard(
+                selected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT)
+                }
             )
-            IronLogSheetSection(title = "Follows block") {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    IronLogSelectableRow(
-                        selected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
-                        onClick = { selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT) },
-                        supportingText = "Match block RPE ➔ Adjust back-offs by week ➔ Auto-update weights",
-                        leading = { Icon(Icons.Default.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
-                        title = { Text("Block sync") }
-                    )
-                }
+            if (blockPreview != null) {
+                BlockDefaultMetrics(blockPreview, incrementKg)
             }
-            IronLogSheetSection(title = "Fixed scheme") {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    IronLogSelectableRow(
-                        selected = currentPreset == ProgressionPreset.HIT_STANDARD,
-                        onClick = { selectOrConfirm(ProgressionPreset.HIT_STANDARD) },
-                        supportingText = "Top set @ RPE 9 ➔ 2 back-offs @ −15% ➔ Add weight on target",
-                        leading = { Icon(Icons.Default.FlashOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
-                        title = { Text("HIT (RPE 9 + backoffs)") }
-                    )
-                    IronLogSelectableRow(
-                        selected = currentPreset == ProgressionPreset.STRAIGHT_SETS,
-                        onClick = { selectOrConfirm(ProgressionPreset.STRAIGHT_SETS) },
-                        supportingText = "Sets @ target RPE ➔ No back-offs ➔ Add weight on target",
-                        leading = { Icon(Icons.AutoMirrored.Filled.TrendingFlat, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
-                        title = { Text("Straight sets") }
-                    )
-                    IronLogSelectableRow(
-                        selected = currentPreset == ProgressionPreset.NONE,
-                        onClick = { selectOrConfirm(ProgressionPreset.NONE) },
-                        supportingText = "Fixed weight & reps ➔ Manual entry ➔ No auto-updates",
-                        leading = { Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
-                        title = { Text("None (manual)") }
-                    )
-                    IronLogSelectableRow(
-                        selected = currentPreset == ProgressionPreset.CUSTOM,
-                        onClick = onOpenCustom,
-                        supportingText = "Custom RPE, reps & back-offs ➔ Independent of block",
-                        leading = { Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
-                        title = { Text("Custom…") }
-                    )
-                }
-            }
+            SheetGroupLabel("Fixed scheme · ignores the block")
+            FixedSchemeGroup(
+                currentPreset = currentPreset,
+                minReps = minReps,
+                maxReps = maxReps,
+                onRangeChange = onDoubleProgressionRange,
+                onPick = selectOrConfirm,
+                onOpenCustom = onOpenCustom
+            )
             if (pendingOverwrite != null) {
                 IronLogConfirmDialog(
                     title = "Overwrite custom strategy?",
@@ -183,218 +178,310 @@ internal fun ProgressionStrategySheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProgramPeriodizationSheet(
-    current: ProgramPeriodization,
-    onDismiss: () -> Unit,
-    onSave: (BlockType, String, Int) -> Unit
-) {
-    var selectedBlockType by remember { mutableStateOf(current.blockType) }
-    var progressionScheme by remember { mutableStateOf(current.progressionScheme) }
-    var week by remember { mutableIntStateOf(current.weekInBlock) }
-    val haptic = LocalHapticFeedback.current
-    var showClampMessage by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedBlockType) {
-        val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
-        if (clamped != week) {
-            week = clamped
-            showClampMessage = true
-        }
-    }
-    IronLogBottomSheet(
-        onDismissRequest = onDismiss,
-        header = {
-            IronLogSheetHeader(
-                onClose = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                },
-                icon = Lucide.CalendarRange,
-                subtitle = "Macro cycle week ${current.currentWeek} · Block week $week/${selectedBlockType.maxWeeks}",
-                closeContentDescription = "Close training block"
-            ) {
-                Text(
-                    "Edit training block",
-                    modifier = Modifier.semantics { heading() }
-                )
-            }
-        },
-        footer = {
-            IronLogSheetFooter(
-                primaryText = "Apply block",
-                onPrimaryClick = {
-                    haptic.perform(TouchRole.COMMIT)
-                    onSave(selectedBlockType, progressionScheme, week)
-                },
-                secondaryText = "Cancel",
-                onSecondaryClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                }
-            )
-        }
-    ) {
-        val scrollState = rememberScrollState()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false)
-                .verticalScroll(scrollState)
-                .scrollAwareFadeEdgesVertical(
-                    color = SheetContainer,
-                    canScrollUp = scrollState.canScrollBackward,
-                    canScrollDown = scrollState.canScrollForward
-                )
-                .padding(top = 8.dp)
-        ) {
-            IronLogSheetSection(title = "Block type") {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BlockType.entries.chunked(2).forEach { rowItems ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowItems.forEach { type ->
-                                    IronLogFilterChip(
-                                        selected = selectedBlockType == type,
-                                        onClick = {
-                                            selectedBlockType = type
-                                            haptic.perform(TouchRole.TICK)
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        label = {
-                                            Box(
-                                                Modifier.fillMaxWidth(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(type.displayName, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            IndustrialStepperCard(
-                label = "Week in block",
-                value = week.toString(),
-                onDecrease = {
-                    week = (week - 1).coerceAtLeast(1)
-                    haptic.perform(TouchRole.TICK)
-                },
-                onIncrease = {
-                    week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
-                    haptic.perform(TouchRole.TICK)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                decreaseEnabled = week > 1,
-                increaseEnabled = week < selectedBlockType.maxWeeks
-            )
-            AnimatedVisibility(
-                visible = showClampMessage,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Text(
-                    "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = signalPalette(SignalRole.WARNING).onTint,
-                    modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                )
-            }
-            LaunchedEffect(showClampMessage) {
-                if (showClampMessage) {
-                    delay(3000)
-                    showClampMessage = false
-                }
-            }
+internal fun SheetGroupLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+// Dag og udstyr står på hver sin linje, aldrig "·"-delt (docs/redesign/ux-review-register.md UX-06).
+@Composable
+internal fun SheetContextLines(vararg lines: String?) {
+    val visible = lines.filterNotNull().filter { it.isNotBlank() }
+    if (visible.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        visible.forEach { line ->
             Text(
-                "Progression is set per exercise, in its row menu.",
-                style = MaterialTheme.typography.bodySmall,
+                text = line,
+                style = IronLogSheetSubtitle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp, start = 4.dp)
+                maxLines = 1
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            val previewConfig = selectedBlockType.weekConfig(week)
-            IronLogSheetSection(title = "Week $week preview") {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    PreviewRow(
-                        label = "Target RPE",
-                        value = "%.1f".format(Locale.US, previewConfig.baseRpe),
-                        isPrimary = true
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    PreviewRow(
-                        label = "Volume",
-                        value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}% (${previewConfig.volumeMultiplier}×)",
-                        isPrimary = false
-                    )
-                    Text(
-                        text = if (selectedBlockType == BlockType.DELOAD) "50% volume multiplier · 0 back-offs · recovery week"
-                        else "${(previewConfig.volumeMultiplier * 100).roundToInt()}% volume multiplier (${previewConfig.volumeMultiplier}× baseline)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                    )
-                    if (previewConfig.backoffSets > 0) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-                        PreviewRow(
-                            label = "Backoffs",
-                            value = "${previewConfig.backoffSets} " +
-                                    "${if (previewConfig.backoffSets == 1) "backoff" else "backoffs"} " +
-                                    "@ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}% (${(previewConfig.backoffPercent * 100).roundToInt()}% load)",
-                            isPrimary = false
-                        )
-                    }
-                }
-            }
         }
     }
 }
 
 @Composable
-internal fun PreviewRow(
+private fun SelectionRing(selected: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .border(
+                width = 2.dp,
+                color = if (selected) colors.primary else colors.outline,
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlockDefaultCard(
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = SheetSectionShape,
+        color = if (selected) colors.secondaryContainer else colors.surfaceContainerHighest,
+        shadowElevation = CardShadowElevation
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SelectionRing(selected)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = ProgressionPreset.BLOCK_DEFAULT.tagLabel(),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+                Text(
+                    text = "RPE and back-offs change with the week. Weight goes up when the top set hits reps and RPE. With 1 set you get only the top set, no back-offs.",
+                    style = IronLogSheetSubtitle,
+                    color = colors.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+// Read-only stribe, ikke en vælger: ingen flade eller skygge som de klikbare rækker (B13-04).
+@Composable
+private fun BlockDefaultMetrics(preview: BlockDefaultPreview, incrementKg: Float?) {
+    val config = remember(preview.blockType, preview.weekInBlock) {
+        preview.blockType.weekConfig(preview.weekInBlock)
+    }
+    val valueStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650))
+    val hairline = MaterialTheme.colorScheme.outlineVariant
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 1.dp, color = hairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Metric(
+                label = "This week",
+                value = "${preview.weekInBlock} of ${preview.blockType.maxWeeks}",
+                valueStyle = valueStyle,
+                modifier = Modifier.weight(1f)
+            )
+            Metric(
+                label = "Top set",
+                value = "${preview.topSetReps} ${formatRpeTarget(preview.topSetRpe)}",
+                valueStyle = valueStyle,
+                modifier = Modifier.weight(1f)
+            )
+            Metric(
+                label = "Back-offs",
+                value = backoffLabel(config),
+                valueStyle = valueStyle,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (incrementKg != null && incrementKg > 0f) {
+            Text(
+                text = incrementLabel(incrementKg),
+                style = IronLogSheetSubtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            )
+        }
+        HorizontalDivider(thickness = 1.dp, color = hairline)
+    }
+}
+
+/** Vægtspringet pr. progressionstrin — strategyens `smallestIncrementKg` (R4:UX-008). */
+internal fun incrementLabel(incrementKg: Float): String = "Increment +${fmtInc(incrementKg)} kg"
+
+@Composable
+private fun Metric(
     label: String,
     value: String,
-    isPrimary: Boolean
+    modifier: Modifier = Modifier,
+    valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650))
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Column(modifier = modifier) {
         Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
-            color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
         )
+        Text(
+            text = value,
+            style = valueStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
 
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = IronLogCompactShape
-        ) {
-            Text(
-                monoDigits(value),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
+internal fun backoffLabel(config: WeekConfig): String =
+    if (config.backoffSets > 0) {
+        "${config.backoffSets} × ${formatPercent(config.backoffPercent * 100)}"
+    } else {
+        "—"
+    }
+
+@Composable
+private fun FixedSchemeGroup(
+    currentPreset: ProgressionPreset,
+    minReps: Int,
+    maxReps: Int,
+    onRangeChange: (Int, Int) -> Unit,
+    onPick: (ProgressionPreset) -> Unit,
+    onOpenCustom: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PICKER_PRESETS
+            .filter { it != ProgressionPreset.BLOCK_DEFAULT }
+            .forEach { preset ->
+                FixedSchemeRow(
+                    title = preset.pickerRowTitle(),
+                    description = preset.pickerRowDescription(),
+                    selected = currentPreset.pickerChoice() == preset,
+                    onClick = if (preset == ProgressionPreset.CUSTOM) {
+                        onOpenCustom
+                    } else {
+                        {
+                            haptic.perform(TouchRole.TICK)
+                            onPick(preset)
+                        }
+                    },
+                    showChevron = preset == ProgressionPreset.CUSTOM,
+                    content = if (preset == ProgressionPreset.CUSTOM &&
+                        currentPreset == ProgressionPreset.DOUBLE_PROGRESSION
+                    ) {
+                        {
+                            // To kort à 2×48dp knapper kan ikke dele 360dp; stablet får hvert kort 276dp.
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 32.dp, end = 12.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                IndustrialStepperCard(
+                                    label = "Min reps",
+                                    value = minReps.toString(),
+                                    onDecrease = { onRangeChange(minReps - 1, maxReps) },
+                                    onIncrease = { onRangeChange(minReps + 1, maxReps) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decreaseEnabled = minReps > 1,
+                                    increaseEnabled = minReps < maxReps
+                                )
+                                IndustrialStepperCard(
+                                    label = "Max reps",
+                                    value = maxReps.toString(),
+                                    onDecrease = { onRangeChange(minReps, maxReps - 1) },
+                                    onIncrease = { onRangeChange(minReps, maxReps + 1) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decreaseEnabled = maxReps > minReps,
+                                    increaseEnabled = maxReps < 30
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    }
+                )
+            }
+    }
+}
+
+private fun ProgressionPreset.pickerRowTitle(): String = when (this) {
+    ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
+    ProgressionPreset.NONE -> "Manual"
+    ProgressionPreset.CUSTOM -> "Custom…"
+    ProgressionPreset.BLOCK_DEFAULT,
+    ProgressionPreset.HIT_STANDARD,
+    ProgressionPreset.DOUBLE_PROGRESSION -> tagLabel()
+}
+
+private fun ProgressionPreset.pickerRowDescription(): String = when (this) {
+    ProgressionPreset.STRAIGHT_SETS -> "Same weight on every set · no back-offs"
+    ProgressionPreset.NONE -> "Fixed weight and reps · no automatic change"
+    ProgressionPreset.CUSTOM -> "Your own RPE, reps and back-offs"
+    ProgressionPreset.BLOCK_DEFAULT,
+    ProgressionPreset.HIT_STANDARD,
+    ProgressionPreset.DOUBLE_PROGRESSION -> ""
+}
+
+@Composable
+private fun FixedSchemeRow(
+    title: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    showChevron: Boolean = false,
+    content: (@Composable () -> Unit)? = null
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = SheetSectionShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = CardShadowElevation
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                    .heightIn(min = 64.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SelectionRing(selected)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                    Text(
+                        text = description,
+                        style = IronLogSheetSubtitle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (showChevron) {
+                    Icon(
+                        imageVector = Lucide.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            content?.invoke()
         }
     }
 }

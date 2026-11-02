@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.SetInput
@@ -15,6 +16,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
@@ -33,12 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * The heart of set logging: given a page of exercises, what changes when a set is ticked
- * or un-ticked. `computeToggleMutation` is deliberately pure — it takes the page as a
- * parameter and returns a description of the change rather than mutating anything — so
- * this needs no database, no Room, and no page cache.
- */
+/** What a tick or un-tick changes on a page; `computeToggleMutationFor` is pure, so no DB is needed. */
 class ComputeToggleMutationTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -56,6 +53,12 @@ class ComputeToggleMutationTest {
     private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val context = mockk<android.content.Context>(relaxed = true)
+
+    /** Wall clock only; this test is about the pure toggle mutation, not dates. */
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs() = 0L
+        override fun wallClockMs() = System.currentTimeMillis()
+    }
 
     private lateinit var viewModel: WorkoutSessionViewModel
 
@@ -80,7 +83,8 @@ class ComputeToggleMutationTest {
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
             workoutRepository, FakeWorkoutPageLoader(), timerManager,
             Json { ignoreUnknownKeys = true }, context,
-            testDispatcher, testDispatcher, testDispatcher
+            testDispatcher, testDispatcher, testDispatcher,
+            timeSource
         )
     }
 
@@ -142,7 +146,7 @@ class ComputeToggleMutationTest {
         setId: Long,
         isCompleted: Boolean,
         now: Long = FIXED_NOW
-    ) = viewModel.computeToggleMutation(
+    ) = computeToggleMutationFor(
         page, setId, isCompleted, null, now
     ) { _, _, _ -> null }
 
@@ -153,16 +157,7 @@ class ComputeToggleMutationTest {
 
     // ── the set's timestamp ─────────────────────────────────────────
     //
-    // These exist because of a real session on 2026-08-10. The post-session report claimed
-    // 35 minutes for a workout that ran 18:47 → 19:53. `WorkoutDao.updateCompleted` writes a
-    // fresh `updatedAt` to the ROW, but the in-memory copy kept the value read at page load —
-    // and `AnalyticsCalculator` derives the session's end anchor from the in-memory objects.
-    // The page had been reloaded mid-session, so the stale value was 19:22:47, the exact
-    // moment the report truncated the workout at.
-    //
-    // It normally hid: with no reload, every set carries its creation timestamp, which is
-    // EARLIER than the session start, so `lastLoggedAt >= startAnchor` fails and the duration
-    // silently falls back to the wall clock — the right answer for the wrong reason.
+    // The in-memory `updatedAt` is the report's end anchor; it must equal the row's instant.
 
     @Test
     fun `completing a set stamps it with the same instant the row is given`() {
@@ -273,6 +268,25 @@ class ComputeToggleMutationTest {
         assertEquals(listOf(2, 3), result.backoffsToPersist.map { it.setNumber })
     }
 
+    // R7:LOGIC-005: previews are the plan, so their RPE comes from the strategy, not the effort
+    // the lifter happened to log.
+    @Test
+    fun `preview back-offs use the strategy's target rpe, not the logged top set`() {
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetRpe = 8f, backoffPercentage = 0.85f, backoffSetCount = 1
+        )
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(set(10L, 1, weight = 100.0, rpe = 10f)),
+                strategy = strategy
+            )
+        )
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertEquals(7f, result.backoffsToPersist.single().rpe)
+    }
+
     @Test
     fun `completing a NON-top set generates no backoffs`() {
         val strategy = ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
@@ -333,6 +347,35 @@ class ComputeToggleMutationTest {
         assertTrue(result.backoffsToPersist.isEmpty())
     }
 
+    @Test
+    fun `re-completing the top set keeps a performed backoff and removes only the preview`() {
+        // A performed back-off is logged work; the stale preview beside it still has to go.
+        val strategy = ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(
+                    set(10L, 1, weight = 100.0),
+                    set(2001L, 2, isAutoGenerated = true, isCompleted = true),
+                    set(2002L, 3, isAutoGenerated = true)
+                ),
+                strategy = strategy
+            )
+        )
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertEquals(listOf(2002L), result.backoffsToRemove)
+        assertTrue(
+            "a performed back-off is logged work",
+            result.exercises.single().sets.any { it.id == 2001L }
+        )
+        assertTrue(
+            "the unperformed preview leaves the state too",
+            result.exercises.single().sets.none { it.id == 2002L }
+        )
+        assertTrue(result.backoffsToPersist.isEmpty())
+    }
+
     // ── un-completing ───────────────────────────────────────────────
 
     @Test
@@ -383,43 +426,123 @@ class ComputeToggleMutationTest {
     // ── survey trigger ──────────────────────────────────────────────
 
     @Test
-    fun `finishing the last manual set triggers the post-workout survey`() {
+    fun `logging the last manual set reports all sets logged, and finishes nothing`() {
         val p = page(
             exerciseWithSets(sets = listOf(set(10L, 1, isCompleted = true), set(11L, 2)))
         )
 
         val result = toggle(p, setId = 11L, isCompleted = true)
 
-        assertTrue(result.shouldTriggerSurvey)
+        assertTrue(result.allSetsLogged)
     }
 
     @Test
-    fun `the survey does not trigger while manual sets remain`() {
+    fun `all sets logged stays false while manual sets remain`() {
         val p = page(
             exerciseWithSets(sets = listOf(set(10L, 1), set(11L, 2), set(12L, 3)))
         )
 
         val result = toggle(p, setId = 10L, isCompleted = true)
 
-        assertFalse(result.shouldTriggerSurvey)
+        assertFalse(result.allSetsLogged)
     }
 
     @Test
-    fun `auto-generated backoffs do not hold the survey back`() {
-        // Only manual sets count as "the workout" — a lifter who skips the generated
-        // backoffs should still be offered the survey.
+    fun `auto-generated backoffs hold all-sets-logged back until they are logged`() {
+        // A generated back-off is planned work, not a suggestion: offering the survey when the
+        // lifter still has rows left closes the session under them.
+        val strategy = ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
         val p = page(
             exerciseWithSets(
                 sets = listOf(
                     set(10L, 1),
                     set(-1L, 2, isAutoGenerated = true)
-                )
+                ),
+                strategy = strategy
             )
         )
 
         val result = toggle(p, setId = 10L, isCompleted = true)
 
-        assertTrue(result.shouldTriggerSurvey)
+        assertFalse(result.allSetsLogged)
+        assertTrue(result.exercises.flatMap { it.sets }.any { it.isAutoGenerated && !it.isCompleted })
+    }
+
+    @Test
+    fun `the last auto-generated backoff is what completes all-sets-logged`() {
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(
+                    set(10L, 1, isCompleted = true),
+                    set(11L, 2, isAutoGenerated = true)
+                )
+            )
+        )
+
+        val result = toggle(p, setId = 11L, isCompleted = true)
+
+        assertTrue(result.allSetsLogged)
+    }
+
+    @Test
+    fun `the page reports all sets logged only when every set is logged`() {
+        val done = page(exerciseWithSets(sets = listOf(set(10L, 1, isCompleted = true))))
+        val open = page(exerciseWithSets(sets = listOf(set(10L, 1, isCompleted = true), set(11L, 2))))
+
+        assertTrue(done.allSetsLogged)
+        assertFalse(open.allSetsLogged)
+    }
+
+    // ── 0 kg guard (R5:LOGIC-003a) ──────────────────────────────────
+
+    @Test
+    fun `ticking a set at 0 kg on a loaded lift is refused and changes nothing`() {
+        val ex = exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0)))
+            .let { it.copy(template = it.template!!.copy(equipment = EquipmentType.BARBELL)) }
+
+        val result = toggle(page(ex), setId = 10L, isCompleted = true)
+
+        assertTrue(result.rejectedZeroWeight)
+        assertFalse(result.exercises.single().sets.single().isCompleted)
+        assertFalse(result.isFirstComplete)
+    }
+
+    @Test
+    fun `a bodyweight lift may be logged at 0 kg`() {
+        val ex = exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0)))
+            .let { it.copy(template = it.template!!.copy(equipment = EquipmentType.BODYWEIGHT)) }
+
+        val result = toggle(page(ex), setId = 10L, isCompleted = true)
+
+        assertFalse(result.rejectedZeroWeight)
+        assertTrue(result.exercises.single().sets.single().isCompleted)
+    }
+
+    @Test
+    fun `a lift with no equipment set may be logged at 0 kg`() {
+        val ex = exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0)))
+
+        val result = toggle(page(ex), setId = 10L, isCompleted = true)
+
+        assertFalse(result.rejectedZeroWeight)
+        assertTrue(result.exercises.single().sets.single().isCompleted)
+    }
+
+    @Test
+    fun `the suggested weight shown on the row counts as the weight, so 0 kg is not refused`() {
+        val ex = exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0))).copy(suggestedWeight = 60.0)
+
+        val result = toggle(page(ex), setId = 10L, isCompleted = true)
+
+        assertFalse(result.rejectedZeroWeight)
+        assertEquals(60.0, result.exercises.single().sets.single().weight, 0.001)
+    }
+
+    @Test
+    fun `un-ticking a 0 kg set is never refused`() {
+        val p = page(exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0, isCompleted = true))))
+
+        assertFalse(toggle(p, setId = 10L, isCompleted = false).rejectedZeroWeight)
     }
 
     // ── PR / fatigue metadata ───────────────────────────────────────
@@ -453,6 +576,21 @@ class ComputeToggleMutationTest {
         assertFalse(result.exercises.single().isPrInSession)
     }
 
+    @Test
+    fun `a 15-rep set with the higher e1RM is not a session PR`() {
+        // Above the reliable ceiling the e1RM drifts, so it cannot be compared to the record.
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(set(10L, 1, weight = 200.0, reps = 15)),
+                historicalBest1RM = 100.0
+            )
+        )
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertFalse(result.exercises.single().isPrInSession)
+    }
+
     // ── focus advance ───────────────────────────────────────────────
 
     @Test
@@ -460,7 +598,7 @@ class ComputeToggleMutationTest {
         val p = page(exerciseWithSets(sets = listOf(set(10L, 1), set(11L, 2))))
         val expected = FocusTarget(exerciseId = 1L, setNumber = 2)
 
-        val result = viewModel.computeToggleMutation(p, 10L, true, null) { updatedPage, _, _ ->
+        val result = computeToggleMutationFor(p, 10L, true, null) { updatedPage, _, _ ->
             // The finder must see the just-completed state, not the stale page — otherwise
             // it would hand focus straight back to the set that was just ticked.
             assertTrue(updatedPage.exercises.single().sets.first { it.id == 10L }.isCompleted)
@@ -481,11 +619,7 @@ class ComputeToggleMutationTest {
 
     // ── seeding the focus target (LX1) ──────────────────────────────
     //
-    // The marker used to exist only as a consequence of a toggle, so a session nobody had
-    // touched yet had no focused row: the filled primary check the grid is built around was
-    // absent exactly when the lifter had done nothing. `firstIncompleteTarget` is what fills
-    // that gap, and it is NOT `findNextTarget` — that one answers "what comes after the set
-    // just ticked" and so skips everything before it.
+    // Filled by `firstIncompleteTarget`, not `findNextTarget`, which skips earlier sets.
 
     @Test
     fun `an untouched page seeds the marker on its very first set`() {
@@ -567,11 +701,7 @@ class ComputeToggleMutationTest {
 
     // ── keeping the marker honest (LX10) ────────────────────────────
     //
-    // Seeding alone was not enough. `computeToggleMutation` returns a null focus target when
-    // a set is UN-ticked, so the marker disappeared and the original seed — which only fired
-    // while the target was null AND the exercise count changed — never brought it back. The
-    // seed is now driven by whether the target still names an open set, which also covers a
-    // target left pointing at an exercise that was swapped or deleted.
+    // Re-seeding keys off whether the target still names an open set, not off a null target.
 
     @Test
     fun `un-ticking a set clears the focus target, which is what the seed has to notice`() {

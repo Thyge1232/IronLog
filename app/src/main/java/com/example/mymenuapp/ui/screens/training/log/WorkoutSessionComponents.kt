@@ -1,8 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import com.example.mymenuapp.ui.theme.TextBlue
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,52 +7,64 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
+import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
-import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.WarningIndicator
 
 enum class AdjustType { WEIGHT, REPS, RPE }
 
+/** Første kort med et sæt, brugeren endnu ikke har logget; null når passet er færdigt (R3:UX-004a). */
+internal fun firstUnfinishedClientId(exercises: List<ExerciseWithSets>): String? =
+    exercises.firstOrNull { exercise ->
+        exercise.sets.any { !it.isCompleted }
+    }?.clientId
+
+/** Alle sæt der stadig mangler; auto-genererede back-offs er også arbejde (R7:LOGIC-006). */
+internal fun unfinishedSetCount(exercises: List<ExerciseWithSets>): Int =
+    exercises.sumOf { exercise -> exercise.sets.count { !it.isCompleted } }
+
+/** Trækket holder de objekter, det startede med; siden kan have nyere sæt for samme clientId. */
+internal fun freshExerciseOrder(
+    order: List<ExerciseWithSets>,
+    page: List<ExerciseWithSets>
+): List<ExerciseWithSets> {
+    if (page.isEmpty()) return order
+    val freshByClientId = page.associateBy { it.clientId }
+    return order.map { freshByClientId[it.clientId] ?: it }
+}
+
+/** Én fyldt CTA med resten som tekstlinks; rækkefølgen ejes af kalderen, stilen af layoutet. */
 @Composable
-fun EmptyStateLayout(
+internal fun EmptyStateLayout(
     title: String,
     subtitle: String?,
     primaryButtonText: String,
     onPrimaryClick: () -> Unit,
-    secondaryButton1Text: String,
-    onSecondary1Click: () -> Unit,
-    secondaryButton2Text: String,
-    onSecondary2Click: () -> Unit,
-    secondaryButton3Text: String? = null,
-    secondaryButton3Icon: ImageVector? = null,
-    onSecondary3Click: (() -> Unit)? = null,
+    links: List<EmptyStateLink>,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -75,7 +84,7 @@ fun EmptyStateLayout(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             color = MaterialTheme.colorScheme.onSurface
         )
         if (subtitle != null) {
@@ -94,45 +103,26 @@ fun EmptyStateLayout(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        IronLogSecondaryButton(
-            text = secondaryButton1Text,
-            icon = Icons.Default.Refresh,
-            onClick = onSecondary1Click,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        IronLogSecondaryButton(
-            text = secondaryButton2Text,
-            icon = Icons.AutoMirrored.Filled.List,
-            onClick = onSecondary2Click,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-        if (secondaryButton3Text != null && onSecondary3Click != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-            IronLogSecondaryButton(
-                text = secondaryButton3Text,
-                icon = secondaryButton3Icon ?: Icons.Default.Today,
-                onClick = onSecondary3Click,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            )
+        Spacer(modifier = Modifier.height(8.dp))
+        links.forEach { link ->
+            TextButton(
+                onClick = link.onClick,
+                modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                colors = ButtonDefaults.textButtonColors(contentColor = TextBlue)
+            ) {
+                Text(
+                    text = link.text,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight(650)
+                )
+            }
         }
     }
 }
 
+internal data class EmptyStateLink(val text: String, val onClick: () -> Unit)
 
-// #15: PR = celebration, not a "selected/clickable" state. Neutral body + 2dp green
-// border + trophy glyph (K12). Border + icon take SignalRole.SUCCESS (AA both themes);
-// text stays onSurface so nothing drops below 4.5:1.
-
-
-/** PR-06: Backup-stale status (Fresh <7d, Warning 7-29d, Critical >=30d). */
+/** PR-06: RECENT <14 dage, DUE 14-29, OVERDUE 30-89, CRITICAL ≥90. */
 internal enum class BackupAge { RECENT, DUE, OVERDUE, CRITICAL, NEVER }
 
 internal const val BACKUP_DUE_DAYS = 14L
@@ -153,44 +143,60 @@ internal fun backupAge(lastBackupAt: Long?, nowMillis: Long): BackupAge {
     }
 }
 
+/** Alderslinjens tekst; ordene kommer fra `backupAgeLabel`/`backupStatusLabel`, som Settings og Backup også bruger. */
+internal fun backupAgeMessage(lastBackupAt: Long?, nowMillis: Long): String {
+    if (lastBackupAt == null) return backupAgeLabel(null, nowMillis)
+    if (backupAgeDays(lastBackupAt, nowMillis) == 0L) return "Last backup today"
+    val ago = backupAgeLabel(lastBackupAt, nowMillis)
+    val status = backupStatusLabel(lastBackupAt, nowMillis).lowercase(java.util.Locale.ENGLISH)
+    return "Last backup $ago · $status"
+}
+
 /** Post-session backup statuslinje under eksportknapperne. */
 @Composable
 internal fun BackupAgeLine(
     lastBackupAt: Long?,
     onBackup: () -> Unit,
     modifier: Modifier = Modifier,
-    // A parameter so a golden can pin it. The first version read the clock inside — twice, once
-    // for the step and once for the day count — which is both a drifting screenshot and two
-    // readings that can straddle midnight and disagree.
+    // Pinned by goldens: reading the clock inside drifts the image and can straddle midnight.
     nowMillis: Long = System.currentTimeMillis()
 ) {
     val age = remember(lastBackupAt, nowMillis) { backupAge(lastBackupAt, nowMillis) }
-    if (age == BackupAge.RECENT) return
-    val text = if (lastBackupAt == null) "No backup taken" else {
-        "Last backup ${backupAgeDays(lastBackupAt, nowMillis)} days ago"
+    val days = lastBackupAt?.let { backupAgeDays(it, nowMillis) }
+    // Kun dagen selv er en bekræftelse; 1-13 dage gamle backups tier stille som før.
+    if (age == BackupAge.RECENT && days != 0L) return
+    val justBackedUp = age == BackupAge.RECENT
+    // B12-09: ordet bærer tilstanden; DANGER er forbeholdt fejl og sletning (R4:UI-005).
+    val color = when {
+        justBackedUp -> MaterialTheme.colorScheme.onTertiaryContainer
+        age == BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> WarningIndicator
     }
     Row(
         modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(
+            imageVector = if (justBackedUp) Icons.Default.Check else Icons.Default.Warning,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(14.dp)
+        )
         Text(
-            text = text,
+            text = backupAgeMessage(lastBackupAt, nowMillis),
             style = MaterialTheme.typography.labelSmall,
-            color = when (age) {
-                BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
-                BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).onTint
-                else -> signalPalette(SignalRole.DANGER).onTint
-            },
+            color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        // TextBlue, not `primary`: primary measures ~4.4:1 on these grounds and this is 11sp
-        // text, which gets no large-text exemption. Same substitution as H2-#4 above.
+        // TextBlue, not `primary`: primary measures ~4.4:1 at 11sp, which has no large-text exemption.
         TextButton(onClick = onBackup) {
             Text(
-                "BACK UP",
+                "Back up",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight(650),
                 color = TextBlue
             )
         }

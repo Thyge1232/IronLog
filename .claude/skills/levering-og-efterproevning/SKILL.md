@@ -5,7 +5,7 @@ description: Orkestatorens afslutning af en runde i IronLog — fuld port én ga
 
 # Levering og efterprøvning (IronLog, Orkestratoren)
 
-En runde er færdig, når en læser uden samtalen kan se, hvad der blev valgt og fravalgt, hvilken kommando beviser det, og at hovedbøgerne passer. Porte, goldens, kommentarloft og commit-regler: `AGENTS.md` §3 (gentages ikke).
+En runde er færdig, når en læser uden samtalen kan se, hvad der blev valgt og fravalgt, hvilken kommando beviser det, og at hovedbøgerne passer. Porte, goldens, kommentarloft og commit-regler: `AGENTS.md` §4 (gentages ikke).
 
 ## 1. Bevis
 
@@ -36,7 +36,7 @@ Derefter `bash tools/open-items.sh` (linjelofter) og commit efter `SKABELONER.md
 
 Status efter `SKABELONER.md` §10. Hver forklaring eller beslutning fra samtalen, der skal overleve sessionen, findes med `grep` i `docs/` før "alt er skrevet ned".
 
-**Under mandat #28/#29 slutter runden ikke med et spørgsmål til ejeren:** samme tur fortsætter til næste række. `START-HER.md` skrives **kun**, når ejeren kalder `/overlevering` — rundens kørende status står i `owner_decisions.md`, `baseline.md` og review-registret (ejer 2026-10-26). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte).
+**Under mandat #28/#29/#71 slutter runden ikke med et spørgsmål til ejeren:** samme tur fortsætter til næste række. `START-HER.md` skrives **kun**, når ejeren kalder `/overlevering` — rundens kørende status står i `owner_decisions.md`, `baseline.md` og review-registret (ejer 2026-10-26). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte). En `[AUTO-BESLUTTET — kræver ejer-review]`-post lukkes først ved ejerens telefon-test; indtil da står den med samme ordlyd i `baseline.md` §3 og `owner_decisions.md`.
 
 ## Rød port — triage-rækkefølge
 

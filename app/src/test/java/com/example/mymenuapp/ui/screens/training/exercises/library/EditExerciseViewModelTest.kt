@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import androidx.lifecycle.SavedStateHandle
+import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -11,6 +13,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -23,11 +26,13 @@ class EditExerciseViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val exerciseRepository = mockk<ExerciseRepository>()
+    private val savedStateHandle = SavedStateHandle()
     private lateinit var viewModel: EditExerciseViewModel
 
     @Before
     fun setUp() {
-        viewModel = EditExerciseViewModel(exerciseRepository)
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns emptyList()
+        viewModel = EditExerciseViewModel(exerciseRepository, savedStateHandle)
     }
 
     private fun existingExercise(
@@ -73,6 +78,118 @@ class EditExerciseViewModelTest {
         assertEquals(setOf(MuscleGroup.TRICEPS), state.secondaryMuscles)
         assertFalse(state.originalIsCustom)
         assertEquals(2.5f, state.preferredIncrementKg, 0f)
+        assertEquals(2.5f, state.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `loading a two-primary exercise keeps the second primary out of the secondaries`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.BACK)
+        )
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.BACK, state.primaryMuscle)
+        assertEquals(listOf(MuscleGroup.HAMSTRINGS), state.extraPrimaryMuscles)
+        assertEquals(setOf(MuscleGroup.GLUTES), state.secondaryMuscles)
+    }
+
+    @Test
+    fun `saving a two-primary exercise keeps both primary muscles`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES)
+        )
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Bench Press")
+
+        viewModel.saveExercise()
+
+        assertEquals(
+            listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            captured.captured.primaryMuscles
+        )
+        assertEquals(listOf(MuscleGroup.GLUTES), captured.captured.secondaryMuscles)
+    }
+
+    @Test
+    fun `tapping the second primary muscle deselects it instead of adding a secondary`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = emptyList()
+        )
+        viewModel.loadExercise(5L)
+
+        viewModel.togglePrimary(MuscleGroup.HAMSTRINGS)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.BACK, state.primaryMuscle)
+        assertTrue(state.extraPrimaryMuscles.isEmpty())
+        assertTrue(state.secondaryMuscles.isEmpty())
+    }
+
+    @Test
+    fun `a full primary row ignores a third muscle and promotes nothing`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES)
+        )
+        viewModel.loadExercise(5L)
+
+        viewModel.togglePrimary(MuscleGroup.QUADS)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.BACK, state.primaryMuscle)
+        assertEquals(listOf(MuscleGroup.HAMSTRINGS), state.extraPrimaryMuscles)
+        assertEquals(setOf(MuscleGroup.GLUTES), state.secondaryMuscles)
+    }
+
+    @Test
+    fun `changing the weight step keeps the equipment default as the brand default`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        viewModel.loadExercise(5L)
+
+        viewModel.setPreferredIncrement(5f)
+
+        val state = viewModel.uiState.value
+        assertEquals(5f, state.preferredIncrementKg, 0f)
+        assertEquals(2.5f, state.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `a saved increment above the equipment default loads as an override, not the brand default`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise().copy(
+            equipment = EquipmentType.MACHINE,
+            preferredIncrementKg = 5f
+        )
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertEquals(5f, state.preferredIncrementKg, 0f)
+        assertEquals(2.5f, state.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `an equipment default becomes the baseline instead of an override`() {
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+
+        assertEquals(2f, viewModel.uiState.value.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `switching equipment replaces a stale baseline with the new default`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        viewModel.loadExercise(5L)
+        viewModel.setPreferredIncrement(5f)
+
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+
+        assertEquals(2f, viewModel.uiState.value.originalPreferredIncrementKg, 0f)
     }
 
     @Test
@@ -84,6 +201,18 @@ class EditExerciseViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.isLoading)
         assertEquals("Exercise not found", state.errorMessage)
+    }
+
+    // STATE-06
+    @Test
+    fun `loadExercise handles database failure gracefully`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } throws RuntimeException("DB error")
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals("Failed to load: DB error", state.errorMessage)
     }
 
     @Test
@@ -158,11 +287,43 @@ class EditExerciseViewModelTest {
     }
 
     @Test
-    fun `setting the primary muscle removes it from the secondary muscle set`() {
-        viewModel.toggleSecondaryMuscle(MuscleGroup.SHOULDERS)
-        viewModel.toggleSecondaryMuscle(MuscleGroup.TRICEPS)
+    fun `switching away from machine clears the brand and warns about it`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Hammer Strength")
 
-        viewModel.setPrimaryMuscle(MuscleGroup.SHOULDERS)
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        val state = viewModel.uiState.value
+        assertEquals("", state.brand)
+        assertNotNull(state.noticeMessage)
+    }
+
+    @Test
+    fun `clearing an empty brand does not warn`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        assertNull(viewModel.uiState.value.noticeMessage)
+    }
+
+    @Test
+    fun `consuming the brand notice clears it`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Hammer Strength")
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        viewModel.consumeNotice()
+
+        assertNull(viewModel.uiState.value.noticeMessage)
+    }
+
+    @Test
+    fun `setting the primary muscle removes it from the secondary muscle set`() {
+        viewModel.toggleSecondary(MuscleGroup.SHOULDERS)
+        viewModel.toggleSecondary(MuscleGroup.TRICEPS)
+
+        viewModel.togglePrimary(MuscleGroup.SHOULDERS)
 
         val state = viewModel.uiState.value
         assertEquals(MuscleGroup.SHOULDERS, state.primaryMuscle)
@@ -172,7 +333,7 @@ class EditExerciseViewModelTest {
     @Test
     fun `saving with a blank name fails validation without calling the repository`() {
         viewModel.updateName("   ")
-        viewModel.setPrimaryMuscle(MuscleGroup.CHEST)
+        viewModel.togglePrimary(MuscleGroup.CHEST)
 
         val accepted = viewModel.saveExercise()
 
@@ -197,7 +358,7 @@ class EditExerciseViewModelTest {
         coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 42L
 
         viewModel.updateName("  Squat  ")
-        viewModel.setPrimaryMuscle(MuscleGroup.QUADS)
+        viewModel.togglePrimary(MuscleGroup.QUADS)
         viewModel.setBrand("   ")
 
         val accepted = viewModel.saveExercise()
@@ -217,6 +378,7 @@ class EditExerciseViewModelTest {
         val captured = slot<Exercise>()
         coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
         viewModel.loadExercise(5L)
+        viewModel.updateName("Bench Press")
 
         viewModel.saveExercise()
 
@@ -225,63 +387,437 @@ class EditExerciseViewModelTest {
     }
 
     @Test
-    fun `toggleMuscle sets primary on first tap and secondaries on subsequent taps`() {
+    fun `primary row takes two muscles and ignores the third`() {
         viewModel.loadExercise(-1L)
 
-        // 1st tap: sets primary
-        viewModel.toggleMuscle(MuscleGroup.CHEST)
-        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
-        assertTrue(viewModel.uiState.value.secondaryMuscles.isEmpty())
+        viewModel.togglePrimary(MuscleGroup.CHEST)
+        viewModel.togglePrimary(MuscleGroup.SHOULDERS)
+        viewModel.togglePrimary(MuscleGroup.TRICEPS)
 
-        // 2nd tap: adds secondary
-        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
-        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
-        assertEquals(setOf(MuscleGroup.TRICEPS), viewModel.uiState.value.secondaryMuscles)
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.CHEST, state.primaryMuscle)
+        assertEquals(listOf(MuscleGroup.SHOULDERS), state.extraPrimaryMuscles)
+    }
 
-        // 3rd tap: adds 2nd secondary
-        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
-        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
+    @Test
+    fun `removing the primary muscle never promotes a secondary`() {
+        viewModel.loadExercise(-1L)
+        viewModel.togglePrimary(MuscleGroup.CHEST)
+        viewModel.toggleSecondary(MuscleGroup.TRICEPS)
+
+        viewModel.togglePrimary(MuscleGroup.CHEST)
+
+        val state = viewModel.uiState.value
+        assertNull(state.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS), state.secondaryMuscles)
+    }
+
+    @Test
+    fun `secondary row takes two muscles, ignores the third and removes on second tap`() {
+        viewModel.loadExercise(-1L)
+        viewModel.togglePrimary(MuscleGroup.CHEST)
+
+        viewModel.toggleSecondary(MuscleGroup.TRICEPS)
+        viewModel.toggleSecondary(MuscleGroup.SHOULDERS)
+        viewModel.toggleSecondary(MuscleGroup.BICEPS)
         assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
 
-        // 4th tap: replaces the last secondary (keeps at max 2 secondaries)
-        viewModel.toggleMuscle(MuscleGroup.BICEPS)
+        viewModel.toggleSecondary(MuscleGroup.TRICEPS)
+        assertEquals(setOf(MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
         assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
-        assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.BICEPS), viewModel.uiState.value.secondaryMuscles)
     }
 
     @Test
-    fun `toggleMuscle on primary muscle promotes first secondary to primary`() {
+    fun `a secondary muscle picked as primary leaves the secondary row`() {
         viewModel.loadExercise(-1L)
-        viewModel.toggleMuscle(MuscleGroup.CHEST)
-        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
-        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
+        viewModel.toggleSecondary(MuscleGroup.TRICEPS)
 
-        // Tapping primary (CHEST) removes it and promotes TRICEPS to primary
-        viewModel.toggleMuscle(MuscleGroup.CHEST)
-        assertEquals(MuscleGroup.TRICEPS, viewModel.uiState.value.primaryMuscle)
-        assertEquals(setOf(MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
+        viewModel.togglePrimary(MuscleGroup.TRICEPS)
 
-        // Tapping new primary (TRICEPS) promotes SHOULDERS to primary
-        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
-        assertEquals(MuscleGroup.SHOULDERS, viewModel.uiState.value.primaryMuscle)
-        assertTrue(viewModel.uiState.value.secondaryMuscles.isEmpty())
-
-        // Tapping sole primary (SHOULDERS) clears primary to null
-        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
-        assertNull(viewModel.uiState.value.primaryMuscle)
-        assertTrue(viewModel.uiState.value.secondaryMuscles.isEmpty())
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.TRICEPS, state.primaryMuscle)
+        assertTrue(state.secondaryMuscles.isEmpty())
     }
 
     @Test
-    fun `toggleMuscle on secondary muscle removes it from secondaries`() {
-        viewModel.loadExercise(-1L)
-        viewModel.toggleMuscle(MuscleGroup.CHEST)
-        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
-        viewModel.toggleMuscle(MuscleGroup.SHOULDERS)
+    fun `delete dialog fetches the program count and delete is soft`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.getExerciseUsageCount(5L) } returns 3
+        coEvery { exerciseRepository.softDeleteExercise(5L) } returns Unit
+        viewModel.loadExercise(5L)
 
-        // Tapping secondary (TRICEPS) removes it while keeping primary intact
-        viewModel.toggleMuscle(MuscleGroup.TRICEPS)
-        assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
-        assertEquals(setOf(MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
+        viewModel.requestDelete()
+        assertTrue(viewModel.uiState.value.showDeleteDialog)
+        assertEquals(3, viewModel.uiState.value.deleteUsageCount)
+
+        viewModel.confirmDelete()
+        assertTrue(viewModel.uiState.value.isDeleted)
+        coVerify(exactly = 1) { exerciseRepository.softDeleteExercise(5L) }
+    }
+
+    @Test
+    fun `delete dialog text names the program count`() {
+        assertTrue(deleteDialogBody("Row", 0).contains("not used in any program"))
+        assertTrue(deleteDialogBody("Row", 1).contains("1 program,"))
+        assertTrue(deleteDialogBody("Row", 4).contains("4 programs"))
+    }
+
+    @Test
+    fun `a brand change on an exercise with history asks before saving`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.hasHistory(5L) } returns true
+        viewModel.loadExercise(5L)
+        viewModel.setBrand("Gym80")
+
+        viewModel.saveExercise()
+
+        assertTrue(viewModel.uiState.value.showBrandChangeDialog)
+        assertFalse(viewModel.uiState.value.isSaved)
+        coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
+    }
+
+    @Test
+    fun `rename saves in place and save as new inserts a fresh custom row`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.hasHistory(5L) } returns true
+        val captured = mutableListOf<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 9L
+        viewModel.loadExercise(5L)
+        viewModel.setBrand("Gym80")
+
+        viewModel.saveExercise(renameConfirmed = true)
+        assertEquals(5L, captured.single().id)
+        assertEquals("Gym80", captured.single().brand)
+
+        val other = EditExerciseViewModel(exerciseRepository, SavedStateHandle())
+        other.loadExercise(5L)
+        other.setBrand("Gym80")
+        other.saveExercise(asNew = true)
+        assertEquals(0L, captured.last().id)
+        assertTrue(captured.last().isCustom)
+    }
+
+    @Test
+    fun `a brand change without history saves directly`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.hasHistory(5L) } returns false
+        coEvery { exerciseRepository.insertOrUpdateExercise(any()) } returns 5L
+        viewModel.loadExercise(5L)
+        viewModel.setBrand("Gym80")
+
+        viewModel.saveExercise()
+
+        assertFalse(viewModel.uiState.value.showBrandChangeDialog)
+        assertTrue(viewModel.uiState.value.isSaved)
+    }
+
+    @Test
+    fun `a seed brand loads in display form and counts as unchanged`() {
+        val seed = existingExercise().copy(brand = "HAMMER_STRENGTH")
+        coEvery { exerciseRepository.getExerciseById(5L) } returns seed
+        coEvery { exerciseRepository.insertOrUpdateExercise(any()) } returns 5L
+        viewModel.loadExercise(5L)
+
+        assertEquals("Hammer Strength", viewModel.uiState.value.brand)
+        viewModel.updateName("Bench Press")
+        viewModel.saveExercise()
+
+        assertTrue(viewModel.uiState.value.isSaved)
+        coVerify(exactly = 0) { exerciseRepository.hasHistory(any()) }
+    }
+
+    @Test
+    fun `reloading the same exercise keeps unsaved edits and skips the repository`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Edited Bench Press")
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Eleiko")
+        viewModel.toggleSecondary(MuscleGroup.BICEPS)
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertEquals("Edited Bench Press", state.name)
+        assertEquals(EquipmentType.MACHINE, state.equipment)
+        assertEquals("Eleiko", state.brand)
+        assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.BICEPS), state.secondaryMuscles)
+        assertTrue(state.isDirty)
+        coVerify(exactly = 1) { exerciseRepository.getExerciseById(5L) }
+    }
+
+    @Test
+    fun `loading a different exercise still replaces the form`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.getExerciseById(9L) } returns existingExercise().copy(
+            id = 9L,
+            name = "Squat",
+            primaryMuscles = listOf(MuscleGroup.QUADS),
+            secondaryMuscles = emptyList()
+        )
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Edited Bench Press")
+
+        viewModel.loadExercise(9L)
+
+        val state = viewModel.uiState.value
+        assertEquals("Squat", state.name)
+        assertEquals(MuscleGroup.QUADS, state.primaryMuscle)
+        assertTrue(state.secondaryMuscles.isEmpty())
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `edits survive view model recreation through SavedStateHandle`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        first.loadExercise(5L)
+        first.updateName("My Bench")
+        first.togglePrimary(MuscleGroup.CHEST)
+        first.togglePrimary(MuscleGroup.BACK)
+        first.toggleSecondary(MuscleGroup.BICEPS)
+        first.setEquipment(EquipmentType.MACHINE)
+        first.setBrand("Gym80")
+        first.setPreferredIncrement(5f)
+
+        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+
+        val restored = recreated.uiState.value
+        assertFalse(restored.isLoading)
+        assertEquals("My Bench", restored.name)
+        assertEquals(MuscleGroup.BACK, restored.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.BICEPS), restored.secondaryMuscles)
+        assertEquals(EquipmentType.MACHINE, restored.equipment)
+        assertEquals("Gym80", restored.brand)
+        assertEquals(5f, restored.preferredIncrementKg, 0f)
+        assertTrue(restored.isDirty)
+        assertFalse(restored.originalIsCustom)
+
+        recreated.loadExercise(5L)
+
+        assertEquals("My Bench", recreated.uiState.value.name)
+        coVerify(exactly = 1) { exerciseRepository.getExerciseById(5L) }
+    }
+
+    @Test
+    fun `a two-primary exercise keeps its extra primary across recreation`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES)
+        )
+        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        first.loadExercise(5L)
+
+        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+
+        val restored = recreated.uiState.value
+        assertEquals(MuscleGroup.BACK, restored.primaryMuscle)
+        assertEquals(listOf(MuscleGroup.HAMSTRINGS), restored.extraPrimaryMuscles)
+        assertEquals(setOf(MuscleGroup.GLUTES), restored.secondaryMuscles)
+    }
+
+    // ── duplikat, isDirty og udstyrsskift (R7:LOGIC-011, R8:LOGIC-014, R7:LOGIC-012) ──
+
+    // R8:LOGIC-014
+    @Test
+    fun `saving an unchanged exercise is refused`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.insertOrUpdateExercise(any()) } returns 5L
+        viewModel.loadExercise(5L)
+
+        val accepted = viewModel.saveExercise()
+
+        assertFalse("gem uden ændringer må ikke skrive", accepted)
+        coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
+    }
+
+    // R7:LOGIC-011
+    @Test
+    fun `renaming an exercise with history asks before rewriting the logged sets`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.hasHistory(5L) } returns true
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Incline Bench Press")
+
+        viewModel.saveExercise()
+
+        assertTrue(viewModel.uiState.value.showBrandChangeDialog)
+        assertFalse(viewModel.uiState.value.isSaved)
+        coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
+    }
+
+    // R7:LOGIC-011
+    @Test
+    fun `confirming the rename keeps the history on the same row`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.hasHistory(5L) } returns true
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Incline Bench Press")
+
+        viewModel.saveExercise(renameConfirmed = true)
+
+        assertEquals(5L, captured.captured.id)
+        assertEquals("Incline Bench Press", captured.captured.name)
+        assertTrue(viewModel.uiState.value.isSaved)
+    }
+
+    // R7:LOGIC-011
+    @Test
+    fun `saving a new exercise whose signature exists asks to update it instead`() {
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            ExerciseWithMeta(
+                exercise = Exercise(
+                    id = 5L,
+                    name = "Squat",
+                    primaryMuscles = listOf(MuscleGroup.QUADS)
+                ),
+                lastWeight = null,
+                lastReps = null
+            )
+        )
+        viewModel.loadExercise(-1L)
+        viewModel.updateName(" squat ")
+        viewModel.togglePrimary(MuscleGroup.QUADS)
+
+        viewModel.saveExercise()
+
+        assertEquals(5L, viewModel.uiState.value.pendingDuplicateId)
+        coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
+    }
+
+    // R7:LOGIC-011
+    @Test
+    fun `update existing writes to the row the dialog named`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns Exercise(
+            id = 5L,
+            name = "Squat",
+            primaryMuscles = listOf(MuscleGroup.QUADS)
+        )
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            ExerciseWithMeta(
+                exercise = Exercise(
+                    id = 5L,
+                    name = "Squat",
+                    primaryMuscles = listOf(MuscleGroup.QUADS)
+                ),
+                lastWeight = null,
+                lastReps = null
+            )
+        )
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(-1L)
+        viewModel.updateName("Squat")
+        viewModel.togglePrimary(MuscleGroup.QUADS)
+        viewModel.saveExercise()
+
+        viewModel.updateExistingDuplicate()
+
+        assertEquals(5L, captured.captured.id)
+        assertEquals("Squat", captured.captured.name)
+        assertNull(viewModel.uiState.value.pendingDuplicateId)
+        assertTrue(viewModel.uiState.value.isSaved)
+    }
+
+    // DATA-08 / IMPL-07
+    @Test
+    fun `update existing on built-in duplicate preserves isCustom false`() {
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        coEvery { exerciseRepository.getExerciseById(5L) } returns Exercise(
+            id = 5L,
+            name = "Squat",
+            primaryMuscles = listOf(MuscleGroup.QUADS),
+            isCustom = false
+        )
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            ExerciseWithMeta(
+                exercise = Exercise(id = 5L, name = "Squat", primaryMuscles = listOf(MuscleGroup.QUADS), isCustom = false),
+                lastWeight = null,
+                lastReps = null
+            )
+        )
+        viewModel.loadExercise(-1L)
+        viewModel.updateName("Squat")
+        viewModel.togglePrimary(MuscleGroup.QUADS)
+        viewModel.saveExercise()
+
+        viewModel.updateExistingDuplicate()
+
+        assertEquals(5L, captured.captured.id)
+        assertFalse("Built-in duplicate must keep isCustom = false", captured.captured.isCustom)
+        assertTrue(viewModel.uiState.value.isSaved)
+        assertEquals(5L, viewModel.uiState.value.savedExerciseId)
+    }
+
+    // R8:LOGIC-014
+    @Test
+    fun `cancelling the duplicate dialog keeps the form and writes nothing`() {
+        viewModel.loadExercise(-1L)
+        viewModel.updateName("Squat")
+        viewModel.togglePrimary(MuscleGroup.QUADS)
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            ExerciseWithMeta(
+                exercise = Exercise(id = 5L, name = "Squat", primaryMuscles = listOf(MuscleGroup.QUADS)),
+                lastWeight = null,
+                lastReps = null
+            )
+        )
+        viewModel.saveExercise()
+
+        viewModel.dismissDuplicate()
+
+        assertNull(viewModel.uiState.value.pendingDuplicateId)
+        assertEquals("Squat", viewModel.uiState.value.name)
+        coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
+    }
+
+    // K3:BUG-10 / R8:LOGIC-015
+    @Test
+    fun `saving never keeps a secondary that is also an extra primary`() {
+        val restored = EditExerciseViewModel(
+            exerciseRepository,
+            SavedStateHandle(
+                mapOf(
+                    "ee_has_form" to true,
+                    "ee_exercise_id" to 5L,
+                    "ee_name" to "Deadlift",
+                    "ee_primary_muscle" to "BACK",
+                    "ee_extra_primaries" to arrayListOf("HAMSTRINGS"),
+                    "ee_secondaries" to arrayListOf("HAMSTRINGS", "GLUTES"),
+                    "ee_is_dirty" to true
+                )
+            )
+        )
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+
+        restored.saveExercise()
+
+        assertEquals(listOf(MuscleGroup.GLUTES), captured.captured.secondaryMuscles)
+    }
+
+    // R7:LOGIC-012
+    @Test
+    fun `switching equipment while the step is still the default adopts the new default`() {
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+
+        assertEquals(2f, viewModel.uiState.value.preferredIncrementKg, 0f)
+    }
+
+    // K3:STATE-07
+    @Test
+    fun `consuming the error clears it so a recreate cannot replay it`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns null
+        viewModel.loadExercise(5L)
+        assertNotNull(viewModel.uiState.value.errorMessage)
+
+        viewModel.consumeError()
+
+        assertNull(viewModel.uiState.value.errorMessage)
     }
 }

@@ -8,24 +8,24 @@ import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import android.annotation.SuppressLint
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,15 +46,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -67,18 +68,30 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.HazeState
-import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.SettingsTopBarAction
+import com.example.mymenuapp.ui.components.formatRestTime
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
+import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
+import com.example.mymenuapp.ui.screens.training.log.allSetsLogged
+import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.navigationBlue
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.reflect.KClass
+
+private val DELETE_DIALOG_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
@@ -102,28 +115,22 @@ fun IronLogScaffold(navController: NavHostController) {
         hiltViewModel<WorkoutSessionViewModel>(it)
     }
 
-    val onTimerAdd30 = remember(logViewModel) {
-        { logViewModel?.timerManager?.addTime(30) ?: Unit }
-    }
-
-    val onTimerSkip = remember(logViewModel) {
-        { logViewModel?.timerManager?.skipTimer() ?: Unit }
-    }
-    val onTimerPreset = remember(logViewModel) {
-        { seconds: Int -> logViewModel?.startRestTimer(seconds) ?: Unit }
+    val scaffoldTimerViewModel: ScaffoldTimerViewModel = hiltViewModel()
+    val timerManager = scaffoldTimerViewModel.timerManager
+    val onTimerAdd30 = remember(timerManager) { { timerManager.addTime(30) } }
+    val onTimerSkip = remember(scaffoldTimerViewModel) { { scaffoldTimerViewModel.skipTimer() } }
+    val onTimerPreset = remember(logViewModel, scaffoldTimerViewModel) {
+        { seconds: Int ->
+            if (logViewModel != null) logViewModel.startRestTimer(seconds)
+            else scaffoldTimerViewModel.selectRestPreset(seconds)
+        }
     }
     val onFinishClick = remember(logViewModel) {
         { logViewModel?.openSurvey() ?: Unit }
     }
-    val onTodayClick = remember(logViewModel) {
-        { logViewModel?.requestScrollToToday() ?: Unit }
-    }
 
     val haptic = LocalHapticFeedback.current
 
-
-    val logNavFlow = remember(logViewModel) { logViewModel?.isBottomNavVisible ?: flowOf(true) }
-    val logNavVisible by logNavFlow.collectAsStateWithLifecycle(initialValue = true)
     val scaffoldState by (logViewModel?.scaffoldUiState ?: flowOf(ScaffoldUiState()))
         .collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
     val isOnBuilderGraph = currentDestination?.hierarchy?.any {
@@ -143,33 +150,62 @@ fun IronLogScaffold(navController: NavHostController) {
     val isOnEditExercise = currentDestination?.hierarchy?.any {
         it.hasRoute(Screen.EditExercise::class)
     } == true
-    val showBottomBar = when {
-        isOnEditExercise -> false
-        isOnBuilderGraph -> !builderNavHidden
-        else -> logNavVisible
+    val isOnStandaloneScreen = currentDestination?.hierarchy?.any { destination ->
+        bottomNavHiddenScreens.any { destination.hasRoute(it) }
+    } == true
+    val showBottomBar = bottomNavVisible(
+        isOnStandaloneScreen = isOnStandaloneScreen,
+        isOnEditExercise = isOnEditExercise,
+        isOnBuilderGraph = isOnBuilderGraph,
+        builderNavHidden = builderNavHidden,
+        isExerciseCardExpanded = scaffoldState.isExerciseCardExpanded
+    )
+
+    val pageCache by (logViewModel?.pageCacheFlow ?: flowOf(emptyMap<LocalDate, WorkoutPageState>()))
+        .collectAsStateWithLifecycle(initialValue = emptyMap())
+    val currentPage = scaffoldState.currentPageDate?.let { pageCache[it] }
+    val loggedSetCount = countLoggedSets(currentPage)
+    val everySetLogged = currentPage?.allSetsLogged == true
+
+    val timerState by timerManager.timerState.collectAsStateWithLifecycle()
+    val timerBarVisible = timerState.isRunning && !scaffoldState.isNumpadOpen
+
+    // Android 13+ hides the rest-timer notification until the user grants it; ask at first run.
+    val permissionContext = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    val askedForNotificationPermission by scaffoldTimerViewModel.askedNotificationPermission
+        .collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(timerState.isRunning, askedForNotificationPermission) {
+        if (!timerState.isRunning || askedForNotificationPermission) return@LaunchedEffect
+        scaffoldTimerViewModel.setAskedNotificationPermission(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                permissionContext, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
-
-    val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
-        .collectAsStateWithLifecycle(initialValue = TimerState())
-    val timerBarVisible = logViewModel != null && timerState.isRunning
-    LaunchedEffect(logViewModel?.timerManager) {
-        logViewModel?.timerManager?.onTimerFinished?.collect {
+    LaunchedEffect(timerManager) {
+        timerManager.onTimerFinished.collect {
             haptic.perform(TouchRole.ALERT)
         }
     }
 
-    // LX22: Finish workout i bund-bar (finishBarVisible) og bevaret i top-menuen.
-    val finishBarVisible = logViewModel != null && scaffoldState.hasActiveWorkout
-    // P23: Dialoger overlever rotation (rememberSaveable), flygtige menuer gør ikke (remember).
-    var showTopBarMenu by remember { mutableStateOf(false) }
+    // LX22: Finish står i bund-baren og i top-menuen; begge kræver mindst ét logget sæt.
+    val canFinish = loggedSetCount > 0
+    val finishBarVisible = logViewModel != null &&
+        finishBarVisible(scaffoldState.hasActiveWorkout, loggedSetCount, scaffoldState.isNumpadOpen)
     var showEditConfirm by rememberSaveable { mutableStateOf(false) }
     var showDeleteWorkoutConfirm by rememberSaveable { mutableStateOf(false) }
     val restDurationFlow = remember(logViewModel) {
         logViewModel?.uiMetaFlow
             ?.map { it.restTimerDuration }
             ?.distinctUntilChanged()
-            ?: flowOf(180)
+            ?: scaffoldTimerViewModel.restSeconds
     }
     val restTimerDuration by restDurationFlow.collectAsStateWithLifecycle(initialValue = 180)
 
@@ -190,9 +226,18 @@ fun IronLogScaffold(navController: NavHostController) {
         )
     }
     if (showDeleteWorkoutConfirm) {
+        // B13-16: navngiv passet med dagtype og dato, så dialogen ikke kan forveksles med en anden dag.
+        val workoutName = listOfNotNull(
+            scaffoldState.currentPageDayType?.takeIf { it.isNotBlank() },
+            scaffoldState.currentPageDate?.format(DELETE_DIALOG_DATE_FORMATTER)
+        ).joinToString(" · ")
         IronLogConfirmDialog(
-            title = "Delete this workout?",
-            body = "This will permanently delete all exercises and logged sets for this date. This action cannot be undone.",
+            title = if (workoutName.isEmpty()) "Delete this workout?" else "Delete $workoutName?",
+            body = if (workoutName.isEmpty()) {
+                "This will permanently delete all exercises and logged sets for this date. This action cannot be undone."
+            } else {
+                "This will permanently delete all exercises and logged sets for $workoutName. This action cannot be undone."
+            },
             confirmLabel = "Delete",
             icon = Lucide.Trash2,
             onConfirm = {
@@ -203,6 +248,23 @@ fun IronLogScaffold(navController: NavHostController) {
         )
     }
     val hazeState = remember { HazeState() }
+
+    val selectedTab = when {
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.ProgramList::class) || it.hasRoute(Screen.ProgramOverview::class)
+        } == true -> BottomNavDestination.Programs
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
+        } == true -> BottomNavDestination.Library
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.Analytics::class) || it.hasRoute(Screen.AiExport::class)
+        } == true -> BottomNavDestination.Analytics
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.WorkoutUnified::class)
+        } == true -> BottomNavDestination.Log
+        else -> null
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -225,9 +287,11 @@ fun IronLogScaffold(navController: NavHostController) {
                     }
                 }
 
-                // LX3/LX26: Dagens programnavn, dagtype og "Today"-markør vises i topbaren.
-                val dateLine = scaffoldState.currentPageDate?.let { _ ->
-                    val todayPart = "Today".takeIf { scaffoldState.currentPageIsToday }
+                // B11-P2-8: "Today" står i datostriben; topbaren gentager den kun, når striben er skjult.
+                val dateLine = scaffoldState.currentPageDate?.let {
+                    val todayPart = "Today".takeIf {
+                        scaffoldState.currentPageIsToday && scaffoldState.isExerciseCardExpanded
+                    }
                     val dayTypePart = scaffoldState.currentPageDayType
                         ?.takeIf { type -> type.isNotBlank() }
                     listOfNotNull(todayPart, dayTypePart)
@@ -238,236 +302,342 @@ fun IronLogScaffold(navController: NavHostController) {
                     .takeIf { it.isNotEmpty() }
                     ?.joinToString(" · ")
 
-                CompactIndustrialTopBar(
+                WorkoutLogTopBar(
                     title = topTitle,
                     subtitle = topSubtitle,
-                    actions = {
-                        Box {
-                            IconButton(
-                                onClick = { showTopBarMenu = true },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = "More options",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            IronLogOverflowMenu(
-                                expanded = showTopBarMenu,
-                                onDismissRequest = { showTopBarMenu = false }
-                            ) {
-                                if (scaffoldState.hasActiveWorkout) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                "Finish workout",
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Lucide.Check,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        onClick = {
-                                            showTopBarMenu = false
-                                            onFinishClick()
-                                        }
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text("Edit targets") },
-                                    leadingIcon = {
-                                        Icon(
-                                            Lucide.SlidersHorizontal,
-                                            null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showTopBarMenu = false
-                                        logViewModel.openTargetEditor()
-                                    }
-                                )
-                                // R4/PSM-12: Edit sets vises når sessionen kan redigeres.
-                                if (scaffoldState.canEditSets) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (scaffoldState.isEditingCompletedSession) "Done editing" else "Edit sets"
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                if (scaffoldState.isEditingCompletedSession) Lucide.Check else Lucide.Pencil,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        onClick = {
-                                            showTopBarMenu = false
-                                            if (scaffoldState.isEditingCompletedSession) {
-                                                logViewModel.setEditCompletedSession(false)
-                                            } else {
-                                                showEditConfirm = true
-                                            }
-                                        }
-                                    )
-                                }
-                                // canDeleteWorkout kræver deliberate unlock via Edit sets for at undgå fejlsletning.
-                                if (scaffoldState.canDeleteWorkout) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                "Delete workout",
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Lucide.Trash2,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        onClick = {
-                                            showTopBarMenu = false
-                                            showDeleteWorkoutConfirm = true
-                                        }
-                                    )
-                                }
-                                // LX21: Backup & Restore findes i Settings under Data.
-                            }
+                    state = scaffoldState,
+                    canFinish = canFinish,
+                    timerSecondsRemaining = if (timerState.isRunning && scaffoldState.isNumpadOpen) timerState.secondsRemaining else null,
+                    onSettingsClick = { navController.navigate(Screen.Settings) },
+                    onFinishClick = onFinishClick,
+                    onEditTargetsClick = { logViewModel.openTargetEditor() },
+                    onEditSetsClick = {
+                        if (scaffoldState.isEditingCompletedSession) {
+                            logViewModel.setEditCompletedSession(false)
+                        } else {
+                            showEditConfirm = true
                         }
-                    }
-
+                    },
+                    onDeleteClick = { showDeleteWorkoutConfirm = true }
                 )
-
             }
         },
 
         bottomBar = {
             Column {
                 AnimatedVisibility(visible = timerBarVisible) {
+                    val effectiveTotalSeconds = timerState.totalSeconds.takeIf { it > 0 } ?: restTimerDuration
                     RestTimerBar(
                         secondsRemaining = timerState.secondsRemaining,
-                        selectedDuration = restTimerDuration,
+                        selectedDuration = effectiveTotalSeconds,
                         onPresetSelected = onTimerPreset,
-                        onSub30 = { logViewModel?.timerManager?.addTime(-30) ?: Unit },
                         onAdd30 = onTimerAdd30,
                         onSkip = onTimerSkip,
+                        remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
                         // The navigation-bar inset belongs to whichever of these bars is LAST,
                         // and the finish bar now sits below this one.
-                        applyNavigationPadding = !showBottomBar && !finishBarVisible
+                        applyNavigationPadding = !showBottomBar && !finishBarVisible,
+                        totalSeconds = timerState.totalSeconds
                     )
                 }
                 AnimatedVisibility(visible = finishBarVisible) {
                     FinishWorkoutBar(
+                        loggedSetCount = loggedSetCount,
+                        allSetsLogged = everySetLogged,
                         onFinish = onFinishClick,
                         applyNavigationPadding = !showBottomBar
                     )
                 }
-                if (showBottomBar) {
-                    NavigationBar(
-                        modifier = Modifier.hazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
-                        ),
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp
-                    ) {
-                        bottomNavItems.forEach { destination ->
-                            // #9 (audit): pushed screens must light their parent tab. Builder belongs to PROGRAMS,
-                            // EditExercise to LIBRARY — neither is its own root, so the plain graphClass match
-                            // left every tab unselected on those screens.
-                            val isSelected = when (destination) {
-                                BottomNavDestination.Programs -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.ProgramList::class) || it.hasRoute(Screen.ProgramOverview::class)
-                                } == true
-                                BottomNavDestination.Library -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
-                                } == true
-                                // AI Coach Studio åbnes fra Analytics-tandhjulet og skal lyse Analytics.
-                                BottomNavDestination.Analytics -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.Analytics::class) || it.hasRoute(Screen.AiExport::class)
-                                } == true
-                                BottomNavDestination.Settings -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.Settings::class) ||
-                                            it.hasRoute(Screen.Backup::class)
-                                } == true
-                                else -> currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
-                            }
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = {
-                                    if (!isSelected) {
-                                        haptic.perform(TouchRole.TICK)
-                                        navController.navigate(destination.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                AnimatedVisibility(visible = showBottomBar) {
+                    BottomNavBar(
+                        selectedTab = selectedTab,
+                        onTabClick = { destination ->
+                            haptic.perform(TouchRole.TICK)
+                            if (destination == selectedTab) {
+                                navController.popBackStack(destination.route, inclusive = false)
+                            } else {
+                                navController.navigate(destination.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
                                     }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = destination.label,
-                                        // P28: 24dp er M3's navigation standardstørrelse.
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = destination.label,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        // Nav-label er én linje og skalerer automatisk ved høj font-skalering.
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Visible,
-                                        autoSize = TextAutoSize.StepBased(
-                                            minFontSize = 8.sp,
-                                            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
-                                        )
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
-                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
+                        hazeState = hazeState
+                    )
                 }
             }
-        },
-        floatingActionButton = { /* FAB fjernet */ }
+        }
     ) { innerPadding ->
         // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; øvrige skærme tegner under baren.
         val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
         val navPadding = if (onLog) innerPadding else PaddingValues(top = innerPadding.calculateTopPadding())
+        // Owner #35: the bottom bar can be animated away; the system inset still applies.
+        val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val navInsetFloor = if (onLog) {
+            (navigationBarInset - innerPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
+        } else 0.dp
         CompositionLocalProvider(
-            LocalBottomBarPadding provides if (onLog) 0.dp else innerPadding.calculateBottomPadding()
+            LocalBottomBarPadding provides bottomBarContentPadding(
+                onLog = onLog,
+                showBottomBar = showBottomBar,
+                scaffoldBottomPadding = innerPadding.calculateBottomPadding(),
+                navigationBarInset = navigationBarInset
+            )
         ) {
             TrainingProgramNavHost(
                 navController = navController,
-                modifier = Modifier.hazeSource(hazeState).padding(navPadding)
+                modifier = Modifier
+                    .hazeSource(hazeState)
+                    .padding(navPadding)
+                    .consumeWindowInsets(navPadding)
+                    .padding(bottom = navInsetFloor)
+            )
+        }
+    }
+}
+
+/** Routes that own the whole screen: the bottom bar is not drawn; the system inset still applies. */
+internal val bottomNavHiddenScreens: List<KClass<*>> = listOf(
+    Screen.Settings::class,
+    Screen.Backup::class,
+    Screen.AiExport::class
+)
+
+internal fun bottomNavVisible(
+    isOnStandaloneScreen: Boolean,
+    isOnEditExercise: Boolean,
+    isOnBuilderGraph: Boolean,
+    builderNavHidden: Boolean,
+    isExerciseCardExpanded: Boolean
+): Boolean = when {
+    isOnStandaloneScreen || isOnEditExercise -> false
+    isOnBuilderGraph -> !builderNavHidden
+    // Owner #35: an expanded exercise card gives the space to the log grid.
+    else -> !isExerciseCardExpanded
+}
+
+// A hidden AnimatedVisibility bar leaves a 0-height slot, so innerPadding drops to 0;
+// without the inset, Settings/Backup/AiExport bottom content is drawn under the system bar.
+internal fun bottomBarContentPadding(
+    onLog: Boolean,
+    showBottomBar: Boolean,
+    scaffoldBottomPadding: Dp,
+    navigationBarInset: Dp
+): Dp = when {
+    onLog -> 0.dp
+    showBottomBar -> scaffoldBottomPadding
+    else -> scaffoldBottomPadding.coerceAtLeast(navigationBarInset)
+}
+
+/** #92e: afslut-baren vises først efter første logget sæt og skjules, mens numpaden er åben. */
+internal fun finishBarVisible(hasActiveWorkout: Boolean, loggedSetCount: Int, numpadOpen: Boolean): Boolean =
+    hasActiveWorkout && loggedSetCount > 0 && !numpadOpen
+
+internal fun countLoggedSets(page: WorkoutPageState?): Int =
+    page?.exercises?.sumOf { exercise -> exercise.sets.count { it.isCompleted } } ?: 0
+
+@Composable
+internal fun WorkoutLogTopBar(
+    title: String,
+    subtitle: String?,
+    state: ScaffoldUiState,
+    canFinish: Boolean,
+    timerSecondsRemaining: Int? = null,
+    onSettingsClick: () -> Unit,
+    onFinishClick: () -> Unit,
+    onEditTargetsClick: () -> Unit,
+    onEditSetsClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    CompactIndustrialTopBar(
+        title = title,
+        subtitle = subtitle,
+        modifier = Modifier.statusBarsPadding(),
+        actions = {
+            if (timerSecondsRemaining != null) {
+                Surface(
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.padding(end = 4.dp)
+                ) {
+                    Text(
+                        text = formatRestTime(timerSecondsRemaining),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            Box {
+                IconButton(
+                    onClick = { showMenu = true },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                IronLogOverflowMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    if (state.hasActiveWorkout && canFinish) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Finish workout",
+                                    fontWeight = FontWeight(650),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.Check,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onFinishClick()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Edit targets") },
+                        leadingIcon = {
+                            Icon(
+                                Lucide.SlidersHorizontal,
+                                null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showMenu = false
+                            onEditTargetsClick()
+                        }
+                    )
+                    // R4/PSM-12: Edit sets vises når sessionen kan redigeres.
+                    if (state.canEditSets) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(if (state.isEditingCompletedSession) "Done editing" else "Edit sets")
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (state.isEditingCompletedSession) Lucide.Check else Lucide.Pencil,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onEditSetsClick()
+                            }
+                        )
+                    }
+                    // canDeleteWorkout kræver deliberate unlock via Edit sets for at undgå fejlsletning.
+                    if (state.canDeleteWorkout) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Delete workout",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.Trash2,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onDeleteClick()
+                            }
+                        )
+                    }
+                }
+            }
+            SettingsTopBarAction(onClick = onSettingsClick)
+        }
+    )
+}
+
+@Composable
+internal fun BottomNavBar(
+    selectedTab: BottomNavDestination?,
+    onTabClick: (BottomNavDestination) -> Unit,
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null
+) {
+    NavigationBar(
+        modifier = if (hazeState != null) {
+            modifier.hazeEffect(
+                state = hazeState,
+                style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
+            )
+        } else {
+            modifier
+        },
+        containerColor = if (hazeState != null) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
+        },
+        tonalElevation = 0.dp
+    ) {
+        bottomNavItems.forEach { destination ->
+            val isSelected = destination == selectedTab
+            NavigationBarItem(
+                selected = isSelected,
+                onClick = { onTabClick(destination) },
+                icon = {
+                    Icon(
+                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = destination.label,
+                        // design-rules:allow GRID-4dp — R8:UI-007 2dp label inset prevents 1.3x edge clipping
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = NavLabelMinFontSize,
+                            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
+                        )
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = navigationBlue,
+                    selectedTextColor = navigationBlue,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             )
         }
     }

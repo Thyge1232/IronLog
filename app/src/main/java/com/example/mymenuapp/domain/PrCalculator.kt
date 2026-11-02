@@ -3,29 +3,11 @@ package com.example.mymenuapp.domain
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/**
- * Finds the moments a lifter beat their own best, from the raw sets rather than from a stored
- * column.
- *
- * The app already counts PRs in one place — `WorkoutSessionViewModel` compares a session's best
- * e1RM against the historical best and puts the count in the post-session summary. That number
- * is shown for a few seconds and then gone; nothing keeps a list. This computes the same idea
- * over all of history so Analytics can show what was beaten and when.
- *
- * Deliberately a pure function over a flat list, for the reason CLAUDE.md rule 12 gives: a PR is
- * a number derived twice in this app now, and two derivations that must agree are exactly what
- * stops agreeing silently. Here it can be pinned by tests; inside a 2,000-line screen it could
- * not.
- */
+/** Finds the moments a lifter beat their own best, from raw sets rather than a stored column. */
 object PrCalculator {
 
-    /**
-     * One completed set, as the database can report it.
-     *
-     * Named `DailyBest` at first, which was a promise the query does not keep:
-     * `getExtended1RMCandidates` groups by date, exercise, reps **and** RPE, so one session
-     * arrives as several rows. [findPrs] collapses them; the type is honest about being a set.
-     */
+    /** One completed set: `getExtended1RMCandidates` groups by reps **and** RPE, so a session
+     *  arrives as several rows; [findPrs] collapses them. */
     data class SetRow(
         val exerciseId: Long,
         val date: LocalDate,
@@ -36,12 +18,8 @@ object PrCalculator {
         val bodyweightKg: Double? = null
     )
 
-    /**
-     * A day on which an exercise's estimated 1RM exceeded everything before it.
-     *
-     * [previousBest] is carried so the UI can say how much was added without recomputing it, and
-     * is 0.0 for a first-ever entry — see [findPrs] for why those are not events.
-     */
+    /** A day on which an e1RM exceeded everything before it. [previousBest] lets the UI say how
+     *  much was added without recomputing; it is 0.0 for a first-ever entry, which is not a PR. */
     data class PrEvent(
         val exerciseId: Long,
         val date: LocalDate,
@@ -54,42 +32,21 @@ object PrCalculator {
     ) {
         val gain: Double get() = e1rm - previousBest
 
-        /**
-         * The lift as a multiple of the lifter — the number "relative strength" actually means.
-         *
-         * Null rather than 1.0 when there is no reading: a PR with no bodyweight beside it is
-         * not a lift of one bodyweight, and a card that printed 1.0x for every pre-AC6 record
-         * would be inventing two years of data.
-         */
+        /** The lift as a multiple of the lifter. Null, not 1.0, when no reading exists: a card
+         *  printing 1.0x for every pre-AC6 record would invent two years of data. */
         val bodyweightMultiple: Double?
             get() = bodyweightKg?.takeIf { it > 0.0 }?.let { weight / it }
     }
 
-    /**
-     * Every PR in [sets], newest first.
-     *
-     * **A first session is not a PR.** Someone who logs an exercise for the first time has not
-     * beaten anything, and treating it as a record would make the first week of any new program
-     * a wall of celebrations that mean nothing. This matches `isPrInSession`, which requires
-     * `historicalBest > 0.0` for the same reason.
-     *
-     * **Ties are not PRs either.** Repeating a top set is a good session and not a record;
-     * `>` rather than `>=` keeps a lifter who holds a weight for six weeks from collecting six
-     * PRs for it.
-     *
-     * Input need not be sorted — it is sorted here, per exercise, because the running best is
-     * meaningless in any other order and relying on the caller's ORDER BY is the kind of
-     * assumption that survives until someone adds a `.groupBy`.
-     *
-     * Sets outside the reliable rep range are dropped rather than estimated: an e1RM from a set
-     * of 15 is a different quantity from one from a set of 3, and mixing them produces "records"
-     * that come and go with the rep scheme.
-     *
-     * **One session sets at most one record.** Each day is collapsed to its single best set
-     * first. Without that, a lifter working up through 72.5x8 and then 80x8 collects two PRs for
-     * one evening, and the card fills with the same lift on the same date — which is exactly how
-     * this was caught, on screen, one build after the calculator's tests all passed.
-     */
+    /** The one definition of "new PR": a measurable earlier best exists and [e1rm] beats it by
+     *  more than float noise. A tie is not a record; neither is a first-ever entry. */
+    fun isNewPr(e1rm: Double, previousBest: Double): Boolean =
+        previousBest > 0.0 && e1rm > previousBest + PR_EPSILON
+
+    private const val PR_EPSILON = 1e-9
+
+    // Every PR in [sets], newest first: a first session and a tie are not records; each day
+    // yields at most one; sets outside the reliable rep range are dropped, never estimated.
     fun findPrs(
         sets: List<SetRow>,
         weighIns: List<BodyweightReading> = emptyList(),
@@ -105,21 +62,22 @@ object PrCalculator {
         }
 
         return sets
-            .filter { it.weight > 0.0 && it.reps in 1..OneRMCalculator.E1RM_RELIABLE_REP_CEILING }
+            .filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
             .groupBy { it.exerciseId }
             .flatMap { (_, rows) ->
                 var best = 0.0
                 rows.groupBy { it.date }
-                    .mapNotNull { (_, sameDay) -> sameDay.maxByOrNull { it.e1rm } }
+                    .mapNotNull { (_, sameDay) ->
+                        val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
+                        sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                            .maxByOrNull { it.e1rm }
+                    }
                     .sortedBy { it.date }
                     .mapNotNull { row ->
                         val e1rm = row.e1rm
-                        if (e1rm <= best) return@mapNotNull null
-
                         val previous = best
-                        best = e1rm
-                        // The first entry sets the bar rather than clearing it.
-                        if (previous <= 0.0) null
+                        if (e1rm > best) best = e1rm
+                        if (!isNewPr(e1rm, previous)) null
                         else {
                             val resolvedBw = when {
                                 row.bodyweightKg != null && row.bodyweightKg > 0.0 -> row.bodyweightKg
@@ -181,29 +139,42 @@ object PrCalculator {
     private val SetRow.e1rm: Double
         get() = OneRMCalculator.estimate1RM(weight, reps, rpe)
 
-    /**
-     * The standing record per lift among the PRs falling on or after [since], newest first,
-     * capped at [limit].
-     *
-     * Filtering *after* [findPrs] rather than narrowing its input is the point of splitting these
-     * two: a record is only a record against everything that came before, so the search has to
-     * see all of history even when the card shows eight weeks. Narrowing first would make the
-     * first session in any window look like a PR — the same warm-up-seeding trap the EMA in
-     * `OneRmTrendCalculator` documents.
-     *
-     * A11: one row per exercise. This used to return every PR EVENT, so a lift improved twice in
-     * a window appeared twice — and the lower entry was, by construction, a record the row above
-     * it had already beaten. On a real four-week window that spent four of the card's eight rows
-     * restating four of the other four. `distinctBy` keeps the FIRST occurrence and the list is
-     * date-descending, so the survivor is the newest, which for a PR series is also the best:
-     * `findPrs` only emits an event when it clears the running maximum.
-     *
-     * Deduplicating here rather than in the card keeps [limit] meaning what it says. Applied
-     * after `take`, the cap would be spent on rows that then vanished, and a card asking for
-     * eight lifts would show three.
-     */
-    fun recent(allPrs: List<PrEvent>, since: LocalDate, limit: Int): List<PrEvent> =
-        allPrs.filter { !it.date.isBefore(since) }
-            .distinctBy { it.exerciseId }
+    /** A lift's best set from a window. [isRecord] is true when [findPrs] found a record for the
+     *  lift inside the window; that record is then this set, since it beats everything before. */
+    data class PeriodBest(
+        val exerciseId: Long,
+        val date: LocalDate,
+        val weight: Double,
+        val reps: Int,
+        val e1rm: Double,
+        val isRecord: Boolean
+    )
+
+    // One row per lift trained from [since] (#112): records first, then newest first, at most
+    // [limit]. "Record" stays [findPrs]' definition, so a rising e1RM below the all-time best
+    // shows as a period best without a PR mark.
+    fun periodBests(
+        sets: List<SetRow>,
+        allPrs: List<PrEvent>,
+        since: LocalDate,
+        limit: Int
+    ): List<PeriodBest> {
+        val recordIds = allPrs.filter { !it.date.isBefore(since) }.mapTo(HashSet()) { it.exerciseId }
+        return sets
+            .filter { !it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
+            .groupBy { it.exerciseId }
+            .mapNotNull { (id, rows) ->
+                val dayBests = rows.groupBy { it.date }
+                    .mapNotNull { (_, sameDay) ->
+                        val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
+                        sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                            .maxByOrNull { it.e1rm }
+                    }
+                if (dayBests.isEmpty()) return@mapNotNull null
+                val top = dayBests.sortedBy { it.date }.maxBy { it.e1rm }
+                PeriodBest(id, top.date, top.weight, top.reps, top.e1rm, isRecord = id in recordIds)
+            }
+            .sortedWith(compareByDescending<PeriodBest> { it.isRecord }.thenByDescending { it.date })
             .take(limit)
+    }
 }

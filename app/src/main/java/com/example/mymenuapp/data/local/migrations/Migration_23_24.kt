@@ -70,12 +70,14 @@ val MIGRATION_23_24 = object : Migration(23, 24) {
             FROM planned_exercises
         """)
 
+        val oldSeq = sequenceOf(db, "planned_exercises")
         db.execSQL("DROP TABLE planned_exercises")
 
         db.execSQL("""
             ALTER TABLE planned_exercises_new
             RENAME TO planned_exercises
         """)
+        restoreSequence(db, "planned_exercises", oldSeq)
 
         db.execSQL("""
             CREATE INDEX index_planned_exercises_workoutId

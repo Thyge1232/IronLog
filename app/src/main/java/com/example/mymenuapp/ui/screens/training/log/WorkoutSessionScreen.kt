@@ -5,43 +5,56 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.composables.icons.lucide.CalendarArrowUp
-import com.composables.icons.lucide.Lucide
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -58,7 +71,11 @@ sealed interface EmptyWorkoutAction {
     data class ImportTemplate(val date: LocalDate) : EmptyWorkoutAction
     data class CopyHistory(val date: LocalDate) : EmptyWorkoutAction
     data class BuildScratch(val date: LocalDate) : EmptyWorkoutAction
+    data class DeleteWorkout(val date: LocalDate) : EmptyWorkoutAction
 }
+
+/** Fade over numpad-kanten: listen glider ud i baggrunden i stedet for et hårdt klip. */
+private val NumpadEdgeFade = 32.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -67,6 +84,7 @@ fun WorkoutSessionScreen(
     activeInputFlow: StateFlow<ActiveInputTarget?>,
     activeFocusTarget: FocusTarget?,
     isToday: Boolean,
+    today: LocalDate,
     onCellTap: (Long, Long, AdjustType, String) -> Unit,
     onEmptyAction: (EmptyWorkoutAction) -> Unit,
     onLogSet: (Long, Boolean) -> Unit,
@@ -76,29 +94,43 @@ fun WorkoutSessionScreen(
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: (Long) -> Unit,
     onSaveNotes: (Long, String?) -> Unit,
+    onSetExerciseRestSeconds: (Long, Int) -> Unit,
+    exerciseRestSeconds: Map<Long, Int> = emptyMap(),
     onReorder: (List<ExerciseWithSets>) -> Unit,
     onAddExercise: () -> Unit,
     setsEditable: Boolean = false,
     expandedStates: SnapshotStateMap<String, Boolean>,
     onGoToToday: () -> Unit = {},
-    onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null
+    onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null,
+    onEditExercise: (Long) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
-    // #10 (audit AC2): warn before leaving a session that still has unlogged sets.
-    val hasIncompleteSets = remember(pageState.exercises) {
-        pageState.exercises.flatMap { it.sets }.any { !it.isCompleted && !it.isAutoGenerated }
-    }
-
-    var showJumpConfirm by rememberSaveable { mutableStateOf(false) }
-
-    BackHandler(enabled = !isToday) {
-        if (hasIncompleteSets) showJumpConfirm = true else onGoToToday()
-    }
+    BackHandler(enabled = !isToday) { onGoToToday() }
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
+    // The drag effect outlives the page state it started with; reorder must still read fresh rows.
+    val latestPageExercises by rememberUpdatedState(pageState.exercises)
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isReadOnly = pageState.workout?.isCompleted == true
+
+    // Første uafsluttede kort åbnes ved indgang; en manuel lukning bliver stående (R3:UX-004a).
+    // STATE-11: pageren komponerer nabodatoer, mens den forrige dates nøgler stadig står i mappet;
+    // seedet venter derfor på forælderens clear ved settle i stedet for at brænde sidens ene seed.
+    val seededDate = remember { mutableStateOf<LocalDate?>(null) }
+    val mapEmpty = remember(expandedStates) { derivedStateOf { expandedStates.isEmpty() } }
+    LaunchedEffect(pageState.date, pageState.exercises, mapEmpty.value) {
+        if (seededDate.value == pageState.date || pageState.exercises.isEmpty()) return@LaunchedEffect
+        if (pageState.exercises.any { expandedStates[it.clientId] == true }) {
+            // Siden har allerede et åbent kort: den er seedet, også hvis kortet lukkes igen.
+            seededDate.value = pageState.date
+            return@LaunchedEffect
+        }
+        if (!mapEmpty.value) return@LaunchedEffect
+        seededDate.value = pageState.date
+        firstUnfinishedClientId(pageState.exercises)?.let { expandedStates[it] = true }
+    }
+
     val lazyListState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
@@ -112,7 +144,7 @@ fun WorkoutSessionScreen(
             .distinctUntilChanged()
             .drop(1)
             .collect { isDragging ->
-                if (!isDragging) onReorder(exercises.toList())
+                if (!isDragging) onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
             }
     }
 
@@ -131,10 +163,15 @@ fun WorkoutSessionScreen(
 
     // LX6: NumpadHeight is derived where the pad is built; this is only the clearance.
     val numpadClearance = 16.dp
-    // LX25: the pad now carries an echo strip naming the field and showing the value as typed,
-    // so the room reserved for it grows by exactly that strip. Same contract as NumpadHeight —
-    // derived where the pad is built, never re-guessed here.
-    val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance
+    // LX25: the pad's echo strip adds exactly NumpadEchoHeight to the room the list reserves.
+    // K3-04: the weight warning adds up to two lines above the keys, so it must be reserved too.
+    val warningReserve = if (activeInput?.let(::weightEchoWarning) != null) {
+        with(LocalDensity.current) {
+            MaterialTheme.typography.bodySmall.lineHeight.toDp() * 2
+        } + 8.dp
+    } else 0.dp
+    val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance + warningReserve
+    val screenBackground = MaterialTheme.colorScheme.background
 
     val density = LocalDensity.current
     val focusScrollOffsetPx = remember(numpadReserve, density) {
@@ -185,21 +222,6 @@ fun WorkoutSessionScreen(
         }
     }
 
-    // #10: AlertDialog needs a @Composable scope, not LazyListScope — hoisted like the card dialogs.
-    if (showJumpConfirm) {
-        // destructive = false: nothing is lost by jumping to today, and the body says so.
-        IronLogConfirmDialog(
-            title = "Leave this session?",
-            body = "You have unlogged sets. They are kept — jump to today and return to log them later.",
-            confirmLabel = "Jump to today",
-            onConfirm = { showJumpConfirm = false; onGoToToday() },
-            onDismiss = { showJumpConfirm = false },
-            dismissLabel = "Stay",
-            destructive = false,
-            icon = Lucide.CalendarArrowUp
-        )
-    }
-
     Column(modifier = Modifier.fillMaxSize()) {
         when {
             pageState.exercises.isEmpty() -> EmptyWorkoutContent(
@@ -210,21 +232,48 @@ fun WorkoutSessionScreen(
             )
 
             else -> {
+                val motionOn = motionEnabled()
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(bottom = if (activeInput != null) numpadReserve else 16.dp),
+                        .padding(bottom = if (activeInput != null) numpadReserve else 0.dp)
+                        .drawWithContent {
+                            drawContent()
+                            if (activeInput != null && lazyListState.canScrollForward) {
+                                val fade = NumpadEdgeFade.toPx()
+                                // Listen slutter over pad'en; faden ligger ved dens egen bund (B3-09).
+                                val padEdge = size.height
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, screenBackground),
+                                        startY = padEdge - fade,
+                                        endY = padEdge
+                                    ),
+                                    topLeft = Offset(0f, padEdge - fade),
+                                    size = Size(size.width, fade)
+                                )
+                            }
+                        },
                     state = lazyListState,
-                    contentPadding = PaddingValues(top = 8.dp, start = ScreenPadding, end = ScreenPadding),
+                    contentPadding = PaddingValues(
+                        top = 0.dp,
+                        start = ScreenPadding,
+                        end = ScreenPadding,
+                        bottom = 16.dp
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(exercises, key = { it.clientId }) { item ->
+                    items(exercises, key = { it.clientId }, contentType = { "exercise_card" }) { item ->
                         val currentItem = exerciseLookup[item.clientId] ?: item
                         val clientId = currentItem.clientId
                         val exerciseId = currentItem.exercise.id
                         val isExpanded = expandedStates[clientId] ?: false
 
-                        ReorderableItem(reorderState, key = item.clientId) { isDragging ->
+                        ReorderableItem(
+                            reorderState,
+                            key = item.clientId,
+                            animateItemModifier = if (motionOn) Modifier.animateItem() else Modifier
+                        ) { isDragging ->
                             LaunchedEffect(isDragging) {
                                 if (isDragging) haptic.perform(TouchRole.GRAB)
                             }
@@ -235,14 +284,14 @@ fun WorkoutSessionScreen(
                                         if (exerciseIndex > 0) {
                                             CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} up") {
                                                 exercises.add(exerciseIndex - 1, exercises.removeAt(exerciseIndex))
-                                                onReorder(exercises.toList())
+                                                onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
                                                 true
                                             }
                                         } else null,
                                         if (exerciseIndex != -1 && exerciseIndex < exercises.lastIndex) {
                                             CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} down") {
                                                 exercises.add(exerciseIndex + 1, exercises.removeAt(exerciseIndex))
-                                                onReorder(exercises.toList())
+                                                onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
                                                 true
                                             }
                                         } else null
@@ -274,37 +323,35 @@ fun WorkoutSessionScreen(
                                     onDeleteExercise(exerciseId)
                                 },
                                 onSaveNotes = { notes -> onSaveNotes(exerciseId, notes) },
+                                onSetRestSeconds = { seconds ->
+                                    onSetExerciseRestSeconds(currentItem.exercise.exerciseId, seconds)
+                                },
+                                currentRestSeconds = exerciseRestSeconds[currentItem.exercise.exerciseId],
+                                today = today,
                                 dragHandleModifier = if (isReadOnly) null else Modifier.longPressDraggableHandle(),
                                 isDragging = isDragging,
                                 isReadOnly = isReadOnly,
                                 setsEditable = setsEditable,
-                                onFetchHistoryNotes = { exId -> onFetchHistoryNotes?.invoke(exId) ?: emptyList() }
+                                onFetchHistoryNotes = { exId -> onFetchHistoryNotes?.invoke(exId) ?: emptyList() },
+                                onEditExercise = { onEditExercise(currentItem.exercise.exerciseId) }
                             )
                         }
                     }
                     if (pageState.workout == null || !pageState.workout.isCompleted) {
-                        item(key = "add_exercise_button") {
-                            IronLogSecondaryButton(
-                                text = "Add Exercise",
+                        item(key = "add_exercise_button", contentType = "action_button") {
+                            ListActionRow(
+                                text = "Add exercise",
                                 icon = Icons.Default.Add,
-                                onClick = onAddExercise,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp)
+                                onClick = onAddExercise
                             )
                         }
                     }
                     if (!isToday) {
-                        item(key = "jump_to_today_button") {
-                            IronLogSecondaryButton(
-                                text = "Jump to Today",
+                        item(key = "jump_to_today_button", contentType = "action_button") {
+                            ListActionRow(
+                                text = "Jump to today",
                                 icon = Icons.Default.Today,
-                                onClick = {
-                                    if (hasIncompleteSets) showJumpConfirm = true else onGoToToday()
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp)
+                                onClick = onGoToToday
                             )
                         }
                     }
@@ -324,14 +371,37 @@ private fun EmptyWorkoutContent(
     EmptyStateLayout(
         title = "Workout is empty",
         subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
-        primaryButtonText = "Add Exercise",
+        primaryButtonText = "Add exercise",
         onPrimaryClick = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
-        secondaryButton1Text = "Copy from History",
-        onSecondary1Click = { onAction(EmptyWorkoutAction.CopyHistory(date)) },
-        secondaryButton2Text = "Import Template",
-        onSecondary2Click = { onAction(EmptyWorkoutAction.ImportTemplate(date)) },
-        secondaryButton3Text = if (!isToday) "Jump to Today" else null,
-        secondaryButton3Icon = Icons.Default.Today,
-        onSecondary3Click = if (!isToday) onGoToToday else null
+        links = buildList {
+            add(EmptyStateLink("Copy from history") { onAction(EmptyWorkoutAction.CopyHistory(date)) })
+            add(EmptyStateLink("Import template") { onAction(EmptyWorkoutAction.ImportTemplate(date)) })
+            add(EmptyStateLink("Delete workout") { onAction(EmptyWorkoutAction.DeleteWorkout(date)) })
+            if (!isToday) add(EmptyStateLink("Jump to today", onGoToToday))
+        }
     )
+}
+
+@Composable
+private fun ListActionRow(text: String, icon: ImageVector, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(SecondaryActionHeight),
+        contentPadding = PaddingValues(horizontal = 16.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight(650)
+        )
+        Spacer(Modifier.weight(1f))
+    }
 }

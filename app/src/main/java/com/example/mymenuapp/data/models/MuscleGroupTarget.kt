@@ -32,14 +32,13 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
     MuscleGroup.CHEST, MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS -> 8
     MuscleGroup.GLUTES, MuscleGroup.BICEPS, MuscleGroup.TRICEPS -> 6
     MuscleGroup.CALVES, MuscleGroup.CORE -> 5
-    MuscleGroup.FOREARMS -> 4
 }
 
 /**
  * What this week actually asks for: the lifter's baseline scaled by the block's multiplier.
  *
  * Lifted out of `WorkoutSessionViewModel` when the settings screen was going to need the same
- * number (AC3/AC4). It now has five callers (AiExportViewModel, AnalyticsViewModel,
+ * number (AC3/AC4). It now has five callers (AiExportViewModel, AiReportEngine,
  * MuscleTargetEditorSheet, ProgramBuilderViewModel, WorkoutSessionViewModel) — the rule being
  * applied (a missing baseline is not a baseline of zero; a light week still asks for something)
  * is training logic, it has tests, and putting it back inside a 3,600-line ViewModel would take

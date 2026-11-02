@@ -12,9 +12,11 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.TimeSource
 import androidx.room.withTransaction
 import io.mockk.Runs
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.just
@@ -41,6 +43,10 @@ class LoggingRepositoryTest {
     private val db = mockk<AppDatabase>(relaxed = true)
     private val json = Json { ignoreUnknownKeys = true }
     private val testDispatcher = kotlinx.coroutines.test.UnconfinedTestDispatcher()
+    private val fixedTime = object : TimeSource {
+        override fun elapsedRealtimeMs() = 0L
+        override fun wallClockMs() = 1_700_000_000_000L
+    }
 
     @Before
     fun stubRoomTransactions() {
@@ -59,7 +65,10 @@ class LoggingRepositoryTest {
         unmockkStatic("androidx.room.RoomDatabaseKt")
     }
 
-    private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher)
+    private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher, fixedTime)
+
+    // The soft-delete filter reads the whole slot batch in one call (K3:PERF-01).
+    init { coEvery { exerciseDao.getExercisesByIds(any<Set<Long>>()) } returns emptyList() }
 
     private fun day(id: Long, orderIndex: Int, programId: Long = 1L, isRestDay: Boolean = false) =
         WorkoutDayTemplate(
@@ -278,6 +287,28 @@ class LoggingRepositoryTest {
         assertEquals(105.0, copied.exercise.targetWeight!!, 0.001)
     }
 
+    // K3:DATA-10
+    @Test
+    fun `a copied session with a legacy strategy still copies one top set`() = runTest {
+        val legacy = """{"targetRpe":7.5,"targetReps":6,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val copied = copiedExercise(
+            plannedExercise(
+                nextSessionTargetWeight = 105.0,
+                nextSessionTargetReps = 6,
+                nextSessionTargetRpe = 7.5f,
+                progressionStrategyJson = legacy
+            ),
+            listOf(
+                manualSet(setNumber = 1, weight = 100.0, reps = 5, rpe = 8f),
+                manualSet(setNumber = 2, weight = 85.0, reps = 5, rpe = 8f)
+            )
+        )
+
+        assertEquals(1, copied.sets.size)
+        assertEquals(105.0, copied.sets.first().weight, 0.001)
+    }
+
     @Test
     fun `without a strategy the sets are copied verbatim and the anchor follows them`() = runTest {
         // This branch never touches baseWeight — it repeats what was lifted. Deriving the anchor
@@ -323,6 +354,7 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getExercisesWithSetsDirect(sourceWorkout.id) } returns emptyList()
         coEvery { workoutDao.getWorkoutByDate(targetDate) } returns
             PlannedWorkout(id = 77L, scheduledDate = targetDate, programId = 1L, dayId = 10L, dayType = null)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(77L) } returns listOf(plannedExercise())
 
         val result = repository.copyFullWorkout(sourceDate, targetDate, forceOverwrite = false)
 
@@ -337,6 +369,7 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getExercisesWithSetsDirect(sourceWorkout.id) } returns emptyList()
         coEvery { workoutDao.getWorkoutByDate(targetDate) } returns
             PlannedWorkout(id = 77L, scheduledDate = targetDate, programId = 1L, dayId = 10L, dayType = null)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(77L) } returns listOf(plannedExercise())
         coEvery { workoutDao.deleteWorkoutCascade(77L) } just Runs
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns 500L
         coEvery { workoutDao.copyWorkoutTransaction(any(), any(), any()) } just Runs
@@ -450,12 +483,12 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
             lastExercise?.let { completedWorkout(templateDayId) }
         coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOfNotNull(lastExercise)
-        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns lastSets
+        coEvery { workoutDao.getSetsForPlannedExercises(any()) } returns lastSets
         coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
 
-        val insertedExercise = slot<PlannedExercise>()
-        coEvery { workoutDao.insertExercise(capture(insertedExercise)) } returns 2000L
+        val insertedExercises = slot<List<PlannedExercise>>()
+        coEvery { workoutDao.insertExercises(capture(insertedExercises)) } returns listOf(2000L)
         val insertedSets = slot<List<SetInput>>()
         coEvery { workoutDao.insertSets(capture(insertedSets)) } returns listOf(3000L)
 
@@ -463,7 +496,7 @@ class LoggingRepositoryTest {
             templateDayId, importDate, volumeMultiplier = volumeMultiplier
         )
 
-        return insertedExercise.captured to insertedSets.captured
+        return insertedExercises.captured.single() to insertedSets.captured
     }
 
     private suspend fun importSession(
@@ -497,6 +530,54 @@ class LoggingRepositoryTest {
 
         assertEquals(110.0, sets.first().weight, 0.001)
         assertEquals(110.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `the previous session's next target reps prescribe the new session's sets`() = runTest {
+        // ProgressionEngine wrote a rep target for this lift last time; the new session must
+        // start from it instead of re-reading the template's original rep count.
+        // 10 is the last row's own target and 8 is the slot's: only the stored next target can pass.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8),
+            lastExercise = plannedExercise(targetReps = 10, nextSessionTargetReps = 6)
+        )
+
+        assertEquals(listOf(6, 6), sets.map { it.reps })
+    }
+
+    @Test
+    fun `a non-positive next target reps falls back to the slot's target reps`() = runTest {
+        // The last row's own target (10) differs from the slot's 8, so a fallback to the row fails.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8),
+            lastExercise = plannedExercise(targetReps = 10, nextSessionTargetReps = 0)
+        )
+
+        assertEquals(listOf(8, 8), sets.map { it.reps })
+    }
+
+    @Test
+    fun `the previous session's next target RPE prescribes the new session's sets`() = runTest {
+        // Owner #76: the explicit next-session RPE wins when set. The slot's 8.0 is the block's
+        // prefill, so only the stored 7.5 can pass.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8, targetRpe = 8.0f),
+            lastExercise = plannedExercise(targetRpe = 9.5f, nextSessionTargetRpe = 7.5f)
+        )
+
+        assertEquals(listOf(7.5f, 7.5f), sets.map { it.rpe })
+    }
+
+    @Test
+    fun `a non-positive next target RPE falls back to the block's RPE on the slot`() = runTest {
+        // #2a: a synced slot carries the block's baseRpe, and that is the prefill when no
+        // explicit next-session RPE exists.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 6, targetRpe = 7.0f),
+            lastExercise = plannedExercise(targetRpe = 9.5f, nextSessionTargetRpe = 0f)
+        )
+
+        assertEquals(listOf(7.0f, 7.0f), sets.map { it.rpe })
     }
 
     @Test
@@ -570,6 +651,105 @@ class LoggingRepositoryTest {
     }
 
     @Test
+    fun `a swap keeps the slot's prescription and its progression strategy`() = runTest {
+        // The lift changes; the program's 2 × 6 @ 9.5 and its strategy do not. Rebuilding the
+        // row at 3 × 8 @ 8 (and a null strategy) silently rewrote the plan on a swap.
+        val strategyJson = """{"strategy":"rpe"}"""
+        val current = plannedExercise(
+            targetReps = 6,
+            targetRpe = 9.5f,
+            progressionStrategyJson = strategyJson
+        ).copy(id = 11L, targetSets = 2, targetWeight = 137.5)
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
+        coEvery { workoutDao.deleteSetsByPlannedExercise(11L) } just Runs
+        val updated = slot<PlannedExercise>()
+        coEvery { workoutDao.updatePlannedExercise(capture(updated)) } just Runs
+        val inserted = slot<List<SetInput>>()
+        coEvery { workoutDao.insertSets(capture(inserted)) } returns listOf(1L, 2L)
+
+        repository.swapExerciseInWorkout(plannedExerciseId = 11L, newExerciseId = 999L)
+
+        assertEquals(strategyJson, updated.captured.progressionStrategyJson)
+        assertEquals(2, updated.captured.targetSets)
+        assertEquals(6, updated.captured.targetReps)
+        assertEquals(9.5f, updated.captured.targetRpe)
+        // The old lift's weight belongs to the old lift, e.g. a barbell load on a new dumbbell lift.
+        assertNull(updated.captured.targetWeight)
+        assertEquals(listOf(0.0, 0.0), inserted.captured.map { it.weight })
+        assertEquals(listOf(6, 6), inserted.captured.map { it.reps })
+        assertEquals(listOf(9.5f, 9.5f), inserted.captured.map { it.rpe })
+        assertEquals(2, inserted.captured.size)
+    }
+
+    @Test
+    fun `a swap after a logged set keeps the logged set and adds the new lift as a new row`() = runTest {
+        val current = plannedExercise().copy(id = 11L, order = 2, targetSets = 3)
+        val logged = manualSet(1, 100.0, 5, 8f).copy(id = 501L, plannedExerciseId = 11L)
+        val unlogged = logged.copy(id = 502L, setNumber = 2, isCompleted = false)
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns listOf(logged, unlogged)
+        coEvery { workoutDao.deleteSetById(any()) } just Runs
+        val updated = slot<PlannedExercise>()
+        coEvery { workoutDao.updatePlannedExercise(capture(updated)) } just Runs
+        val later = plannedExercise().copy(id = 12L, order = 3)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(current.workoutId) } returns
+            listOf(current, later)
+        coEvery { workoutDao.updateExerciseOrder(any(), any()) } just Runs
+        val inserted = slot<PlannedExercise>()
+        coEvery { workoutDao.insertExercise(capture(inserted)) } returns 77L
+        coEvery { workoutDao.insertSets(any()) } returns listOf(1L, 2L, 3L)
+
+        val result = repository.swapKeepingLogged(11L, 999L)
+
+        assertEquals(77L, result.newPlannedExerciseId)
+        assertEquals(listOf(unlogged), result.removedSets)
+        assertEquals(999L, inserted.captured.exerciseId)
+        assertEquals(3, inserted.captured.order)
+        assertEquals(1, updated.captured.targetSets)
+        coVerify { workoutDao.deleteSetById(502L) }
+        coVerify(exactly = 0) { workoutDao.deleteSetById(501L) }
+        coVerify { workoutDao.updateExerciseOrder(12L, 4) }
+        coVerify(exactly = 0) { workoutDao.deleteSetsByPlannedExercise(11L) }
+    }
+
+    @Test
+    fun `undoing a kept-logged swap drops the new row and restores the unlogged sets`() = runTest {
+        val removed = manualSet(2, 100.0, 5, 8f).copy(id = 502L, isCompleted = false)
+        coEvery { workoutDao.deleteSetsByPlannedExercise(77L) } just Runs
+        coEvery { workoutDao.deletePlannedExercise(77L) } just Runs
+        coEvery { workoutDao.insertSetRaw(any()) } returns 502L
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns plannedExercise().copy(id = 11L)
+        coEvery { workoutDao.getPlannedExerciseById(77L) } returns plannedExercise().copy(id = 77L, order = 3)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns
+            listOf(plannedExercise().copy(id = 12L, order = 4))
+        coEvery { workoutDao.updateExerciseOrder(any(), any()) } just Runs
+        coEvery { workoutDao.updatePlannedExercise(any()) } just Runs
+
+        repository.undoSwapKeepingLogged(11L, 77L, listOf(removed), 3)
+
+        coVerify { workoutDao.deletePlannedExercise(77L) }
+        coVerify { workoutDao.insertSetRaw(removed) }
+        coVerify { workoutDao.updatePlannedExercise(match { it.targetSets == 3 }) }
+        coVerify { workoutDao.updateExerciseOrder(12L, 3) }
+    }
+
+    @Test
+    fun `a swap with nothing logged is the in-place swap`() = runTest {
+        val current = plannedExercise().copy(id = 11L)
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns
+            listOf(manualSet(1, 0.0, 5, 8f).copy(isCompleted = false))
+        coEvery { workoutDao.deleteSetsByPlannedExercise(11L) } just Runs
+        coEvery { workoutDao.updatePlannedExercise(any()) } just Runs
+        coEvery { workoutDao.insertSets(any()) } returns listOf(1L, 2L, 3L)
+
+        val result = repository.swapKeepingLogged(11L, 999L)
+
+        assertNull(result.newPlannedExerciseId)
+        assertEquals(listOf(1L, 2L, 3L), result.setIds)
+    }
+
+    @Test
     fun `a swap that finds no row changes nothing`() = runTest {
         coEvery { workoutDao.getPlannedExerciseById(11L) } returns null
 
@@ -583,12 +763,12 @@ class LoggingRepositoryTest {
     // It hard-deletes the existing session's exercises (set_inputs CASCADE) and then the
     // session row; nothing in the data layer looks at isCompleted.
 
-    private fun sessionOn(id: Long, completed: Boolean) = PlannedWorkout(
+    private fun sessionOn(id: Long, completed: Boolean, dayType: String? = "Day 0") = PlannedWorkout(
         id = id,
         scheduledDate = importDate,
         programId = 1L,
         dayId = templateDayId,
-        dayType = "Day 0",
+        dayType = dayType,
         isCompleted = completed
     )
 
@@ -598,10 +778,12 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns null
         coEvery { workoutDao.getWorkoutByDate(importDate) } returns existing
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
-        coEvery { workoutDao.insertExercise(any()) } returns 2000L
+        coEvery { workoutDao.insertExercises(any()) } returns listOf(2000L)
         coEvery { workoutDao.insertSets(any()) } returns listOf(3000L)
         coEvery { workoutDao.deleteExercisesByWorkoutId(any()) } just Runs
         coEvery { workoutDao.deleteWorkoutById(any()) } just Runs
+        // The occupied date holds a real session (exercises), not just a weigh-in (R5:LOGIC-022).
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOf(mockk<PlannedExercise>())
     }
 
     @Test
@@ -643,14 +825,14 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns completed
         coEvery { workoutDao.getExercisesForWorkoutDirect(42L) } returns
             listOf(plannedExercise(nextSessionTargetWeight = 120.0))
-        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns emptyList()
-        val inserted = slot<PlannedExercise>()
-        coEvery { workoutDao.insertExercise(capture(inserted)) } returns 2000L
+        coEvery { workoutDao.getSetsForPlannedExercises(any()) } returns emptyList()
+        val inserted = slot<List<PlannedExercise>>()
+        coEvery { workoutDao.insertExercises(capture(inserted)) } returns listOf(2000L)
 
         repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
 
         coVerify(exactly = 1) { workoutDao.deleteWorkoutById(42L) }
-        assertEquals(120.0, inserted.captured.targetWeight!!, 0.001)
+        assertEquals(120.0, inserted.captured.single().targetWeight!!, 0.001)
     }
 
     @Test
@@ -680,6 +862,17 @@ class LoggingRepositoryTest {
     }
 
     @Test
+    fun `the imported set's e1RM is estimated from the slot's RPE, not from an RPE-10 single`() = runTest {
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 1, targetReps = 5, targetRpe = 8.0f)
+        )
+
+        // 100 kg x 5 at RPE 8 is 7 effective reps on Brzycki: 120.02 kg. Ignoring the RPE
+        // treats the set as a 5-rep max and reads 112.5 instead.
+        assertEquals(120.02, sets.single().estimated1RM, 0.01)
+    }
+
+    @Test
     fun `a slot with a back-off strategy imports one top set`() = runTest {
         val strategyJson = json.encodeToString(
             ProgressionStrategy.serializer(),
@@ -687,6 +880,19 @@ class LoggingRepositoryTest {
         )
         val (exercise, sets) = importSlot(
             templateSlot(cellWeight = 100.0, targetSets = 3, strategyJson = strategyJson)
+        )
+
+        assertEquals(1, sets.size)
+        assertEquals(3, exercise.targetSets)
+    }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy slot strategy still imports one top set`() = runTest {
+        val legacy = """{"targetRpe":8.0,"targetReps":8,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val (exercise, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 3, strategyJson = legacy)
         )
 
         assertEquals(1, sets.size)
@@ -734,8 +940,8 @@ class LoggingRepositoryTest {
         coEvery {
             workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any())
         } coAnswers { if (!inTransaction) writesOutside += "target 2" }
-        coEvery { programDao.updateSlotWeightDirect(11L, 105.0) } coAnswers { if (!inTransaction) writesOutside += "slot 11" }
-        coEvery { programDao.updateSlotWeightDirect(12L, null) } coAnswers { if (!inTransaction) writesOutside += "slot 12" }
+        coEvery { programDao.updateSlotWeightFromWorkout(11L, 105.0) } coAnswers { if (!inTransaction) writesOutside += "slot 11" }
+        coEvery { programDao.updateSlotWeightFromWorkout(12L, null) } coAnswers { if (!inTransaction) writesOutside += "slot 12" }
 
         repository.completeWorkoutAndProgressTargets(
             workoutId = 42L,
@@ -766,7 +972,120 @@ class LoggingRepositoryTest {
         }
         coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(1L, 105.0, 6, 7.5f, 1, any()) }
         coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any()) }
-        coVerify(exactly = 1) { programDao.updateSlotWeightDirect(11L, 105.0) }
-        coVerify(exactly = 1) { programDao.updateSlotWeightDirect(12L, null) }
+        coVerify(exactly = 1) { programDao.updateSlotWeightFromWorkout(11L, 105.0) }
+        coVerify(exactly = 1) { programDao.updateSlotWeightFromWorkout(12L, null) }
+    }
+
+    @Test
+    fun `a zero next target weight is written as null, not as a prescription of zero`() = runTest {
+        coEvery {
+            workoutDao.markWorkoutCompleteWithSurvey(
+                any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        } just Runs
+        coEvery { workoutDao.updateNextSessionTargets(any(), any(), any(), any(), any(), any()) } just Runs
+
+        repository.completeWorkoutAndProgressTargets(
+            workoutId = 42L,
+            sleep = null,
+            stress = null,
+            fatigueRating = null,
+            targetUpdates = listOf(LoggingRepository.TargetUpdate(1L, 0.0, 8, 8.0f, 0))
+        )
+
+        coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(1L, null, 8, 8.0f, 0, any()) }
+    }
+
+    // K3:DATA-18
+    @Test
+    fun `a blank session reads and inserts in one transaction`() = runTest {
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 500L
+
+        val id = repository.createBlankSession(importDate)
+
+        assertEquals(500L, id)
+        coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+    }
+
+    // K3:PERF-01
+    @Test
+    fun `importing a two-slot day batches reads and writes once each`() = runTest {
+        val first = templateSlot(cellWeight = 100.0)
+        val second = templateSlot(cellWeight = 90.0).copy(
+            id = 501L, exerciseId = 101L, orderIndex = 1
+        )
+        coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
+            ProgramDao.WorkoutDayWithSlots(day(templateDayId, 0), listOf(first, second))
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
+            completedWorkout(templateDayId)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns
+            listOf(
+                plannedExercise().copy(id = 1L, exerciseId = 100L),
+                plannedExercise().copy(id = 2L, exerciseId = 101L)
+            )
+        coEvery { workoutDao.getSetsForPlannedExercises(any()) } returns emptyList()
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
+        coEvery { workoutDao.insertExercises(any()) } returns listOf(2000L, 2001L)
+        coEvery { workoutDao.insertSets(any()) } returns emptyList()
+
+        repository.createSessionFromTemplate(templateDayId, importDate)
+
+        coVerify(exactly = 1) { exerciseDao.getExercisesByIds(any<Set<Long>>()) }
+        coVerify(exactly = 0) { workoutDao.getSetsForExerciseDirect(any()) }
+        coVerify(exactly = 0) { workoutDao.insertExercise(any()) }
+        coVerify(exactly = 1) { workoutDao.insertExercises(any()) }
+        coVerify(exactly = 1) { workoutDao.insertSets(any()) }
+    }
+
+    @Test
+    fun `createSessionFromScratch associates new session with active program`() = runTest {
+        val date = LocalDate.of(2026, 11, 2)
+        val activeProg = mockk<com.example.mymenuapp.data.models.ProgramTemplate>()
+        every { activeProg.id } returns 42L
+        coEvery { workoutDao.getWorkoutByDate(date) } returns null
+        coEvery { programDao.getActiveProgram() } returns activeProg
+        val insertedWorkout = slot<PlannedWorkout>()
+        coEvery { workoutDao.insertPlannedWorkout(capture(insertedWorkout)) } returns 101L
+
+        repository.createSessionFromScratch(date, emptyList())
+
+        assertEquals(42L, insertedWorkout.captured.programId)
+    }
+
+    @Test
+    fun `an occupied non-rest session with no active exercises is not treated as weighInOnly`() = runTest {
+        val existing = sessionOn(id = 42L, completed = false, dayType = "Push")
+        stubImportOnto(existing)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(42L) } returns emptyList()
+
+        val result = repository.createSessionFromTemplate(templateDayId, importDate)
+
+        assertEquals(LoggingRepository.CreateSessionResult.Conflict(42L), result)
+        coVerify(exactly = 0) { workoutDao.deleteWorkoutById(any()) }
+    }
+
+    @Test
+    fun `restoreInPlaceSwappedExercise restores prescription and original sets`() = runTest {
+        val original = plannedExercise(
+            targetReps = 10,
+            targetRpe = 8.5f,
+            nextSessionTargetWeight = 105.0
+        ).copy(id = 50L, targetSets = 3, targetWeight = 100.0)
+        val insertedSets = slot<List<SetInput>>()
+        coEvery { workoutDao.deleteSetsByPlannedExercise(50L) } just Runs
+        coEvery { workoutDao.updatePlannedExercise(original) } just Runs
+        coEvery { workoutDao.insertSets(capture(insertedSets)) } returns listOf(101L, 102L, 103L)
+
+        val setIds = repository.restoreInPlaceSwappedExercise(original)
+
+        assertEquals(listOf(101L, 102L, 103L), setIds)
+        coVerify(exactly = 1) { workoutDao.updatePlannedExercise(original) }
+        assertEquals(3, insertedSets.captured.size)
+        assertEquals(listOf(1, 2, 3), insertedSets.captured.map { it.setNumber })
+        assertEquals(10, insertedSets.captured.first().reps)
+        assertEquals(8.5f, insertedSets.captured.first().rpe)
     }
 }

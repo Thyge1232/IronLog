@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -10,26 +11,23 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.Runs
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * P-13: Rename lever i ⋮-menuen og skriver direkte til repository'et uden at gå
- * gennem ProgramBuilderScreen. Testene her dækker ViewModel-siden af den vej —
- * dialogens state-triade og den defensive navne-guard.
- *
- * CLAUDE.md regel #10: `init{}` collecter `getAllProgramsDaySummary()`. Uden en
- * RIGTIG Flow her (ikke en relaxed mock-Flow) kaster collect'en inde i
- * viewModelScope.launch, og fejlen dukker op som `UncaughtExceptionsBeforeTest`
- * i en HELT ANDEN testfil. Derfor stubbes den i @Before, for alle tests.
- */
+/** Rename-dialog, navne-guard og aktiv-sletning. `getAllProgramsDaySummary` stubbes i @Before: en relaxed Flow kaster i init. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrainingProgramListViewModelTest {
 
@@ -39,6 +37,12 @@ class TrainingProgramListViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(testDispatcher)
 
     private val repository = mockk<TrainingProgramRepository>()
+    private val clockDate = LocalDate.of(2030, 1, 15)
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long =
+            clockDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
     private lateinit var viewModel: TrainingProgramListViewModel
 
     private fun summary(
@@ -62,7 +66,14 @@ class TrainingProgramListViewModelTest {
             )
         )
         coEvery { repository.renameProgram(any(), any()) } just Runs
-        viewModel = TrainingProgramListViewModel(repository)
+        coEvery { repository.activateProgram(any()) } just Runs
+        coEvery { repository.deleteProgram(any()) } just Runs
+        viewModel = TrainingProgramListViewModel(repository, timeSource)
+    }
+
+    @Test
+    fun `today comes from the injected clock`() {
+        assertEquals(LocalDate.of(2030, 1, 15), viewModel.today)
     }
 
     @Test
@@ -86,6 +97,16 @@ class TrainingProgramListViewModelTest {
             assertNull(viewModel.uiState.value.showRenameForId)
             coVerify(exactly = 0) { repository.renameProgram(any(), any()) }
         }
+
+    @Test
+    fun `the list starts in loading state before the first emission`() {
+        val pendingRepository = mockk<TrainingProgramRepository>()
+        every { pendingRepository.getAllProgramsDaySummary() } returns emptyFlow()
+
+        val pendingViewModel = TrainingProgramListViewModel(pendingRepository, timeSource)
+
+        assertTrue(pendingViewModel.uiState.value.isLoading)
+    }
 
     @Test
     fun `confirming a new name trims it, persists it and closes the dialog`() =
@@ -127,4 +148,66 @@ class TrainingProgramListViewModelTest {
         coVerify(exactly = 0) { repository.renameProgram(any(), any()) }
         assertNull(viewModel.uiState.value.showRenameForId)
     }
+
+    @Test
+    fun `activating a program flips the flag in state and persists the choice`() =
+        runTest(testDispatcher) {
+            viewModel.onEvent(TrainingProgramListEvent.OnActivateProgram(1L))
+            assertEquals(1L, viewModel.uiState.value.showActivateConfirmForId)
+
+            viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(1L))
+
+            val programs = viewModel.uiState.value.programs
+            assertTrue(
+                "the chosen program becomes active",
+                programs.first { it.program.id == 1L }.program.isActive
+            )
+            assertFalse(
+                "only one program is active",
+                programs.first { it.program.id == 2L }.program.isActive
+            )
+            assertNull(viewModel.uiState.value.showActivateConfirmForId)
+            coVerify(exactly = 1) { repository.activateProgram(1L) }
+        }
+
+    @Test
+    fun `activating when no program is active skips the confirm dialog`() =
+        runTest(testDispatcher) {
+            every { repository.getAllProgramsDaySummary() } returns flowOf(
+                listOf(summary(1L, "Full Body 3x"), summary(2L, "Upper/Lower Bench"))
+            )
+            val vm = TrainingProgramListViewModel(repository, timeSource)
+
+            vm.onEvent(TrainingProgramListEvent.OnActivateProgram(1L))
+
+            assertNull(vm.uiState.value.showActivateConfirmForId)
+            assertTrue(vm.uiState.value.programs.first { it.program.id == 1L }.program.isActive)
+            coVerify(exactly = 1) { repository.activateProgram(1L) }
+        }
+
+    @Test
+    fun `deleting the active program shows an error and writes nothing`() =
+        runTest(testDispatcher) {
+            viewModel.onEvent(TrainingProgramListEvent.OnRequestDeleteProgram(2L))
+            assertEquals(2L, viewModel.uiState.value.showDeleteConfirmForId)
+
+            viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(2L))
+
+            val effect = viewModel.effect.first()
+            assertEquals(
+                "Cannot delete the active program. Activate another program first.",
+                (effect as TrainingProgramListEffect.ShowError).message
+            )
+            coVerify(exactly = 0) { repository.deleteProgram(any()) }
+            assertNull(viewModel.uiState.value.showDeleteConfirmForId)
+        }
+
+    @Test
+    fun `deleting an inactive program deletes it through the repository`() =
+        runTest(testDispatcher) {
+            viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(1L))
+
+            coVerify(exactly = 1) { repository.deleteProgram(1L) }
+            assertNull(viewModel.uiState.value.showDeleteConfirmForId)
+        }
 }

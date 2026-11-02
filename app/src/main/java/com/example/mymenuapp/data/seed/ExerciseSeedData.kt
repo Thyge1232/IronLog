@@ -29,7 +29,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val dumbbellBenchPress = Exercise(
         id = 49L, name = "Flat Dumbbell Bench Press",
@@ -37,7 +37,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val inclinePressTechnogym = Exercise(
         id = 2L, name = "Incline Chest Press",
@@ -67,7 +67,7 @@ object ExerciseSeedData {
         brand = "HAMMER_STRENGTH",
         preferredIncrementKg = 1.25f
     )
-    val chestPressCybex = Exercise(
+    val chestPressTechnogym = Exercise(
         id = 52L, name = "Chest Press",
         primaryMuscles = listOf(MuscleGroup.CHEST),
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
@@ -245,7 +245,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val matrixmachineLateralRaise = Exercise(
         id = 62L, name = "Machine Lateral Raise",
@@ -285,7 +285,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val facePull = Exercise(
         id = 24L, name = "Cable Face Pull",
@@ -391,7 +391,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
 
     // ===================== BICEPS =====================
@@ -401,7 +401,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val inclineDumbbellCurl = Exercise(
         id = 19L, name = "Incline Dumbbell Curl",
@@ -409,7 +409,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val hammerCurl = Exercise(
         id = 28L, name = "Hammer Curl",
@@ -417,7 +417,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val ezBarCurl = Exercise(
         id = 42L, name = "EZ-Bar Curl",
@@ -540,7 +540,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val walkingLunge = Exercise(
         id = 44L, name = "Walking Lunge",
@@ -548,7 +548,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val gobletSquat = Exercise(
         id = 76L, name = "Goblet Squat",
@@ -556,7 +556,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.CORE),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val sissySquat = Exercise(
         id = 77L, name = "Sissy Squat",
@@ -590,7 +590,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val barbellRdl = Exercise(
         id = 78L, name = "Barbell Romanian Deadlift",
@@ -756,10 +756,10 @@ object ExerciseSeedData {
     val farmerWalk = Exercise(
         id = 90L, name = "Farmer's Walk",
         primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.CORE),
-        secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.FOREARMS),
+        secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val shrugs = Exercise(
         id = 91L, name = "Barbell Shrug",
@@ -775,34 +775,11 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
-    )
-    val wristCurl = Exercise(
-        id = 93L, name = "Wrist Curl",
-        primaryMuscles = listOf(MuscleGroup.FOREARMS),
-        secondaryMuscles = emptyList(),
-        equipment = EquipmentType.DUMBBELL,
-        brand = null,
-        preferredIncrementKg = 2.5f
-    )
-    val reverseWristCurl = Exercise(
-        id = 94L, name = "Reverse Wrist Curl",
-        primaryMuscles = listOf(MuscleGroup.FOREARMS),
-        secondaryMuscles = emptyList(),
-        equipment = EquipmentType.DUMBBELL,
-        brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
 
+
     // ===================== CHEST (MACHINES EXPANSION) =====================
-    val chestPressTechnogym = Exercise(
-        id = 100L, name = "Chest Press",
-        primaryMuscles = listOf(MuscleGroup.CHEST),
-        secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
-        equipment = EquipmentType.MACHINE,
-        brand = "TECHNOGYM",
-        preferredIncrementKg = 2.5f
-    )
     val chestPressPrecor = Exercise(
         id = 101L, name = "Seated Chest Press",
         primaryMuscles = listOf(MuscleGroup.CHEST),
@@ -971,14 +948,6 @@ object ExerciseSeedData {
         brand = "HAMMER_STRENGTH",
         preferredIncrementKg = 5.0f
     )
-    val seatedLegCurlMatrix = Exercise(
-        id = 121L, name = "Seated Leg Curl",
-        primaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
-        secondaryMuscles = emptyList(),
-        equipment = EquipmentType.MACHINE,
-        brand = "MATRIX",
-        preferredIncrementKg = 2.5f
-    )
     val seatedLegCurlPrecor = Exercise(
         id = 122L, name = "Seated Leg Curl",
         primaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
@@ -1047,14 +1016,13 @@ object ExerciseSeedData {
         inclinePressTechnogym,
         chestPressMatrix,
         chestPressHammer,
-        chestPressCybex,
+        chestPressTechnogym,
         seatedFly,
         cableCrossover,
         pecDeck,
-        chestPressTechnogym,
         chestPressPrecor,
         pecFlyMatrix,
-        inclinePressHammer, // <--- NYE
+        inclinePressHammer,
         // Back
         deadlift,
         sumoDeadlift,
@@ -1075,7 +1043,7 @@ object ExerciseSeedData {
         latPulldownTechnogym,
         latPulldownPrecor,
         highRowHammer,
-        divergingRowMatrix, // <--- NYE
+        divergingRowMatrix,
         // Shoulders
         lateralRaise,
         dumbbellLateralRaise,
@@ -1087,7 +1055,7 @@ object ExerciseSeedData {
         cableYRaise,
         shoulderPressTechnogym,
         shoulderPressPrecor,
-        lateralRaiseMatrix, // <--- NYE
+        lateralRaiseMatrix,
         // Triceps
         jmSmithPress,
         closeGripBench,
@@ -1102,7 +1070,7 @@ object ExerciseSeedData {
         tricepsExtensionMatrix,
         tricepsExtensionTechnogym,
         seatedDipHammer,
-        tricepsPressPrecor, // <--- NYE
+        tricepsPressPrecor,
         // Biceps
         concentrationCurl,
         inclineDumbbellCurl,
@@ -1112,7 +1080,7 @@ object ExerciseSeedData {
         preacherCurl,
         dragCurl,
         armCurlTechnogym,
-        bicepsCurlMatrix, // <--- NYE
+        bicepsCurlMatrix,
         // Legs - Quads
         barbellSquat,
         frontSquat,
@@ -1142,17 +1110,16 @@ object ExerciseSeedData {
         hipAbduction,
         gluteKickback,
         reverseHyper,
-        seatedLegCurlMatrix,
         seatedLegCurlPrecor,
         lyingLegCurlTechnogym,
         gluteTrainerMatrix,
-        watsonHackSquat,// <--- NYE
+        watsonHackSquat,
         // Calves
         calfRaise,
         seatedCalfRaise,
         donkeyCalfRaise,
         seatedCalfHammer,
-        rotaryCalfPrecor, // <--- NYE
+        rotaryCalfPrecor,
         // Core
         hangingLegRaise,
         cableCrunch,
@@ -1160,7 +1127,7 @@ object ExerciseSeedData {
         plank,
         deadBug,
         abCrunchMatrix,
-        totalAbTechnogym, // <--- NYE
+        totalAbTechnogym,
         // Push-ups
         pushUp,
         diamondPushUp,
@@ -1170,8 +1137,6 @@ object ExerciseSeedData {
         farmerWalk,
         shrugs,
         dumbbellShrug,
-        wristCurl,
-        reverseWristCurl,
         matrixmachineLateralRaise,
         hammerstengthmachineLateralRaise
 

@@ -69,7 +69,7 @@ class VolumeCockpitGroupTest {
         every { targets.getAllTargetsFlow() } returns flowOf(
             mapOf(MuscleGroup.CHEST to 10, MuscleGroup.BACK to 10)
         )
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -89,20 +89,23 @@ class VolumeCockpitGroupTest {
         setContent()
 
         // 9 muskler har planned == 0 → én gruppe-linje, ingen enkeltrækker endnu.
-        compose.onNodeWithText("Zero volume (9) ·", substring = true)
+        compose.onNodeWithText("8 muscles with no volume", substring = true)
             .assertIsDisplayed()
-        compose.onAllNodesWithText("0 sets").assertCountEquals(0)
+        compose.onAllNodesWithText("Under band · 0 sets").assertCountEquals(0)
     }
 
     @Test
     fun `tapping the group expands the individual rows`() {
         setContent()
 
-        compose.onNodeWithText("Zero volume (9) ·", substring = true).performClick()
+        compose.onNodeWithText("8 muscles with no volume", substring = true).performClick()
         // LazyColumn-kortet virtualiserer ikke her (Column), men viewporten kan — mindst én
-        // enkeltrække skal vise "0/9"-brøken og "0 sets"-pillen.
-        compose.onAllNodesWithText("0 sets")[0].assertIsDisplayed()
-        compose.onAllNodesWithText("0/9", substring = true, useUnmergedTree = true)[0]
+        // enkeltrække skal vise "0 / 9"-brøken og "Under band · 0 sets"-deltaen.
+        compose.onAllNodesWithText("Under band · 0 sets")[0].performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithText("0 / 9", substring = true, useUnmergedTree = true)[0]
+            .performScrollTo().assertIsDisplayed()
+        // Fulde muskelnavne, ikke de gamle tre-bogstavskoder (UI-15). Biceps har 0 planlagte sæt.
+        compose.onAllNodesWithText("Biceps", useUnmergedTree = true)[0]
             .performScrollTo().assertIsDisplayed()
     }
 }

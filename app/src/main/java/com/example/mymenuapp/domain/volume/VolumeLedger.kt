@@ -18,7 +18,9 @@ data class SlotInput(
     val strategyJson: String?,
     val rpe: String,                  // cellens rå tekst — hard-set-tærsklen læses herfra (G2-port)
     val declaredSets: Int,
-    val dayId: Long
+    val dayId: Long,
+    /** BLOCK_DEFAULT følger den valgte uge; strategi-JSON'en er kun et snapshot af den aktive. */
+    val followsWeekConfig: Boolean = false
 )
 
 data class ProgramVolumeInputs(

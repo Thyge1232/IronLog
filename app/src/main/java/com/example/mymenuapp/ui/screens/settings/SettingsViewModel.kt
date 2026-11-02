@@ -4,45 +4,39 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.TimeSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Named
 
-/**
- * Everything the settings screen shows, in one snapshot.
- *
- * Smaller than it started. Barbell weight was cut because it did nothing (AC9), and the muscle
- * targets because they belong beside the volume numbers in the log rather than in a settings
- * list — which also took `MuscleGroupTargetRepository` and `TrainingProgramRepository` back out
- * of this ViewModel's constructor.
- */
+/** Snapshot of all settings shown on SettingsScreen. */
 data class SettingsUiState(
     val restTimerSeconds: Int = 180,
     val isTimerSoundEnabled: Boolean = true,
     val isTimerBeepEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    /**
-     * When the last JSON backup succeeded, or null for never.
-     *
-     * B2. Shown beside the Backup row rather than as a subtitle under it: a date is a value, and
-     * a label plus its value is a row (rule 26). "Never" is the case the line exists for.
-     */
+    /** Epoch millis when the last JSON backup succeeded, or null if never (B2). */
     val lastBackupAt: Long? = null
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userPrefsRepository: UserPreferencesRepository,
-    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long = System.currentTimeMillis()
+    }
 ) : ViewModel() {
+
+    fun nowMillis(): Long = timeSource.wallClockMs()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         userPrefsRepository.userPreferencesFlow,
@@ -60,7 +54,6 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState()
     )
-
 
     fun setRestTimerSeconds(seconds: Int) = viewModelScope.launch {
         withContext(ioDispatcher) { userPrefsRepository.setRestTimerSeconds(seconds) }

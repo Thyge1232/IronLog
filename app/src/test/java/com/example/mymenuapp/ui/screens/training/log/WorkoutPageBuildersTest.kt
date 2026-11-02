@@ -12,14 +12,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * AC5 — the four functions that came out of `WorkoutSessionViewModel` when the page loader was
- * extracted.
- *
- * They were private methods on a 3,600-line class, reachable only by standing up the ViewModel
- * with nine mocks and a populated page cache. Nothing about them ever needed that; they take
- * their inputs as parameters and return a value.
- */
 class WorkoutPageBuildersTest {
 
     private fun periodization(block: BlockType, week: Int) = ProgramPeriodization(
@@ -33,13 +25,28 @@ class WorkoutPageBuildersTest {
 
     // ── buildTargetDisplay ──────────────────────────────────────────────────
 
+    // R8:UI-011
+    @Test
+    fun `a stored target on a completed session omits the arrow and uses Next prefix`() {
+        val display = buildTargetDisplay(
+            nextWeight = 102.5,
+            nextReps = 5,
+            nextRpe = 8f,
+            strategy = null,
+            periodization = null,
+            isCompletedSession = true
+        )
+
+        assertEquals("Next: 102.5 kg × 5 @ 8", display)
+    }
+
     @Test
     fun `a stored target is shown as weight reps and RPE`() {
         val display = buildTargetDisplay(
             nextWeight = 102.5, nextReps = 5, nextRpe = 8f, strategy = null, periodization = null
         )
 
-        assertEquals("→ 102.5×5 @8", display)
+        assertEquals("→ 102.5 kg × 5 @ 8", display)
     }
 
     @Test
@@ -48,12 +55,12 @@ class WorkoutPageBuildersTest {
         // weight two different ways.
         val display = buildTargetDisplay(100.0, 5, 8.5f, strategy = null, periodization = null)
 
-        assertEquals("→ 100×5 @8.5", display)
+        assertEquals("→ 100 kg × 5 @ 8.5", display)
     }
 
     @Test
     fun `a target weight of zero is not a decision, so the plan is shown instead`() {
-        // A progression that has not run yet leaves 0.0 here. Printing "→ 0×5 @8" would tell the
+        // A progression that has not run yet leaves 0.0 here. Printing "→ 0 kg × 5 @ 8" would tell the
         // lifter to load an empty bar.
         val strategy = ProgressionStrategy.RpeAuto(
             targetReps = 6, targetRpe = 8f, backoffPercentage = 0.85f,
@@ -62,7 +69,7 @@ class WorkoutPageBuildersTest {
 
         val display = buildTargetDisplay(0.0, 5, 8f, strategy = strategy, periodization = null)
 
-        assertEquals("Plan: 6 reps @ 8 + 2×85%×6", display)
+        assertEquals("Plan: 6 reps @ 8", display)
     }
 
     @Test
@@ -102,9 +109,7 @@ class WorkoutPageBuildersTest {
     }
 
     @Test
-    fun `the back-off suffix is formatted in the English number system`() {
-        // CLAUDE.md has this bug twice already: a Danish locale renders 85% as "85" but a decimal
-        // as "0,85", so one row can carry both separators.
+    fun `the plan line is formatted in the English number system`() {
         val strategy = ProgressionStrategy.RpeAuto(
             targetReps = 8, targetRpe = 7.5f, backoffPercentage = 0.9f,
             backoffSetCount = 3, smallestIncrementKg = 2.5f
@@ -113,14 +118,10 @@ class WorkoutPageBuildersTest {
         val display = buildTargetDisplay(null, null, null, strategy = strategy, periodization = null)!!
 
         assertTrue("no comma may appear in '$display'", ',' !in display)
-        assertEquals("Plan: 8 reps @ 7.5 + 3×90%×8", display)
+        assertEquals("Plan: 8 reps @ 7.5", display)
     }
 
     // ── the anchor on the plan line ─────────────────────────────────────────
-    //
-    // targetWeight is what ProgressionEngine judges the session against and it had no pixel
-    // anywhere on the screen. A session lifted below it scores underPrescribed and HOLDs on a
-    // number the lifter never saw, which reads as the app raising the weight after a miss.
 
     private val rpeAuto = ProgressionStrategy.RpeAuto(
         targetReps = 8, targetRpe = 8f, backoffPercentage = 0.85f,
@@ -136,7 +137,7 @@ class WorkoutPageBuildersTest {
 
         // The same weight×reps @rpe triple the stored-target branch uses, so one screen does not
         // print a prescription two ways.
-        assertEquals("Plan: 107.5×8 @8", display)
+        assertEquals("Plan: 107.5 kg × 8 @ 8", display)
     }
 
     @Test
@@ -168,7 +169,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 107.5, strategy = rpeAuto, periodization = null
         )
 
-        assertEquals("→ 102.5×5 @8", display)
+        assertEquals("→ 102.5 kg × 5 @ 8", display)
     }
 
     @Test
@@ -180,7 +181,31 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 107.5, strategy = strategy, periodization = periodization(BlockType.DELOAD, 1)
         )
 
-        assertEquals("Deload Plan: 107.5×8 @8 + 3×90%×8", display)
+        assertEquals("Deload Plan: 107.5 kg × 8 @ 8", display)
+    }
+
+    @Test
+    fun `double progression with a known anchor shows the range and the weight`() {
+        val strategy = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f)
+
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = 100.0, strategy = strategy, periodization = null
+        )
+
+        assertEquals("Plan: 100 kg × 8–12 @ 8", display)
+    }
+
+    @Test
+    fun `double progression without an anchor spells out the rep range`() {
+        val strategy = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f)
+
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = null, strategy = strategy, periodization = null
+        )
+
+        assertEquals("Plan: 8–12 reps @ 8", display)
     }
 
     // ── adjustStrategyForBlock ──────────────────────────────────────────────
@@ -347,11 +372,6 @@ class WorkoutPageBuildersTest {
     )
 
     // ── completedSummary ────────────────────────────────────────────────────
-    //
-    // The other half of buildTargetDisplay's either/or: once `workout.isCompleted` is true this is
-    // what the emphasized line under the exercise name says. It lived as a private method on the
-    // page loader, so `finishWorkout` could not reach it and wrote the open-session form instead —
-    // the row then repeated the "Next:" line under it verbatim until the app was restarted.
 
     private fun doneSet(
         weight: Double,
@@ -368,18 +388,18 @@ class WorkoutPageBuildersTest {
 
     @Test
     fun `a single set is printed as itself`() {
-        assertEquals("✓ 100×5 @8", completedSummary(listOf(doneSet(100.0, 5, rpe = 8f))))
+        assertEquals("✓ 100 kg × 5 @ 8", completedSummary(listOf(doneSet(100.0, 5, rpe = 8f))))
     }
 
     @Test
     fun `a set without RPE loses the suffix rather than printing an empty one`() {
-        assertEquals("✓ 100×5", completedSummary(listOf(doneSet(100.0, 5))))
+        assertEquals("✓ 100 kg × 5", completedSummary(listOf(doneSet(100.0, 5))))
     }
 
     @Test
     fun `sets that are all the same collapse to a count`() {
         val sets = (1..3).map { doneSet(107.5, 8, rpe = 8f, setNumber = it) }
-        assertEquals("✓ 3 × 107.5×8 @8", completedSummary(sets))
+        assertEquals("✓ 3 × 107.5 kg × 8 @ 8", completedSummary(sets))
     }
 
     @Test
@@ -387,7 +407,7 @@ class WorkoutPageBuildersTest {
         // The heaviest load is not always the best set: 100×8 beats 110×3 on e1RM, and the summary
         // has to name the set the session is actually judged by.
         val sets = listOf(doneSet(110.0, 3, setNumber = 1), doneSet(100.0, 8, setNumber = 2))
-        assertEquals("✓ Top 100×8", completedSummary(sets))
+        assertEquals("✓ Top 100 kg × 8", completedSummary(sets))
     }
 
     @Test
@@ -398,7 +418,7 @@ class WorkoutPageBuildersTest {
             doneSet(100.0, 5, setNumber = 1),
             doneSet(200.0, 5, setNumber = 2, isAutoGenerated = true)
         )
-        assertEquals("✓ 100×5", completedSummary(sets))
+        assertEquals("✓ 100 kg × 5", completedSummary(sets))
     }
 
     @Test
@@ -407,7 +427,7 @@ class WorkoutPageBuildersTest {
             doneSet(100.0, 5, setNumber = 1),
             doneSet(200.0, 5, setNumber = 2, isCompleted = false)
         )
-        assertEquals("✓ 100×5", completedSummary(sets))
+        assertEquals("✓ 100 kg × 5", completedSummary(sets))
     }
 
     @Test
@@ -418,10 +438,6 @@ class WorkoutPageBuildersTest {
     }
 
     // ── buildNextSessionDisplay ─────────────────────────────────────────────
-    //
-    // The grey line under the result on a completed row. It lived inside `ExerciseGridCard`, so
-    // the RPE-suppression rule below — the reason one row on the owner's screen shows "@8" and
-    // five do not — had no test and could not get one without standing up a composable.
 
     private fun nextLine(
         weight: Double? = 107.5,
@@ -441,32 +457,32 @@ class WorkoutPageBuildersTest {
 
     @Test
     fun `with nothing logged today the RPE is spelled out`() {
-        assertEquals("Next: 107.5×8 @8", nextLine())
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine())
     }
 
     @Test
     fun `the RPE suffix is dropped when today's top set already hit it`() {
         // Otherwise the row says "@8" directly under a result that was itself @8 — the same
         // number twice, on the one line that exists to say what CHANGES next time.
-        assertEquals("Next: 107.5×8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8f))))
+        assertEquals("Next: 107.5 kg × 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8f))))
     }
 
     @Test
     fun `the RPE suffix stays when today's top set landed somewhere else`() {
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 9f))))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 9f))))
     }
 
     @Test
     fun `the comparison tolerates float drift rather than demanding equality`() {
         // Stored as Float through Room and arithmetic, so 8f is not reliably 8f. The rule is
         // abs(diff) < 0.001f, and both sides of that boundary are pinned here.
-        assertEquals("Next: 107.5×8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.0004f))))
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.01f))))
+        assertEquals("Next: 107.5 kg × 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.0004f))))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.01f))))
     }
 
     @Test
     fun `a set logged without an RPE cannot suppress the suffix`() {
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = null))))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = null))))
     }
 
     @Test
@@ -477,7 +493,7 @@ class WorkoutPageBuildersTest {
             doneSet(110.0, 3, rpe = 9f, setNumber = 1),
             doneSet(100.0, 8, rpe = 8f, setNumber = 2)
         )
-        assertEquals("Next: 107.5×8", nextLine(sets = sets))
+        assertEquals("Next: 107.5 kg × 8", nextLine(sets = sets))
     }
 
     @Test
@@ -488,7 +504,7 @@ class WorkoutPageBuildersTest {
             doneSet(300.0, 8, rpe = 8f, setNumber = 3, isCompleted = false)
         )
         // The @9 set is the only real one, so the suffix survives.
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = sets))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = sets))
     }
 
     @Test
@@ -564,6 +580,34 @@ class WorkoutPageBuildersTest {
         assertEquals(calculateLoadSuggestion(planned(targetReps = 8), emptyList(), 140.0), suggestion)
     }
 
+    // ── formatSetTarget / formatSessionDuration ─────────────────────────────
+
+    @Test
+    fun `a set target is spelled the same way on the Next line and in the report`() {
+        assertEquals("102.5 kg × 5 @ 7", formatSetTarget(102.5, "5", 7f))
+        assertEquals("102.5 kg × 5", formatSetTarget(102.5, "5", null))
+        assertEquals("Next: 102.5 kg × 5 @ 7", buildNextSessionDisplay(102.5, 5, 7f, emptyList()))
+    }
+
+    @Test
+    fun `a plan without an anchor spells reps instead of a weight`() {
+        assertEquals("8 reps @ 7", formatSetTarget(null, "8", 7f))
+        assertEquals("8–12 reps @ 7", formatSetTarget(null, "8–12", 7f))
+    }
+
+    @Test
+    fun `duration over an hour is written in hours and minutes, never as a clock reading`() {
+        assertEquals("1 h 05 min", formatSessionDuration(65))
+        assertEquals("47 min", formatSessionDuration(47))
+        assertEquals("2 h 00 min", formatSessionDuration(120))
+    }
+
+    @Test
+    fun `the duration tile keeps hours in the value and minutes as the unit`() {
+        assertEquals("1 h 05" to "min", durationTileParts(65))
+        assertEquals("47" to "min", durationTileParts(47))
+    }
+
     @Test
     fun `no strategy falls back to two and a half kilos`() {
         val suggestion = calculateLoadSuggestion(planned(), emptyList(), 140.0)!!
@@ -582,6 +626,18 @@ class WorkoutPageBuildersTest {
         val precise = calculateLoadSuggestion(planned(), emptyList(), 140.0, fine)!!
 
         assertTrue("$precise should not be below the 2.5kg floor $coarse", precise >= coarse)
+    }
+
+    // K3:DATA-11
+    @Test
+    fun `a double progression slot floors to its own increment`() {
+        val doubleProgression = ProgressionStrategy.DoubleProgression(
+            minReps = 5, maxReps = 8, targetRpe = 8f, smallestIncrementKg = 1.0f
+        )
+
+        val suggestion = calculateLoadSuggestion(planned(), emptyList(), 140.0, doubleProgression)!!
+
+        assertEquals(116.0, suggestion, 1e-9)
     }
 
     @Test

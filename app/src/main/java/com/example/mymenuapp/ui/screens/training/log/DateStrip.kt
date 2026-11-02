@@ -6,71 +6,79 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.alpha
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.circle
+import androidx.graphics.shapes.toPath
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import com.example.mymenuapp.data.models.DayLabel
-import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.IronLogLabelMicro
-import com.example.mymenuapp.ui.theme.RestDayMarkerAlpha
-import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SignalGreenOnTint
+import com.example.mymenuapp.ui.theme.CelebrationSpring
+import com.example.mymenuapp.ui.theme.SelectedOutline
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.perform
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
-/** Owner's cap on the day-type label; an ellipsis marks a cut (LX18). */
-private const val DayTypeMaxChars = 7
-
-/** Caps the label and appends "…", so a cut is never silent. */
-internal fun capDayTypeLabel(label: String, maxChars: Int = DayTypeMaxChars): String =
-    if (label.length > maxChars) label.take(maxChars) + "…" else label
-
-/** One cell's footprint, scaled with the type scale so three text lines still fit. */
-private val DateStripItemWidth = 72.dp
-
-@Composable
-private fun dateStripCellSize(): Pair<Dp, Dp> {
-    val scale = LocalDensity.current.fontScale
-    return DateStripItemWidth * scale to
-            (SecondaryActionHeight * scale).coerceAtLeast(SecondaryActionHeight)
-}
+// 8dp gutter: syv celler i (360−16)/7 = 49,1dp holder DESIGN.md's 48dp-krav (R4:A11Y-004).
+private val DateStripGutter = 8.dp
+private const val STRIP_TOTAL_DAYS = 7000
+private const val STRIP_CENTER_INDEX = STRIP_TOTAL_DAYS / 2
 
 @Composable
 fun DateStrip(
@@ -79,88 +87,61 @@ fun DateStrip(
     dayLabels: Map<LocalDate, DayLabel>,
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
-    /** Tapping the selected day opens the jump-to-date dialog (B11). */
     onSelectedDateTapped: (() -> Unit)? = null,
+    /** Forløbne dage med loggede sæt men uden afsluttet pas; tegnes som "partial" i stedet for X. */
+    partialDates: Set<LocalDate> = emptySet(),
 ) {
-    val visibleDatesCount = 90
-    val dates = remember(today) {
-        (-visibleDatesCount / 2..visibleDatesCount / 2)
-            .map { today.plusDays(it.toLong()) }
+    val anchorMonday = remember(today) { today.with(DayOfWeek.MONDAY) }
+    val selectedMondayIndex = remember(anchorMonday, selectedDate) {
+        val selectedMonday = selectedDate.with(DayOfWeek.MONDAY)
+        (STRIP_CENTER_INDEX + ChronoUnit.DAYS.between(anchorMonday, selectedMonday).toInt())
+            .coerceIn(0, STRIP_TOTAL_DAYS - 7)
     }
-    val density = LocalDensity.current
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedMondayIndex)
+    LaunchedEffect(selectedMondayIndex) {
+        if (listState.firstVisibleItemIndex != selectedMondayIndex ||
+            listState.firstVisibleItemScrollOffset != 0
+        ) {
+            listState.animateScrollToItem(selectedMondayIndex)
+        }
+    }
     val haptic = LocalHapticFeedback.current
-    val initialIndex = remember(dates, selectedDate) {
-        dates.indexOfFirst { it == selectedDate }
-            .takeIf { it != -1 } ?: (dates.size / 2)
-    }
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
-    var isFirst by remember { mutableStateOf(true) }
-    val (cellWidth, cellHeight) = dateStripCellSize()
+    val scheme = MaterialTheme.colorScheme
+    val motion = motionEnabled()
 
-    // Vi beholder BoxWithConstraints for at få viewport-bredden synkront og undgå 1-frame "flash"
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-
-        val viewportWidthPx = with(density) { maxWidth.toPx() }.toInt()
-        val itemWidthPx = with(density) { cellWidth.toPx() }.toInt()
-        val paddingPx = with(density) { 16.dp.toPx() }.toInt() // Din contentPadding fra LazyRow
-
-        val centerOffset = (viewportWidthPx - itemWidthPx) / 2
-        val targetOffset = (centerOffset - paddingPx).coerceAtLeast(0)
-
-        LaunchedEffect(selectedDate, targetOffset) {
-            val index = dates.indexOfFirst { it == selectedDate }
-            if (index != -1) {
-                if (isFirst) {
-                    listState.scrollToItem(index, -targetOffset)
-                    isFirst = false
-                } else {
-                    listState.animateScrollToItem(index, -targetOffset)
-                }
-            }
-        }
-
-        // A clipped cell stays visible but is not tappable; a sliver must not change the day.
-        val minTapWidthPx = with(density) { SecondaryActionHeight.toPx() }
-        val clippedDays by remember(listState, minTapWidthPx) {
-            derivedStateOf {
-                val info = listState.layoutInfo
-                val viewportEnd = info.viewportSize.width
-                info.visibleItemsInfo.asSequence()
-                    .filter { item ->
-                        val shown = minOf(item.offset + item.size, viewportEnd) -
-                                maxOf(item.offset, 0)
-                        shown < minTapWidthPx
-                    }
-                    .mapNotNull { it.key as? Long }
-                    .toSet()
-            }
-        }
-
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = DateStripGutter, end = DateStripGutter, bottom = 8.dp)
+    ) {
+        val cellWidth = maxWidth / 7
         LazyRow(
             state = listState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(cellHeight),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            contentPadding = PaddingValues(horizontal = ScreenPadding)
+            modifier = Modifier.fillMaxWidth()
         ) {
-            items(dates, key = { it.toEpochDay() }) { date ->
-                DateStripItem(
+            items(
+                count = STRIP_TOTAL_DAYS,
+                key = { index -> index }
+            ) { index ->
+                val date = anchorMonday.plusDays((index - STRIP_CENTER_INDEX).toLong())
+                val isSelected = date == selectedDate
+                val isToday = date == today
+                val isLabelLoaded = dayLabels.isNotEmpty()
+                val dayLabel = dayLabels[date]
+                DayCell(
                     date = date,
-                    isSelected = date == selectedDate,
-                    isToday = date == today,
-                    dayLabel = dayLabels[date],
-                    width = cellWidth,
-                    height = cellHeight,
-                    enabled = date.toEpochDay() !in clippedDays,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        if (date == selectedDate && onSelectedDateTapped != null) {
-                            onSelectedDateTapped()
-                        } else {
-                            onDateSelected(date)
-                        }
-                    }
+                    isSelected = isSelected,
+                    isToday = isToday,
+                    dayLabel = dayLabel,
+                    isLabelLoaded = isLabelLoaded,
+                    partialDates = partialDates,
+                    today = today,
+                    cellWidth = cellWidth,
+                    motion = motion,
+                    scheme = scheme,
+                    haptic = haptic,
+                    onSelectedDateTapped = onSelectedDateTapped,
+                    onDateSelected = onDateSelected
                 )
             }
         }
@@ -168,118 +149,203 @@ fun DateStrip(
 }
 
 @Composable
-private fun DateStripItem(
+private fun DayCell(
     date: LocalDate,
     isSelected: Boolean,
     isToday: Boolean,
     dayLabel: DayLabel?,
-    width: Dp,
-    height: Dp,
-    enabled: Boolean,
-    onClick: () -> Unit
+    isLabelLoaded: Boolean,
+    partialDates: Set<LocalDate>,
+    today: LocalDate,
+    cellWidth: Dp,
+    motion: Boolean,
+    scheme: ColorScheme,
+    haptic: HapticFeedback,
+    onSelectedDateTapped: (() -> Unit)?,
+    onDateSelected: (LocalDate) -> Unit
 ) {
-    val dayName = date.format(DATE_STRIP_DAY_FORMATTER)
-    val dayNum = date.dayOfMonth.toString()
+    var firstSeenCompleted by remember(date) {
+        mutableStateOf<Boolean?>(if (isLabelLoaded) dayLabel?.isCompleted == true else null)
+    }
+    if (isLabelLoaded && firstSeenCompleted == null) {
+        firstSeenCompleted = dayLabel?.isCompleted == true
+    }
+    val isCompleted = dayLabel?.isCompleted == true
+    val isPartial = date.isBefore(today) && dayLabel != null && !isCompleted &&
+        (dayLabel.hasLoggedSets || date in partialDates)
+    val isMissed = date.isBefore(today) && dayLabel != null && !isCompleted && !isPartial
+    val dayStates = buildList {
+        if (isSelected) add("selected")
+        if (isCompleted) add("workout completed")
+        if (isPartial) add("partial")
+        if (isMissed) add("missed")
+    }
+    val weekday = date.format(DATE_STRIP_DAY_FORMATTER)
+    val contentLabel = if (isToday) "$weekday ${date.dayOfMonth}, today"
+    else "$weekday ${date.dayOfMonth}"
 
-    // M3 date-picker grammar: selected is a filled pill, today an outlined one.
     Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(2.dp),
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            if (isSelected && onSelectedDateTapped != null) {
+                onSelectedDateTapped()
+            } else {
+                onDateSelected(date)
+            }
+        },
+        shape = RoundedCornerShape(12.dp),
         color = Color.Transparent,
         modifier = Modifier
-            .width(width)
-            .height(height)
+            .width(cellWidth)
+            .semantics {
+                contentDescription = contentLabel
+                if (dayStates.isNotEmpty()) stateDescription = dayStates.joinToString(", ")
+                selected = isSelected
+            }
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 74.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top)
         ) {
+            val labelMax = MaterialTheme.typography.labelMedium.fontSize
             Text(
-                text = dayName.take(3).uppercase(Locale.ENGLISH),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 0.5.sp
+                text = if (isToday) "Today" else weekday,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isToday) scheme.primary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.height(
+                    with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
+                ),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = ironLogScaleIndependentFloor(10f, labelMax),
+                    maxFontSize = labelMax
+                )
             )
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .padding(vertical = 1.dp)
-                    .defaultMinSize(minWidth = 36.dp)
-                    .then(
-                        when {
-                            isSelected -> Modifier.background(
-                                MaterialTheme.colorScheme.primary,
-                                RoundedCornerShape(50)
-                            )
-                            isToday -> Modifier.border(
-                                1.5.dp,
-                                MaterialTheme.colorScheme.primary,
-                                RoundedCornerShape(50)
-                            )
-                            else -> Modifier
-                        }
+                    .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                    .background(
+                        if (isSelected) scheme.secondaryContainer else Color.Transparent,
+                        CircleShape
                     )
-                    .padding(horizontal = 8.dp)
+                    .then(
+                        if (isSelected) Modifier.border(1.dp, SelectedOutline, CircleShape)
+                        else Modifier
+                    )
             ) {
+                val dayMax = MaterialTheme.typography.titleMedium.fontSize
                 Text(
-                    text = dayNum,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = when {
-                        isSelected -> MaterialTheme.colorScheme.onPrimary
-                        isToday -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    fontWeight = if (isSelected || isToday) FontWeight.Black else FontWeight.Bold,
-                    lineHeight = 16.sp
+                    text = date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight(650),
+                    color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = ironLogScaleIndependentFloor(11f, dayMax),
+                        maxFontSize = dayMax
+                    )
                 )
             }
-            if (dayLabel != null) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (dayLabel.isCompleted) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.height(14.dp)
+            ) {
+                when {
+                    dayLabel == null -> Unit
+                    isCompleted -> CompletedDayMarker(
+                        animate = shouldMorphCompletion(
+                            firstSeenCompleted = firstSeenCompleted ?: true,
+                            nowCompleted = true,
+                            motionEnabled = motion
+                        )
+                    )
+                    isPartial -> Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(10.dp)
+                            .border(2.dp, scheme.tertiary, CircleShape)
+                    ) {
                         Box(
-                            Modifier
+                            modifier = Modifier
                                 .size(4.dp)
-                                .background(SignalGreenOnTint, CircleShape)
+                                .background(scheme.tertiary, CircleShape)
                         )
                     }
-                    Text(
-                        text = capDayTypeLabel(dayLabel.dayType),
-                        style = IronLogLabelMicro,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = if (dayLabel.isCompleted) 1f else RestDayMarkerAlpha
-                        ),
-                        maxLines = 1,
-                        fontWeight = FontWeight.Bold,
-                        overflow = TextOverflow.Ellipsis
+                    isMissed -> Icon(
+                        imageVector = Lucide.X,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    else -> Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .border(2.dp, scheme.outline, CircleShape)
                     )
                 }
-            } else if (isToday) {
-                Text(
-                    text = "Today",
-                    style = IronLogLabelMicro,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    fontWeight = FontWeight.Bold
-                )
-            } else {
-                Text(
-                    text = "—",
-                    style = IronLogLabelMicro,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                        alpha = RestDayMarkerAlpha
-                    ),
-                    maxLines = 1
-                )
             }
         }
+    }
+}
+
+/** Morph kører kun når dagen blev færdig mens striben var synlig (ikke ved første visning). */
+internal fun shouldMorphCompletion(
+    firstSeenCompleted: Boolean,
+    nowCompleted: Boolean,
+    motionEnabled: Boolean
+): Boolean = motionEnabled && nowCompleted && !firstSeenCompleted
+
+private const val CookieSegments = 72
+private const val CookieLobes = 9
+private const val CookieAmplitude = 0.06f
+private const val CheckFadeStart = 0.6f
+
+private val CircleStartPolygon = RoundedPolygon.circle(numVertices = CookieSegments, radius = 1f)
+private val CookiePolygon: RoundedPolygon = run {
+    val points = FloatArray(CookieSegments * 2)
+    for (i in 0 until CookieSegments) {
+        val angle = i.toFloat() / CookieSegments * (2 * PI).toFloat()
+        val radius = 1f + CookieAmplitude * cos(CookieLobes * angle)
+        points[i * 2] = radius * cos(angle)
+        points[i * 2 + 1] = radius * sin(angle)
+    }
+    RoundedPolygon(points, CornerRounding.Unrounded)
+}
+private val CookieMorph = Morph(CircleStartPolygon, CookiePolygon)
+
+/** Færdigt pas = cookie (DESIGN.md regel 13): primaryContainer-fyld med flueben, morpher fra cirkel. */
+@Composable
+private fun CompletedDayMarker(animate: Boolean) {
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(animate) {
+        if (animate) progress.animateTo(1f, CelebrationSpring) else progress.snapTo(1f)
+    }
+    val scheme = MaterialTheme.colorScheme
+    val fill = scheme.primaryContainer
+    // CelebrationSpring overskyder 1; morph og alpha må kun se 0..1.
+    val p = progress.value.coerceIn(0f, 1f)
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(14.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val path = CookieMorph.toPath(p).asComposePath()
+            val radius = size.minDimension / 2f / (1f + CookieAmplitude)
+            withTransform({
+                translate(center.x, center.y)
+                scale(radius, radius, Offset.Zero)
+            }) { drawPath(path, fill) }
+        }
+        Icon(
+            imageVector = Lucide.Check,
+            contentDescription = null,
+            tint = scheme.onPrimaryContainer,
+            modifier = Modifier
+                .size(10.dp)
+                .alpha(((p - CheckFadeStart) / (1f - CheckFadeStart)).coerceIn(0f, 1f))
+        )
     }
 }

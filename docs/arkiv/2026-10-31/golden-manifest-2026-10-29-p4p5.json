@@ -1,0 +1,436 @@
+{
+ "runde": "p4+p5 2026-10-29",
+ "status": "[AUTO-BESLUTTET — kraever ejer-review] (#28/#71)",
+ "antal": 61,
+ "filer": [
+  {
+   "klasse": "AiCoachStudioScreenshotTest",
+   "png": "ai-coach-studio-picker-dark.png",
+   "type": "aendret",
+   "aarsag": "undertekst + Done · N (#86a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "AiCoachStudioScreenshotTest",
+   "png": "ai-coach-studio-picker-light.png",
+   "type": "aendret",
+   "aarsag": "undertekst + Done · N (#86a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ExerciseLibraryScreenshotTest",
+   "png": "exercise-library-dark.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ExerciseLibraryScreenshotTest",
+   "png": "exercise-library-large-font-dark.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ExerciseLibraryScreenshotTest",
+   "png": "exercise-library-large-font-light.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ExerciseLibraryScreenshotTest",
+   "png": "exercise-library-light.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-completed-readonly-dark.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-completed-readonly-light.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-delete-exercise-dark.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-delete-exercise-light.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-leave-session-dark.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-leave-session-light.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-post-session-advance-dark.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "LogStatesScreenshotTest",
+   "png": "log-post-session-advance-light.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "QuickExercisePickerScreenshotTest",
+   "png": "picker-dark.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "QuickExercisePickerScreenshotTest",
+   "png": "picker-light.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "QuickExercisePickerScreenshotTest",
+   "png": "picker-only-replaced-dark.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "QuickExercisePickerScreenshotTest",
+   "png": "picker-only-replaced-light.png",
+   "type": "aendret",
+   "aarsag": "e1RM-maerke + Create new (#87a)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-finish-confirm-dark.png",
+   "type": "ny",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-finish-confirm-light.png",
+   "type": "ny",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-dark.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-dp-regress-dark.png",
+   "type": "ny",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-dp-regress-light.png",
+   "type": "ny",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-light.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-regress-dark.png",
+   "type": "ny",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-regress-light.png",
+   "type": "ny",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-backed-up.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-block-is-alltime.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-dark.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-first-session.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-large-font-dark.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-large-font-light.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-light.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-no-sets-dark.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-no-sets.png",
+   "type": "aendret",
+   "aarsag": "Next time/Session metrics/finish-bekraeftelse (#86e, #90 K2) + flueben 3dp",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramStatesScreenshotTest",
+   "png": "program-builder-custom-progression-2x-dark.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramStatesScreenshotTest",
+   "png": "program-builder-custom-progression-2x-light.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramStatesScreenshotTest",
+   "png": "program-builder-custom-progression-dark.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramStatesScreenshotTest",
+   "png": "program-builder-custom-progression-discard-dark.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramStatesScreenshotTest",
+   "png": "program-builder-custom-progression-discard-light.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramStatesScreenshotTest",
+   "png": "program-builder-custom-progression-light.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-edit-sheet-dark.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-edit-sheet-light.png",
+   "type": "aendret",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramBuilderSlotEditScreenshotTest",
+   "png": "program-builder-slot-edit-next-reps-dark.png",
+   "type": "ny",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgramBuilderSlotEditScreenshotTest",
+   "png": "program-builder-slot-edit-next-reps-light.png",
+   "type": "ny",
+   "aarsag": "SlotEdit-preview og Custom-undertitel (#87b, #90 K1)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-dark.png",
+   "type": "ny",
+   "aarsag": "PR inline (#86g, #90)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-light.png",
+   "type": "ny",
+   "aarsag": "PR inline (#86g, #90)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "progression-pair-360-dark.png",
+   "type": "aendret",
+   "aarsag": "fast footer (#86d)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "progression-pair-360-light.png",
+   "type": "aendret",
+   "aarsag": "fast footer (#86d)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "redesign-progression-sheet-dark.png",
+   "type": "aendret",
+   "aarsag": "fast footer (#86d)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "redesign-progression-sheet-light.png",
+   "type": "aendret",
+   "aarsag": "fast footer (#86d)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "SetStatusScreenshotTest",
+   "png": "set-status-dark.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "SetStatusScreenshotTest",
+   "png": "set-status-light.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "DataStatesScreenshotTest",
+   "png": "volume-cockpit-zero-volume-expanded-dark.png",
+   "type": "aendret",
+   "note": "ripple slaaet fra i testen; stabil i 2 koersler",
+   "aarsag": "deterministisk optagelse (ripple fra)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "DataStatesScreenshotTest",
+   "png": "volume-cockpit-zero-volume-expanded-light.png",
+   "type": "aendret",
+   "note": "ripple slaaet fra i testen",
+   "aarsag": "deterministisk optagelse (ripple fra)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-active-dark.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-active-light.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-editing-dark.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-editing-light.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "WorkoutSetRowScreenshotTest",
+   "png": "workout-set-row-dark.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  },
+  {
+   "klasse": "WorkoutSetRowScreenshotTest",
+   "png": "workout-set-row-light.png",
+   "type": "aendret",
+   "aarsag": "flueben 3dp (#86b)",
+   "commit": "083da929"
+  }
+ ]
+}

@@ -1,20 +1,26 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -22,83 +28,146 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardBorder
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SetRowHeight
 
-/**
- * Placeholder shapes shown while content loads.
- *
- * There is no shimmer. An animation would run a recomposition loop for its own sake, and the point
- * of a skeleton is that the layout stops moving — adding a travelling highlight puts motion back
- * into the one moment the screen is meant to be still. A static block already says "something goes
- * here, it is on its way".
- *
- * Use these only where a wait has been *measured*. A skeleton that appears for 30ms is a flicker,
- * and worse than the blank it replaces. The exercise library qualifies: its search pipeline runs
- * through `debounce(300)`, which delays even the first emission, so the list is provably empty for
- * at least three tenths of a second on every open.
- */
-
-private val SkeletonCornerRadius = 8.dp
+private val CardCornerRadius = 14.dp
+private val SkeletonHeadingRadius = 8.dp
+private val SkeletonLineRadius = 12.dp
+private val SkeletonPillRadius = 14.dp
+private val SkeletonTitleHeight = 24.dp
+private val SkeletonMetaHeight = 12.dp
+private val SkeletonChipWidth = 72.dp
+private val SkeletonChipHeight = 28.dp
+private val SkeletonRowTitleHeight = 16.dp
+private val SkeletonKpiHeight = 92.dp
+private val SkeletonSparklineWidth = 72.dp
+private val SkeletonSparklineHeight = 32.dp
+private val SkeletonRecordRowHeight = 48.dp
 
 @Composable
-private fun skeletonColor(): Color =
-    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
+private fun Modifier.cardBorder(shape: Shape): Modifier =
+    border(BorderStroke(1.dp, CardBorder), shape)
 
 @Composable
 private fun SkeletonBox(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(SkeletonCornerRadius)
+    shape: Shape = RoundedCornerShape(SkeletonLineRadius)
 ) {
-    androidx.compose.foundation.layout.Box(
-        modifier = modifier.background(color = skeletonColor(), shape = shape)
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, shape)
+            .cardBorder(shape)
     )
 }
 
-/**
- * A spinner centred in an area that has nothing in it yet.
- *
- * The app has three treatments for "something is loading" and they are not interchangeable:
- *
- *  1. **A blocking action** — save, activate — puts a small spinner INSIDE the control that was
- *     pressed, so the thing you touched is the thing that reacts. `EditExerciseScreen` and
- *     `ProgramBuilderScreen` do this.
- *  2. **Refreshing content that is still on screen** gets a thin `LinearProgressIndicator` above
- *     it, so the readable content stays readable. `AiExportScreen` and `AnalyticsScreen` do this.
- *  3. **An empty area waiting to be filled** gets this, or a skeleton.
- *
- * Which of the two in case 3 depends on a MEASURED wait — see the note at the top of this file.
- * A skeleton that flashes for 30ms is worse than the blank it replaced, so the three call sites
- * that use this have not been promoted to skeletons on taste alone. `ExerciseListSkeleton` earned
- * its place because `debounce(300)` guarantees the wait structurally; nothing guarantees these.
- *
- * What this DOES fix is that the three were three slightly different spinners — different sizes,
- * different boxes — and none of them told a screen reader that anything was happening.
- */
+@Composable
+private fun SkeletonCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(CardCornerRadius),
+    verticalPadding: Dp = 12.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .cardBorder(shape)
+            .padding(horizontal = 16.dp, vertical = verticalPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
+}
+
+/** Spinner i et tomt område; kun til korte, lokale ventetider. */
 @Composable
 fun LoadingArea(
     modifier: Modifier = Modifier,
     label: String = "Loading"
 ) {
-    androidx.compose.foundation.layout.Box(
+    Box(
         modifier = modifier.semantics {
             liveRegion = LiveRegionMode.Polite
             contentDescription = label
         },
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.material3.CircularProgressIndicator(
+        CircularProgressIndicator(
             modifier = Modifier.size(28.dp)
         )
     }
 }
 
-/**
- * The exercise library's shape while it loads: a group heading, then rows of a title over a
- * subtitle. Mirrors the real list closely enough that nothing jumps when the data lands.
- *
- * Carries a polite live region rather than a per-row description, so a screen reader announces the
- * wait once instead of reading out a dozen identical placeholders.
- */
+/** Programlistens kort under indlæsning; samme blokke som ProgramCard. */
+@Composable
+fun ProgramListSkeleton(
+    modifier: Modifier = Modifier,
+    cards: Int = 2
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 8.dp)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "Loading programs"
+            },
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        repeat(cards) {
+            SkeletonCard {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth(0.72f).height(SkeletonTitleHeight),
+                            shape = RoundedCornerShape(SkeletonHeadingRadius)
+                        )
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth(0.48f).height(SkeletonMetaHeight),
+                            shape = RoundedCornerShape(SkeletonPillRadius)
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    SkeletonBox(
+                        modifier = Modifier.width(56.dp).height(SkeletonChipHeight),
+                        shape = RoundedCornerShape(SkeletonPillRadius)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    repeat(3) {
+                        SkeletonBox(
+                            modifier = Modifier.width(SkeletonChipWidth).height(SkeletonChipHeight),
+                            shape = RoundedCornerShape(8.dp)
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SkeletonBox(
+                        modifier = Modifier.width(108.dp).height(SecondaryActionHeight),
+                        shape = PillShape
+                    )
+                    SkeletonBox(
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Øvelsesbibliotekets rækker under indlæsning; samme grupper og rækkehøjde som listen. */
 @Composable
 fun ExerciseListSkeleton(
     modifier: Modifier = Modifier,
@@ -115,31 +184,176 @@ fun ExerciseListSkeleton(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         repeat(groups) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SkeletonBox(
                     modifier = Modifier
                         .padding(horizontal = ScreenPadding)
                         .width(96.dp)
-                        .height(12.dp)
+                        .height(12.dp),
+                    shape = RoundedCornerShape(SkeletonHeadingRadius)
                 )
                 repeat(rowsPerGroup) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(SetRowHeight)
                             .padding(horizontal = ScreenPadding),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(0.6f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            SkeletonBox(modifier = Modifier.fillMaxWidth().height(15.dp))
-                            SkeletonBox(modifier = Modifier.fillMaxWidth(0.5f).height(11.dp))
+                            SkeletonBox(
+                                modifier = Modifier.fillMaxWidth(0.6f).height(SkeletonRowTitleHeight)
+                            )
+                            SkeletonBox(
+                                modifier = Modifier.fillMaxWidth(0.3f).height(SkeletonMetaHeight),
+                                shape = RoundedCornerShape(SkeletonPillRadius)
+                            )
                         }
+                        SkeletonBox(
+                            modifier = Modifier.size(SecondaryActionHeight),
+                            shape = CircleShape
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+/** Træningssidens form under indlæsning; samme sammenklappede øvelseskort som listen. */
+@Composable
+fun WorkoutPageSkeleton(
+    modifier: Modifier = Modifier,
+    exercises: Int = 5
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "Loading workout"
+            },
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        repeat(exercises) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(CollapsedExerciseCardHeight)
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainer,
+                        MaterialTheme.shapes.large
+                    )
+                    .cardBorder(MaterialTheme.shapes.large)
+                    .padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SkeletonBox(
+                    modifier = Modifier.fillMaxWidth(0.55f).height(SkeletonRowTitleHeight)
+                )
+            }
+        }
+    }
+}
+
+/** Progress-sidens kort og rækker under indlæsning. */
+@Composable
+fun ProgressSkeleton(
+    modifier: Modifier = Modifier,
+    keyLiftRows: Int = 3,
+    recordRows: Int = 2
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "Loading progress"
+            },
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(4) {
+                SkeletonBox(
+                    modifier = Modifier.weight(1f).height(SecondaryActionHeight),
+                    shape = RoundedCornerShape(SkeletonPillRadius)
+                )
+            }
+        }
+        SkeletonCard(verticalPadding = 16.dp) {
+            SkeletonBox(
+                modifier = Modifier.fillMaxWidth(0.4f).height(SkeletonRowTitleHeight),
+                shape = RoundedCornerShape(SkeletonHeadingRadius)
+            )
+            repeat(keyLiftRows) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(SetRowHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth(0.6f).height(SkeletonRowTitleHeight)
+                        )
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth(0.4f).height(SkeletonMetaHeight),
+                            shape = RoundedCornerShape(SkeletonPillRadius)
+                        )
+                    }
+                    SkeletonBox(
+                        modifier = Modifier
+                            .width(SkeletonSparklineWidth)
+                            .height(SkeletonSparklineHeight)
+                    )
+                }
+            }
+        }
+        SkeletonCard(verticalPadding = 16.dp) {
+            SkeletonBox(
+                modifier = Modifier.fillMaxWidth(0.35f).height(SkeletonRowTitleHeight),
+                shape = RoundedCornerShape(SkeletonHeadingRadius)
+            )
+            repeat(recordRows) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(SkeletonRecordRowHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SkeletonBox(
+                        modifier = Modifier.size(SkeletonChipHeight),
+                        shape = CircleShape
+                    )
+                    SkeletonBox(modifier = Modifier.weight(1f).height(SkeletonRowTitleHeight))
+                    SkeletonBox(
+                        modifier = Modifier.width(56.dp).height(SkeletonRowTitleHeight)
+                    )
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(3) {
+                SkeletonBox(
+                    modifier = Modifier.weight(1f).height(SkeletonKpiHeight),
+                    shape = RoundedCornerShape(CardCornerRadius)
+                )
+            }
+        }
+        SkeletonBox(
+            modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight),
+            shape = RoundedCornerShape(SkeletonPillRadius)
+        )
     }
 }

@@ -121,6 +121,9 @@ enum class TouchRole {
      * the opposite battle.
      */
     ALERT,
+
+    /** Exactly one site: a new all-time PR in Log. */
+    PR,
 }
 
 /**
@@ -137,6 +140,7 @@ val TouchRole.hapticType: HapticFeedbackType
         TouchRole.REJECT -> HapticFeedbackType.Reject
         TouchRole.GRAB -> HapticFeedbackType.LongPress
         TouchRole.ALERT -> HapticFeedbackType.LongPress
+        TouchRole.PR -> HapticFeedbackType.Confirm
     }
 
 /**

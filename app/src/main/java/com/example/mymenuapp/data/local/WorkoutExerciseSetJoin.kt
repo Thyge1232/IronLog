@@ -2,6 +2,7 @@ package com.example.mymenuapp.data.local
 
 import java.time.LocalDate
 
+// Exercise fields are null when a completed workout has no planned exercise (LEFT JOIN in AnalyticsDao).
 data class WorkoutExerciseSetJoin(
     val workoutId: Long,
     val scheduledDate: LocalDate,
@@ -17,12 +18,13 @@ data class WorkoutExerciseSetJoin(
     val blockType: String?,
     val weekInBlock: Int?,
     val sessionStartedAt: Long?,
-    val exerciseId: Long,
-    val baseExerciseId: Long,
-    val workoutIdRef: Long,
-    val order: Int,
-    val targetSets: Int,
-    val targetReps: Int,
+    val exerciseId: Long?,
+    val baseExerciseId: Long?,
+    val peProgressionPreset: String? = null,
+    val workoutIdRef: Long?,
+    val order: Int?,
+    val targetSets: Int?,
+    val targetReps: Int?,
     val targetWeight: Double?,
     val targetRpe: Float?,
     val exerciseNotes: String?,
@@ -30,7 +32,7 @@ data class WorkoutExerciseSetJoin(
     val nextSessionTargetWeight: Double?,
     val nextSessionTargetReps: Int?,
     val nextSessionTargetRpe: Float?,
-    val consecutiveFailures: Int,
+    val consecutiveFailures: Int?,
     val setId: Long?,
     val setNumber: Int?,
     val reps: Int?,

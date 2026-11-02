@@ -17,13 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T5 — efter migrationen (2026-08-23): arket ER domænet, så gyldenheds-oraklet er væk.
- * Det der er tilbage og værd at pinne:
- *  - adapteren mapper draft'erne til domænet uden tab (K-adapter);
- *  - K2-adoptionen: båndkanter er inklusive (legacy's eksakte 20 %-tærskel er historie);
- *  - arket viser alle ikke-skjulte muskler, også dem uden leverandører.
- */
+/** T5: adapteren mapper drafts til domænet uden tab; K2-båndkanter er inklusive. */
 class VolumeLedgerGoldennessTest {
 
     private val json = Json {

@@ -13,22 +13,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * AC8 — a row stored with `id = 0` used to disappear on restore, and take every reference to
- * it down with it.
- *
- * The cases below are the real one, then each relationship the real one did not happen to
- * exercise. That split is deliberate: the production incident only involved `exercises`, and
- * a fix tested against only that case would leave six identical traps in place.
- */
+/** AC8: a row stored with `id = 0` used to disappear on restore, and take every reference with it. */
 class ZeroIdNormalizerTest {
 
     // ── The incident, reproduced ────────────────────────────────────────────────
 
-    /**
-     * The 2026-08-12 case: a soft-deleted "Daisy Chain Triceps" stored at id 0, referenced by
-     * four planned exercises carrying ten completed sets, plus one slot in an old program.
-     */
+    /** The 2026-08-12 case: a soft-deleted exercise at id 0, with history pointing at it. */
     @Test
     fun `an id-0 exercise keeps its history instead of losing it`() {
         val payload = BackupPayload(
@@ -53,12 +43,7 @@ class ZeroIdNormalizerTest {
         assertTrue("the live duplicate must survive untouched", fixed.exercises.any { it.id == 129L })
     }
 
-    /**
-     * The failure mode that made this urgent. Room binds NULL for a 0 id, SQLite hands out
-     * rowid 1 against a freshly cleared table, and `OnConflictStrategy.REPLACE` then lets the
-     * genuine id 1 overwrite it. After normalisation no two rows share an id, which is what
-     * removes the collision.
-     */
+    /** Room binds NULL for an id 0; unique ids are what remove the REPLACE collision. */
     @Test
     fun `the renumbered row cannot collide with an existing one`() {
         val payload = BackupPayload(
@@ -69,6 +54,54 @@ class ZeroIdNormalizerTest {
 
         assertEquals("ids must be unique after normalising", ids.size, ids.toSet().size)
         assertTrue("nothing may be left at 0", ids.none { it == 0L })
+    }
+
+    // K3:DATA-17
+    @Test
+    fun `two id-0 rows take sequential ids instead of sharing one`() {
+        val payload = BackupPayload(
+            exercises = listOf(exercise(0L, "first"), exercise(0L, "second"), exercise(7L, "real"))
+        )
+
+        val ids = payload.withZeroIdsNormalized().exercises.map { it.id }
+
+        assertEquals(listOf(8L, 9L, 7L), ids)
+    }
+
+    /** Free sessions are stored with both foreign columns at 0; that is a sentinel, not an id. */
+    @Test
+    fun `a free session keeps its 0 program and day sentinel`() {
+        val payload = BackupPayload(
+            programs = listOf(program(0L), program(4L)),
+            days = listOf(day(id = 0L, programId = 0L), day(id = 7L, programId = 4L)),
+            workouts = listOf(workout(id = 0L, programId = 0L, dayId = 0L))
+        )
+
+        val fixed = payload.withZeroIdsNormalized()
+
+        assertEquals(0L, fixed.workouts.single().programId)
+        assertEquals(0L, fixed.workouts.single().dayId)
+        assertEquals("a real day still follows its id-0 program", 5L, fixed.days.first { it.id == 8L }.programId)
+    }
+
+    @Test
+    fun `preference ids pointing at a renumbered exercise follow it`() {
+        val payload = BackupPayload(
+            exercises = listOf(exercise(0L, "tombstone"), exercise(3L, "real")),
+            preferences = PreferencesSnapshot(
+                favoriteExerciseIds = listOf(0L, 3L),
+                pinnedKeyLiftIds = listOf(0L),
+                aiSelectedExercises = listOf(0L, 9L),
+                exerciseRestSeconds = mapOf(0L to 120, 9L to 90)
+            )
+        )
+
+        val fixed = payload.withZeroIdsNormalized().preferences
+
+        assertEquals(listOf(4L, 3L), fixed.favoriteExerciseIds)
+        assertEquals(listOf(4L), fixed.pinnedKeyLiftIds)
+        assertEquals(listOf(4L, 9L), fixed.aiSelectedExercises)
+        assertEquals(mapOf(4L to 120, 9L to 90), fixed.exerciseRestSeconds)
     }
 
     // ── Every other relationship ───────────────────────────────────────────────
@@ -136,11 +169,7 @@ class ZeroIdNormalizerTest {
 
     // ── Leaving well alone ─────────────────────────────────────────────────────
 
-    /**
-     * The overwhelmingly common case. A payload with no id-0 row anywhere must come back
-     * identical — not merely equal, the same instance, so the normal restore path cannot pay
-     * for this fix in copies of a 7,799-set payload.
-     */
+    /** The common case: no id-0 row means the payload comes back as the same instance. */
     @Test
     fun `a payload without an id-0 row is returned untouched`() {
         val payload = BackupPayload(
@@ -152,11 +181,7 @@ class ZeroIdNormalizerTest {
         assertSame(payload, payload.withZeroIdsNormalized())
     }
 
-    /**
-     * A column holding 0 whose referenced list has no id-0 row was already dangling before the
-     * restore. Inventing a parent for it is a different decision from the one this function is
-     * allowed to make, so it must be left exactly as found.
-     */
+    /** A 0 whose parent list has no id-0 row was already dangling; leave it as found. */
     @Test
     fun `an already-dangling reference is left alone rather than invented into`() {
         val payload = BackupPayload(

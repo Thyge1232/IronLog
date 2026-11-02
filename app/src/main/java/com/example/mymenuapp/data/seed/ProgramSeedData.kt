@@ -18,14 +18,15 @@ object ProgramSeedData {
         encodeDefaults = true
         serializersModule = SerializersModule {
             polymorphic(ProgressionStrategy::class) {
-                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer()) // ← KOMMA TILFØJET
+                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
+                subclass(
+                    ProgressionStrategy.DoubleProgression::class,
+                    ProgressionStrategy.DoubleProgression.serializer()
+                )
             }
         }
     }
-    /**
-     * Hjælpefunktion til at generere en gyldig JSON‑streng for RpeAuto‑strategien.
-     * Bruger øvelsens preferredIncrementKg hvis muligt – ellers default 2.5f.
-     */
+    // Gyldig RpeAuto-JSON; preferredIncrementKg når den findes, ellers default 2.5f.
     private fun createRpeAutoJson(
         targetRpe: Float,
         targetReps: Int,

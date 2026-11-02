@@ -113,4 +113,43 @@ class AiPatchParserTest {
         val result = AiPatchParser.parse(nonJsonText)
         assertTrue(result.isFailure)
     }
+
+    // K3:BUG-06
+    @Test
+    fun parse_withBracesInsideAString_keepsTheWholePatch() {
+        val chatResponse = """
+            {"summary":"Use { and } as notation","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0}]}
+        """.trimIndent()
+
+        val result = AiPatchParser.parse(chatResponse)
+
+        assertTrue("a brace inside a string must not close the object", result.isSuccess)
+        assertEquals("Bench Press", result.getOrThrow().actions.single().exercise)
+    }
+
+    // K3:BUG-06
+    @Test
+    fun parse_withEscapedQuoteBeforeAClosingBrace_keepsTheWholePatch() {
+        val chatResponse = """
+            {"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","reason":"he said \"}\"","targetWeightKg":100.0}]}
+        """.trimIndent()
+
+        val result = AiPatchParser.parse(chatResponse)
+
+        assertTrue("an escaped quote must not end the string", result.isSuccess)
+        assertEquals("he said \"}\"", result.getOrThrow().actions.single().reason)
+    }
+
+    // K3:BUG-06
+    @Test
+    fun parse_withAnEscapedBackslashBeforeTheClosingQuote_keepsTheWholePatch() {
+        val chatResponse = """
+            {"summary":"ends with a backslash \\","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0}]}
+        """.trimIndent()
+
+        val result = AiPatchParser.parse(chatResponse)
+
+        assertTrue("an escaped backslash must not escape the closing quote", result.isSuccess)
+        assertEquals("ends with a backslash \\", result.getOrThrow().summary)
+    }
 }

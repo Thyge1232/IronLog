@@ -11,14 +11,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.mymenuapp.ui.theme.ControlOutline
+import com.example.mymenuapp.ui.theme.IronLogTextFieldShape
 
-/**
- * The one text field. `shape` is deliberately not a parameter: ad-hoc shapes made three sheets differ.
- */
 @Composable
 private fun ironLogTextFieldColors(emphasizedBorder: Boolean): TextFieldColors {
     val container = if (emphasizedBorder) MaterialTheme.colorScheme.surfaceContainerHigh
-    else MaterialTheme.colorScheme.surfaceVariant
+    else Color.Transparent
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = container,
         unfocusedContainerColor = container,
@@ -26,11 +25,12 @@ private fun ironLogTextFieldColors(emphasizedBorder: Boolean): TextFieldColors {
         disabledContainerColor = container,
         focusedBorderColor = MaterialTheme.colorScheme.primary,
         unfocusedBorderColor = if (emphasizedBorder) Color.Transparent
-        else MaterialTheme.colorScheme.outlineVariant,
+        else ControlOutline,
         errorBorderColor = MaterialTheme.colorScheme.error
     )
 }
 
+/** `shape` er ikke en parameter: ad-hoc former fik tre sheets til at afvige. */
 @Composable
 internal fun IronLogTextField(
     value: String,
@@ -69,7 +69,7 @@ internal fun IronLogTextField(
         keyboardActions = keyboardActions,
         minLines = minLines,
         maxLines = maxLines,
-        shape = MaterialTheme.shapes.medium,
+        shape = IronLogTextFieldShape,
         colors = ironLogTextFieldColors(emphasizedBorder)
     )
 }
@@ -112,7 +112,7 @@ internal fun IronLogTextField(
         keyboardActions = keyboardActions,
         minLines = minLines,
         maxLines = maxLines,
-        shape = MaterialTheme.shapes.medium,
+        shape = IronLogTextFieldShape,
         colors = ironLogTextFieldColors(emphasizedBorder)
     )
 }

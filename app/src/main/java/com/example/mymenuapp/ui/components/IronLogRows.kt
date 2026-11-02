@@ -3,24 +3,24 @@ package com.example.mymenuapp.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
@@ -31,10 +31,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -43,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -51,10 +50,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.AccentBarWidth
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.IronLogRowStatusStyle
+import com.example.mymenuapp.ui.theme.IronLogRowSubtitleStyle
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -62,7 +61,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
-enum class RowEmphasis { Normal, Selected, Focused, Dragging }
+enum class RowEmphasis { Normal, MenuOpen }
 internal fun Modifier.nestedTreeLine(
     indent: Dp = 16.dp,
     lineColor: Color
@@ -77,35 +76,6 @@ internal fun Modifier.nestedTreeLine(
             strokeWidth = 1.dp.toPx()
         )
     }
-private val DragZoneFraction = 0.33f
-
-@Composable
-private fun BoxScope.RowDragZone(handle: Modifier) {
-    Box(Modifier.matchParentSize()) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(DragZoneFraction)
-                .align(Alignment.CenterStart)
-                .then(handle)
-        )
-    }
-}
-
-val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
-
-@Composable
-private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
-    else -> MaterialTheme.colorScheme.onSurface          // log-kort navn rettes herfra i M5
-}
-
-@Composable
-private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    // #1 (SSOT v7.8, K18): valgt rækkes undertitel bruger fuld onPrimaryContainer (ingen 0.7-dæmpning).
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -120,7 +90,6 @@ internal fun IronLogRow(
     minHeight: Dp = SecondaryActionHeight,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    dragHandleModifier: Modifier? = null,
     leading: @Composable (RowScope.() -> Unit)? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -143,9 +112,7 @@ internal fun IronLogRow(
     }
     val bg = when (emphasis) {
         RowEmphasis.Normal -> Color.Transparent
-        RowEmphasis.Selected -> MaterialTheme.colorScheme.primaryContainer
-        RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-        RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+        RowEmphasis.MenuOpen -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
     }
     // #4 (audit AC3): pressed-state + haptik (TICK) på klikbare rækker; LongPress er reserveret til drag-start (U27).
     val haptic = LocalHapticFeedback.current
@@ -178,35 +145,28 @@ internal fun IronLogRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             leading?.invoke(this)
-            CompositionLocalProvider(LocalRowEmphasis provides emphasis) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    content()
-                }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                content()
             }
             trailing?.invoke(this)
         }
-        if (dragHandleModifier != null) RowDragZone(dragHandleModifier)
     }
     if (showDivider) {
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
-// #2: recency/status er prosa → Inter, ikke mono (K13). 12sp Normal, onSurfaceVariant (≈8,8:1 på background).
+// #2: recency/status er prosa → body-S, ikke label. 12sp, onSurfaceVariant (≈8,8:1 på background).
 @Composable
 internal fun RowStatus(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            // design-rules:allow K13-fontsize — 12sp Inter Normal med bodyMedium 20sp lineHeight (K5-beslutning udestår).
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Normal
-        ),
+        style = IronLogRowStatusStyle,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = rowTextMaxLines(),
         overflow = TextOverflow.Ellipsis
     )
 }
@@ -253,8 +213,7 @@ internal fun IronLogGroupHeader(
                         } else Modifier
                     )
                     // Drag handle last so it sees the gesture first and can claim a drag; a short
-                    // tap it never claims falls through to combinedClickable. The old RowDragZone
-                    // overlay swallowed every tap in the left third (BLD-01).
+                    // tap it never claims falls through to combinedClickable.
                     .then(dragHandleModifier ?: Modifier)
                     .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                 verticalAlignment = Alignment.CenterVertically
@@ -271,7 +230,7 @@ internal fun IronLogGroupHeader(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight(650),
                         color = labelColor ?: MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -294,36 +253,69 @@ internal fun IronLogGroupHeader(
 }
 
 // ─── MENU HEADER ───
-// Ikke-klikbar overskrift der navngiver menuens ophavsrække; widthIn(max) holder DropdownMenu-bredde.
+// Overskrift der navngiver menuens ophavsrække; med onClick fungerer den også som genvej til redigering.
 @Composable
-internal fun RowMenuHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .widthIn(max = 240.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics { heading() }
-    )
+internal fun RowMenuHeader(title: String, onClick: (() -> Unit)? = null) {
+    if (onClick == null) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight(650),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(max = 240.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics { heading() }
+        )
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 240.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .semantics { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = Lucide.Pencil,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
+    }
 }
+
+/** 1 linje som standard, 2 når skriften er forstørret (fontScale >= 1,3). */
+@Composable
+private fun rowTextMaxLines(): Int = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1
 
 @Composable
 internal fun RowTitle(
     text: String,
     modifier: Modifier = Modifier,               // M4: bær long-press / padding fra builder-navn; Compose-konvention (modifier efter required)
-    maxLines: Int = 1,
-    fontWeight: FontWeight = FontWeight.Bold
+    maxLines: Int = rowTextMaxLines(),
+    fontWeight: FontWeight = FontWeight(650)
 ) {
     Text(
         text = text,
         modifier = modifier,
         style = MaterialTheme.typography.bodyLarge,
         fontWeight = fontWeight,                 // U26/K13: variant-rækker sender Medium
-        color = titleColorFor(LocalRowEmphasis.current),
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis
     )
@@ -333,15 +325,9 @@ internal fun RowTitle(
 internal fun RowSubtitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            // design-rules:allow K13-fontsize — 12sp MEDIUM has no token at all. bodySmall is
-            // 12sp Normal, and the weight is what separates a subtitle from the status text in
-            // RowStatus above. Same owner decision as that one; they should be settled together.
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        ),
+        style = IronLogRowSubtitleStyle,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = rowTextMaxLines(),
         overflow = TextOverflow.Ellipsis
     )
 }
@@ -359,8 +345,8 @@ internal fun RowTrailingIconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .size(48.dp)
             .padding(start = 8.dp)
+            .size(48.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -372,7 +358,7 @@ internal fun RowTrailingIconButton(
 }
 
 @Composable
-internal fun RowInstruction(text: String) {           // log-kort targetDisplay ("→ 140×5 @8.0")
+internal fun RowInstruction(text: String) {           // log-kort targetDisplay ("→ 140×5 @8")
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -386,10 +372,10 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
 
 @Composable
 internal fun RowMeta(text: String) {                  // collapsed preview, brand 3. linje
-    // labelSmall er allerede DataFontFamily + "tnum" i Theme.kt — intet redundant copy (K5)
+    // Metadata er 13/500 (body-S); labelSmall er forbeholdt labels (R4:DS-010a).
     Text(
         text = text,
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -423,40 +409,9 @@ internal fun RowCountBadge(count: Int) {
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }
-
-
-@Composable
-internal fun RowProgressionTag(icon: ImageVector, label: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        shape = RoundedCornerShape(4.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(12.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-

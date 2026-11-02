@@ -93,7 +93,7 @@ IND: bruger indsætter svaret → AiPatchParser.parse(raw)      domain/ai/
        → bruger vælger handlinger → ProgramDao/WorkoutDao skriver
 ```
 
-**Appen kalder ingen AI-tjeneste.** `firebase-ai` er i `build.gradle.kts`, men refereres ikke
+**Appen kalder ingen AI-tjeneste.** `firebase-ai` er fjernet 2026-10-29 (ejerbeslutning), og refereres ikke
 fra kode ([§ 3](#3-observationer)).
 
 ### E. Backup
@@ -101,7 +101,7 @@ fra kode ([§ 3](#3-observationer)).
 ```
 EKSPORT: BackupScreen → SAF (ACTION_CREATE_DOCUMENT) → BackupViewModel.onBackupUri(uri)
    → BackupRepository.exportBackup(uri)
-        BackupDao.getAll*() × 8 tabeller → BackupPayload (@Serializable)
+        BackupDao.getAll*() × 8 tabeller (dage/slots/planned exercises/sæt kun med eksisterende forælder, #88) → BackupPayload (@Serializable)
         → prettyPrint Json → OutputStream i mode "wt"   ← AFKORTER; "w" efterlod hale
         → UserPreferencesRepository.setLastBackupAt()  KUN hvis filen kan læses tilbage
 
@@ -154,10 +154,6 @@ det ville brække med det samme, hvis `domain` blev et selvstændigt Gradle-modu
 `AiExportViewModel.kt:151-152` injicerer `ProgramDao` og `WorkoutDao` direkte. Det er den eneste
 ViewModel der gør det; de ni andre går gennem repositories.
 
-**`MockDataRepository` og `MockDataDao` er ubrugte.**
-`grep -rn "MockDataRepository"` giver ét træf: en kommentar i `di/Domainmodule.kt:10`.
-`MockDataDao` refereres kun fra `AppDatabase` og `DatabaseModule` — ingen forbruger.
-
 **`MainActivity.db` er ubrugt.** `@Inject lateinit var db: AppDatabase` (linje 23) optræder på
 netop én linje i filen — sin egen erklæring.
 
@@ -165,7 +161,7 @@ netop én linje i filen — sin egen erklæring.
 forældreløs, da `migrateLegacyBackoffs()` blev fjernet. At droppe den kræver en samtidig rettelse
 i `LoggingRepositoryTest.kt:64`, hvor repositoryet konstrueres positionelt.
 
-**`firebase-ai:17.14.0` er deklareret uden brug.** `grep -rin firebase app/src/` giver nul træffere.
+**`firebase-ai` er fjernet 2026-10-29** (ejerbeslutning; den var deklareret uden brug). `grep -rin firebase app/src/` giver nul træffere.
 
 **To repositories over samme DAO.** `ProgramRepository` og `TrainingProgramRepository` deler begge
 `ProgramDao`; `LoggingRepository` og `WorkoutRepository` deler `WorkoutDao`. Ingen af parrene har
@@ -218,12 +214,11 @@ Rangeret efter forholdet mellem risiko og indsats. **Ingen af dem er en byggeopg
 1. **Kør `MigrationTest` én gang mod en telefon uden data** (eller en emulator). Det er den eneste
    af disse punkter der beskytter mod noget, der ikke kan repareres bagefter. Kræver en beslutning
    om *hvordan*, eftersom `connectedAndroidTest` er forbudt af gode grunde.
-2. **Fjern `MockDataRepository` + `MockDataDao`** og `mockDataDao()` fra `AppDatabase`/`DatabaseModule`.
-   Nul forbrugere. Bemærk: at fjerne DAO'en fra `AppDatabase` ændrer ikke skemaet — men verificér
-   det med `verifyRoborazziDebug`-uafhængig `assembleDebug`, ikke ved skøn.
+2. ~~**Fjern `MockDataRepository` + `MockDataDao`** og `mockDataDao()` fra `AppDatabase`/`DatabaseModule`.~~
+   *(Udført: `85291bd5`; `grep -rn "MockDataRepository\|MockDataDao" app/src` giver 0 træf.)*
 3. **Fjern `MainActivity.db` og `LoggingRepository.exerciseDao`.** Sidstnævnte kræver en samtidig
    rettelse i `LoggingRepositoryTest.kt:64`.
-4. **Beslut om `firebase-ai` skal blive.** Enten er den planlagt (skriv det ned), eller også er
+4. **[LUKKET 2026-10-29 — fjernet]** Beslut om `firebase-ai` skal blive. Enten er den planlagt (skriv det ned), eller også er
    den en ubrugt afhængighed i APK'en.
 5. ~~**Giv `AnalyticsViewModel` en testklasse.**~~ *(Udført: `AnalyticsViewModelTest.kt` tilføjet i `a2a4c3e`/`bc5110f`).*
 6. **Flyt `StagnationStatus`/`StagnationTrigger`/`StagnationReading` til `domain/`** — så peger

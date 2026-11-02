@@ -2,11 +2,21 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.screens.settings.SettingsScreen
 import com.example.mymenuapp.ui.screens.settings.SettingsUiState
 import com.example.mymenuapp.ui.screens.settings.SettingsViewModel
@@ -16,22 +26,14 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The settings screen had no golden at all, so `verifyDesign` was blind to it — which is how the
- * About row could be reshaped with all three gates green.
- *
- * What it guards is the left edge. That row's own history is a misalignment: S4 found it as a
- * hand-rolled Row starting 78 px left of the rows above it. Taking its card away on 2026-08-21 put
- * the same hazard back, because the card was what supplied the 16 dp.
- *
- * `lastBackupAt` is pinned, or the Backup row's date moves every day and the image never matches.
- */
+/** Settings i begge temaer; `lastBackupAt` er pinnet, så datoen ikke flytter sig. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -43,15 +45,23 @@ class SettingsScreenshotTest {
     private fun setContent(dark: Boolean) {
         val viewModel = mockk<SettingsViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(
-            SettingsUiState(lastBackupAt = 1_755_400_000_000L)
+            SettingsUiState(
+                restTimerSeconds = 120,
+                isTimerSoundEnabled = false,
+                isTimerBeepEnabled = true,
+                themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
+                lastBackupAt = 1_792_756_800_000L
+            )
         )
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     SettingsScreen(
+                        onBack = {},
                         onNavigateToBackup = {},
                         onNavigateToAiExport = {},
                         appVersion = "1.0 (1)",
+                        nowMillis = 1_792_929_600_000L,
                         viewModel = viewModel
                     )
                 }
@@ -59,36 +69,86 @@ class SettingsScreenshotTest {
         }
     }
 
-    private fun capture(name: String, dark: Boolean) {
+    private fun capture(name: String, dark: Boolean, verify: () -> Unit = {}) {
         setContent(dark = dark)
+        verify()
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
-    fun `settings light`() = capture("settings-light", dark = false)
+    fun `settings light`() = capture("settings-light", dark = false) {
+        compose.onNodeWithText("Light").assertIsSelected()
+        compose.onNodeWithText("Dark").assertIsNotSelected()
+    }
+
+    // R5:DS-002: Settings-skærmen er ikke en fane og skal ikke tilbyde sin egen indgang.
+    @Test
+    fun `the settings screen offers no Settings entry of its own`() {
+        setContent(dark = false)
+
+        compose.onNodeWithContentDescription("Back").assertExists()
+        compose.onAllNodesWithContentDescription("Settings").assertCountEquals(0)
+    }
+
+    @Test
+    fun `default rest displays formatted time and change label`() {
+        setContent(dark = false)
+
+        compose.onNodeWithText("2:00").assertExists()
+        compose.onNodeWithText(" · Change").assertExists()
+    }
+
+    @Test
+    fun `the rest-timer switches are toggled by their whole row`() {
+        setContent(dark = false)
+
+        compose.onAllNodes(isToggleable()).assertCountEquals(2)
+        compose.onAllNodes(isToggleable())[0].assertIsOn()
+        compose.onAllNodes(isToggleable())[1].assertIsOff()
+        compose.onNodeWithText("Beep when rest ends").assertExists()
+    }
 
     @Test
     fun `settings dark`() = capture("settings-dark", dark = true)
 
-    /**
-     * The measurement the golden cannot make on its own: the About row's left edge against the
-     * card rows'. Removing the card removed the 16 dp that produced this alignment, so the
-     * assertion names what would break rather than leaving it to a reader of the PNG.
-     *
-     * Compared against "Beep when rest ends" and not against a clickable row: a clickable row
-     * MERGES its semantics, so onNodeWithText returns the Row for those and the bare Text for the
-     * others. Measured, after that mistake failed this test once: the clickable rows report 32.0
-     * dp (the row origin) and the unclickable ones 60.36 dp (origin + 18 dp icon + 10 dp spacer).
-     * Both rows here put the same icon and spacer in front of the label, so equal label edges
-     * mean equal row origins.
-     */
     @Test
-    fun `the About row's left edge matches the rows inside the cards`() {
+    fun `the theme choices are 48dp and the selected mode is marked`() {
+        setContent(dark = true)
+
+        val dark = compose.onNodeWithText("Dark")
+        dark.assertIsSelected()
+        assertEquals(48f, dark.getUnclippedBoundsInRoot().height.value, 0.5f)
+    }
+
+    @Test
+    fun `the section labels share the screen margin`() {
         setContent(dark = false)
 
-        val about = compose.onNodeWithText("IronLog").getUnclippedBoundsInRoot().left
-        val inCard = compose.onNodeWithText("Beep when rest ends").getUnclippedBoundsInRoot().left
+        val appearance = compose.onNodeWithText("APPEARANCE").getUnclippedBoundsInRoot().left
+        val data = compose.onNodeWithText("DATA").getUnclippedBoundsInRoot().left
 
-        assertEquals(inCard.value, about.value, 0.5f)
+        assertEquals(appearance.value, data.value, 0.5f)
     }
+
+    @Test
+    fun `the AI Coach Studio row sits in its own section below Data`() {
+        setContent(dark = true)
+
+        val data = compose.onNodeWithText("DATA").getUnclippedBoundsInRoot()
+        val backup = compose.onNodeWithText("Backup & Restore").getUnclippedBoundsInRoot()
+        val coach = compose.onNodeWithText("AI COACH").getUnclippedBoundsInRoot()
+        val studio = compose.onNodeWithText("AI Coach Studio").getUnclippedBoundsInRoot()
+
+        assertTrue(coach.top > data.bottom)
+        assertTrue(coach.top >= backup.bottom)
+        assertTrue(studio.top > coach.bottom)
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `settings large font light`() = capture("settings-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `settings large font dark`() = capture("settings-large-font-dark", dark = true)
 }

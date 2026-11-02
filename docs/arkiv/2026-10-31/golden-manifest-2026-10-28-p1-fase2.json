@@ -1,0 +1,199 @@
+{
+    "date":  "2026-10-28",
+    "decision":  "#28/#71 [AUTO-BESLUTTET — kræver ejer-review]; ejer-godkendt 2026-10-28 efter telefon-test (build 21:34:03, GO)",
+    "base":  "90af320e",
+    "cause":  "P1-spor + fase 2-start: 6 post-session-survey (600-\u003e500), 2 program-builder-custom-progression-2x (vaerdiboks 40-\u003e80dp), 2 restore-dialog (filnavn + eksporttid), 1 volume-cockpit-zero-volume-expanded-dark; 26 nye 2,0/large-font/inset80-tavler optaget i d66d21dc (2 af dem, progression-2x, blev optaget igen i 90af320e)",
+    "reviewed":  "37 unikke PNG set af ejeren paa telefonen 2026-10-28; 26 nye + 11 aendrede, ingen dobbelttaelling",
+    "counts":  {
+                   "changed":  11,
+                   "new":  26,
+                   "unique":  37
+               },
+    "files":  [
+                  {
+                      "png":  "backup-2x-dark.png",
+                      "change":  "new",
+                      "class":  "BackupScreenshotTest"
+                  },
+                  {
+                      "png":  "backup-2x-light.png",
+                      "change":  "new",
+                      "class":  "BackupScreenshotTest"
+                  },
+                  {
+                      "png":  "restore-dialog-dark.png",
+                      "change":  "changed",
+                      "class":  "BackupScreenshotTest"
+                  },
+                  {
+                      "png":  "restore-dialog-light.png",
+                      "change":  "changed",
+                      "class":  "BackupScreenshotTest"
+                  },
+                  {
+                      "png":  "volume-cockpit-zero-volume-expanded-dark.png",
+                      "change":  "changed",
+                      "class":  "DataStatesScreenshotTest"
+                  },
+                  {
+                      "png":  "muscle-target-20-large-font-dark.png",
+                      "change":  "new",
+                      "class":  "MuscleTargetEditorSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "muscle-target-20-large-font-light.png",
+                      "change":  "new",
+                      "class":  "MuscleTargetEditorSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "post-session-survey-empty-dark.png",
+                      "change":  "changed",
+                      "class":  "PostWorkoutSurveyScreenshotTest"
+                  },
+                  {
+                      "png":  "post-session-survey-empty-light.png",
+                      "change":  "changed",
+                      "class":  "PostWorkoutSurveyScreenshotTest"
+                  },
+                  {
+                      "png":  "post-session-survey-incomplete-dark.png",
+                      "change":  "changed",
+                      "class":  "PostWorkoutSurveyScreenshotTest"
+                  },
+                  {
+                      "png":  "post-session-survey-incomplete-light.png",
+                      "change":  "changed",
+                      "class":  "PostWorkoutSurveyScreenshotTest"
+                  },
+                  {
+                      "png":  "post-session-survey-selected-dark.png",
+                      "change":  "changed",
+                      "class":  "PostWorkoutSurveyScreenshotTest"
+                  },
+                  {
+                      "png":  "post-session-survey-selected-light.png",
+                      "change":  "changed",
+                      "class":  "PostWorkoutSurveyScreenshotTest"
+                  },
+                  {
+                      "png":  "program-builder-header-large-font-dark.png",
+                      "change":  "new",
+                      "class":  "ProgramBuilderScreenshotTest"
+                  },
+                  {
+                      "png":  "program-builder-header-large-font-light.png",
+                      "change":  "new",
+                      "class":  "ProgramBuilderScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-status-pills-large-font-dark.png",
+                      "change":  "new",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-status-pills-large-font-light.png",
+                      "change":  "new",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-builder-custom-progression-2x-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgramStatesScreenshotTest"
+                  },
+                  {
+                      "png":  "program-builder-custom-progression-2x-light.png",
+                      "change":  "changed",
+                      "class":  "ProgramStatesScreenshotTest"
+                  },
+                  {
+                      "png":  "progression-pair-360-dark.png",
+                      "change":  "new",
+                      "class":  "ProgressionAndPeriodizationSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "progression-pair-360-light.png",
+                      "change":  "new",
+                      "class":  "ProgressionAndPeriodizationSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-2x-dark.png",
+                      "change":  "new",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-2x-light.png",
+                      "change":  "new",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-inset80-dark.png",
+                      "change":  "new",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-inset80-light.png",
+                      "change":  "new",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-large-font-dark.png",
+                      "change":  "new",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-large-font-light.png",
+                      "change":  "new",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-session-collapsed-2x-dark.png",
+                      "change":  "new",
+                      "class":  "WorkoutSessionScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-session-collapsed-2x-light.png",
+                      "change":  "new",
+                      "class":  "WorkoutSessionScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-session-collapsed-large-font-dark.png",
+                      "change":  "new",
+                      "class":  "WorkoutSessionScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-session-collapsed-large-font-light.png",
+                      "change":  "new",
+                      "class":  "WorkoutSessionScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-backoff-2x-dark.png",
+                      "change":  "new",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-backoff-2x-light.png",
+                      "change":  "new",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-backoff-dark.png",
+                      "change":  "new",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-backoff-large-font-dark.png",
+                      "change":  "new",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-backoff-large-font-light.png",
+                      "change":  "new",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-backoff-light.png",
+                      "change":  "new",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  }
+              ]
+}

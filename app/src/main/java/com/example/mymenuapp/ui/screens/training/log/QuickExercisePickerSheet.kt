@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,11 +21,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,26 +39,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
-import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
-import com.example.mymenuapp.ui.components.IronLogSheetFooter
+import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
-import com.example.mymenuapp.ui.components.IronLogSheetFilterChip
-import com.example.mymenuapp.ui.components.IronLogSheetSearchField
-import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogSheetSearchField
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.ImmutableList
@@ -66,7 +78,7 @@ import java.util.Locale
 
 /** One spelling of an equipment name for chip and row: "Machine", not "MACHINE". */
 private fun EquipmentType.displayLabel(): String =
-    name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+    name.replace("_", " ").lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -77,6 +89,7 @@ fun QuickExercisePickerSheet(
     onSearchChange: (String) -> Unit,
     onToggle: (Long) -> Unit,
     onConfirm: () -> Unit,
+    onCreateExercise: () -> Unit,
     onDismiss: () -> Unit,
     today: LocalDate,
     modifier: Modifier = Modifier,
@@ -92,7 +105,8 @@ fun QuickExercisePickerSheet(
     }
     val haptic = LocalHapticFeedback.current
     val tabs = remember(exercises) { exercises.keys.sortedBy { it.name } }
-    val pagerState = rememberPagerState(pageCount = { tabs.size })
+    // Side 0 er "All"; muskelsiderne følger efter, så chip og side deler ét indeks.
+    val pagerState = rememberPagerState(pageCount = { tabs.size + 1 })
     // SW-01: resultater kommer asynkront; land på den erstattede øvelses fane, når de findes.
     var landedOnReplacing by remember { mutableStateOf(!isSwapMode || replacing == null) }
     val coroutineScope = rememberCoroutineScope()
@@ -105,9 +119,11 @@ fun QuickExercisePickerSheet(
     }
     LaunchedEffect(tabs) {
         if (!landedOnReplacing && tabs.isNotEmpty()) {
-            pagerState.scrollToPage(tabs.indexOf(replacing?.primaryMuscles?.firstOrNull()).coerceAtLeast(0))
+            pagerState.scrollToPage(
+                tabs.indexOf(replacing?.primaryMuscles?.firstOrNull()).coerceAtLeast(0) + 1
+            )
             landedOnReplacing = true
-        } else if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
+        } else if (pagerState.currentPage >= tabs.size + 1 && tabs.isNotEmpty()) {
             pagerState.scrollToPage(0)
         }
     }
@@ -121,121 +137,174 @@ fun QuickExercisePickerSheet(
         header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
-                icon = Lucide.Dumbbell,
-                closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises",
+                closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercise",
                 subtitle = if (isSwapMode && replacing != null) "Replacing ${replacing.name}" else null
             ) {
-                Text(if (isSwapMode) "Swap exercise" else "Add exercises")
+                Text(
+                    text = if (isSwapMode) "Swap exercise" else "Add exercise",
+                    style = MaterialTheme.typography.headlineMedium
+                )
             }
         },
         footer = {
-            IronLogSheetFooter(
-                primaryText = when {
-                    isSwapMode -> "Swap exercise"
-                    selectedIds.isEmpty() -> "Select exercises"
-                    else -> "Add ${selectedIds.size} ${if (selectedIds.size == 1) "exercise" else "exercises"}"
-                },
-                onPrimaryClick = {
-                    haptic.perform(TouchRole.COMMIT)
-                    onConfirm()
-                },
-                primaryEnabled = selectedIds.isNotEmpty()
-            )
-        }
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 8.dp)
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                IronLogSheetSearchField(
-                    value = localQuery,
-                    onValueChange = { newQuery ->
-                        localQuery = newQuery
-                        onSearchChange(newQuery)
+                IronLogPrimaryButton(
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onConfirm()
                     },
-                    placeholder = "Search exercises"
+                    enabled = selectedIds.isNotEmpty(),
+                    height = PrimaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = when {
+                            isSwapMode -> "Swap exercise"
+                            selectedIds.isEmpty() -> "Select exercises"
+                            else -> "Add ${selectedIds.size} ${
+                                if (selectedIds.size == 1) "exercise" else "exercises"
+                            }"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                // Tavlen (C1-Picker) lægger "Create new exercise" under den primære handling i footeren.
+                IronLogTertiaryButton(
+                    text = "Create new exercise",
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onCreateExercise()
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    border = BorderStroke(0.dp, Color.Transparent),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
+        }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IronLogSheetSearchField(
+                value = localQuery,
+                onValueChange = { newQuery ->
+                    localQuery = newQuery
+                    onSearchChange(newQuery)
+                },
+                placeholder = "Search exercises",
+                modifier = Modifier.padding(top = 4.dp)
+            )
             if (tabs.isNotEmpty()) {
                 val muscleScrollState = rememberScrollState()
                 val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
                 val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .scrollAwareFadeEdges(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                muscleCanLeft,
-                                muscleCanRight,
-                                fadeFraction = 0.08f
-                            )
-                            .horizontalScroll(muscleScrollState)
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        tabs.forEachIndexed { index, muscleGroup ->
-                            val isSelected = pagerState.currentPage == index
-                            val label = muscleGroup.name.replace("_", " ").lowercase()
-                                .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                            IronLogSheetFilterChip(
-                                selected = isSelected,
-                                onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                                label = label
-                            )
-                        }
-                    }
-                }
-            }
-            if (tabs.isNotEmpty()) {
-                val currentMuscleGroup = tabs.getOrNull(pagerState.currentPage)
-                val availableEquipment = remember(currentMuscleGroup, exercises) {
-                    currentMuscleGroup?.let { mg ->
-                        exercises[mg]?.mapNotNull { it.exercise.equipment }?.distinct()?.sortedBy { it.name }
-                            ?: emptyList()
-                    } ?: emptyList()
-                }
-                if (availableEquipment.isNotEmpty()) {
-                    val equipScrollState = rememberScrollState()
-                    val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
-                    val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Muscle",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .scrollAwareFadeEdges(
                                 SheetContainer,
-                                equipCanLeft,
-                                equipCanRight,
+                                muscleCanLeft,
+                                muscleCanRight,
                                 fadeFraction = 0.08f
                             )
-                            .horizontalScroll(equipScrollState)
-                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                            .horizontalScroll(muscleScrollState),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IronLogSheetFilterChip(
-                            selected = selectedEquipment == null,
-                            onClick = { selectedEquipment = null },
-                            label = "All"
+                        IronLogFilterChip(
+                            selected = pagerState.currentPage == 0,
+                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+                            label = { Text("All") }
                         )
-                        availableEquipment.forEach { equip ->
-                            IronLogSheetFilterChip(
-                                selected = selectedEquipment == equip,
+                        tabs.forEachIndexed { index, muscleGroup ->
+                            val isSelected = pagerState.currentPage == index + 1
+                            val label = muscleGroup.displayName()
+                            IronLogFilterChip(
+                                selected = isSelected,
                                 onClick = {
-                                    selectedEquipment =
-                                        if (selectedEquipment == equip) null else equip
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(index + 1)
+                                    }
                                 },
-                                label = equip.displayLabel()
+                                label = { Text(label) }
                             )
                         }
                     }
                 }
             }
-            HorizontalDivider()
+            if (tabs.isNotEmpty()) {
+                val pageExercises = remember(pagerState.currentPage, tabs, exercises) {
+                    val page = pagerState.currentPage
+                    if (page == 0) {
+                        tabs.flatMap { exercises[it].orEmpty() }
+                    } else {
+                        tabs.getOrNull(page - 1)?.let { exercises[it] }.orEmpty()
+                    }
+                }
+                val availableEquipment = remember(pageExercises, isSwapMode, replacing) {
+                    pageExercises.filter { !isSwapMode || it.exercise.id != replacing?.id }
+                        .mapNotNull { it.exercise.equipment }.distinct()
+                        .sortedBy { it.name }
+                }
+                if (availableEquipment.isNotEmpty()) {
+                    val equipScrollState = rememberScrollState()
+                    val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
+                    val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Equipment",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .scrollAwareFadeEdges(
+                                    SheetContainer,
+                                    equipCanLeft,
+                                    equipCanRight,
+                                    fadeFraction = 0.08f
+                                )
+                                .horizontalScroll(equipScrollState),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            IronLogFilterChip(
+                                selected = selectedEquipment == null,
+                                onClick = { selectedEquipment = null },
+                                label = { Text("All") }
+                            )
+                            availableEquipment.forEach { equip ->
+                                IronLogFilterChip(
+                                    selected = selectedEquipment == equip,
+                                    onClick = {
+                                        selectedEquipment =
+                                            if (selectedEquipment == equip) null else equip
+                                    },
+                                    label = { Text(equip.displayLabel()) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (tabs.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -254,33 +323,69 @@ fun QuickExercisePickerSheet(
                     state = pagerState,
                     modifier = Modifier.weight(1f)
                 ) { page ->
-                    val muscleGroup = tabs.getOrNull(page) ?: return@HorizontalPager
-                    val allExercises = exercises[muscleGroup] ?: emptyList<ExerciseDao.ExerciseWithMeta>()
-                    val filteredExercises = remember(allExercises, selectedEquipment) {
-                        val equipFilter = selectedEquipment
-                        if (equipFilter == null) allExercises
-                        else allExercises.filter { it.exercise.equipment == equipFilter }
+                    val muscleGroup = tabs.getOrNull(page - 1)
+                    val allExercises = remember(page, tabs, exercises) {
+                        if (page == 0) {
+                            tabs.flatMap { exercises[it].orEmpty() }
+                        } else {
+                            muscleGroup?.let { exercises[it] }.orEmpty()
+                        }
                     }
+                    val filteredExercises = remember(allExercises, selectedEquipment, isSwapMode, replacing) {
+                        val equipFilter = selectedEquipment
+                        allExercises.filter { meta ->
+                            (!isSwapMode || meta.exercise.id != replacing?.id) &&
+                                (equipFilter == null || meta.exercise.equipment == equipFilter)
+                        }
+                    }
+                    val onlyReplacing = isSwapMode && allExercises.isNotEmpty() &&
+                        allExercises.all { it.exercise.id == replacing?.id }
                     if (filteredExercises.isEmpty()) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = when {
-                                    searchQuery.isNotBlank() -> "No matches in ${
-                                        muscleGroup.name.replace("_", " ")
-                                    }"
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        searchQuery.isNotBlank() && muscleGroup != null -> "No matches in ${
+                                            muscleGroup.displayName()
+                                        }"
 
-                                    selectedEquipment != null -> "No ${
-                                        selectedEquipment?.name?.replace("_", " ")?.lowercase()
-                                    } exercises in this group"
+                                        searchQuery.isNotBlank() -> "No exercises match \"$searchQuery\""
 
-                                    else -> "No exercises in this group"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                                        onlyReplacing && muscleGroup != null ->
+                                            "${replacing?.name} is the only exercise in this group"
+
+                                        onlyReplacing -> "${replacing?.name} is the only exercise"
+
+                                        selectedEquipment != null && muscleGroup != null -> "No ${
+                                            selectedEquipment?.name?.replace("_", " ")?.lowercase(Locale.ENGLISH)
+                                        } exercises in this group"
+
+                                        selectedEquipment != null -> "No ${
+                                            selectedEquipment?.name?.replace("_", " ")?.lowercase(Locale.ENGLISH)
+                                        } exercises"
+
+                                        muscleGroup != null -> "No exercises in this group"
+
+                                        else -> "No exercises available"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                if (onlyReplacing && muscleGroup != null && searchQuery.isBlank()) {
+                                    IronLogTertiaryButton(
+                                        text = "Show all muscles",
+                                        onClick = {
+                                            coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     } else {
                         val listState = rememberLazyListState()
@@ -293,7 +398,7 @@ fun QuickExercisePickerSheet(
                                     canScrollUp = listState.canScrollBackward,
                                     canScrollDown = listState.canScrollForward
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             items(filteredExercises, key = { it.exercise.id }) { meta ->
                                 val id = meta.exercise.id
@@ -326,15 +431,55 @@ private fun ExercisePickerRow(
     }
     val supporting = listOfNotNull(
         shownEquipment?.displayLabel(),
-        exercise.brand?.takeIf { it.isNotBlank() },
+        brandDisplayName(exercise.brand).takeIf { it.isNotBlank() },
         lastPerformanceLabel
     ).joinToString("\n").ifEmpty { null }
     IronLogSelectableRow(
         selected = isSelected,
         onClick = onClick,
+        modifier = Modifier.heightIn(min = 64.dp),
         supportingText = supporting,
-        role = if (isSingleSelect) Role.RadioButton else Role.Checkbox
+        role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
+        showTrailingCheck = isSingleSelect,
+        leading = if (isSingleSelect) null else ({ SelectionMark(selected = isSelected) })
     ) {
-        Text(text = exercise.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = exercise.name,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
+
+@Composable
+private fun SelectionMark(selected: Boolean) {
+    // 12dp-firkant (MaterialTheme.shapes.medium = ActionShape): DESIGN.md:266/290, owner_decisions #24.
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .border(2.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+            )
+        }
+    }
+}
+
+private fun MuscleGroup.displayName(): String =
+    name.replace("_", " ").lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }

@@ -2,17 +2,28 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryChipRowTag
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryViewModel
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
+import com.example.mymenuapp.ui.screens.training.exercises.library.LibraryDeleteRequest
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
@@ -24,12 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The library had no golden, so `verifyDesign` was blind to the search/filter/chips scaffold and
- * the grouped list. The state is fixed rather than fed through the ViewModel's debounce/combine
- * pipeline: a screenshot test photographs one frame, and the pipeline is what
- * `ExerciseLibraryViewModelTest` already covers.
- */
+/** Fixed state: a screenshot photographs one frame; `ExerciseLibraryViewModelTest` covers the pipeline. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -84,6 +90,8 @@ class ExerciseLibraryScreenshotTest {
             )
         ),
         favoriteIds = setOf(1L, 7L),
+        // #96: rækkerne viser ikke e1RM, selv om to øvelser har en; 8-dp-afstanden og titel-ellipsen ses i goldens.
+        e1RmByExerciseId = mapOf(1L to 120.0, 6L to 115.2),
         totalExerciseCountByMuscle = mapOf(
             MuscleGroup.CHEST to 3,
             MuscleGroup.BACK to 3,
@@ -92,14 +100,30 @@ class ExerciseLibraryScreenshotTest {
         )
     )
 
-    private fun render(dark: Boolean) {
+    // A11Y-008: 28-tegns navn med brand og favorit; ved fontScale 1,3 skal navnet ombrydes, ikke klippes.
+    private val longNameState = libraryState.copy(
+        groupedExercises = linkedMapOf(
+            MuscleGroup.CHEST to listOf(
+                ExerciseListItem.Single(
+                    meta(9, "Incline Dumbbell Bench Press", MuscleGroup.CHEST, EquipmentType.DUMBBELL, "Eleiko")
+                )
+            ) + libraryState.groupedExercises.getValue(MuscleGroup.CHEST)
+        ),
+        favoriteIds = libraryState.favoriteIds + 9L,
+        e1RmByExerciseId = libraryState.e1RmByExerciseId + (9L to 102.5),
+        totalExerciseCountByMuscle = libraryState.totalExerciseCountByMuscle + (MuscleGroup.CHEST to 4)
+    )
+
+    private fun render(dark: Boolean, state: ExerciseLibraryUiState = libraryState) {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(libraryState)
+        every { viewModel.uiState } returns MutableStateFlow(state)
         every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
-        every { viewModel.deleteConfirmId } returns MutableStateFlow<Long?>(null)
+        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -109,6 +133,7 @@ class ExerciseLibraryScreenshotTest {
                         onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
+                        onEditExerciseClick = {},
                         viewModel = viewModel
                     )
                 }
@@ -116,9 +141,22 @@ class ExerciseLibraryScreenshotTest {
         }
     }
 
-    private fun capture(name: String, dark: Boolean) {
-        render(dark = dark)
+    private fun capture(
+        name: String,
+        dark: Boolean,
+        state: ExerciseLibraryUiState = libraryState
+    ) {
+        render(dark = dark, state = state)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    // Rullet til chip 4: venstre kant viser start-gradienten over chippens begyndelse, højre kant
+    // klipper en chip midt i ordet. Uden scrollAwareFadeEdges ville begge snit være hårde.
+    private fun captureChipRow(name: String, dark: Boolean) {
+        render(dark = dark)
+        compose.onNodeWithTag(ExerciseLibraryChipRowTag).performScrollToIndex(3)
+        compose.onNodeWithTag(ExerciseLibraryChipRowTag)
+            .captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
@@ -126,4 +164,73 @@ class ExerciseLibraryScreenshotTest {
 
     @Test
     fun `exercise library dark`() = capture("exercise-library-dark", dark = true)
+
+    @Test
+    fun `exercise library chip row fades both edges light`() = captureChipRow(
+        name = "exercise-library-chip-fade-light",
+        dark = false
+    )
+
+    @Test
+    fun `exercise library chip row fades both edges dark`() = captureChipRow(
+        name = "exercise-library-chip-fade-dark",
+        dark = true
+    )
+
+    @Test
+    fun `exercise library empty light`() = capture(
+        "exercise-library-empty-light",
+        dark = false,
+        state = ExerciseLibraryUiState(isLoading = false)
+    )
+
+    @Test
+    fun `exercise library empty dark`() = capture(
+        "exercise-library-empty-dark",
+        dark = true,
+        state = ExerciseLibraryUiState(isLoading = false)
+    )
+
+    @Test
+    fun `exercise library first run hides search and filter chips`() {
+        render(dark = false, state = ExerciseLibraryUiState(isLoading = false))
+
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        compose.onAllNodesWithTag(ExerciseLibraryChipRowTag).assertCountEquals(0)
+        compose.onAllNodesWithText("Create exercise").assertCountEquals(1)
+    }
+
+    @Test
+    fun `exercise library populated keeps search and filter chips`() {
+        render(dark = false)
+
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        compose.onAllNodesWithTag(ExerciseLibraryChipRowTag).assertCountEquals(1)
+    }
+
+    // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
+    @Test
+    fun `exercise library root tab exposes the shared Settings action`() {
+        render(dark = false)
+
+        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `exercise library large font shows the whole long name`() {
+        render(dark = false, state = longNameState)
+
+        compose.onNodeWithText("Incline Dumbbell Bench Press").assertIsDisplayed()
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `exercise library large font light`() =
+        capture("exercise-library-large-font-light", dark = false, state = longNameState)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `exercise library large font dark`() =
+        capture("exercise-library-large-font-dark", dark = true, state = longNameState)
 }

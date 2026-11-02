@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.today
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -14,11 +16,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class TrainingProgramListUiState(
     val programs: List<ProgramSummary> = emptyList(),
-    val isLoading: Boolean = false,
+    // Sand til første emission: listen viser skeleton i stedet for "No programs created" (R4:LOGIC-011a).
+    val isLoading: Boolean = true,
     val showDeleteConfirmForId: Long? = null,
     val showActivateConfirmForId: Long? = null,
     // P-13: samme mønster som de to ovenfor — dialogen ejes af state, ikke af
@@ -34,8 +38,12 @@ sealed class TrainingProgramListEffect {
 
 @HiltViewModel
 class TrainingProgramListViewModel @Inject constructor(
-    private val repository: TrainingProgramRepository
+    private val repository: TrainingProgramRepository,
+    private val timeSource: TimeSource
 ) : ViewModel() {
+
+    /** The screen's date comes from the injected clock, not `LocalDate.now()` (K4-02). */
+    val today: LocalDate get() = timeSource.today()
 
     private val _uiState = MutableStateFlow(TrainingProgramListUiState())
     val uiState = _uiState.asStateFlow()
@@ -56,40 +64,48 @@ class TrainingProgramListViewModel @Inject constructor(
                 }
                 .collect { data ->
                     _uiState.update { it.copy(programs = data, isLoading = false) }
-                }        }
+                }
+        }
+    }
+
+    private fun activate(programId: Long) {
+        val previousPrograms = _uiState.value.programs  // Snapshot til rollback
+        _uiState.update { state ->
+            state.copy(
+                showActivateConfirmForId = null,
+                programs = state.programs.map { summary ->
+                    val shouldBeActive = summary.program.id == programId
+                    if (summary.program.isActive == shouldBeActive) {
+                        summary
+                    } else {
+                        summary.copy(program = summary.program.copy(isActive = shouldBeActive))
+                    }
+                }
+            )
+        }
+        viewModelScope.launch {
+            try {
+                repository.activateProgram(programId)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(programs = previousPrograms) }
+                _effect.send(TrainingProgramListEffect.ShowError(
+                    "Failed to activate program. Check storage."
+                ))
+            }
+        }
     }
 
     fun onEvent(event: TrainingProgramListEvent) {
         when (event) {
             is TrainingProgramListEvent.OnActivateProgram -> {
-                _uiState.update { it.copy(showActivateConfirmForId = event.programId) }
-            }
-            is TrainingProgramListEvent.OnConfirmActivateProgram -> {
-                val previousPrograms = _uiState.value.programs  // ← Snapshot til rollback
-                _uiState.update { state ->
-                    state.copy(
-                        showActivateConfirmForId = null,
-                        programs = state.programs.map { summary ->
-                            val shouldBeActive = summary.program.id == event.programId
-                            if (summary.program.isActive == shouldBeActive) {
-                                summary
-                            } else {
-                                summary.copy(program = summary.program.copy(isActive = shouldBeActive))
-                            }
-                        }
-                    )
-                }
-                viewModelScope.launch {
-                    try {
-                        repository.activateProgram(event.programId)
-                    } catch (e: Exception) {
-                        _uiState.update { it.copy(programs = previousPrograms) }
-                        _effect.send(TrainingProgramListEffect.ShowError(
-                            "Failed to activate program. Check storage."
-                        ))
-                    }
+                // Intet at skifte væk fra: ingen bekræftelse (R6:LOGIC-003b).
+                if (_uiState.value.programs.none { it.program.isActive }) {
+                    activate(event.programId)
+                } else {
+                    _uiState.update { it.copy(showActivateConfirmForId = event.programId) }
                 }
             }
+            is TrainingProgramListEvent.OnConfirmActivateProgram -> activate(event.programId)
             is TrainingProgramListEvent.OnDismissActivateDialog -> {
                 _uiState.update { it.copy(showActivateConfirmForId = null) }
             }
@@ -135,11 +151,7 @@ class TrainingProgramListViewModel @Inject constructor(
                     .find { it.program.id == event.programId }
                     ?.program?.name
 
-                // Defensiv guard: dialogens confirm-knap er allerede disabled ved
-                // tomt/kun-whitespace navn, men invarianten "et program kan ikke få
-                // tomt navn" må ikke afhænge af UI'et. Uændret navn efter trim er
-                // ikke en fejl — det er bare ingen ændring, og en skrivning til
-                // disk for den ville kun bruge en transaktion på ingenting.
+                // Tomt/trimmet navn må ikke nå disken; uændret navn er ingen ændring og kræver ingen skrivning.
                 if (newName.isBlank() || newName == currentName) {
                     _uiState.update { it.copy(showRenameForId = null) }
                     return

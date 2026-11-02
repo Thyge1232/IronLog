@@ -18,16 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/**
- * The program builder's planned-volume figures are the design-time half of a pair: the analytics
- * heatmap and the logging bar show what has actually been done over the same rotation. Both
- * halves have to be denominated the same way, or the two numbers cannot be read against each
- * other — which is exactly what went wrong before, in opposite directions.
- *
- * Siden 2026-08-23 er arket en ADAPTER over domænet (PlannedVolumeCalculator): disse tests
- * holder adapterens kontrakt — draft'erne ind, de samme planned/target/status ud som domænet
- * regner. `week` er en syntetisk CycleWeek så multiplikatoren kan sættes eksplicit pr. test.
- */
+// Arket er en adapter over domænet (PlannedVolumeCalculator); `week` er syntetisk.
 class VolumeSummaryTest {
 
     // Mirrors DatabaseModule's @Named("ironlog_json") provider — the polymorphic module is what
@@ -49,11 +40,7 @@ class VolumeSummaryTest {
     private fun day(name: String, vararg slots: ExerciseSlotDraft) =
         WorkoutDayDraft(name = name, exercises = slots.toList().toImmutableList())
 
-    /**
-     * A plain accessory — straight sets, no strategy. The preset is explicit because the
-     * ExerciseSlotDraft default (HIT_STANDARD) is a back-off progression and would change
-     * what the slot produces.
-     */
+    // Preset skal være eksplicit: ExerciseSlotDraft's default (HIT_STANDARD) laver back-offs.
     private fun slot(sets: Int, vararg muscles: MuscleGroup, rpe: String = "9.0") =
         ExerciseSlotDraft(
             exerciseId = 1L,
@@ -333,12 +320,12 @@ class VolumeSummaryTest {
         assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.SHOULDERS }.planned)
     }
 
-    // ── the block reaches the sheet through the target, not the sets column ───
+    // ── blokmultiplikatoren rammer målet, ikke sæt-kolonnen (#77) ────────────
 
     @Test
     fun `a taper week lowers the target, not the planned sets`() {
-        // 2af01b1 removed accessory scaling: all presets are main lifts, so the column stays as
-        // written and the taper shows in the target the sheet compares against.
+        // #77: Today genererer de 4 deklarerede sæt (LoggingRepository.kt:388); taperen
+        // vises i målet arket sammenligner med, ikke i sæt-kolonnen.
         val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.CHEST))),
             rawBaselines = mapOf(MuscleGroup.CHEST to 8),
@@ -354,7 +341,6 @@ class VolumeSummaryTest {
 
     @Test
     fun `an overreach week leaves the planned sets as written`() {
-        // Same 2af01b1 change: the multiplier hits the target, never the sets column.
         val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.BACK))),
             rawBaselines = mapOf(MuscleGroup.BACK to 10),
@@ -365,22 +351,21 @@ class VolumeSummaryTest {
 
         val back = summary.rows.first { it.muscle == MuscleGroup.BACK }
         assertEquals(4, back.planned)
-        assertEquals(15, back.chain.target)   // round(10 × 1.50)
+        assertEquals(15, back.chain.target)    // round(10 × 1.50)
     }
 
     @Test
     fun `presets are not scaled by the block - the sheet adjusts the target instead`() {
-        // 2af01b1: "Alle presets betragtes nu som main lifts ... Volumen justeres manuelt af
-        // brugeren" — neither lift is cut by the multiplier any more; tapering is expressed in
-        // the target the sheet compares against, not in the sets column.
+        // Uskaleret gælder både main lift og accessory: planen er de sæt, Today genererer.
+        // Blok-default følger ugen: ACC uge 1 giver 1 top + 2 back-offs uanset sæt-kolonnen.
         val mainLift = ExerciseSlotDraft(
             exerciseId = 1L,
-            sets = "2",
-            rpe = "9.0",
+            sets = "1",
+            rpe = "7.0",
             primaryMuscles = listOf(MuscleGroup.QUADS),
             progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
             progressionStrategyJson = json.encodeToString<ProgressionStrategy>(
-                ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 0, backoffPercentage = 0f)
+                ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 2, backoffPercentage = 0.85f)
             )
         )
         val accessory = slot(sets = 4, MuscleGroup.CALVES)
@@ -394,7 +379,7 @@ class VolumeSummaryTest {
             week = week(0.40f)
         )
 
-        assertEquals("the main lift keeps its two sets", 2,
+        assertEquals("the main lift keeps the week's top set and two back-offs", 3,
             summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
         assertEquals("the accessory keeps its four sets", 4,
             summary.rows.first { it.muscle == MuscleGroup.CALVES }.planned)
@@ -436,6 +421,32 @@ class VolumeSummaryTest {
 
         assertEquals(3, summary.trainingDays)
         assertEquals(RotationCalculator.DEFAULT_LENGTH_DAYS, summary.rotationDays)
+    }
+
+    @Test
+    fun `an empty day marked as rest day stays in the rotation instead of disappearing`() {
+        val marked = buildVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 4, MuscleGroup.QUADS)),
+                WorkoutDayDraft(name = "Rest", isRestDay = true)
+            ),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 14),
+            hidden = emptySet(), restDaysRaw = -1, week = week(1.0f)
+        )
+        val unmarked = buildVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 4, MuscleGroup.QUADS)),
+                WorkoutDayDraft(name = "Rest")
+            ),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 14),
+            hidden = emptySet(), restDaysRaw = -1, week = week(1.0f)
+        )
+
+        assertEquals(1, marked.trainingDays)
+        assertEquals(1, marked.restDays)
+        assertEquals(2, marked.rotationDays)
+        assertEquals(1, unmarked.trainingDays)
+        assertEquals(RotationCalculator.DEFAULT_LENGTH_DAYS, unmarked.rotationDays)
     }
 
     @Test

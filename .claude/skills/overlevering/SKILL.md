@@ -5,7 +5,7 @@ description: Skriv en skarp session-overlevering i docs/START-HER.md §0 (og opd
 
 # Overlevering (IronLog)
 
-Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagens arbejde, åbne worktrees eller fælder. Overleveringen bor i `docs/START-HER.md` §0 (loft: `AGENTS.md` §3 *Tokenøkonomi og linjeloft*; historik bor i commit-loggen og `implementation_log.md`).
+Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagens arbejde, åbne worktrees eller fælder. Overleveringen bor i `docs/START-HER.md` §0 (loft: `AGENTS.md` §4 *Tokenøkonomi og linjeloft*; historik bor i commit-loggen og `implementation_log.md`).
 
 **Kun på kald:** `START-HER.md` skrives udelukkende, når ejeren kalder `/overlevering` (eller beder om den) — aldrig løbende under en runde. Kørende tilstand holdes i `owner_decisions.md`, `baseline.md` og registret; en runde, der er landet uden overlevering, efterlader `START-HER.md` bevidst på den sidste overlevering (ejer 2026-10-26).
 
@@ -47,7 +47,7 @@ Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagen
    - Nævn `main`-hash, testtal og eventuelle åbne worktrees.
    - **Ufravigelig regel:** Slut ALTID beskeden med startlinjen alene i en kodeblok, klar til at kopiere ind i næste session:
      ```text
-     Læs docs/START-HER.md §0 og AGENTS.md. Skriv til de andre sessioner i projektet (ListAgents → SendMessage; i opencode: spørg ejeren, om andre sessioner kører) før du rører worktrees, main eller Gradle. Genoptag ved punkt 1 under Åbent / Næste handling.
+     Læs docs/START-HER.md §0 og AGENTS.md. Skriv til de andre sessioner i projektet (ListAgents → SendMessage; i opencode: `opencode session list`, og hvis værktøjet ikke findes, antag ingen andre sessioner) før du rører worktrees, main eller Gradle. Genoptag ved punkt 1 under Åbent / Næste handling.
      ```
-   - Den nye session sender, før første skrivende handling, én besked til hver anden session i `ListAgents`, der står som `busy` (aldrig til `idle`-sessioner — en besked vækker dem): målt stand, plan (worktrees/gren/Gradle) og spørgsmålet "hvad rører du?" med `notify_when_idle: true`. Overlap → vent på svar.
+   - Den nye session sender, før første skrivende handling, én besked til hver anden session i `ListAgents`, der står som `busy` (aldrig til `idle`-sessioner — en besked vækker dem): målt stand, plan (worktrees/gren/Gradle) og spørgsmålet "hvad rører du?" med `notify_when_idle: true`. Overlap → vælg en anden filgruppe eller kør sekventielt; vent ikke på svar.
 6. **Overleveringskæde (mandat `docs/redesign/owner_decisions.md` #28):** er næste `[ÅBEN]`-række dækket af #28, og findes en ledig session i `ListAgents`, sendes startlinjen med `SendMessage` til præcis én af dem; derefter stopper sessionen (ingen flere værktøjskald). Modtageren handler på #28, ikke på beskeden, og tjekker `ListAgents` for en aktiv session før første skrivende handling. Der er ingen stopgrunde (#28); kun når ingen ledig session findes, går startlinjen til brugeren.

@@ -1,32 +1,33 @@
 # Baseline (Testtal og Room-skema)
 
-Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i **samme commit** som testtal eller Room-skema ændres (`AGENTS.md` §1). Fuld historik (`316 → 1051`) ligger i `docs/arkiv/2026-08-09/baseline-historik.md`.
+Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i **samme commit** som testtal eller Room-skema ændres (`AGENTS.md` §1). Fuld historik (`316 → 2148`) ligger i `docs/arkiv/2026-08-09/baseline-historik.md`.
 
 ## 1. Unit- og Screenshot-tests (`./gradlew printTestCount`)
 
-- **Parallel-regel:** En subagent på en gren skriver kun sin delta (`+N` / `-N`); **Orkestratoren** måler og skriver det absolutte tal på `main` efter merge og `./gradlew testDebugUnitTest printTestCount` (`results just now`).
+- **Parallel-regel:** En subagent på en gren skriver kun sin delta (`+N` / `-N`); **Orkestratoren** måler og skriver det absolutte tal i hovedtræet efter merge og `./gradlew testDebugUnitTest printTestCount` (`results just now`).
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
-| 2026-10-25 | **1200** | 121 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter 16 polish-grene (+99 mod 1101 på `main`; 0 unit-fejl, 107 røde goldens §3; compile, `assembleDebug`, `designRules` og `checkDesignSync` grønne). |
-| 2026-10-23 | **1101** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter Fase 0 spor C, F (+13: `LoggingRepositoryTest` +7, `WorkoutSessionPageTest` +1, `BackupRepositoryTest` +3, `UserPreferencesRepositoryTest` +2; `failures=0`, 0 ændrede goldens, `results just now`). |
-| 2026-10-23 | **1088** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter Fase 0 spor A, B, D, E (+10: `WorkoutSessionPageTest` +3, `AnalyticsViewModelTest` +2, `AiExportViewModelTest` +4, `MuscleTargetEditorSheetTest` +1; `failures=0`, 0 ændrede goldens, `results just now`). |
-| 2026-10-23 | **1078** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren efter Fase 0 trin 0.2 (+17 karakteriseringstests: `BlockTypeTest` +1, `ProgressionEngineTest` +2, `LoggingRepositoryTest` +5, `WorkoutSessionPageTest` +9; `failures=0`, 0 ændrede goldens, `results just now`). |
-| 2026-10-22 | **1061** | 106 | `./gradlew verifyRoborazziDebug printTestCount` | Orkestratoren efter re-record af 68 goldens (ejer 2026-10-22: baseline før redesign-fase 0; `failures=0`, `results just now`). |
-| 2026-10-22 | **1061** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter SL runde 2 + MN-05 (+2 `MuscleTargetEditorSheetTest`; `failures=69` = 68 goldens §3 + 1 unit `QuickExercisePickerSheetTest` matcher → rettet, klassen grøn; `results just now`). |
+| 2026-11-01 (K4 + IMPL + #120 high-rep dæmpning) | **2545** | 244 | `testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle 81 rækker fra `review-kode-4.md` + `implementation_log.md` (10 spor flettet) + high-rep dæmpning `> 10` effektive reps i `OneRMCalculator`; Room 44→45; 0 røde goldens |
+| 2026-11-01 (#116 peri-slim) | **2516** | 246 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; merge `5372048a`; periodisering som én linje + Set as current, builder-chip fjernet; goldens 31 ændrede (`docs/redesign/golden-manifest-2026-11-01-peri-slim.json`) |
+| 2026-11-01 (peri-cockpit: periodisering inline i cockpit) | **2519** | 246 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; merge `83b66a0e`, KpiDashboard fjernet, PeriodizationPanel inline; goldens 21 ændrede (`docs/redesign/golden-manifest-2026-11-01-peri.json`) |
+| 2026-10-31 (#110–#115 motion-runde + logo) | **2518** | 247 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; sparkline pr. side, dagvælger FlowRow, Best this period, 7 motion-spor, timer-notifikation med chronometer, nyt app-ikon; goldens 42 ændrede (`docs/redesign/golden-manifest-2026-10-31-motion.json`) |
+| 2026-10-31 (R7+R8+K3 + telefontilpasninger #107) | **2492** | 242 | `recordRoborazziDebug` → `testDebugUnitTest verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle 186 rækker fra R7+R8+K3 + #107 (glidende DateStrip, Machine `startingWeightKg`, skiver ≤ 20 kg, `FOREARMS` fjernet, MoreVert-editor-genvej, slet planlagte pas); Room 41→44; 327 goldens (manifest `docs/redesign/golden-manifest-2026-10-31-r78.json`) |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
 ## 2. Room-skema (`AppDatabase.kt`)
 
-- **Aktuel version:** **`version = 41`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
+- **Aktuel version:** **`version = 45`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
 
 ## 3. Kendte golden-afvigelser (redesign)
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
-| 2026-10-25 | **107 / 127** | `verifyDesign` via `testDebugUnitTest` (`1200 tests, 107 failed`, alle screenshot) | 16 polish-grene: tokens/roller, kortflade + `contentColor`, selektionssprog, én talregel, næste-sæt-markør, `.base`-signal, goldens fra 13 spor | re-record efter ejerens gennemgang (`golden-godkendelse`) |
-| 2026-10-22 | **0 / 70** | `./gradlew verifyRoborazziDebug` (`1061 tests, 0 failed`) | `recordRoborazziDebug` (test-JVM crashede efter skrivning af 68 PNG; verify grøn) | hver redesign-flade re-recordes, når dens runde er godkendt |
-| 2026-10-22 | **68 / 70** | `verifyDesign` via `testDebugUnitTest` (`1061 tests, 69 failed`, heraf 68 screenshot) | + SL runde 2 (sheet-skal bund-inset, `IronLogSheetScreenshotTest` 2 nye røde) + MN-05 menuflade | ingen planlagt — runde 2-QA/re-record droppet (ejer 2026-10-22) |
-| 2026-10-21 | **66 / 70** | `verifyDesign` via `testDebugUnitTest` (`1059 tests, 66 failed`; `sl-sheet-*` grønne) | UI-fase 1–4 + SL-løft fase A/B (sheet-/dialogskal på tværs af skærme) | slut-QA SL runde 2 (ejerbeslutning 2026-10-20/21) |
-| 2026-10-20 | **60 / 66** | `./gradlew verifyRoborazziDebug` (`1051 tests, 60 failed`) | UI-fase 1–4 (2026-10-17) ændrede tokens/flader uden re-record; diffs tilsigtede (stikprøve `tokens-light`, `workout-session-active-dark`) | redesign-runderne er landet (ejerbeslutning 2026-10-20) |
+| 2026-11-01 (#116 peri-slim) | **0 / 327** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2516 failures=0`) | cockpit: én linje `×vol · RPE[ · back-offs]` + Set as current; builder uden periodiserings-chip; `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71/#116) | ejerens telefon-godkendelse |
+| 2026-11-01 (peri-cockpit) | **0 / 327** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2519 failures=0`) | Planned/target-kort fjernet, periodiseringspanel inline i Cycle & block, bundark → kort-wrapper (mørk wrapper rettet til fuld skærm); `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71) | ejerens telefon-godkendelse |
+| 2026-10-31 (#107/#109–#114) | **0 / 327** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2518 failures=0`) | timer-pille 72dp (#107), periodiseringsark (#109), sparkline (#110), dagvælger (#111), Best this period (#112), cookie i datostribe (#114); `[AUTO-BESLUTTET — kræver ejer-review]`, ejeren bad om optagelse | ejerens telefon-godkendelse |
+| 2026-10-31 (R7+R8+K3 + #107) | **0 / 327** | `recordRoborazziDebug` + `testDebugUnitTest verifyDesign printTestCount` (`tests=2492 failures=0`) | R7+R8+K3 bølge 0–4 + state01 + #107 (Today/sætrække/numpad, Program/bygger/chips, Progress `kg \| ×BW`, Volume 10 muskler uden Forearms, Library/Settings, AI-eksport, + 8 nye tavler); `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71/#106/#107) | ejerens telefon-godkendelse |
+| 2026-10-29 (R5+R6 telefonfund) | **0 / 319** | `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` (`tests=2282 failures=0`) | datostribe-etiket fast højde, kort-undertitel, AI-eksportens Volume-tekst; `[AUTO-BESLUTTET — kræver ejer-review]` (#99) | — |
+
+**Lukket måling:** `NumpadFitTest` 873dp-gaten kører igen efter #55: numpad top 449dp mod tredje sæt-rækkes bund 342,2dp = **106,8dp margin** (målt 2026-10-26).

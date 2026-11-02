@@ -2,6 +2,7 @@ package com.example.mymenuapp.data.repository
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.example.mymenuapp.data.backup.BackupPayload
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.local.AppDatabase
@@ -10,9 +11,12 @@ import com.example.mymenuapp.domain.TimeSource
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -61,7 +65,16 @@ class BackupExportIntegrityTest {
         every { context.contentResolver.openOutputStream(any()) } answers { file.open("w") }
         every { context.contentResolver.openOutputStream(any(), any()) } answers { file.open(secondArg()) }
         every { context.contentResolver.openInputStream(any()) } answers { file.bytes.inputStream() }
+        mockkStatic("androidx.room.RoomDatabaseKt")
+        coEvery { db.withTransaction<Any?>(any()) } coAnswers {
+            secondArg<suspend () -> Any?>().invoke()
+        }
         repository = BackupRepository(context, db, userPrefs, timeSource, UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun tearDown() {
+        unmockkStatic("androidx.room.RoomDatabaseKt")
     }
 
     /** AC1. The owner's 2026-08-13 file: a valid document followed by 11,161 bytes of an older one. */

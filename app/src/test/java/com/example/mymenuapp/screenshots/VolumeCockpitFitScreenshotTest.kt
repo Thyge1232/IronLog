@@ -37,12 +37,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Fit-gate (layoutbudget-kontrakten): ved 360dp med worst-case-strenge (tre-leds mål +
- * "Under −25 %") og fontScale 1.3 skal rækken passe — nul ellipsis, nul overlap, nul wrap.
- * Den udfoldede leverandørrække må ALDRIG overskride skærmbredden (Clip = build-fejl, ikke et
- * kosmetisk valg).
- */
+/** Fit-gate: 360dp, worst-case-strenge, fontScale 1.3 → nul ellipsis/overlap/wrap;
+ *  udfoldet leverandørrække må aldrig overskride skærmbredden. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -61,14 +57,19 @@ class VolumeCockpitFitScreenshotTest {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
 
-    /** Worst-case: baseline 10 × ACC uge 3 (1.40) × 8-dages rotation (1.14) → target 16.
-     *  CHEST 12 planlagt → "Under −25 %"; QUADS 16 → "OK"; BACK 21 → "Over +31 %". */
+    /** Worst-case: baseline 10 × ACC uge 3 (1.40) × 8-dages rotation (1.14) → target 16;
+     *  band 12..20: CHEST 12 → "In band · −4 sets", QUADS 16 → "In band · On target", BACK 21 → "Above band · +5 sets";
+     *  hver dag skal have en slot: tomme dage tæller ikke som træningsdage (R3:LOGIC-010c). */
     private fun inputs() = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
             SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0),
             SlotInput(2, 2, "Squat", listOf(MuscleGroup.QUADS), null, "9.0", 16, 0),
-            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 21, 0)
+            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 21, 0),
+            SlotInput(4, 4, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 1),
+            SlotInput(5, 5, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 2),
+            SlotInput(6, 6, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 3),
+            SlotInput(7, 7, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 4)
         ),
         restDaysPerRotation = 3,
         blockType = BlockType.ACCUMULATION,
@@ -81,7 +82,7 @@ class VolumeCockpitFitScreenshotTest {
         every { targets.getAllTargetsFlow() } returns flowOf(
             mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
         )
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -117,11 +118,8 @@ class VolumeCockpitFitScreenshotTest {
     @Test
     fun `fit dark large font`() = capture("volume-cockpit-fit-dark-large-font", dark = true)
 
-    /** Fit-gaten selv: den udfoldede leverandørrække skal være fuldt målt inden for skærmen —
-     *  en afklippet leverandør (unclipped bounds > skærmbredde) fejler her. Kæde-/BAND-linjen
-     *  er fjernet fra LedgerRowView ved ejerens beslutning 2026-08-26; leverandørnavnet er nu
-     *  det bredeste indhold i en udfoldet række. useUnmergedTree: klikbare rækker merger ellers
-     *  deres tekst. */
+    /** Udfoldet leverandørrække skal ligge inden for skærmbredden (unclipped bounds).
+     *  useUnmergedTree: klikbare rækker merger ellers deres tekst. */
     @Test
     fun `the expanded supplier row never overflows the screen at worst case`() {
         setContent(dark = false)

@@ -23,36 +23,38 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | `ui-measure` | Orkestrator | kontrast-, pixel- eller størrelsespåstand |
 | `run-ironlog` | Orkestrator | appen skal bygges, installeres eller ses på telefonen |
 | `canvas` | Orkestrator | målbillede-canvasset skal rettes |
-| `retro` | Orkestrator | workflow, skills eller tokenforbrug evalueres |
+| `retro` (global: `~/.claude/skills/retro/SKILL.md`) | Orkestrator | workflow, skills eller tokenforbrug evalueres |
 | `ui-builder` | Flash | UI, komponent eller skærm bygges |
 | `domain-builder` | Flash | domain, data, Room, Flow, beregninger |
 | `testing` | Flash | tests skrives eller fejlsøges |
 | `review-gren` | Frisk reviewer | en `agents/<slug>`-gren reviewes |
 | `compose-component-design`, `compose-state-and-effects`, `compose-ui-testing-patterns` | Flash | underordnede Compose-skills |
-| `jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` | Flash/Orkestrator | globale Android-skills ved modernisering |
+| `skill-audit` | Orkestrator | ejeren spørger om skills er passende |
 
 ## 3. Roller
 
-- **Brugeren** sætter retning og giver `"Go"` før ny implementation; under stående mandat (`docs/redesign/owner_decisions.md` #28/#29) kører køreplanen uden stop.
+- **Brugeren** sætter retning. Stående mandat (`docs/redesign/owner_decisions.md` #28/#29/#71) gælder som standard i designrunden: Orkestratoren vælger, logger `[AUTO-BESLUTTET — kræver ejer-review]` og fortsætter uden at spørge. Uden for mandatet kræves `"Go"`.
 - **Orkestratoren** planlægger, briefer, reviewer, efterprøver, kører porte og lander på `main`. Den skriver aldrig produktionskode i hovedtråden — kun docs, kommentarer og bevist død kode. En enkelt lille rettelse er undtagelsen.
 - **Flash** bygger al implementering i eget worktree. **Frisk reviewer** er en ny session, der selv retter og committer på grenen.
+- **Subagenter** overvejes altid ved større opgaver og ved eksterne reviews/analyser. Mindst én bruges til uafhængig verifikation, når opgaven kan deles uden dobbeltarbejde.
 
 | Rolle | Model i dag | Startes med |
 |---|---|---|
-| Orkestratoren | `opencode-go/deepseek-v4.1-flash#max` (interaktiv) | brugeren |
-| Flash | `opencode-go/deepseek-v4.1-flash#max` (Go-saldo) | `opencode run` |
-| Frisk reviewer | samme, altid ny session | `opencode run` |
+| Orkestratoren | Claude Opus (interaktiv) | brugeren |
+| Flash | Gemini Flash | `invoke_subagent` med `Model: flash`, eget worktree |
+| Frisk reviewer | Claude Opus, altid ny session | `invoke_subagent` med `Model: inherit` |
 
-Kun DeepSeek-modeller; ingen Claude-model i nogen rolle. Roller omtales aldrig med modelnavn.
+Modelvalget følger `owner_decisions.md` #103 (ophæver modeldelen af #79/#102); højst 20 samtidige spor (#105). Roller omtales aldrig med modelnavn.
 
 ## 4. Regler
 
-- **Grene:** ét worktree pr. skrivende agent på `agents/<slug>`; bliv i eget træ, slet kun træer du selv oprettede. Strukturændringer (filflyt, omdøbning, migrationer) tages alene, når ingen grene er åbne.
+- **Grene:** ét worktree pr. skrivende agent på `agents/<slug>`; bliv i eget træ, slet kun træer du selv oprettede. Strukturændringer (filflyt, omdøbning, migrationer) tages i et vindue mellem bølger, hvor ingen skrivende grene er åbne.
+- **Parallelisme:** brug så mange parallelle spor og subagenter som opgaven kan bære. Skrivende spor skal have **disjunkte filgrupper**; rører to spor samme fil/ViewModel, kører de i rækkefølge. Antallet er ikke loftet — overlappende filer er.
 - **Commits:** eksplicitte filstier; aldrig `git add -u`, `git add -A` eller commit-plugins; `git diff --cached --name-status` før commit; ved afvist push køres `git reflog` før nyt forsøg.
 - **Review:** ingen fletning uden frisk reviewer. Reviewere fordeles efter målt diff: ≤ ~800 linjer pr. reviewer (typisk 2 grene), egen reviewer over ~600 linjer. Hver gren committes på sin egen gren.
 - **Gradle:** aldrig samtidige kørsler. Builders og reviewere kører aldrig Gradle — kun `python tools/detect_antipatterns.py`. Ét Gradle-kald pr. runde i hovedtræet; rød port triageres lag for lag (compile → unit → goldens → gates).
-- **Goldens:** en ændret golden tæller aldrig som grøn og kræver ejerens beslutning; detaljer i `golden-godkendelse`.
-- **Telefonen** er ejerens live database: aldrig `connectedAndroidTest`, aldrig afinstallere ved signeringsfejl, aldrig TalkBack. Proceduren står i `run-ironlog`.
+- **Goldens:** en ændret golden tæller aldrig som grøn; optagelse kræver en registreret beslutning. I designrunden er `[AUTO-BESLUTTET — kræver ejer-review]` nok (#28/#71), og posten registreres i `baseline.md` §3; detaljer i `golden-godkendelse`.
+- **Telefonen** er ejerens live database: aldrig `connectedAndroidTest`, aldrig afinstallere `com.example.ironlog` (redesign-pakken `.redesign` må afinstalleres ved signeringsfejl, #91), aldrig TalkBack. Proceduren står i `run-ironlog`.
 - **Domæne:** injicér dispatchers og `TimeSource`; `currentTimeMillis()` persisterer deadlines, `elapsedRealtime()` tæller ned. Al formatering bruger `Locale.US`/`Locale.ENGLISH`; `formatWeight` kun til DB-`Double`. Forenes to definitioner af et tal, gennemgås alle filtre; ændres `AiReportEngine`, læses en reel rapport end-to-end.
 - **Rækkevidde:** `fil:linje` beviser kun at koden findes — navngiv kaldsvejen fra skærmen og ned. Før sletning citeres `grep`-søgningen.
 - **Præmisser:** en opgaveseddel eller et review er en påstand; tjek `owner_decisions.md` og koden, mål før du bygger. Nye fund undervejs er kandidater, ikke scope.

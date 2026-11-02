@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.forEachGesture
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -10,12 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -24,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,21 +35,32 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
-import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** Værdiboksens gulv. Ved 1,0 holder 40dp værdien fast; fra 2,0 vokser det med skriften,
+ *  så værdien beholder luft til de to 48dp-knapper. */
+private val StepperValueMinWidth = 40.dp
+private const val StepperValueGrowFontScale = 2.0f
 
 @Composable
 internal fun IndustrialStepperCard(
@@ -64,18 +73,17 @@ internal fun IndustrialStepperCard(
     increaseEnabled: Boolean = true,
     repeatable: Boolean = true
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val valueMinWidth =
+        if (fontScale >= StepperValueGrowFontScale) StepperValueMinWidth * fontScale else StepperValueMinWidth
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(1.dp, CardHairline),
         modifier = modifier
     ) {
-        // Label on its own line, then the controls centred beneath it. The first attempt put
-        // all three on ONE line, which reads better at full width and breaks at half: two of the
-        // three call sites are the Reps/Backoffs pair sitting side by side in
-        // CustomProgressionBottomSheet, where the label got whatever survived 48 + 36 + 48dp and
-        // wrapped to "Rep / s" and "Bac / kof / fs". Stacking was never the problem with the old
-        // card — the two filled half-width slabs were, and those are what is actually gone.
+        // Label on its own line: three-across breaks the half-width Reps/Backoffs pair in
+        // CustomProgressionBottomSheet.
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -87,8 +95,9 @@ internal fun IndustrialStepperCard(
                 // moved to TextBlue, because that sweep searched ui/screens/ and this lives in
                 // ui/components/. Same role, same colour.
                 color = TextBlue,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 maxLines = 1,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
             Row(
@@ -103,14 +112,16 @@ internal fun IndustrialStepperCard(
                 )
                 Text(
                     value,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
-                    // Fixed so the value cannot shift the buttons as it gains a digit.
-                    modifier = Modifier.width(40.dp)
+                    maxLines = 1,
+                    softWrap = false,
+                    // Gulvet holder værdien fast ved 1,0 og vokser ved stor skrift; fill=false
+                    // lader den vige i en række, der er for smal til 2×48dp + værdiboksen (BUG-11).
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(min = valueMinWidth)
                 )
                 IndustrialStepperButton(
                     Icons.Default.Add, onIncrease,
@@ -122,38 +133,67 @@ internal fun IndustrialStepperCard(
     }
 }
 
-/**
- * [label] is required, not optional: the icon is the ONLY content of a clickable surface, so
- * without it TalkBack announces "button" and nothing else. Passing `contentDescription = null`
- * on the Icon is correct — the description belongs on the clickable, which is what a screen
- * reader focuses; putting it on the child would nest two announcements. See P24.
- */
+/** Den ene definition af tryktone på flader uden egen indication (B3-16, R7:DS-005). */
 @Composable
-private fun IndustrialStepperButton(
+internal fun pressedStateTone(): Color =
+    MaterialTheme.colorScheme.onSurface.copy(alpha = PressedStateAlpha)
+
+/** Hvileflade: surfaceBright med outline-ramme (målt >= 3:1 mod kort og flade); trykket lægges ovenpå. */
+@Composable
+internal fun industrialStepperContainerColor(): Color = MaterialTheme.colorScheme.surfaceBright
+
+@Composable
+private fun industrialStepperBorder(enabled: Boolean): BorderStroke? =
+    if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
+
+/** Deaktiveret knap har ingen flade; ikonet skal stadig måle ≥ 3:1 mod kortet. */
+@Composable
+internal fun industrialStepperButtonContainer(enabled: Boolean): Color =
+    if (enabled) industrialStepperContainerColor() else Color.Transparent
+
+/** 50 % onSurface: målt ≥ 3:1 mod surfaceVariant i begge temaer. */
+@Composable
+internal fun industrialStepperIconTint(enabled: Boolean): Color =
+    if (enabled) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+
+/** [label] is required: the icon is the only content of a clickable surface, so without it
+ *  TalkBack announces "button" alone; `contentDescription = null` on the Icon (P24). */
+@Composable
+internal fun IndustrialStepperButton(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     repeatable: Boolean = false,
-    label: String
+    label: String,
+    shape: Shape = PillShape
 ) {
-    // Unfilled. The filled slab was what made this control shout, but the slab was also what
-    // gave it width: it used to arrive carrying weight(1f) from a full-width Row. Dropping the
-    // fill without restoring a width left a 24dp icon as the whole target. size(48.dp), not
-    // height(48.dp) — the visual is what shrinks here, not the thing the thumb has to hit.
-    val containerColor = Color.Transparent
-    val tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
-    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
+    val containerColor = industrialStepperButtonContainer(enabled)
+    val tint = industrialStepperIconTint(enabled)
+    val border = industrialStepperBorder(enabled)
+    // Alias: `androidx.compose.ui.semantics.onClick` is also in scope inside the semantics
+    // block below, so the parameter cannot keep that name (PB-1, #23).
+    val step = onClick
     if (repeatable) {
         RepeatablePressBox(
-            onStep = onClick,
+            onStep = step,
             enabled = enabled,
+            pressedShape = shape,
             modifier = modifier
                 .size(48.dp)
-                .background(containerColor, MaterialTheme.shapes.medium)
+                .background(containerColor, shape)
+                .then(if (border != null) Modifier.border(border, shape) else Modifier)
                 .semantics {
                     role = Role.Button
                     contentDescription = label
+                    // M3's disabled() only reaches the Surface branch below; this branch owns
+                    // its own pointer loop and must set the state itself.
+                    if (!enabled) disabled()
+                    // The pointer loop owns the tap, so M3 never adds a click action; without
+                    // it TalkBack announces a button it cannot operate (#23).
+                    if (enabled) onClick(label = label) { step(); true }
                 }
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
@@ -166,11 +206,12 @@ private fun IndustrialStepperButton(
         Surface(
             onClick = {
                 haptic.perform(TouchRole.TICK)
-                onClick()
+                step()
             },
             enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
+            shape = shape,
             color = containerColor,
+            border = border,
             modifier = modifier
                 .size(48.dp)
                 .semantics { contentDescription = label }
@@ -182,27 +223,8 @@ private fun IndustrialStepperButton(
     }
 }
 
-// PB-1 SSOT: hold-to-repeat (400ms initial / 90ms repeat). Structured concurrency:
-// finger-up → pressed=false (LaunchedEffect key skifter → while-loop cancelles);
-// sheet-dismiss → coroutine cancelles → finally sætter pressed=false.
-//
-// This box drives the +/- controls the lifter touches more than anything except the numpad, and
-// until now it acknowledged a press in NO channel at all. It is built on a raw `pointerInput`
-// rather than `clickable`, and `pointerInput` brings no `indication` with it — so unlike the
-// non-repeating branch of [IndustrialStepperButton], which gets M3's ripple from `Surface`,
-// this one drew nothing on press and vibrated nothing. Its container is `Color.Transparent`
-// (see the note above [IndustrialStepperButton]), so there was no fill to darken either. A tap
-// that changes the number LOOKS identical to a tap that missed the 48dp target.
-//
-// Three channels now answer, and they answer different questions:
-//   - the highlight says "this control received your finger" (down, before anything happens)
-//   - TICK / TICK_REPEAT say "and it moved the value" (per step, once per actual onStep)
-//   - REJECT says "received, and declined" — the case that had no expression at all
-//
-// REJECT on a disabled press is a judgement call and worth stating: the icon is already dimmed
-// to 0.38 alpha, so the control does declare itself unavailable. But a lifter mid-set is not
-// reading alpha values at arm's length, and "did my tap land?" is exactly the question the
-// dimming does not answer. Flip it to silence here if it proves noisy — one place, one line.
+// PB-1: step on release; a hold repeats after 400ms and every 90ms. Feedback: press highlight,
+// first step TICK, later holds TICK_REPEAT, REJECT on a disabled press.
 @Composable
 internal fun RepeatablePressBox(
     onStep: () -> Unit,
@@ -211,57 +233,64 @@ internal fun RepeatablePressBox(
     initialDelayMs: Long = 400L,
     repeatDelayMs: Long = 90L,
     contentAlignment: Alignment = Alignment.Center,
-    /**
-     * Shape of the press highlight. Defaults to `shapes.medium`, which matches the background
-     * [IndustrialStepperButton] already draws under its icon. The muscle-target sheet's pair sit
-     * inside a `RoundedCornerShape(50)` pill and pass `CircleShape` so the highlight follows the
-     * container it is drawn in rather than cutting a rounded square out of a pill.
-     */
+    /** Press-highlight shape: the caller's button shape, `PillShape` when unset. */
     pressedShape: Shape? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     var pressed by remember { mutableStateOf(false) }
+    var repeated by remember { mutableStateOf(false) }
     val currentOnStep by rememberUpdatedState(onStep)
     val haptic = LocalHapticFeedback.current
-    val shape = pressedShape ?: MaterialTheme.shapes.medium
+    val shape = pressedShape ?: PillShape
 
-    LaunchedEffect(pressed) {
-        if (!pressed) return@LaunchedEffect
-        currentOnStep()
-        // The first step of a hold is a full TICK; the ones inside the 90ms loop are not. At
-        // that interval a full tick eleven times a second stops being a series of ticks and
-        // becomes a buzz, which is why the platform has a separate lighter constant for it.
-        haptic.perform(TouchRole.TICK)
-        delay(initialDelayMs)
-        while (isActive && pressed) {
-            currentOnStep()
-            haptic.perform(TouchRole.TICK_REPEAT)
-            delay(repeatDelayMs)
-        }
-    }
     Box(
         modifier = modifier
             // Applied unconditionally with a transparent colour rather than wrapped in an `if`,
-            // so the modifier chain keeps its identity across the press and Compose animates
-            // nothing it does not have to.
+            // so the modifier chain keeps its identity across the press.
             .background(
-                if (pressed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+                if (pressed) pressedStateTone()
                 else Color.Transparent,
                 shape
             )
-            .pointerInput(enabled) {
-                forEachGesture {
-                    awaitPointerEventScope {
-                        awaitFirstDown(requireUnconsumed = false)
-                        if (!enabled) {
-                            haptic.perform(TouchRole.REJECT)
-                            waitForUpOrCancellation()
-                            return@awaitPointerEventScope
+            .pointerInput(enabled, initialDelayMs, repeatDelayMs) {
+                coroutineScope {
+                    forEachGesture {
+                        // Started by the gesture itself: a loop that waits for a recomposition
+                        // would not repeat a hold until the frame after the press.
+                        val repeats = launch(start = CoroutineStart.LAZY) {
+                            delay(initialDelayMs)
+                            var first = true
+                            while (isActive) {
+                                repeated = true
+                                currentOnStep()
+                                haptic.perform(if (first) TouchRole.TICK else TouchRole.TICK_REPEAT)
+                                first = false
+                                delay(repeatDelayMs)
+                            }
                         }
-                        pressed = true
                         try {
-                            waitForUpOrCancellation()
+                            awaitPointerEventScope {
+                                awaitFirstDown(requireUnconsumed = false)
+                                if (!enabled) {
+                                    haptic.perform(TouchRole.REJECT)
+                                    waitForUpOrCancellation()
+                                    return@awaitPointerEventScope
+                                }
+                                repeated = false
+                                pressed = true
+                                repeats.start()
+                                val up = waitForUpOrCancellation()
+                                repeats.cancel()
+                                if (up != null && !repeated) {
+                                    currentOnStep()
+                                    haptic.perform(TouchRole.TICK)
+                                }
+                            }
                         } finally {
+                            // finally, not a line after the await: a key change on `pointerInput`
+                            // (e.g. the button turning disabled mid-press) cancels this coroutine,
+                            // and a loop left running would keep stepping.
+                            repeats.cancel()
                             pressed = false
                         }
                     }

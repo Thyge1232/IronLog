@@ -35,6 +35,9 @@ sealed interface ValidatedAiAction {
 
     data class AdjustTarget(
         override val id: String,
+        val slotId: Long? = null,
+        val dayId: Long? = null,
+        val dayName: String? = null,
         val exerciseId: Long,
         val exerciseName: String,
         val currentTargetWeight: Double?,

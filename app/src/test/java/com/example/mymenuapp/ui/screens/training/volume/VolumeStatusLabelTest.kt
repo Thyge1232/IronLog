@@ -1,39 +1,151 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.volume.ChainOperator
+import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
+import com.example.mymenuapp.domain.volume.LedgerRow
+import com.example.mymenuapp.domain.volume.VolumeChain
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
+import com.example.mymenuapp.ui.theme.SignalRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VolumeStatusLabelTest {
-    @Test fun `IN_BAND på target er On target`() =
-        assertEquals("On target", volumeStatusLabel(VolumeRowStatus.IN_BAND, 16, 16))
+    @Test fun `lig med target er On target`() =
+        assertEquals("On target", volumeDeltaLabel(16, 16))
 
-    @Test fun `IN_BAND under target bærer sæt-difference`() =
-        assertEquals("OK −4", volumeStatusLabel(VolumeRowStatus.IN_BAND, 12, 16))
+    @Test fun `over target navngiver overskuddet`() =
+        assertEquals("+3 sets", volumeDeltaLabel(19, 16))
 
-    @Test fun `IN_BAND over target bærer sæt-difference`() =
-        assertEquals("OK +3", volumeStatusLabel(VolumeRowStatus.IN_BAND, 19, 16))
+    @Test fun `under target baerer saet-forskellen`() =
+        assertEquals("−4 sets", volumeDeltaLabel(12, 16))
 
-    @Test fun `OVER viser overskud i sæt`() =
-        assertEquals("Over +9", volumeStatusLabel(VolumeRowStatus.OVER, 25, 16))
+    @Test fun `over target med et saet bruger ental set`() =
+        assertEquals("+1 set", volumeDeltaLabel(17, 16))
 
-    @Test fun `UNDER viser Behind med underskud`() =
-        assertEquals("Behind −8", volumeStatusLabel(VolumeRowStatus.UNDER, 8, 16))
+    @Test fun `under target med et saet bruger ental set`() =
+        assertEquals("−1 set", volumeDeltaLabel(15, 16))
 
-    @Test fun `negationsegenskab - OK findes kun i bandet`() {
+    @Test fun `target nul giver no direct target`() {
+        assertEquals("No direct target", volumeRowLabel(VolumeRowStatus.IN_BAND, 0, 0))
+        assertEquals("3 sets · no direct target", volumeRowLabel(VolumeRowStatus.IN_BAND, 3, 0))
+        assertEquals("1 set · no direct target", volumeRowLabel(VolumeRowStatus.IN_BAND, 1, 0))
+    }
+
+    @Test fun `baandstatus og delta staar som ét svar (B7-02)`() {
+        assertEquals("In band · −4 sets", volumeRowLabel(VolumeRowStatus.IN_BAND, 12, 16))
+        assertEquals("In band · On target", volumeRowLabel(VolumeRowStatus.IN_BAND, 16, 16))
+        assertEquals("Above band · +5 sets", volumeRowLabel(VolumeRowStatus.OVER, 21, 16))
+        assertEquals("Under band · −8 sets", volumeRowLabel(VolumeRowStatus.UNDER, 8, 16))
+    }
+
+    @Test fun `ingen raekke kalder sig In band uden at vaere i baandet`() {
+        for (t in 2..36) {
+            val band = VolumeTolerance.band(t)
+            for (p in 0..60) {
+                val status = VolumeTolerance.statusFor(p, t)
+                val label = volumeRowLabel(status, p, t)
+                assertEquals(
+                    "planned=$p target=$t band=$band",
+                    p in band,
+                    label.startsWith("In band")
+                )
+            }
+        }
+    }
+
+    @Test fun `en nul-raekke beholder nul saet som delta`() =
+        assertEquals("Under band · 0 sets", volumeRowLabel(VolumeRowStatus.UNDER, 0, 16))
+
+    @Test fun `On target siges kun ved nul forskel`() {
         for (t in 2..36) for (p in 0..60) {
-            val s = VolumeTolerance.statusFor(p, t)
-            val l = volumeStatusLabel(s, p, t)
-            assertTrue(s == VolumeRowStatus.IN_BAND || !l.startsWith("OK"))
+            if (p != t) assertFalse(volumeDeltaLabel(p, t) == "On target")
         }
     }
 
     @Test fun `minus er altid U+2212, aldrig bindestreg`() {
         for (t in 2..36) for (p in 0..60) {
-            assertFalse(volumeStatusLabel(VolumeTolerance.statusFor(p, t), p, t).contains('-'))
+            assertFalse(volumeDeltaLabel(p, t).contains('-'))
         }
     }
+
+    @Test fun `zero volume row names the count instead of three letter codes`() {
+        assertEquals("9 muscles with no volume", zeroVolumeSummary(9))
+        assertEquals("1 muscle with no volume", zeroVolumeSummary(1))
+    }
+
+    @Test fun `in band names the tolerance in words`() {
+        assertEquals("2 muscles in band (±20%, rounded outward)", inBandSummary(2))
+        assertEquals("0 muscles in band (±20%, rounded outward)", inBandSummary(0))
+    }
+
+    @Test fun `et per-muskel-mål er baseline gange blok gange rotation`() {
+        val r = EffectiveWeeklyTarget.effective(20, 20, 1.4f, 0.9f)
+        assertEquals(25, r.target)
+        assertEquals(EffectiveWeeklyTarget.ClampVerdict.NONE, r.clampVerdict)
+    }
+
+    @Test fun `loft og gulv gør summen af mål til andet end baseline gange blok`() {
+        // UX-11: "×1,40× baseline" er ikke en gyldig udledning af totalen — hver muskel clampes.
+        assertEquals(36, EffectiveWeeklyTarget.effective(40, 40, 1.4f, 1.0f).target)
+        assertEquals(2, EffectiveWeeklyTarget.effective(1, 1, 1.0f, 1.0f).target)
+    }
+
+    @Test fun `over target fill passes the tick and under stops before it`() {
+        assertTrue(volumeBarFillFraction(19, 16) > 0.8f)
+        assertTrue(volumeBarFillFraction(12, 16) < 0.8f)
+        assertEquals(1f, volumeBarFillFraction(40, 16))
+    }
+
+    @Test fun `overshoot is neutral data, not a warning`() {
+        assertEquals(SignalRole.NEUTRAL, volumeOvershootRole())
+    }
+
+    @Test fun `actual names the selected week and shows a dash without data`() {
+        assertEquals("Actual 12", actualWeekLabel(12))
+        assertEquals("Actual —", actualWeekLabel(null))
+    }
+
+    @Test fun `et LedgerRow med target over nul faar to forskellige baandkanter`() {
+        val row = ledgerRow(planned = 25, target = 25)
+        val edges = volumeBandEdges(row.chain.target)
+        assertTrue(edges.left > 0f)
+        assertTrue(edges.right > edges.left)
+        assertTrue(edges.right <= 1f)
+        assertEquals(0.64f, edges.left, 0.0001f)
+        assertEquals(0.96f, edges.right, 0.0001f)
+    }
+
+    @Test fun `baandkanten tegnes kun uden for fyldet (B7-01)`() {
+        val edges = volumeBandEdges(25)
+        // 21/25 ligger i båndet: venstre kant er dækket af fyldet, højre er fri.
+        val inBandFill = volumeBarFillFraction(21, 25)
+        assertFalse(volumeBandEdgeVisible(edges.left, inBandFill))
+        assertTrue(volumeBandEdgeVisible(edges.right, inBandFill))
+        // 25/25: samme billede; 40/25 fylder forbi begge kanter.
+        assertFalse(volumeBandEdgeVisible(edges.left, volumeBarFillFraction(25, 25)))
+        assertTrue(volumeBandEdgeVisible(edges.right, volumeBarFillFraction(25, 25)))
+        assertFalse(volumeBandEdgeVisible(edges.right, volumeBarFillFraction(40, 25)))
+    }
+
+    private fun ledgerRow(planned: Int, target: Int): LedgerRow = LedgerRow(
+        muscle = MuscleGroup.CHEST,
+        baseline = target,
+        isDefaultBaseline = true,
+        chain = VolumeChain(
+            baseline = target,
+            factors = emptyList(),
+            rawProduct = target.toFloat(),
+            target = target,
+            operator = ChainOperator.EXACT,
+            clampVerdict = EffectiveWeeklyTarget.ClampVerdict.NONE
+        ),
+        planned = planned,
+        suppliers = emptyList(),
+        status = VolumeTolerance.statusFor(planned, target),
+        deltaPercent = 0
+    )
 }

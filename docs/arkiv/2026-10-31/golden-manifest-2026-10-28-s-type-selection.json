@@ -1,0 +1,263 @@
+{
+ "date": "2026-10-28",
+ "decision": "#71 [AUTO-BESLUTTET — kræver ejer-review]",
+ "base": "233e69be",
+ "cause": "fase 2 s-type (rå letterSpacing fjernet, 22e137d2) + s-selection (valgt = secondaryContainer + SelectedOutline, 233e69be)",
+ "reviewed": "alle 50 set før/efter (39 ved tærskel 24, 11 svage ved tærskel 0); 0 størrelsesændringer",
+ "counts": {
+  "changed": 50,
+  "new": 0
+ },
+ "files": [
+  {
+   "png": "ai-coach-studio-import-diff-dark.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-import-diff-light.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-import-empty-dark.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-picker-dark.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-picker-light.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "brand-picker-dark.png",
+   "change": "changed",
+   "class": "BrandPickerScreenshotTest"
+  },
+  {
+   "png": "brand-picker-light.png",
+   "change": "changed",
+   "class": "BrandPickerScreenshotTest"
+  },
+  {
+   "png": "sl-sheet-dark.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "sl-sheet-light.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "shell-today-2x-dark.png",
+   "change": "changed",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "shell-today-2x-light.png",
+   "change": "changed",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "post-session-next-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-next-light.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-backed-up.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-block-is-alltime.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-first-session.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-large-font-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-large-font-light.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-light.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-no-sets-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-no-sets.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-selected-dark.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-selected-light.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "progress-keylift-picker-dark.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-keylift-picker-light.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progression-preset-tag-dark.png",
+   "change": "changed",
+   "class": "ProgressionPresetTagScreenshotTest"
+  },
+  {
+   "png": "progression-preset-tag-light.png",
+   "change": "changed",
+   "class": "ProgressionPresetTagScreenshotTest"
+  },
+  {
+   "png": "settings-dark.png",
+   "change": "changed",
+   "class": "SettingsScreenshotTest"
+  },
+  {
+   "png": "settings-large-font-dark.png",
+   "change": "changed",
+   "class": "SettingsScreenshotTest"
+  },
+  {
+   "png": "settings-large-font-light.png",
+   "change": "changed",
+   "class": "SettingsScreenshotTest"
+  },
+  {
+   "png": "settings-light.png",
+   "change": "changed",
+   "class": "SettingsScreenshotTest"
+  },
+  {
+   "png": "nav-bottom-dark.png",
+   "change": "changed",
+   "class": "ShellBarsScreenshotTest"
+  },
+  {
+   "png": "nav-bottom-light.png",
+   "change": "changed",
+   "class": "ShellBarsScreenshotTest"
+  },
+  {
+   "png": "shell-progress-2x-dark.png",
+   "change": "changed",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-progress-2x-light.png",
+   "change": "changed",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-progress-inset80-dark.png",
+   "change": "changed",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-progress-inset80-light.png",
+   "change": "changed",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-expanded-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-expanded-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-large-font-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-large-font-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-session-active-dark.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-active-light.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-editing-dark.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-editing-light.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-per-side-dark.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-per-side-light.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  }
+ ]
+}

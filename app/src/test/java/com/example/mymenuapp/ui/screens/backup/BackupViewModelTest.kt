@@ -1,26 +1,30 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
+import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * BK-02. `lastBackupAt` is the app's only claim about the safety of two years of training, and
- * before this round it was stamped whenever `write` had not thrown.
- */
+/** BK-02: `lastBackupAt` is the only claim about the safety of two years of training. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackupViewModelTest {
 
@@ -31,6 +35,8 @@ class BackupViewModelTest {
 
     private val backupRepository = mockk<BackupRepository>()
     private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val contentResolver = mockk<ContentResolver>(relaxed = true)
+    private val context = mockk<Context>(relaxed = true)
     private val timeSource = object : TimeSource {
         override fun elapsedRealtimeMs() = 0L
         override fun wallClockMs() = 1_755_400_000_000L
@@ -40,8 +46,20 @@ class BackupViewModelTest {
 
     @Before
     fun setUp() {
-        viewModel = BackupViewModel(backupRepository, userPrefsRepository, timeSource)
+        coEvery { backupRepository.listPreRestoreCopies() } returns emptyList()
+        every { context.contentResolver } returns contentResolver
+        every { userPrefsRepository.lastBackupAt } returns flowOf(null)
+        every { userPrefsRepository.lastBackupSizeBytes } returns flowOf(null)
+        viewModel = newViewModel()
     }
+
+    private fun newViewModel() = BackupViewModel(
+        backupRepository,
+        userPrefsRepository,
+        timeSource,
+        testDispatcher,
+        context
+    )
 
     @Test
     fun `a verified export stamps the backup time`() {
@@ -51,6 +69,29 @@ class BackupViewModelTest {
 
         coVerify(exactly = 1) { userPrefsRepository.setLastBackupAt(1_755_400_000_000L) }
         assertEquals("Backup complete", viewModel.uiState.value.message)
+    }
+
+    /** B12-05: the screen can only state a size if the export recorded one. */
+    @Test
+    fun `a verified export records the written file size`() {
+        coEvery { backupRepository.exportBackup(uri) } returns Result.success(Unit)
+        val descriptor = mockk<ParcelFileDescriptor>(relaxed = true)
+        every { descriptor.statSize } returns 4_404_019L
+        every { contentResolver.openFileDescriptor(uri, "r") } returns descriptor
+
+        viewModel.onBackupUri(uri)
+
+        coVerify(exactly = 1) { userPrefsRepository.setLastBackupSizeBytes(4_404_019L) }
+    }
+
+    @Test
+    fun `an export that failed records no file size`() {
+        coEvery { backupRepository.exportBackup(uri) } returns
+            Result.failure(IllegalStateException("Cannot open output stream"))
+
+        viewModel.onBackupUri(uri)
+
+        coVerify(exactly = 0) { userPrefsRepository.setLastBackupSizeBytes(any()) }
     }
 
     /** AC2. */
@@ -88,10 +129,7 @@ class BackupViewModelTest {
         coVerify(exactly = 0) { userPrefsRepository.setLastBackupAt(any()) }
     }
 
-    /**
-     * BK-Q3. The message has to carry both numbers: the owner builds this app themselves, so
-     * "a newer version" is not something they can check without them.
-     */
+    /** BK-Q3: the message carries both schema versions; "newer" alone cannot be checked. */
     @Test
     fun `a restore from a newer schema names both versions and says what to do`() {
         coEvery { backupRepository.importBackup(uri) } returns
@@ -116,5 +154,62 @@ class BackupViewModelTest {
         viewModel.onRestoreUri(uri)
 
         assertEquals("Restore failed: Cannot open input stream", viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `pre-restore copies are listed when the screen opens`() {
+        val copies = listOf(PreRestoreCopy("ironlog-prerestore-1.json", 1L))
+        coEvery { backupRepository.listPreRestoreCopies() } returns copies
+
+        val loaded = newViewModel()
+
+        assertEquals(copies, loaded.uiState.value.preRestoreCopies)
+    }
+
+    @Test
+    fun `restoring a pre-restore copy calls the repository and says it finished`() {
+        val fileName = "ironlog-prerestore-1.json"
+        coEvery { backupRepository.importPreRestoreCopy(fileName) } returns Result.success(Unit)
+
+        viewModel.restorePreRestoreCopy(fileName)
+
+        coVerify(exactly = 1) { backupRepository.importPreRestoreCopy(fileName) }
+        assertEquals(
+            "Restore complete — restart recommended",
+            viewModel.uiState.value.message
+        )
+        assertEquals(false, viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `a failed pre-restore restore keeps the failure wording`() {
+        coEvery { backupRepository.importPreRestoreCopy(any()) } returns
+            Result.failure(IllegalStateException("the copy is gone"))
+
+        viewModel.restorePreRestoreCopy("ironlog-prerestore-1.json")
+
+        assertEquals("Restore failed: the copy is gone", viewModel.uiState.value.message)
+        assertEquals(false, viewModel.uiState.value.isWorking)
+    }
+
+    // R8:LOGIC-018
+    // K3:STATE-07
+    @Test
+    fun `clearing the message after the snackbar keeps it from replaying`() {
+        coEvery { backupRepository.exportBackup(uri) } returns
+            Result.failure(IllegalStateException("Cannot open output stream"))
+        viewModel.onBackupUri(uri)
+
+        assertEquals("Backup failed: Cannot open output stream", viewModel.uiState.value.message)
+
+        viewModel.clearMessage()
+
+        assertNull(viewModel.uiState.value.message)
+    }
+
+    // R8:LOGIC-023
+    @Test
+    fun `the age label clock comes from the injected time source`() {
+        assertEquals(1_755_400_000_000L, viewModel.uiState.value.nowMillis)
     }
 }

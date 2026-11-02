@@ -2,8 +2,14 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
 import android.content.Intent
+import com.example.mymenuapp.services.WorkoutTimerService
+import io.mockk.mockkConstructor
+import io.mockk.unmockkConstructor
+import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -14,20 +20,24 @@ import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkConstructor
-import io.mockk.unmockkConstructor
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -41,6 +51,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 // No runTest/advanceUntilIdle: init's midnight-rollover loop reschedules in virtual time and
@@ -63,11 +74,24 @@ class WorkoutSessionPageTest {
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
 
+    /** Wall clock only; no test here is about time. */
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs() = 0L
+        override fun wallClockMs() = System.currentTimeMillis()
+    }
+
     private val pageLoader = FakeWorkoutPageLoader()
     private lateinit var viewModel: WorkoutSessionViewModel
 
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
+    private val backoffStrategy = ProgressionStrategy.RpeAuto(
+        targetRpe = 8f,
+        targetReps = 5,
+        backoffPercentage = 0.85f,
+        backoffSetCount = 2,
+        smallestIncrementKg = 2.5f
+    )
     private val rpeAutoJson = jsonParser.encodeToString(
         ProgressionStrategy.serializer(),
         ProgressionStrategy.RpeAuto(
@@ -75,6 +99,15 @@ class WorkoutSessionPageTest {
             targetReps = 5,
             backoffPercentage = 0f,
             backoffSetCount = 0,
+            smallestIncrementKg = 2.5f
+        )
+    )
+    private val doubleProgressionJson = jsonParser.encodeToString(
+        ProgressionStrategy.serializer(),
+        ProgressionStrategy.DoubleProgression(
+            minReps = 8,
+            maxReps = 12,
+            targetRpe = 8f,
             smallestIncrementKg = 2.5f
         )
     )
@@ -91,11 +124,13 @@ class WorkoutSessionPageTest {
             UserPreferences(startDate = null, nextWorkoutIndex = 0, hasSeenAiDisclaimer = false)
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
+        every { userPrefsRepository.getExerciseRestSeconds(any()) } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(TimerState())
+        every { loggingRepository.getAllCompletedWorkouts() } returns flowOf(emptyList())
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
         viewModel = WorkoutSessionViewModel(
@@ -103,7 +138,8 @@ class WorkoutSessionPageTest {
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
             workoutRepository, pageLoader, timerManager,
             jsonParser, context,
-            testDispatcher, testDispatcher, testDispatcher
+            testDispatcher, testDispatcher, testDispatcher,
+            timeSource
         )
         // The ViewModel preloads LocalDate.now() from its own init. That is real behaviour, not
         // something to suppress — but it is not what any test here is about, and leaving it in
@@ -161,6 +197,28 @@ class WorkoutSessionPageTest {
         // Containment, not equality: the cache also holds today, preloaded by the ViewModel's own
         // init. Asserting equality here would make the test pass or fail on the calendar.
         assertTrue(viewModel.pageCacheFlow.value.keys.containsAll(dates))
+    }
+
+    /** K3-06: the card's menu reads the exercise's own rest length through the ViewModel. */
+    @Test
+    fun `an exercise's saved rest time reaches the card state`() {
+        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(150)
+        observePages()
+        pageLoader.givePage(testPage(day))
+
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        assertEquals(150, viewModel.exerciseRestSeconds.value[10L])
+    }
+
+    @Test
+    fun `choosing a rest time updates the card state and the preference`() {
+        viewModel.setExerciseRestSeconds(10L, 120)
+        settle()
+
+        assertEquals(120, viewModel.exerciseRestSeconds.value[10L])
+        coVerify { userPrefsRepository.setExerciseRestSeconds(10L, 120) }
     }
 
     @Test
@@ -221,6 +279,22 @@ class WorkoutSessionPageTest {
         )
     }
 
+    private fun givenPageWithTwoOpenSets() {
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = false),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+    }
+
     @Test
     fun `completing a set marks it completed on the page`() {
         observePages()
@@ -265,6 +339,312 @@ class WorkoutSessionPageTest {
     }
 
     @Test
+    fun `ticking a set with a placeholder weight logs the shown target`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(
+                                id = 1000L, setNumber = 1, weight = 0.0, reps = 5, rpe = 8f
+                            )
+                        ),
+                        suggestedWeight = 100.0,
+                        strategy = backoffStrategy.copy(backoffSetCount = 0)
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+
+        val logged = sets().first { it.id == 1000L }
+        assertEquals(100.0, logged.weight, 0.001)
+        assertEquals(500.0, page()!!.totalVolume, 0.001)
+        coVerify { loggingRepository.updateSetAtomically(1000L, 100.0, 5, 8f) }
+    }
+
+    @Test
+    fun `changing the top-set weight replaces auto back-offs with the preview`() {
+        observePages()
+        val staleBackoff = testSet(
+            id = 2001L,
+            setNumber = 2,
+            weight = 50.0,
+            reps = 5,
+            isCompleted = false,
+            isAutoGenerated = true
+        )
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(
+                                id = 1000L,
+                                setNumber = 1,
+                                weight = 100.0,
+                                reps = 5,
+                                isCompleted = true
+                            ),
+                            staleBackoff
+                        ),
+                        strategy = backoffStrategy
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 8f, day)
+        settle()
+
+        val expected = ProgressionEngine.calculatePreviewBackoffs(110.0, 8f, backoffStrategy)
+        val autoSets = sets().filter { it.isAutoGenerated }
+        assertEquals(expected.size, autoSets.size)
+        expected.forEachIndexed { index, metric ->
+            assertEquals(metric.weight, autoSets[index].weight, 0.001)
+            // A literal, not metric.rpe: the engine answer would follow the RPE branch wherever it moved.
+            assertEquals("top-set RPE 8 is two under, floored at 7", 7f, autoSets[index].rpe)
+        }
+        coVerify { loggingRepository.deleteSet(2001L) }
+    }
+
+    // R7:LOGIC-005: an edited top set at RPE 10 still gets the plan's back-off RPE, not 8.
+    @Test
+    fun `an edited top set's previews use the strategy's target rpe`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, weight = 100.0, rpe = 10f)
+                        ),
+                        strategy = backoffStrategy
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 10f, day)
+        settle()
+
+        assertEquals(7f, sets().first { it.isAutoGenerated }.rpe)
+    }
+
+    // Same serial channel as toggles; without it the two writes race in separate coroutines.
+    @Test
+    fun `two quick set updates are written in order and the last value wins`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val written = mutableListOf<Double>()
+        val firstWrite = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetAtomically(1000L, any(), any(), any()) } coAnswers {
+            written += arg<Double>(1)
+            if (written.size == 1) firstWrite.await()
+        }
+
+        viewModel.updateSetAtomically(1000L, 100.0, 5, 8f, day)
+        viewModel.updateSetAtomically(1000L, 105.0, 5, 8f, day)
+        settle()
+
+        assertEquals("the second write must queue behind the first", listOf(100.0), written)
+        firstWrite.complete(Unit)
+        settle()
+
+        assertEquals(listOf(100.0, 105.0), written)
+        assertEquals("the row must end on the last edit", 105.0, written.last(), 0.001)
+    }
+
+    @Test
+    fun `editing the top set keeps a performed back-off`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(
+                                id = 1000L, setNumber = 1, weight = 100.0, isCompleted = true
+                            ),
+                            testSet(
+                                id = 2001L,
+                                setNumber = 2,
+                                weight = 85.0,
+                                isCompleted = true,
+                                isAutoGenerated = true
+                            ),
+                            testSet(
+                                id = 2002L,
+                                setNumber = 3,
+                                weight = 85.0,
+                                isCompleted = false,
+                                isAutoGenerated = true
+                            )
+                        ),
+                        strategy = backoffStrategy
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 8f, day)
+        settle()
+
+        assertTrue("a performed back-off is logged work", sets().any { it.id == 2001L })
+        assertTrue("the preview that was never performed is rebuilt", sets().none { it.id == 2002L })
+        coVerify(exactly = 0) { loggingRepository.deleteSet(2001L) }
+        coVerify { loggingRepository.deleteSet(2002L) }
+        assertEquals("both the top set and the performed back-off", 975.0, page()!!.totalVolume, 0.001)
+    }
+
+    @Test
+    fun `undoing the top set keeps a performed back-off and drops the preview`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(
+                                id = 1000L, setNumber = 1, weight = 100.0, isCompleted = true
+                            ),
+                            testSet(
+                                id = 2001L,
+                                setNumber = 2,
+                                weight = 85.0,
+                                isCompleted = true,
+                                isAutoGenerated = true
+                            ),
+                            testSet(
+                                id = 2002L,
+                                setNumber = 3,
+                                weight = 85.0,
+                                isCompleted = false,
+                                isAutoGenerated = true
+                            )
+                        ),
+                        strategy = backoffStrategy
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, false, day)
+        settle()
+
+        assertEquals(1, sets().count { it.isAutoGenerated && it.isCompleted })
+        assertTrue("a performed back-off is logged work and stays", sets().any { it.id == 2001L })
+        assertTrue("the unperformed preview is gone", sets().none { it.id == 2002L })
+        coVerify(exactly = 0) { loggingRepository.deleteSet(2001L) }
+        coVerify { loggingRepository.deleteSet(2002L) }
+    }
+
+    @Test
+    fun `re-ticking the top set does not duplicate its back-offs`() {
+        observePages()
+        var insertedId = 3000L
+        coEvery {
+            loggingRepository.addSetToExerciseAndReturnId(100L, any())
+        } coAnswers { ++insertedId }
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(testSet(id = 1000L, setNumber = 1, weight = 100.0)),
+                        strategy = backoffStrategy
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+        val firstCount = sets().count { it.isAutoGenerated }
+
+        viewModel.toggleSetCompleted(1000L, false, day)
+        settle()
+        assertEquals(
+            "undo must remove every auto back-off",
+            0,
+            sets().count { it.isAutoGenerated }
+        )
+
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+        val secondIds = sets().filter { it.isAutoGenerated }.map { it.id }.toSet()
+        assertEquals(firstCount, secondIds.size)
+        assertEquals(setOf(3003L, 3004L), secondIds)
+    }
+
+    @Test
+    fun `re-ticking the top set keeps a performed back-off in state and database`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(
+                                id = 1000L, setNumber = 1, weight = 100.0, isCompleted = true
+                            ),
+                            testSet(
+                                id = 2001L,
+                                setNumber = 2,
+                                weight = 85.0,
+                                isCompleted = true,
+                                isAutoGenerated = true
+                            ),
+                            testSet(
+                                id = 2002L,
+                                setNumber = 3,
+                                weight = 85.0,
+                                isCompleted = false,
+                                isAutoGenerated = true
+                            )
+                        ),
+                        strategy = backoffStrategy
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        assertTrue("a performed back-off is logged work", sets().any { it.id == 2001L })
+        assertTrue("the stale preview is gone", sets().none { it.id == 2002L })
+        coVerify(exactly = 0) { loggingRepository.deleteSet(2001L) }
+        coVerify { loggingRepository.deleteSet(2002L) }
+    }
+
+    @Test
     fun `completing a set is written to the database`() {
         observePages()
         givenPageWithOneOpenSet()
@@ -290,6 +670,59 @@ class WorkoutSessionPageTest {
         settle()
 
         io.mockk.verify { timerManager.startTimer(any()) }
+    }
+
+    // K3:BUG-02 / R7:LOGIC-001 / K3:TEST-01: an exercise's own rest length must start the service
+    // and stay out of the persisted default.
+    @Test
+    fun `an exercise's own rest time starts the foreground service without changing the default`() {
+        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(90)
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        verify { timerManager.startTimer(90) }
+        verify { context.startForegroundService(any()) }
+        coVerify(exactly = 0) { userPrefsRepository.setRestTimerSeconds(any()) }
+    }
+
+    // R7:LOGIC-001: the next automatic rest must use the global default, not the previous
+    // exercise's own length, and must not persist either.
+    @Test
+    fun `an exercise's own rest does not become the default for the next exercise`() {
+        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(90)
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L, templateId = 10L, name = "Bench Press",
+                        sets = listOf(testSet(id = 1000L, plannedExerciseId = 100L))
+                    ),
+                    testExercise(
+                        plannedId = 200L, templateId = 20L, name = "Incline Press",
+                        sets = listOf(testSet(id = 2000L, plannedExerciseId = 200L))
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+        viewModel.toggleSetCompleted(2000L, isCompleted = true, date = day)
+        settle()
+
+        verify { timerManager.startTimer(90) }
+        verify { timerManager.startTimer(180) }
+        coVerify(exactly = 0) { userPrefsRepository.setRestTimerSeconds(any()) }
+        assertEquals(180, viewModel.state.value.restTimerDuration)
     }
 
     @Test
@@ -409,6 +842,61 @@ class WorkoutSessionPageTest {
         assertEquals(8.0f, set.rpe)
     }
 
+    // S01B: "12" er ikke 1,2 på 0,5-trin; rækken beholder sin værdi. Guarden sidder i skrivestien, før DB-kaldet.
+    @Test
+    fun `an RPE off the 1 to 10 half-step grid is refused before the row is written`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8f, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "12")
+        viewModel.commitActiveInput(day)
+        settle()
+
+        assertEquals("rækken beholder sin værdi", 8f, sets().single { it.id == 1000L }.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 8f) }
+    }
+
+    @Test
+    fun `an RPE above 10 typed before Next is refused before the row is written`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8f, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "10.5")
+        viewModel.onNextInputRequested(day)
+        settle()
+
+        assertEquals("rækken beholder sin værdi", 8f, sets().single { it.id == 1000L }.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 8f) }
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // Adding and removing sets
     // ═══════════════════════════════════════════════════════════════════════
@@ -429,6 +917,46 @@ class WorkoutSessionPageTest {
             assertEquals(6, added.reps)
             assertFalse("a new set starts open", added.isCompleted)
         }
+
+    @Test
+    fun `an added set is numbered after a performed back-off`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(
+                                id = 1000L, setNumber = 1, weight = 100.0, isCompleted = true
+                            ),
+                            testSet(
+                                id = 2001L,
+                                setNumber = 2,
+                                weight = 85.0,
+                                isCompleted = true,
+                                isAutoGenerated = true
+                            )
+                        ),
+                        strategy = backoffStrategy
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.addSet(plannedExerciseId = 100L, date = day)
+        settle()
+
+        val added = sets().maxByOrNull { it.setNumber }!!
+        assertEquals(3, added.setNumber)
+        assertEquals(
+            "set numbers stay unique",
+            sets().size,
+            sets().map { it.setNumber }.distinct().size
+        )
+    }
 
     @Test
     fun `an added set is not counted as volume until it is logged`() {
@@ -456,6 +984,190 @@ class WorkoutSessionPageTest {
             assertEquals(1, sets().size)
         }
 
+    @Test
+    fun `adding a set removes the stale preview rows from the database`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = true),
+                            testSet(id = 2002L, setNumber = 2, isAutoGenerated = true)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.addSet(plannedExerciseId = 100L, date = day)
+        settle()
+
+        assertTrue("the preview row leaves the screen", sets().none { it.id == 2002L })
+        coVerify(exactly = 1) { loggingRepository.deleteSet(2002L) }
+    }
+
+    // K3:DATA-07: set writes share the serial channel, so a new row cannot overtake a toggle.
+    @Test
+    fun `an added set is written after the pending set toggle`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val release = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } coAnswers { release.await() }
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+        viewModel.addSet(plannedExerciseId = 100L, date = day)
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.addSetToExerciseAndReturnId(any(), any()) }
+        release.complete(Unit)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.addSetToExerciseAndReturnId(100L, any()) }
+    }
+
+    // K3:DATA-07: the insert and the write that follows share the channel, so an edit tapped
+    // while the row is being created still carries the temp id. It must land on the new row
+    // instead of looking like a ghost set.
+    @Test
+    fun `an edit tapped while the set is being added lands on the new row`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val release = CompletableDeferred<Long>()
+        coEvery { loggingRepository.addSetToExerciseAndReturnId(100L, any()) } coAnswers {
+            release.await()
+        }
+        viewModel.addSet(plannedExerciseId = 100L, date = day)
+        settle()
+        val tempId = sets().maxByOrNull { it.setNumber }!!.id
+        assertTrue("the set is on screen before its row exists", tempId < 0)
+
+        viewModel.updateSetAtomically(tempId, 150.0, 5, 8f, day)
+        settle()
+        release.complete(9001L)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.updateSetAtomically(9001L, 150.0, 5, 8f) }
+    }
+
+    // K3:DATA-07
+    @Test
+    fun `a deleted set waits for the pending set toggle`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val release = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } coAnswers { release.await() }
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+        viewModel.deleteSetWithUndo(setId = 1000L, date = day)
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.deleteSet(1000L) }
+        release.complete(Unit)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.deleteSet(1000L) }
+    }
+
+    // K3:DATA-07
+    @Test
+    fun `undo waits for the delete it undoes`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        val payload = SetUndoPayload(day, testSet(id = 1000L), listOf(1000L))
+        val release = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } coAnswers { release.await() }
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        viewModel.undoSetDelete(payload)
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.restoreSet(any()) }
+        release.complete(Unit)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.restoreSet(any()) }
+    }
+
+    // K3:CACHE-01: the record has to be re-read after a write, or the next page keeps the old bar.
+    @Test
+    fun `editing a set drops the cached personal record`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 140.0))
+
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 8f, day)
+        settle()
+
+        assertEquals(
+            listOf(10L),
+            pageLoader.caches.missingPrIds(1L, listOf(10L))
+        )
+    }
+
+    // K3:CACHE-01
+    @Test
+    fun `a cleared record cache does not erase the session PR flag`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 110.0, reps = 5, isCompleted = true)
+                        ),
+                        historicalBest1RM = 100.0
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.updateSetAtomically(1000L, 111.0, 5, 8f, day)
+        settle()
+        viewModel.updateSetAtomically(1000L, 112.0, 5, 8f, day)
+        settle()
+
+        assertTrue(page()!!.exercises.single().isPrInSession)
+    }
+
+    // K3:CACHE-04: the date strip shows whole weeks, so a day's preload must bring its week's labels.
+    @Test
+    fun `preloading a day fetches the whole week's day labels`() {
+        val ranges = mutableListOf<Pair<LocalDate, LocalDate>>()
+        coEvery { analyticsRepository.getDayLabelsInRange(any(), any()) } answers {
+            ranges += firstArg<LocalDate>() to secondArg()
+            emptyMap()
+        }
+
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        assertTrue(
+            "expected the Monday-Sunday span of $day, got $ranges",
+            ranges.contains(day.with(DayOfWeek.MONDAY) to day.with(DayOfWeek.SUNDAY))
+        )
+    }
+
     /** Stands in for the snackbar: each delete hands its own undo payload to the screen. */
     private fun collectSetDeletes(): List<SetUndoPayload> {
         val received = mutableListOf<SetUndoPayload>()
@@ -480,6 +1192,41 @@ class WorkoutSessionPageTest {
 
         coVerify { loggingRepository.restoreSet(match { it.id == 1000L }) }
         assertEquals("undo reloads the page from the database", 1, sets().size)
+    }
+
+    @Test
+    fun `undoing a preview set inserts it with a real primary key`() {
+        observePages()
+        val deletes = collectSetDeletes()
+        val previewId = -100_000_001L
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(
+                                id = previewId,
+                                setNumber = 1,
+                                weight = 85.0,
+                                isAutoGenerated = true
+                            )
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.deleteSetWithUndo(setId = previewId, date = day)
+        settle()
+        viewModel.undoSetDelete(deletes.single())
+        settle()
+
+        coVerify {
+            loggingRepository.restoreSet(match { it.id == 0L && !it.isAutoGenerated })
+        }
     }
 
     @Test
@@ -516,6 +1263,35 @@ class WorkoutSessionPageTest {
 
         coVerify { loggingRepository.restoreSet(match { it.id == 1000L }) }
         coVerify(exactly = 0) { loggingRepository.restoreSet(match { it.id == 1001L }) }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Adding exercises
+    // ═══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun `an exercise added to a day carries no invented progression`() {
+        observePages()
+        pageLoader.givePage(testPage(day))
+        viewModel.preloadDates(setOf(day))
+        settle()
+        coEvery { loggingRepository.createBlankSession(day) } returns 1L
+        val batches = mutableListOf<List<Pair<PlannedExercise, List<SetInput>>>>()
+        coEvery { loggingRepository.insertExerciseBatch(capture(batches)) } returns listOf(
+            LoggingRepository.InsertExerciseResult(55L, mapOf(1 to 66L))
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns
+            listOf(Exercise(id = 10L, name = "Bench Press", isCustom = false))
+
+        viewModel.addExercisesToWorkout(listOf(10L), day)
+        settle()
+
+        // R5:LOGIC-003c: a stored RpeAuto 8@8 made the reload print "Plan: 8 reps @ 8" for a lift
+        // nobody had programmed.
+        assertNull(
+            "no progression may be invented for an exercise added from the picker",
+            batches.single().single().first.progressionStrategyJson
+        )
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -563,7 +1339,39 @@ class WorkoutSessionPageTest {
         weight: Double,
         reps: Int,
         rpe: Float?,
-        failures: Int = 0
+        failures: Int = 0,
+        name: String = "Bench Press",
+        isAutoGenerated: Boolean = false
+    ): ExerciseWithSets {
+        val built = testExercise(
+            plannedId = plannedId,
+            name = name,
+            sets = listOf(
+                testSet(
+                    id = plannedId * 10,
+                    plannedExerciseId = plannedId,
+                    weight = weight,
+                    reps = reps,
+                    rpe = rpe,
+                    isCompleted = true,
+                    isAutoGenerated = isAutoGenerated
+                )
+            )
+        )
+        return built.copy(
+            exercise = built.exercise.copy(
+                progressionStrategyJson = rpeAutoJson,
+                progressionPreset = "CUSTOM",
+                consecutiveFailures = failures
+            )
+        )
+    }
+
+    private fun doubleProgressionExercise(
+        plannedId: Long,
+        weight: Double,
+        reps: Int,
+        prescribedReps: Int = 8
     ): ExerciseWithSets {
         val built = testExercise(
             plannedId = plannedId,
@@ -573,16 +1381,16 @@ class WorkoutSessionPageTest {
                     plannedExerciseId = plannedId,
                     weight = weight,
                     reps = reps,
-                    rpe = rpe,
+                    rpe = 8f,
                     isCompleted = true
                 )
             )
         )
         return built.copy(
             exercise = built.exercise.copy(
-                progressionStrategyJson = rpeAutoJson,
-                progressionPreset = "CUSTOM",
-                consecutiveFailures = failures
+                targetReps = prescribedReps,
+                progressionStrategyJson = doubleProgressionJson,
+                progressionPreset = "CUSTOM"
             )
         )
     }
@@ -626,6 +1434,107 @@ class WorkoutSessionPageTest {
         assertTrue(page()!!.workout!!.isCompleted)
     }
 
+    // The first write is held open, so the second toggle is still queued when finishWorkout starts.
+    @Test
+    fun `finishing writes a queued set toggle before it saves the workout`() {
+        observePages()
+        givenPageWithTwoOpenSets()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val firstWrite = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } coAnswers {
+            firstWrite.await()
+        }
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+        viewModel.toggleSetCompleted(1001L, true, day)
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        firstWrite.complete(Unit)
+        settle()
+
+        coVerifyOrder {
+            loggingRepository.updateSetCompleted(1001L, true)
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+    }
+
+    // The set write is held open, so finishWorkout's drain barrier must queue behind it.
+    @Test
+    fun `finishing waits for a queued set update before it saves the workout`() {
+        observePages()
+        // Et logget sæt: en tom session afvises før completion (WorkoutSessionFinish.kt:184).
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, isCompleted = true)))
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val release = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetAtomically(1000L, any(), any(), any()) } coAnswers {
+            release.await()
+        }
+
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 8f, day)
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        coVerify(exactly = 0) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+
+        release.complete(Unit)
+        settle()
+
+        coVerify(exactly = 1) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+    }
+
+    @Test
+    fun `resuming does not reload a page while its set update is still queued`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        viewModel.setCurrentPageDate(day)
+        settle()
+        pageLoader.forgetLoads()
+
+        val release = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetAtomically(1000L, any(), any(), any()) } coAnswers {
+            release.await()
+        }
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 8f, day)
+        settle()
+
+        viewModel.onResume()
+        settle()
+        assertEquals(
+            "reloading before the write lands would show the old weight",
+            0, pageLoader.loadedDates.count { it == day }
+        )
+
+        release.complete(Unit)
+        settle()
+        assertEquals(1, pageLoader.loadedDates.count { it == day })
+    }
+
     // isCompleted and targetDisplay must flip together; asserts the BRANCH ("✓"), not the format
     // (that is WorkoutPageBuildersTest).
     @Test
@@ -646,7 +1555,7 @@ class WorkoutSessionPageTest {
         )
         assertTrue(
             "it should name the set that was actually lifted, got \"$display\"",
-            display.contains("100×5")
+            display.contains("100 kg × 5")
         )
     }
 
@@ -667,7 +1576,7 @@ class WorkoutSessionPageTest {
                             )
                         ),
                         historicalBest1RM = 100.0
-                    ).copy(targetDisplay = "→ 100×5 @8"),
+                    ).copy(targetDisplay = "→ 100 kg × 5 @ 8"),
                     // Nothing completed here, so progression has nothing to act on and this row
                     // takes the fall-through path.
                     testExercise(
@@ -678,7 +1587,7 @@ class WorkoutSessionPageTest {
                                 weight = 60.0, reps = 5, isCompleted = false
                             )
                         )
-                    ).copy(targetDisplay = "→ 60×5 @8")
+                    ).copy(targetDisplay = "→ 60 kg × 5 @ 8")
                 )
             )
         )
@@ -700,7 +1609,7 @@ class WorkoutSessionPageTest {
         )
 
         // Nothing was completed by hand, so there is no result to show and the line is dropped —
-        // the point being that it is no longer the "→ 60×5 @8" it was loaded with.
+        // the point being that it is no longer the "→ 60 kg × 5 @ 8" it was loaded with.
         assertNull(
             "the unlogged row must not keep its open-session line",
             rows.single { it.exercise.id == 200L }.targetDisplay
@@ -724,6 +1633,246 @@ class WorkoutSessionPageTest {
         assertNotNull(summary)
         assertEquals(500.0, summary!!.totalTonnage, 0.001)
         assertEquals(1, summary.totalCompletedSets)
+    }
+
+    @Test
+    fun `finishing lists the next-session target it wrote for each exercise`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f,
+                        name = "Bench Press"
+                    ),
+                    rpeAutoExercise(
+                        plannedId = 200L, weight = 120.0, reps = 5, rpe = null,
+                        name = "Back Squat"
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val targets = viewModel.uiMetaFlow.value.nextSessionTargets
+        val bench = targets.single { it.exerciseName == "Bench Press" }
+        assertEquals(102.5, bench.weight, 0.001)
+        assertEquals(5, bench.reps)
+        assertEquals(7f, bench.rpe, 0.001f)
+        assertFalse("logged RPE is a verdict, not a hold", bench.isRpeMissing)
+
+        val squat = targets.single { it.exerciseName == "Back Squat" }
+        assertEquals("a HOLD keeps the prescribed weight", 120.0, squat.weight, 0.001)
+        assertTrue("missing RPE is the reason the target did not move", squat.isRpeMissing)
+
+        val written = captureTargetUpdates().associateBy { it.plannedExerciseId }
+        assertEquals(
+            "the shown target must be the number written to nextSessionTargetWeight",
+            102.5, written.getValue(100L).weight, 0.001
+        )
+        assertEquals(5, written.getValue(100L).reps)
+        assertEquals(7f, written.getValue(100L).rpe, 0.001f)
+        assertEquals(120.0, written.getValue(200L).weight, 0.001)
+    }
+
+    @Test
+    fun `a hold that is not about RPE does not claim RPE is missing`() {
+        observePages()
+        val lightSet = rpeAutoExercise(
+            plannedId = 300L, weight = 95.0, reps = 5, rpe = 7f, name = "Deadlift"
+        ).let { built -> built.copy(exercise = built.exercise.copy(targetWeight = 100.0)) }
+        pageLoader.givePage(testPage(day, exercises = listOf(lightSet)))
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals("a light day holds at the prescription", 100.0, target.weight, 0.001)
+        assertFalse("the hold is under-prescription, not a missing RPE", target.isRpeMissing)
+    }
+
+    @Test
+    fun `a second short session reports the streak the weight drop is based on`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 500L, weight = 100.0, reps = 3, rpe = 8f,
+                        failures = 1, name = "Triceps Pushdown"
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.REGRESS, target.verdict)
+        assertEquals("the card names the second short session", 2, target.failureStreak)
+        assertEquals("Reps short · 2nd", verdictLabel(target))
+        assertEquals("the drop is one step", 97.5, target.weight, 0.001)
+    }
+
+    @Test
+    fun `a double progression session short of its reps is labelled reps short`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    doubleProgressionExercise(plannedId = 600L, weight = 100.0, reps = 6)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.REGRESS, target.verdict)
+        assertEquals(1, target.failureStreak)
+        assertEquals("Reps short · 1st", verdictLabel(target))
+    }
+
+    @Test
+    fun `a double progression session advancing reps reports progress and persists targetReps`() {
+        givenActiveProgram(autoSyncTargets = true)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 900L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    doubleProgressionExercise(plannedId = 700L, weight = 100.0, reps = 8)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.PROGRESS, target.verdict)
+        assertEquals("Progress", verdictLabel(target))
+
+        val slotUpdate = captureSlotUpdates().single()
+        assertEquals(900L, slotUpdate.slotId)
+        assertEquals(9, slotUpdate.targetReps)
+    }
+
+    @Test
+    fun `saving metrics after the summary rewrites only the survey`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val stored = testWorkout(date = day, isCompleted = true).copy(
+            durationMinutes = 57,
+            blockType = "INTENSIFICATION",
+            weekInBlock = 2,
+            sessionStartedAt = 1_000L
+        )
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns stored
+
+        viewModel.finishWorkout(day, sleep = 4, stress = 2, fatigueRating = 9f)
+        settle()
+
+        coVerify(exactly = 1) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = stored.id,
+                sleep = 4,
+                stress = 2,
+                fatigueRating = 9f,
+                bodyweightKg = null,
+                targetUpdates = emptyList(),
+                slotUpdates = emptyList(),
+                durationMinutes = 57L,
+                blockType = "INTENSIFICATION",
+                weekInBlock = 2,
+                sessionStartedAt = 1_000L
+            )
+        }
+    }
+
+    /** K3-02: the result belongs to the ViewModel, so the screen can disappear mid-save. */
+    @Test
+    fun `a saved survey reports success from the view model`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns
+            testWorkout(date = day, isCompleted = true)
+
+        viewModel.finishWorkout(day, sleep = 4, stress = 2, fatigueRating = 9f)
+        settle()
+
+        assertEquals(SurveySaveState.SAVED, viewModel.surveySaveState.value)
+    }
+
+    @Test
+    fun `a refused survey save reports failure from the view model`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns null
+
+        viewModel.finishWorkout(day, sleep = 4, stress = 2, fatigueRating = 9f)
+        settle()
+
+        assertEquals(SurveySaveState.FAILED, viewModel.surveySaveState.value)
+    }
+
+    @Test
+    fun `a zero target is not shown as a next-session number`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 400L, weight = 90.0, reps = 5, rpe = 7f,
+                        name = "Overhead Press", isAutoGenerated = true
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        assertTrue(
+            "0.0 is written as NULL, so no next-session row may claim a weight",
+            viewModel.uiMetaFlow.value.nextSessionTargets.isEmpty()
+        )
     }
 
     @Test
@@ -880,8 +2029,11 @@ class WorkoutSessionPageTest {
     }
 
     @Test
-    fun `auto-sync off leaves the program slots alone`() {
+    fun `a program saved with auto-sync off still gets its slots updated`() {
         givenActiveProgram(autoSyncTargets = false)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 900L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
         observePages()
         pageLoader.givePage(
             testPage(
@@ -897,8 +2049,9 @@ class WorkoutSessionPageTest {
         viewModel.finishWorkout(day, 7, 3, 6f)
         settle()
 
-        assertTrue(captureSlotUpdates().isEmpty())
-        coVerify(exactly = 0) { programRepository.getSlotsForDay(any()) }
+        val slotUpdate = captureSlotUpdates().single()
+        assertEquals(900L, slotUpdate.slotId)
+        assertEquals(102.5, slotUpdate.targetWeight!!, 0.001)
     }
 
     @Test
@@ -931,24 +2084,217 @@ class WorkoutSessionPageTest {
     }
 
     @Test
-    fun `finishing tells the timer service to skip`() {
+    fun `finishing stops the rest timer and its service`() {
         observePages()
         givenLoggedSession()
         viewModel.preloadDates(setOf(day))
         settle()
-        // isReturnDefaultValues: the stub Intent cannot report its action back, so verify the setter.
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        verify { timerManager.stopTimer() }
+        verify { context.stopService(any()) }
+        verify(exactly = 0) { context.startForegroundService(any()) }
+    }
+
+    @Test
+    fun `finishing still succeeds when the timer service refuses to stop`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        // Android refuses background service starts; neither call may turn into "failed to save".
+        every { context.startForegroundService(any()) } throws IllegalStateException("not allowed")
+        every { context.stopService(any()) } throws IllegalStateException("not allowed")
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val meta = viewModel.uiMetaFlow.value
+        assertTrue(meta.isSessionFinished)
+        assertNull(meta.errorMessage)
+    }
+
+    @Test
+    fun `toggleSetCompleted still writes to DB when starting the timer service throws IllegalStateException`() {
+        observePages()
+        givenPageWithOneOpenSet(weight = 100.0, reps = 5)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        every { context.startForegroundService(any()) } throws IllegalStateException("not allowed")
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+
+        assertTrue(sets().single().isCompleted)
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+    }
+
+    @Test
+    fun `toggleSetCompleted starts timer service with Go line intent extras`() {
         mockkConstructor(Intent::class)
         try {
-            every { anyConstructed<Intent>().setAction(any()) } answers { self as Intent }
+            val dummyIntent = mockk<Intent>(relaxed = true)
+            every { anyConstructed<Intent>().setAction(any()) } returns dummyIntent
+            every { anyConstructed<Intent>().putExtra(any(), any<Int>()) } returns dummyIntent
+            every { anyConstructed<Intent>().putExtra(any(), any<String>()) } returns dummyIntent
+            every { anyConstructed<Intent>().putExtra(any(), any<Boolean>()) } returns dummyIntent
+            every { anyConstructed<Intent>().putExtra(any(), any<Double>()) } returns dummyIntent
+            every { anyConstructed<Intent>().putExtra(any(), any<Float>()) } returns dummyIntent
 
-            viewModel.finishWorkout(day, 7, 3, 6f)
+            observePages()
+            givenPageWithTwoOpenSets()
+            viewModel.setCurrentPageDate(day)
+            viewModel.preloadDates(setOf(day))
             settle()
 
-            verify { anyConstructed<Intent>().setAction("ACTION_SKIP") }
-            verify { context.startService(any()) }
+            viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+            settle()
+
+            verify {
+                anyConstructed<Intent>().setAction("ACTION_START")
+                anyConstructed<Intent>().putExtra("SECONDS", any<Int>())
+                anyConstructed<Intent>().putExtra(WorkoutTimerService.EXTRA_EXERCISE, "Bench Press")
+                anyConstructed<Intent>().putExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 2)
+                anyConstructed<Intent>().putExtra(WorkoutTimerService.EXTRA_WEIGHT_KG, 100.0)
+                anyConstructed<Intent>().putExtra(WorkoutTimerService.EXTRA_REPS, 5)
+            }
         } finally {
             unmockkConstructor(Intent::class)
         }
+    }
+
+    @Test
+    fun `deleting a PR set clears isPrInSession and undoing set 1 delete restores auto-backoff zombies`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, weight = 120.0, reps = 5, isCompleted = true),
+                            testSet(id = 1001L, setNumber = 2, weight = 102.5, reps = 5, isCompleted = false).copy(isAutoGenerated = true),
+                            testSet(id = 1002L, setNumber = 3, weight = 100.0, reps = 5, isCompleted = false)
+                        ),
+                        historicalBest1RM = 110.0
+                    ).copy(isPrInSession = true)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        var capturedPayload: SetUndoPayload? = null
+        collectors.launch { capturedPayload = viewModel.setDeletedEvent.first() }
+        settle()
+
+        viewModel.deleteSetWithUndo(setId = 1000L, date = day)
+        settle()
+
+        assertFalse(page()!!.exercises.single().isPrInSession)
+        assertNotNull(capturedPayload)
+        assertEquals(listOf(1001L), capturedPayload!!.removedZombies.map { it.id })
+
+        viewModel.undoSetDelete(capturedPayload!!)
+        settle()
+
+        coVerify { loggingRepository.restoreSet(match { it.id == 1000L }) }
+        coVerify { loggingRepository.restoreSet(match { it.id == 1001L }) }
+        coVerify { loggingRepository.updateSetNumber(1000L, 1) }
+        coVerify { loggingRepository.updateSetNumber(1001L, 2) }
+        coVerify { loggingRepository.updateSetNumber(1002L, 3) }
+    }
+
+    @Test
+    fun `a failed week advance is reported to the lifter`() {
+        givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
+        coEvery {
+            programRepository.advanceProgramToWeek(any(), any(), any(), any())
+        } throws IllegalStateException("db")
+        val errors = mutableListOf<String>()
+        collectors.launch { viewModel.dbSyncError.collect { errors.add(it) } }
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        assertEquals(listOf("Week not advanced — try again"), errors)
+    }
+
+    @Test
+    fun `an advanced week can be put back`() {
+        givenActiveProgram(block = BlockType.INTENSIFICATION, weekInBlock = 3, currentWeek = 5)
+        val events = mutableListOf<WeekAdvanceUndoPayload>()
+        collectors.launch { viewModel.weekAdvancedEvent.collect { events.add(it) } }
+
+        viewModel.advanceToNextWeek()
+        settle()
+        viewModel.undoAdvanceWeek(events.single())
+        settle()
+
+        assertEquals(BlockType.PEAK, events.single().newBlockType)
+        coVerify {
+            programRepository.advanceProgramToWeek(any(), BlockType.INTENSIFICATION, 3, 5)
+        }
+    }
+
+    /** K3-01: the undo offer belongs to the report that saw the advance, not the next opening. */
+    @Test
+    fun `a week advance made while the report was closed is not offered later`() {
+        givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        val events = mutableListOf<WeekAdvanceUndoPayload>()
+        collectors.launch { viewModel.weekAdvancedEvent.collect { events.add(it) } }
+        settle()
+
+        assertTrue("a stale week advance must not reach the next opening", events.isEmpty())
+    }
+
+    @Test
+    fun `logging the last set does not finish the session by itself`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(day, exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L)))))
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+
+        assertTrue(page()!!.allSetsLogged)
+        assertFalse(viewModel.uiMetaFlow.value.showSurvey)
+        assertFalse(viewModel.uiMetaFlow.value.isSessionFinished)
+    }
+
+    private fun barbellExercise(sets: List<SetInput>) = testExercise(sets = sets).let { ex ->
+        ex.copy(template = ex.template?.copy(equipment = com.example.mymenuapp.data.models.EquipmentType.BARBELL))
+    }
+
+    @Test
+    fun `ticking a set at 0 kg with no suggestion is refused with a message`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(barbellExercise(sets = listOf(testSet(id = 1000L, weight = 0.0))))
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+        val errors = mutableListOf<String>()
+        collectors.launch { viewModel.dbSyncError.collect { errors.add(it) } }
+
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+
+        assertFalse(sets().single().isCompleted)
+        assertEquals(listOf("Enter a weight before logging the set"), errors)
+        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(any(), any()) }
     }
 
     @Test
@@ -959,11 +2305,12 @@ class WorkoutSessionPageTest {
         viewModel.advanceToNextWeek()
         settle()
 
-        coVerify { programRepository.updateProgram(capture(updated)) }
-        val program = updated.single()
-        assertEquals("ACCUMULATION", program.blockType)
-        assertEquals(3, program.weekInBlock)
-        assertEquals(6, program.currentWeek)
+        coVerify {
+            programRepository.advanceProgramToWeek(
+                capture(updated), BlockType.ACCUMULATION, 3, 6
+            )
+        }
+        assertEquals(7L, updated.single().id)
     }
 
     @Test
@@ -974,11 +2321,10 @@ class WorkoutSessionPageTest {
         viewModel.advanceToNextWeek()
         settle()
 
-        coVerify { programRepository.updateProgram(capture(updated)) }
-        val program = updated.single()
-        assertEquals("PEAK", program.blockType)
-        assertEquals(1, program.weekInBlock)
-        assertEquals(6, program.currentWeek)
+        coVerify {
+            programRepository.advanceProgramToWeek(capture(updated), BlockType.PEAK, 1, 6)
+        }
+        assertEquals(7L, updated.single().id)
     }
 
     @Test
@@ -1078,6 +2424,43 @@ class WorkoutSessionPageTest {
 
         assertEquals("one reload of the cached date", 1, pageLoader.loadedDates.count { it == day })
         assertEquals("Incline Press", page()!!.exercises.single().template!!.name)
+    }
+
+    // Same pending-toggle state as the finish test: the reload must not race the queued write.
+    @Test
+    fun `resuming reloads only after a queued set toggle is written`() {
+        observePages()
+        givenPageWithTwoOpenSets()
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        pageLoader.forgetLoads()
+
+        val firstWrite = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } coAnswers {
+            firstWrite.await()
+        }
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+        viewModel.toggleSetCompleted(1001L, true, day)
+        settle()
+
+        viewModel.onResume()
+        settle()
+
+        assertEquals(
+            "the page must not reload before the queued toggle is written",
+            0, pageLoader.loadedDates.count { it == day }
+        )
+
+        firstWrite.complete(Unit)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.updateSetCompleted(1001L, true) }
+        assertEquals(
+            "the reload lands after the write",
+            1, pageLoader.loadedDates.count { it == day }
+        )
     }
 
     // ═══════════════════════════════════════════════════════════

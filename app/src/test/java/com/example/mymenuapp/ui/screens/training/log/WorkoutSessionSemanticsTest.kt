@@ -3,14 +3,20 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -18,6 +24,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -164,6 +171,7 @@ class WorkoutSessionSemanticsTest {
                         activeInputFlow = remember { MutableStateFlow(null) },
                         activeFocusTarget = null,
                         isToday = true,
+                        today = fixedDate,
                         onCellTap = { _, _, _, _ -> },
                         onEmptyAction = {},
                         onLogSet = { _, _ -> },
@@ -173,6 +181,7 @@ class WorkoutSessionSemanticsTest {
                         onDeleteSet = {},
                         onDeleteExercise = {},
                         onSaveNotes = { _, _ -> },
+                        onSetExerciseRestSeconds = { _, _ -> },
                         onReorder = {},
                         onAddExercise = {},
                         setsEditable = false,
@@ -190,7 +199,9 @@ class WorkoutSessionSemanticsTest {
 
         // 2) More options menu buttons include exercise name
         compose.onNodeWithContentDescription("More options for Squat").assertIsDisplayed()
+        compose.onNode(hasText("Bench Press") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("More options for Bench Press").assertIsDisplayed()
+        compose.onNode(hasText("Deadlift") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("More options for Deadlift").assertIsDisplayed()
     }
 
@@ -207,6 +218,7 @@ class WorkoutSessionSemanticsTest {
                         activeInputFlow = remember { MutableStateFlow(null) },
                         activeFocusTarget = null,
                         isToday = true,
+                        today = fixedDate,
                         onCellTap = { _, _, _, _ -> },
                         onEmptyAction = {},
                         onLogSet = { _, _ -> },
@@ -216,6 +228,7 @@ class WorkoutSessionSemanticsTest {
                         onDeleteSet = {},
                         onDeleteExercise = {},
                         onSaveNotes = { _, _ -> },
+                        onSetExerciseRestSeconds = { _, _ -> },
                         onReorder = { list -> reorderedList = list },
                         onAddExercise = {},
                         setsEditable = false,
@@ -264,5 +277,66 @@ class WorkoutSessionSemanticsTest {
             "ex_squat_1",
             reorderedList!![1].clientId
         )
+    }
+
+    // K3:DATA-01
+    @Test
+    fun `a reorder sends the fresh rows rather than the stale list it started with`() {
+        var pageState by mutableStateOf(testPageState)
+        var reorderedList: List<ExerciseWithSets>? = null
+
+        compose.setContent {
+            val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    WorkoutSessionScreen(
+                        pageState = pageState,
+                        activeInputFlow = remember { MutableStateFlow(null) },
+                        activeFocusTarget = null,
+                        isToday = true,
+                        today = fixedDate,
+                        onCellTap = { _, _, _, _ -> },
+                        onEmptyAction = {},
+                        onLogSet = { _, _ -> },
+                        onUpdateSet = { _, _, _, _ -> },
+                        onSwap = {},
+                        onAddSet = {},
+                        onDeleteSet = {},
+                        onDeleteExercise = {},
+                        onSaveNotes = { _, _ -> },
+                        onSetExerciseRestSeconds = { _, _ -> },
+                        onReorder = { list -> reorderedList = list },
+                        onAddExercise = {},
+                        setsEditable = false,
+                        expandedStates = expandedStates,
+                        onGoToToday = {}
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        // Same structure and client ids, newer set data: the screen keeps its local list.
+        val fresh = testPageState.copy(
+            exercises = testPageState.exercises.map { exercise ->
+                if (exercise.clientId == "ex_squat_1") {
+                    exercise.copy(
+                        sets = exercise.sets.map { it.copy(weight = 155.0) }.toImmutableList()
+                    )
+                } else exercise
+            }.toImmutableList()
+        )
+        compose.runOnIdle { pageState = fresh }
+        compose.waitForIdle()
+
+        val squatDown = compose
+            .onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+            .fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsActions.CustomActions) }
+            .flatMap { actions -> actions.filter { it.label == "Move Squat down" } }
+            .first()
+        assertTrue(squatDown.action())
+
+        assertEquals(155.0, reorderedList!!.single { it.clientId == "ex_squat_1" }.sets.single().weight, 0.001)
     }
 }

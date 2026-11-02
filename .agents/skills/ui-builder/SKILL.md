@@ -5,7 +5,7 @@ description: Implementér én handoff-specifikation (docs/<skærm>/handoffs/) el
 
 # UI-Builder (IronLog, Flash)
 
-Du bygger i dit eget worktree ud fra én brief eller én navngiven handoff. Reglerne står i `AGENTS.md` §3–§4 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Du rører aldrig `docs/` (Orkestratoren), merger eller sletter aldrig dit worktree, og tager aldrig ADB-screenshots. Fælles komponent: læs også `compose-component-design`; state/effects: `compose-state-and-effects`.
+Du bygger i dit eget worktree ud fra én brief eller én navngiven handoff. Reglerne står i `AGENTS.md` §4–§4 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Du rører aldrig `docs/` (Orkestratoren), merger eller sletter aldrig dit worktree, og tager aldrig ADB-screenshots. Fælles komponent: læs også `compose-component-design`; state/effects: `compose-state-and-effects`.
 
 ## 1. Scope
 

@@ -1,0 +1,154 @@
+{
+ "dato": "2026-11-01",
+ "runde": "peri-cockpit",
+ "beslutning": "[AUTO-BESLUTTET — kræver ejer-review] #28/#71",
+ "filer": [
+  {
+   "png": "program-builder-periodization-edit-dark.png",
+   "klasse": "(grøn i port; ændret ved record — samme klasse som lys/mørk-partner)",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "program-builder-periodization-edit-light.png",
+   "klasse": "ProgramStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "program-builder-periodization-follows-block-dark.png",
+   "klasse": "(grøn i port; ændret ved record — samme klasse som lys/mørk-partner)",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "program-builder-periodization-follows-block-light.png",
+   "klasse": "ProgramStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "redesign-periodization-sheet-dark.png",
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "redesign-periodization-sheet-light.png",
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-all-hidden-dark.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-all-hidden-light.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-dark.png",
+   "klasse": "VolumeCockpitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-deload-dark.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-deload-light.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-fit-dark-large-font.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-fit-dark.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-fit-light-large-font.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-fit-light.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-light-large-font.png",
+   "klasse": "VolumeCockpitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-light.png",
+   "klasse": "VolumeCockpitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-load-error-dark.png",
+   "klasse": "(grøn i port; ændret ved record — samme klasse som lys/mørk-partner)",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-load-error-light.png",
+   "klasse": "DataStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-zero-volume-expanded-dark.png",
+   "klasse": "(grøn i port; ændret ved record — samme klasse som lys/mørk-partner)",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  },
+  {
+   "png": "volume-cockpit-zero-volume-expanded-light.png",
+   "klasse": "DataStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-cockpit",
+   "merge": "83b66a0e"
+  }
+ ]
+}

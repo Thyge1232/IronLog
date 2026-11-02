@@ -1,0 +1,224 @@
+{
+ "dato": "2026-11-01",
+ "runde": "peri-slim (#116)",
+ "beslutning": "[AUTO-BESLUTTET — kræver ejer-review] #28/#71/#116",
+ "filer": [
+  {
+   "png": "program-builder-dark.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-edit-sheet-dark.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-edit-sheet-light.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-empty-dark.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-empty-light.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-header-large-font-dark.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-header-large-font-light.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-light.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-new-dark.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-new-light.png",
+   "klasse": "ProgramBuilderScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-periodization-edit-dark.png",
+   "klasse": "(grøn i port; ændret ved record)",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-periodization-edit-light.png",
+   "klasse": "ProgramStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-periodization-follows-block-dark.png",
+   "klasse": "(grøn i port; ændret ved record)",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "program-builder-periodization-follows-block-light.png",
+   "klasse": "ProgramStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "redesign-periodization-sheet-dark.png",
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "redesign-periodization-sheet-light.png",
+   "klasse": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-all-hidden-dark.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-all-hidden-light.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-dark.png",
+   "klasse": "VolumeCockpitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-deload-dark.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-deload-light.png",
+   "klasse": "VolumeCockpitStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-fit-dark-large-font.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-fit-dark.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-fit-light-large-font.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-fit-light.png",
+   "klasse": "VolumeCockpitFitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-light-large-font.png",
+   "klasse": "VolumeCockpitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-light.png",
+   "klasse": "VolumeCockpitScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-load-error-dark.png",
+   "klasse": "(grøn i port; ændret ved record)",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-load-error-light.png",
+   "klasse": "DataStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-zero-volume-expanded-dark.png",
+   "klasse": "(grøn i port; ændret ved record)",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  },
+  {
+   "png": "volume-cockpit-zero-volume-expanded-light.png",
+   "klasse": "DataStatesScreenshotTest",
+   "type": "ændret",
+   "gren": "agents/peri-slim",
+   "merge": "5372048a"
+  }
+ ]
+}

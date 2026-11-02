@@ -15,20 +15,40 @@ sealed interface ProgressionStrategy {
         val backoffSetCount: Int = 2,
         val smallestIncrementKg: Float = 2.5f
     ) : ProgressionStrategy
+
+    @Serializable
+    @SerialName("DoubleProgression")
+    data class DoubleProgression(
+        val minReps: Int = 8,
+        val maxReps: Int = 12,
+        val targetRpe: Float = 8.0f,
+        val smallestIncrementKg: Float = 2.5f
+    ) : ProgressionStrategy
 }
 
-/**
- * Which progression a slot was set up with. Stored per slot and, unlike the back-off count inside
- * the strategy, NOT rewritten when the block week changes — which is what makes it the durable
- * answer to "is this a main lift".
- *
- * Lives in domain rather than in the builder package because the logging side needs it too: it
- * decides whether a slot's volume is the block's business or the multiplier's.
- */
+/** Stored per slot and NOT rewritten when the block week changes, unlike the strategy JSON.
+ *  Lives in domain because the logging side needs the same answer. */
 enum class ProgressionPreset {
     BLOCK_DEFAULT,
     HIT_STANDARD,
     STRAIGHT_SETS,
     NONE,
-    CUSTOM
+    CUSTOM,
+    DOUBLE_PROGRESSION;
+
+    companion object {
+        /** NULL og ukendte værdier læses som BLOCK_DEFAULT, ikke CUSTOM, så en gammel slot følger ugen. */
+        fun fromStored(raw: String?): ProgressionPreset =
+            entries.firstOrNull { it.name == raw?.trim() } ?: BLOCK_DEFAULT
+    }
 }
+
+/** Blok-default følger den valgte uge; CUSTOM og navngivne presets beholder deres egne tal. */
+internal fun ProgressionStrategy.applyWeekConfig(config: WeekConfig): ProgressionStrategy =
+    if (this is ProgressionStrategy.RpeAuto) {
+        copy(
+            targetRpe = config.baseRpe,
+            backoffSetCount = config.backoffSets,
+            backoffPercentage = config.backoffPercent
+        )
+    } else this

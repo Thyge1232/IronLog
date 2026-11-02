@@ -1,8 +1,6 @@
 package com.example.mymenuapp.domain
 
-// ============================================================
-// SetMetricsCalculator.kt — opdaterede signaturer
-// ============================================================
+/** Volume and e1RM for one set; the e1RM formula and the 1-12 validity rule live in OneRMCalculator. */
 object SetMetricsCalculator {
 
     fun estimatedOneRM(weight: Double, reps: Int, rpe: Float? = null): Double =

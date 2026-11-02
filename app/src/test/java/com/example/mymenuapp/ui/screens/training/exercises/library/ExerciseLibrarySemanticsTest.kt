@@ -1,29 +1,49 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.nav.exerciseEditorHandler
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", application = Application::class)
 class ExerciseLibrarySemanticsTest {
 
     @get:Rule
@@ -74,7 +94,352 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
-    fun `edit exercise screen target muscle chips carry primary secondary and not selected stateDescription`() {
+    fun `the library row shows no e1RM even when the exercise has a logged set`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                ),
+                e1RmByExerciseId = mapOf(1L to 120.0)
+            )
+        )
+
+        // #96: e1RM is no longer shown on library rows.
+        compose.onAllNodes(hasText("e1RM", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasText("120", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a row without an e1RM shows no badge`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasText("e1RM", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a logged e1RM reaches the row neither rounded nor raw`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                ),
+                e1RmByExerciseId = mapOf(1L to 119.6)
+            )
+        )
+
+        compose.onAllNodes(hasText("120", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasText("119.6", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a brand group shows no e1RM and a favorite label`() {
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "lat pulldown_MACHINE",
+            name = "Lat Pulldown",
+            equipment = EquipmentType.MACHINE,
+            variants = listOf(
+                meta(1L, "Lat Pulldown", equipment = EquipmentType.MACHINE, brand = "Gym80"),
+                meta(2L, "Lat Pulldown", equipment = EquipmentType.MACHINE, brand = "Hammer")
+            )
+        )
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to listOf(group)),
+                favoriteIds = setOf(2L),
+                e1RmByExerciseId = mapOf(1L to 80.0, 2L to 140.0)
+            )
+        )
+
+        compose.onAllNodes(hasText("e1RM", substring = true)).assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Favorite").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Choose brand for Lat Pulldown").assertExists()
+        compose.onAllNodesWithContentDescription("Options").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the muscle filter chip is announced as a dropdown`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+        ).assertExists()
+    }
+
+    @Test
+    fun `a selection row exposes checkbox role and its selected state`() {
+        compose.setContent {
+            IronLogTheme {
+                ExerciseLibraryRow(
+                    meta = meta(1L, "Bench Press"),
+                    selectionMode = true,
+                    isSelected = true,
+                    isFavorite = false,
+                    onToggleFavorite = {},
+                    onEdit = {},
+                    onDelete = {},
+                    onLongClick = null,
+                    onClick = {}
+                )
+            }
+        }
+
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and
+                SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+        ).assertExists()
+    }
+
+    @Test
+    fun `no matches names the active filters`() {
+        assertEquals(
+            "\"row\" · Back · Barbell · Favorites",
+            activeFilterSummary("row", MuscleGroup.BACK, EquipmentType.BARBELL, true)
+        )
+        assertEquals(null, activeFilterSummary("  ", null, null, false))
+    }
+
+    private fun renderLibrary(
+        state: ExerciseLibraryUiState,
+        isBatchAddMode: Boolean = false,
+        savedExerciseName: String? = null,
+        stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null,
+        brandPickerGroup: ExerciseListItem.VariantGroup? = null,
+        onEditExerciseClick: (Long) -> Unit = {}
+    ): ExerciseLibraryViewModel {
+        val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
+        val uiStateFlow = stateFlow ?: MutableStateFlow(state)
+        every { viewModel.uiState } returns uiStateFlow
+        every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
+        every { viewModel.selectionMode } returns MutableStateFlow(false)
+        every { viewModel.searchQuery } returns MutableStateFlow("")
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
+        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
+
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseLibraryScreen(
+                        onBack = {},
+                        onExerciseClick = {},
+                        onBatchAdd = {},
+                        onAddExerciseClick = {},
+                        onEditExerciseClick = onEditExerciseClick,
+                        isBatchAddMode = isBatchAddMode,
+                        savedExerciseName = savedExerciseName,
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+        return viewModel
+    }
+
+    @Test
+    fun `a partly selected brand group exposes its count as state description`() {
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "Chest Press|MACHINE",
+            name = "Chest Press",
+            equipment = EquipmentType.MACHINE,
+            variants = listOf(
+                meta(id = 5L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "CYBEX"),
+                meta(id = 6L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "TECHNOGYM")
+            )
+        )
+        val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to listOf(group))
+            )
+        )
+        every { viewModel.selectedIds } returns MutableStateFlow(setOf(5L))
+        every { viewModel.selectionMode } returns MutableStateFlow(true)
+        every { viewModel.searchQuery } returns MutableStateFlow("")
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
+        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
+
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseLibraryScreen(
+                        onBack = {},
+                        onExerciseClick = {},
+                        onBatchAdd = {},
+                        onAddExerciseClick = {},
+                        onEditExerciseClick = {},
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 of 2 selected")
+        ).assertExists()
+    }
+
+    @Test
+    fun `returning from a save shows a saved snackbar`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            savedExerciseName = "Incline Smith Press"
+        )
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Incline Smith Press saved").assertExists()
+    }
+
+    @Test
+    fun `resume keeps the pending create mark when a saved result came back`() {
+        val viewModel = renderLibrary(ExerciseLibraryUiState(isLoading = false), savedExerciseName = "Leg Press")
+        compose.waitForIdle()
+        verify(exactly = 0) { viewModel.cancelPendingCreate() }
+    }
+
+    @Test
+    fun `resume clears the pending create mark when no saved result came back`() {
+        val viewModel = renderLibrary(ExerciseLibraryUiState(isLoading = false))
+        compose.waitForIdle()
+        verify(atLeast = 1) { viewModel.cancelPendingCreate() }
+    }
+
+    @Test
+    fun `brand picker edit in the program builder picker routes to the exercise editor through nav`() {
+        val routes = mutableListOf<Screen>()
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "Chest Press|MACHINE",
+            name = "Chest Press",
+            equipment = EquipmentType.MACHINE,
+            variants = listOf(
+                meta(id = 5L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "CYBEX"),
+                meta(id = 6L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "TECHNOGYM")
+            )
+        )
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to listOf(group))
+            ),
+            isBatchAddMode = true,
+            brandPickerGroup = group,
+            onEditExerciseClick = exerciseEditorHandler { routes += it }
+        )
+        compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
+
+        compose.onNodeWithContentDescription("More options for Cybex").performClick()
+        compose.onNodeWithText("Edit exercise").performClick()
+
+        assertEquals(listOf<Screen>(Screen.EditExercise(exerciseId = 5L)), routes)
+    }
+
+    @Test
+    fun `a new search scrolls the list back to the top`() {
+        val items = (1..30).map { index ->
+            ExerciseListItem.Single(meta(index.toLong(), "Exercise $index"))
+        }
+        val stateFlow = MutableStateFlow(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to items)
+            )
+        )
+        renderLibrary(stateFlow.value, stateFlow = stateFlow)
+
+        compose.onNodeWithTag(ExerciseLibraryListTag).performScrollToIndex(20)
+        compose.onNodeWithText("Exercise 1").assertDoesNotExist()
+
+        stateFlow.value = stateFlow.value.copy(searchQuery = "exercise")
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Exercise 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `long press in browse mode does not start a selection`() {
+        val viewModel = renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onNodeWithText("Bench Press").performTouchInput { longClick() }
+
+        verify(exactly = 0) { viewModel.startSelectionWithItem(any()) }
+        verify(exactly = 0) { viewModel.toggleExerciseSelection(any()) }
+    }
+
+    @Test
+    fun `empty library has exactly one create exercise entry`() {
+        renderLibrary(ExerciseLibraryUiState(isLoading = false))
+
+        compose.onNodeWithText("No exercises yet").assertExists()
+        compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `populated library has exactly one create exercise entry`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
+            .assertCountEquals(1)
+        compose.onNodeWithText("No exercises yet").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w1200dp-h873dp-440dpi")
+    fun `equipment filter offers all seven equipment types`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        listOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Band")
+            .forEach { label -> compose.onNodeWithText(label).assertIsDisplayed() }
+    }
+
+    @Test
+    fun `edit exercise screen target muscle chips sit in a primary and a secondary row with selected state`() {
         val editState = EditExerciseUiState(
             isLoading = false,
             name = "Incline Smith Press",
@@ -102,28 +467,15 @@ class ExerciseLibrarySemanticsTest {
             }
         }
 
-        // Primary muscle chip: Chest
-        compose.onNode(
-            hasText("Chest", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Primary muscle")
-        ).assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Secondary muscles"))
 
-        // Secondary muscle chip: Shoulders
-        compose.onNode(
-            hasText("Shoulders", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Secondary muscle")
-        ).assertExists()
-
-        // Secondary muscle chip: Triceps
-        compose.onNode(
-            hasText("Triceps", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Secondary muscle")
-        ).assertExists()
-
-        // Not selected muscle chip: Biceps
-        compose.onNode(
-            hasText("Biceps", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not selected")
-        ).assertExists()
+        // S14: to rækker (Primary, Secondary) med hvert sit sæt chips; Primary står før Secondary i træet.
+        compose.onAllNodes(hasText("Chest"))[0].assertIsSelected()
+        compose.onAllNodes(hasText("Chest"))[1].assertIsNotSelected()
+        compose.onAllNodes(hasText("Shoulders"))[0].assertIsNotSelected()
+        compose.onAllNodes(hasText("Shoulders"))[1].assertIsSelected()
+        compose.onAllNodes(hasText("Triceps"))[0].assertIsNotSelected()
+        compose.onAllNodes(hasText("Triceps"))[1].assertIsSelected()
+        compose.onAllNodes(hasText("Biceps") and isNotSelected()).assertCountEquals(2)
     }
 }

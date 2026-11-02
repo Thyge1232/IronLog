@@ -4,14 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * PR-06's step boundaries.
- *
- * Pure functions rather than a composable for the reason `WorkoutPageBuilders` gives: reaching
- * the classification through `PostSessionFlashScreen` would need the whole session summary, and
- * the thing worth pinning is four thresholds and a clock.
- *
- * `now` is a parameter so these do not pass or fail on the calendar — the same reason
- * `OneRmTrendCalculator` takes `today` (rule 12).
+ * PR-06's step boundaries. `now` is a parameter so these do not pass or fail on the calendar (rule 12).
  */
 class BackupAgeTest {
 
@@ -22,14 +15,14 @@ class BackupAgeTest {
 
     @Test
     fun `never backed up is its own step, not the oldest one`() {
-        // NEVER and CRITICAL render the same colour but not the same sentence: "No backup taken"
+        // NEVER and CRITICAL render the same colour but not the same sentence: "No backup yet"
         // is a different fact from "Last backup 200 days ago", and only one of them can be fixed
         // by remembering when you last did it.
         assertEquals(BackupAge.NEVER, backupAge(null, now))
     }
 
     @Test
-    fun `a backup taken today is recent and draws nothing`() {
+    fun `a backup taken today is recent`() {
         assertEquals(BackupAge.RECENT, ageAfter(0))
     }
 
@@ -68,5 +61,20 @@ class BackupAgeTest {
     fun `the day count floors, so 47 hours is one day`() {
         // A backup taken late yesterday evening must not read as two days old this morning.
         assertEquals(1L, backupAgeDays(now - (2 * day - 3_600_000L), now))
+    }
+
+    @Test
+    fun `the age line uses the same words as Settings and Backup`() {
+        assertEquals("No backup yet", backupAgeMessage(null, now))
+        assertEquals("Last backup 14 days ago · due soon", backupAgeMessage(now - 14 * day, now))
+        assertEquals("Last backup 30 days ago · overdue", backupAgeMessage(now - 30 * day, now))
+        assertEquals("Last backup 90 days ago · critical", backupAgeMessage(now - 90 * day, now))
+    }
+
+    // R7:LOGIC-016
+    @Test
+    fun `only a backup from today says today`() {
+        assertEquals("Last backup today", backupAgeMessage(now - 3_600_000L, now))
+        assertEquals("Last backup 1 day ago · ok", backupAgeMessage(now - day, now))
     }
 }

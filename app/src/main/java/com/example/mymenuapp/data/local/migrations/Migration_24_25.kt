@@ -27,7 +27,9 @@ val MIGRATION_24_25 = object : Migration(24, 25) {
         """)
         // Kopiér alle rækker — inklusive id=0 (Daisy Chain Triceps bevares med sit ID)
         db.execSQL("INSERT INTO exercises_new SELECT * FROM exercises")
+        val oldSeq = sequenceOf(db, "exercises")
         db.execSQL("DROP TABLE exercises")
         db.execSQL("ALTER TABLE exercises_new RENAME TO exercises")
+        restoreSequence(db, "exercises", oldSeq)
     }
 }

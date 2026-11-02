@@ -1,0 +1,718 @@
+{
+ "date": "2026-10-28",
+ "decision": "#71 [AUTO-BESLUTTET — kræver ejer-review]",
+ "base": "1980903b",
+ "cause": "fase 1 (14 grene, fundregister-2026-10-28.md) + fix-comp + #77 + fix-volume-rot + fix-golden-wraps (17257812) + 1980903b",
+ "reviewed": "alle 141 set beskåret før optagelse; 3 fejl rettet i kode før optagelse (cockpit-fit rotation, baseline-undertitel, REPS-header)",
+ "counts": {
+  "changed": 131,
+  "new": 10
+ },
+ "files": [
+  {
+   "png": "ai-coach-studio-export-dark.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-export-large-font-dark.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-export-large-font-light.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-export-light.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-import-diff-dark.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-import-diff-light.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-import-empty-dark.png",
+   "change": "changed",
+   "class": "AiCoachStudioScreenshotTest"
+  },
+  {
+   "png": "backup-age-line-dark.png",
+   "change": "changed",
+   "class": "BackupAgeLineScreenshotTest"
+  },
+  {
+   "png": "backup-age-line-light.png",
+   "change": "changed",
+   "class": "BackupAgeLineScreenshotTest"
+  },
+  {
+   "png": "backup-dark.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "backup-large-font-dark.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "backup-pre-restore-dark.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "backup-status-dark.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "brand-picker-dark.png",
+   "change": "changed",
+   "class": "BrandPickerScreenshotTest"
+  },
+  {
+   "png": "brand-picker-light.png",
+   "change": "changed",
+   "class": "BrandPickerScreenshotTest"
+  },
+  {
+   "png": "configure-volume-footer-dark.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "configure-volume-footer-light.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "create-exercise-dark.png",
+   "change": "changed",
+   "class": "EditExerciseScreenshotTest"
+  },
+  {
+   "png": "create-exercise-light.png",
+   "change": "changed",
+   "class": "EditExerciseScreenshotTest"
+  },
+  {
+   "png": "cycle-strip-13-dark.png",
+   "change": "changed",
+   "class": "CycleStripTest"
+  },
+  {
+   "png": "cycle-strip-13-light.png",
+   "change": "changed",
+   "class": "CycleStripTest"
+  },
+  {
+   "png": "edit-exercise-dark.png",
+   "change": "changed",
+   "class": "EditExerciseScreenshotTest"
+  },
+  {
+   "png": "edit-exercise-light.png",
+   "change": "changed",
+   "class": "EditExerciseScreenshotTest"
+  },
+  {
+   "png": "exercise-library-chip-fade-dark.png",
+   "change": "changed",
+   "class": "ExerciseLibraryScreenshotTest"
+  },
+  {
+   "png": "exercise-library-chip-fade-light.png",
+   "change": "changed",
+   "class": "ExerciseLibraryScreenshotTest"
+  },
+  {
+   "png": "exercise-library-dark.png",
+   "change": "changed",
+   "class": "ExerciseLibraryScreenshotTest"
+  },
+  {
+   "png": "exercise-library-large-font-dark.png",
+   "change": "changed",
+   "class": "ExerciseLibraryScreenshotTest"
+  },
+  {
+   "png": "exercise-library-large-font-light.png",
+   "change": "changed",
+   "class": "ExerciseLibraryScreenshotTest"
+  },
+  {
+   "png": "exercise-library-light.png",
+   "change": "changed",
+   "class": "ExerciseLibraryScreenshotTest"
+  },
+  {
+   "png": "k1-datestrip-dark.png",
+   "change": "changed",
+   "class": "TrainingBarsScreenshotTest"
+  },
+  {
+   "png": "k1-datestrip-light.png",
+   "change": "changed",
+   "class": "TrainingBarsScreenshotTest"
+  },
+  {
+   "png": "k1-resttimer-dark.png",
+   "change": "changed",
+   "class": "TrainingBarsScreenshotTest"
+  },
+  {
+   "png": "k1-resttimer-light.png",
+   "change": "changed",
+   "class": "TrainingBarsScreenshotTest"
+  },
+  {
+   "png": "nav-topbar-dark.png",
+   "change": "changed",
+   "class": "ShellBarsScreenshotTest"
+  },
+  {
+   "png": "nav-topbar-light.png",
+   "change": "changed",
+   "class": "ShellBarsScreenshotTest"
+  },
+  {
+   "png": "numpad-dark.png",
+   "change": "changed",
+   "class": "DesignSystemScreenshotTest"
+  },
+  {
+   "png": "numpad-fit-640-dark.png",
+   "change": "changed",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "numpad-fit-640-light.png",
+   "change": "changed",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "numpad-fit-873-dark.png",
+   "change": "changed",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "numpad-fit-873-light.png",
+   "change": "changed",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "numpad-light.png",
+   "change": "changed",
+   "class": "DesignSystemScreenshotTest"
+  },
+  {
+   "png": "post-session-next-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-next-light.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-backed-up.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-block-is-alltime.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-first-session.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-large-font-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-large-font-light.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-light.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-no-sets-dark.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-report-no-sets.png",
+   "change": "changed",
+   "class": "PostSessionFlashScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-empty-dark.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-empty-light.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-incomplete-dark.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-incomplete-light.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-selected-dark.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "post-session-survey-selected-light.png",
+   "change": "changed",
+   "class": "PostWorkoutSurveyScreenshotTest"
+  },
+  {
+   "png": "program-builder-dark.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-builder-day-tabs-large-font-dark.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-builder-day-tabs-large-font-light.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-builder-edit-sheet-dark.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-builder-edit-sheet-light.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-builder-light.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-builder-new-dark.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-builder-new-light.png",
+   "change": "changed",
+   "class": "ProgramBuilderScreenshotTest"
+  },
+  {
+   "png": "program-list-loading-dark.png",
+   "change": "changed",
+   "class": "ProgramListScreenshotTest"
+  },
+  {
+   "png": "program-list-populated-dark.png",
+   "change": "changed",
+   "class": "ProgramListScreenshotTest"
+  },
+  {
+   "png": "program-list-populated-large-font-dark.png",
+   "change": "changed",
+   "class": "ProgramListScreenshotTest"
+  },
+  {
+   "png": "program-list-populated-large-font-light.png",
+   "change": "changed",
+   "class": "ProgramListScreenshotTest"
+  },
+  {
+   "png": "program-list-populated-light.png",
+   "change": "changed",
+   "class": "ProgramListScreenshotTest"
+  },
+  {
+   "png": "progress-bodyweight-empty-dark.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-bodyweight-empty-light.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-keylifts-large-font-dark.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-keylifts-large-font-light.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-screen-dark.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-screen-empty-dark.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-screen-empty-light.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-screen-light.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-screen-loading-dark.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-screen-refresh-dark.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progress-screen-refresh-light.png",
+   "change": "changed",
+   "class": "ProgressScreenScreenshotTest"
+  },
+  {
+   "png": "progression-preset-tag-dark.png",
+   "change": "changed",
+   "class": "ProgressionPresetTagScreenshotTest"
+  },
+  {
+   "png": "progression-preset-tag-light.png",
+   "change": "changed",
+   "class": "ProgressionPresetTagScreenshotTest"
+  },
+  {
+   "png": "redesign-periodization-sheet-dark.png",
+   "change": "changed",
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest"
+  },
+  {
+   "png": "redesign-periodization-sheet-light.png",
+   "change": "changed",
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest"
+  },
+  {
+   "png": "redesign-progression-sheet-dark.png",
+   "change": "changed",
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest"
+  },
+  {
+   "png": "redesign-progression-sheet-light.png",
+   "change": "changed",
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest"
+  },
+  {
+   "png": "restore-dialog-dark.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "restore-dialog-light.png",
+   "change": "changed",
+   "class": "?"
+  },
+  {
+   "png": "set-status-dark.png",
+   "change": "changed",
+   "class": "SetStatusScreenshotTest"
+  },
+  {
+   "png": "set-status-light.png",
+   "change": "changed",
+   "class": "SetStatusScreenshotTest"
+  },
+  {
+   "png": "skeleton-program-list-dark.png",
+   "change": "changed",
+   "class": "SkeletonTest"
+  },
+  {
+   "png": "sl-chips-dark.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "sl-chips-light.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "sl-confirm-dialog-dark.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "sl-sheet-dark.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "sl-sheet-light.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "sl-skeleton-dark.png",
+   "change": "changed",
+   "class": "IronLogSheetScreenshotTest"
+  },
+  {
+   "png": "tokens-dark.png",
+   "change": "changed",
+   "class": "DesignSystemScreenshotTest"
+  },
+  {
+   "png": "tokens-light.png",
+   "change": "changed",
+   "class": "DesignSystemScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-dark.png",
+   "change": "changed",
+   "class": "VolumeCockpitScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-empty-light.png",
+   "change": "changed",
+   "class": "VolumeCockpitStatesScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-fit-dark-large-font.png",
+   "change": "changed",
+   "class": "VolumeCockpitFitScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-fit-dark.png",
+   "change": "changed",
+   "class": "VolumeCockpitFitScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-fit-light-large-font.png",
+   "change": "changed",
+   "class": "VolumeCockpitFitScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-fit-light.png",
+   "change": "changed",
+   "class": "VolumeCockpitFitScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-light-large-font.png",
+   "change": "changed",
+   "class": "VolumeCockpitScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-light.png",
+   "change": "changed",
+   "class": "VolumeCockpitScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-empty-future-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-empty-future-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-empty-past-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-empty-past-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-expanded-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-expanded-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-large-font-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-large-font-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-loading-dark.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-calendar-loading-light.png",
+   "change": "changed",
+   "class": "WorkoutCalendarScreenshotTest"
+  },
+  {
+   "png": "workout-session-active-dark.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-active-light.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-editing-dark.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-editing-light.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-empty-dark.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-empty-light.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-per-side-dark.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-session-per-side-light.png",
+   "change": "changed",
+   "class": "WorkoutSessionScreenshotTest"
+  },
+  {
+   "png": "workout-set-row-dark.png",
+   "change": "changed",
+   "class": "WorkoutSetRowScreenshotTest"
+  },
+  {
+   "png": "workout-set-row-light.png",
+   "change": "changed",
+   "class": "WorkoutSetRowScreenshotTest"
+  },
+  {
+   "png": "shell-ai-export-2x-dark.png",
+   "change": "new",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-ai-export-2x-light.png",
+   "change": "new",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-progress-2x-dark.png",
+   "change": "new",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-progress-2x-light.png",
+   "change": "new",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-progress-inset80-dark.png",
+   "change": "new",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-progress-inset80-light.png",
+   "change": "new",
+   "class": "ShellInsetScreenshotTest"
+  },
+  {
+   "png": "shell-today-2x-dark.png",
+   "change": "new",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "shell-today-2x-light.png",
+   "change": "new",
+   "class": "NumpadFitTest"
+  },
+  {
+   "png": "volume-cockpit-deload-dark.png",
+   "change": "new",
+   "class": "VolumeCockpitStatesScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-deload-light.png",
+   "change": "new",
+   "class": "VolumeCockpitStatesScreenshotTest"
+  }
+ ]
+}

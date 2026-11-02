@@ -58,7 +58,7 @@ data class WorkoutDayTemplate(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("workoutDayId")]
+    indices = [Index("workoutDayId"), Index("exerciseId")]
 )
 data class ExerciseSlot(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -72,6 +72,6 @@ data class ExerciseSlot(
     val notes: String? = null,
     val progressionStrategyJson: String? = null,
     @ColumnInfo(name = "progression_preset")
-    val progressionPreset: String? = null
-
+    val progressionPreset: String? = null,
+    val previousTargetWeight: Double? = null
 )

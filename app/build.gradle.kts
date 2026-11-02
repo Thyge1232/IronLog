@@ -21,7 +21,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.ironlog"
+        applicationId = "com.example.ironlog.redesign"
         minSdk = 28
         targetSdk = 35
         versionCode = 1
@@ -35,15 +35,26 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.srcDirs("$projectDir/schemas")
+        // Robolectric læser app-variantens merged assets (AGP kopierer debug-assets til unit test);
+        // test-assets bliver ikke flettet ind, så skema-JSON skal ligge i debug.
+        getByName("debug").assets.srcDirs("$projectDir/schemas")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        // Optimeret som release, men debug-signeret og med samme pakke-id, så den kan
+        // installeres oven på debug-versionen uden datatab: `assembleProfile`.
+        create("profile") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
         }
     }
 
@@ -52,12 +63,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    lint {
+        // Detektoren crasher lint (IncompatibleClassChangeError i lifecycle-lint) og stopper lintVital.
+        disable += "NullSafeMutableLiveData"
+    }
+
     testOptions {
         unitTests {
             // Rest-timer bygger Intent i viewModelScope; uden default- returværdier fejler næste test (regel 10).
             isReturnDefaultValues = true
             // Robolectric skal læse rigtige fonts (Inter/JetBrains Mono) til Roborazzi-goldens.
             isIncludeAndroidResources = true
+            // Suiten er vokset til ~1930 tests med Roborazzi; standard-heapen (512m) giver OutOfMemoryError.
+            all { it.maxHeapSize = "3g"; it.forkEvery = 250 }
         }
     }
 
@@ -99,7 +117,6 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.materials)
     implementation(libs.icons.lucide)
-    implementation(libs.firebase.ai)
 
     val roomVersion = "2.7.2"
     implementation("androidx.room:room-runtime:$roomVersion")
@@ -115,8 +132,8 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation("androidx.room:room-testing:$roomVersion")
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation("androidx.room:room-testing:$roomVersion")
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
@@ -134,8 +151,14 @@ dependencies {
 // Samler alle 4 design- og synkroniseringsporte, da testDebugUnitTest sammenligner 0 pixler.
 tasks.register("verifyDesign") {
     group = "verification"
-    description = "K13/colour/TouchRole rules + the design-system screenshot goldens."
-    dependsOn("designRules", "verifyRoborazziDebug", "checkAgentRulesSync", "checkDesignSync")
+    description = "K13/colour/TouchRole/GRID rules + ratchet self-test + the screenshot goldens."
+    dependsOn(
+        "designRules",
+        "designRulesRatchetSelfTest",
+        "verifyRoborazziDebug",
+        "checkAgentRulesSync",
+        "checkDesignSync"
+    )
 }
 
 // Parser JUnit XML i build/test-results uden dependsOn (tjek altid suites-tal og alder: "just now").
@@ -255,9 +278,19 @@ tasks.register("checkDesignSync") {
         // colors:  to-spors-indrykkede "navn: "#RRGGBB""-linjer.
         val specColors = Regex("""(?m)^  ([a-z0-9-]+): "#([0-9A-Fa-f]{6})"$""")
             .findAll(front).associate { it.groupValues[1] to it.groupValues[2].uppercase() }
-        // rounded/spacing:  to-spors-indrykkede "navn: "Ndp""-linjer (dp, ikke sp).
-        val specDimens = Regex("""(?m)^  ([a-z0-9-]+): "(\d+)dp"$""")
-            .findAll(front).associate { it.groupValues[1] to it.groupValues[2] }
+        // rounded og spacing deler nøgler (xs/sm/md/lg/xl) — læs dem som to sektioner, ikke ét map.
+        fun dimensSection(name: String): Map<String, String> {
+            val header = Regex("(?m)^$name:[ \t]*\n").find(front) ?: return emptyMap()
+            val rest = front.substring(header.range.last + 1)
+            val end = Regex("(?m)^\\S").find(rest)
+            val body = if (end == null) rest else rest.substring(0, end.range.first)
+            return Regex("""(?m)^  ([a-z0-9-]+): "(\d+)dp"\s*$""")
+                .findAll(body).associate { it.groupValues[1] to it.groupValues[2] }
+        }
+        val specDimens = listOf("rounded", "spacing").associateWith { dimensSection(it) }
+        specDimens.forEach { (section, tokens) ->
+            if (tokens.isEmpty()) throw GradleException("DESIGN.md mangler dp-tokens i '$section:'.")
+        }
 
         // Koden: navngivne tokens + colorScheme-assignments i begge temaer.
         val codeVals = Regex("""val (\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)""")
@@ -290,28 +323,17 @@ tasks.register("checkDesignSync") {
                 .find(block)?.groupValues?.get(1)?.uppercase()
         }
 
-        // Spec-navn → kode-tokens (samme farve, to navne). Enhver kandidat med samme hex tæller.
-        val alias = mapOf(
-            "primary" to listOf("SteelBlue"),
-            "primary-light" to listOf("SteelBlueLight"),
-            "primary-dark" to listOf("SteelBlueDark"),
-            "graphite" to listOf("Graphite"),
-            "graphite-light" to listOf("GraphiteLight"),
-            "graphite-dark" to listOf("GraphiteDark"),
-            "charcoal" to listOf("Charcoal"),
-            "slate-gray" to listOf("SlateGray"),
-            "signal-green" to listOf("SignalGreen"),
-            "signal-orange" to listOf("SignalOrange"),
-            "signal-red" to listOf("SignalRed"),
-            "signal-amber" to listOf("SignalAmber"),
-            "signal-yellow" to listOf("SignalYellow"),
-            "bg-dark" to listOf("Dark:background"),
-            "surface-dark" to listOf("Dark:surface"),
-            "surface-variant-dark" to listOf("Dark:surfaceVariant"),
-            "bg-light" to listOf("Light:background"),
-            "surface-light" to listOf("Light:surface", "SurfaceLight"),
-            "surface-variant-light" to listOf("Light:surfaceVariant", "SurfaceVariantLight")
-        )
+        // Fundament-roller: dark-*/light-* → skema-rollen; warning-rollerne er udvidede tokens.
+        fun camelRole(kebab: String): String = kebab.split("-").let { parts ->
+            parts.first() + parts.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
+        }
+        val alias: Map<String, List<String>> = specColors.keys.associateWith { key ->
+            val mode = key.substringBefore('-')
+            val prefix = if (mode == "dark") "Dark" else "Light"
+            val role = camelRole(key.substringAfter('-'))
+            val token = role.replaceFirstChar(Char::uppercase) + prefix
+            listOf(if (role.startsWith("warning") || role.startsWith("onWarning")) token else "$prefix:$role")
+        }
 
         fun codeHex(lookup: String): String? = when {
             lookup.startsWith("Dark:") -> schemeHex(darkScheme, lookup.removePrefix("Dark:"))
@@ -334,9 +356,11 @@ tasks.register("checkDesignSync") {
                     drifted += "$name: spec #$hex, kode #${found.first()} (via ${lookups.joinToString()})"
             }
         }
-        specDimens.forEach { (name, value) ->
-            if (!themeText.contains("$value.dp")) {
-                drifted += "$name: spec ${value}dp findes ikke som literal i Theme.kt"
+        specDimens.forEach { (section, tokens) ->
+            tokens.forEach { (name, value) ->
+                if (!Regex("""\b$value\.dp\b""").containsMatchIn(themeText)) {
+                    drifted += "$section.$name: spec ${value}dp findes ikke som literal i Theme.kt"
+                }
             }
         }
         if (missing.isNotEmpty() || drifted.isNotEmpty()) {

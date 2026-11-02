@@ -1,14 +1,29 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import android.app.Application
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.ui.screens.training.volume.BlockSyncSummary
+import com.example.mymenuapp.ui.screens.training.volume.CycleWeekLine
+import com.example.mymenuapp.ui.screens.training.volume.SetAsCurrentTag
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
@@ -19,20 +34,16 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
-/**
- * A-1 & A-2: Tilgængelighedstest for ProgramBuilder.
- * Verificerer:
- * 1) TalkBack custom actions for omrokering af øvelser (op/ned)
- * 2) TalkBack custom actions for omrokering af dage (op/ned)
- * 3) TableHeader har semantics heading()
- */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", application = Application::class)
 class ProgramBuilderSemanticsTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val testToday = LocalDate.of(2026, 10, 29)
 
     private val testState = ProgramBuilderUiState(
         programName = "A1 Test Program",
@@ -89,7 +100,7 @@ class ProgramBuilderSemanticsTest {
     )
 
     @Test
-    fun `table header has heading semantics`() {
+    fun `volume card title has heading semantics`() {
         compose.setContent {
             IronLogTheme {
                 ProgramBuilderContent(
@@ -98,6 +109,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -105,7 +117,76 @@ class ProgramBuilderSemanticsTest {
 
         val headingNodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val count = headingNodes.fetchSemanticsNodes().size
-        assertTrue("Der skal findes mindst én node med Heading-semantik (TableHeader)", count >= 1)
+        assertTrue("Der skal findes mindst én node med Heading-semantik (volume-kortet)", count >= 1)
+        compose.onNode(hasText("Volume per rotation") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertExists()
+    }
+
+    @Test
+    fun `day tab selects the tapped day`() {
+        var toggledDay: Long? = null
+
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions(
+                        onToggleDayExpanded = { dayId -> toggledDay = dayId }
+                    )
+                )
+            }
+        }
+
+        compose.onNodeWithText("Day 2").performClick()
+
+        assertEquals(2L, toggledDay)
+    }
+
+    @Test
+    fun `exercise card opens the edit sheet`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Squat").performClick()
+
+        compose.onNodeWithText("Notes").assertExists()
+    }
+
+    @Test
+    fun `preset tag opens the progression strategy sheet`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Block sync").performClick()
+
+        compose.onNode(hasText("Progression") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
     }
 
     @Test
@@ -120,6 +201,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions(
                         onReorderExercise = { fromId, toId ->
                             reorderedExercise = Pair(fromId, toId)
@@ -179,6 +261,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions(
                         onReorderDay = { fromId, toId ->
                             reorderedDay = Pair(fromId, toId)
@@ -209,5 +292,227 @@ class ProgramBuilderSemanticsTest {
 
         assertNotNull("Day 2 skal have custom actions", day2Actions)
         assertEquals("Sidste dag må kun have 'up' action", listOf("Move Day 2 up"), day2Actions!!.map { it.label })
+    }
+
+    @Test
+    fun `day actions are reachable from a visible overflow menu`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithTag(DayTabsMenuTag).performClick()
+
+        compose.onNodeWithText("Rename day").assertExists()
+    }
+
+    @Test
+    fun `the header shows the save status instead of a save button`() {
+        // #76: the FAB went away; autosave reports itself in the header.
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, lastSavedText = "Saved 07:24"),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Saved 07:24")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onAllNodesWithText("Save program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `an empty name shows the Untitled program placeholder`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(programName = ""),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Untitled program").assertExists()
+    }
+
+    @Test
+    fun `Make active shows for an inactive saved program and calls back`() {
+        var activated = 0
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, originalIsActive = false),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions(onActivateProgram = { activated++ })
+                )
+            }
+        }
+
+        compose.onNodeWithText("Make active").performClick()
+        assertEquals(1, activated)
+    }
+
+    @Test
+    fun `Make active is hidden for the active program`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, originalIsActive = true),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onAllNodesWithText("Make active").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the RPE question is shown over the builder`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions(),
+                    pendingRpeCustom = PendingRpeCustom(1L, 101L, opensInput = true)
+                )
+            }
+        }
+
+        compose.onNodeWithText("Use a custom RPE?").assertExists()
+        compose.onNodeWithText("Custom RPE").assertExists()
+    }
+
+    private class RecordingHost(
+        private val summary: BlockSyncSummary? = null
+    ) : VolumeCockpitEditorHost {
+        val weekIndexes = mutableListOf<Int>()
+        override fun setRestDaysPerRotation(days: Int) {}
+        override fun requestFocusDay(dayId: Long, slotId: Long) {}
+        override fun setProgramWeekIndex(cycleIndex: Int) { weekIndexes += cycleIndex }
+        override fun blockSyncSummary(): BlockSyncSummary? = summary
+    }
+
+    private fun showWeekLine(selected: Int, current: Int?, host: VolumeCockpitEditorHost?) {
+        compose.setContent {
+            IronLogTheme {
+                CycleWeekLine(selectedIndex = selected, currentIndex = current, editorHost = host)
+            }
+        }
+    }
+
+    @Test
+    fun `cycle week line folds the selected week into one line`() {
+        val accWeek2 = CyclePlan.currentWeekIndex(BlockType.ACCUMULATION, 2)!!
+        showWeekLine(selected = accWeek2, current = accWeek2, host = RecordingHost())
+
+        compose.onNodeWithText("×1.25 · RPE 7.5 · 2 × 85%").assertExists()
+        compose.onAllNodesWithText("Volume target").assertCountEquals(0)
+        compose.onNodeWithText("Now:", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun `deload line drops the back-off part instead of showing a dash`() {
+        val deload = CyclePlan.currentWeekIndex(BlockType.DELOAD, 1)!!
+        showWeekLine(selected = deload, current = 0, host = null)
+
+        compose.onNodeWithText("×0.50 · RPE 6.5").assertExists()
+        compose.onNodeWithText("—", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `set as current writes the inspected week when it differs from the program week`() {
+        val host = RecordingHost()
+        val current = CyclePlan.currentWeekIndex(BlockType.ACCUMULATION, 1)!!
+        val selected = CyclePlan.currentWeekIndex(BlockType.INTENSIFICATION, 2)!!
+        showWeekLine(selected = selected, current = current, host = host)
+
+        compose.onNodeWithText("Set as current").performClick()
+
+        assertEquals(listOf(selected), host.weekIndexes)
+    }
+
+    @Test
+    fun `set as current is hidden without a builder host`() {
+        val selected = CyclePlan.currentWeekIndex(BlockType.PEAK, 1)!!
+        showWeekLine(selected = selected, current = 0, host = null)
+
+        compose.onNodeWithText("×", substring = true).assertExists()
+        compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
+        compose.onNodeWithText("Only Block sync exercises change", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `set as current is hidden when the program has no current week`() {
+        showWeekLine(selected = 3, current = null, host = RecordingHost())
+
+        compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun `block sync summary stays under the line with a builder host`() {
+        val host = RecordingHost(BlockSyncSummary(1, 4, "Push", listOf("Bench Press")))
+        showWeekLine(selected = 0, current = 0, host = host)
+
+        compose.onNodeWithText(
+            "Only Block sync exercises change: 1 of 4 exercises on Push (Bench Press).",
+            substring = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `builder header has no periodization chip`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        assertTrue(compose.onAllNodesWithText("Programs").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("program-builder-periodization-chip").assertDoesNotExist()
+        compose.onNodeWithText(" · week ", substring = true).assertDoesNotExist()
     }
 }

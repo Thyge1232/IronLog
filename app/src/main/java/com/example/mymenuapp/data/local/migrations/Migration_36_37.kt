@@ -3,36 +3,12 @@ package com.example.mymenuapp.data.local.migrations
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-/**
- * Drops `note`, `painLevel` and `painLocation` from `set_inputs` (AC1, owner's call).
- *
- * All three were write-only-in-theory: the columns have existed since the first commit, and
- * `git log -S` finds no code in any revision that ever assigned a value to them. Every row in
- * every install therefore holds NULL, so this migration copies data it is not at risk of
- * losing. The read halves were real, though, and that is what made them worth removing rather
- * than tolerating — `AiReportEngine` printed "Set notes […]" to a language model and the CSV
- * export carried a trailing `note` column, both fed from a field nothing could fill.
- *
- * Notes themselves are not going away. They live on `planned_exercises.notes`, which the log
- * screen's row menu writes (Add Notes / Edit Notes) and the builder writes too. That channel
- * is the one the owner uses; this one was its unreachable twin.
- *
- * Rebuilds the table rather than `ALTER TABLE ... DROP COLUMN`, which needs SQLite 3.35+
- * (API 31) against this app's minSdk of 28 — same reasoning as MIGRATION_34_35.
- *
- * **Why this rebuild is safe when 34_35's had to be guarded.** That one rebuilt
- * `planned_exercises`, a *parent*: `set_inputs` references it `ON DELETE CASCADE`, and
- * `DROP TABLE` performs an implicit `DELETE FROM` when foreign key enforcement is on, which
- * fires the cascade and takes every logged set with it (measured once on a real database:
- * 7,783 sets down to 3, reporting success). `set_inputs` is a leaf — verified against the
- * exported v36 schema, no table declares a foreign key pointing at it — so dropping it
- * cascades to nothing.
- *
- * Rows whose parent exercise is missing are copied across unchanged rather than dropped.
- * Enforcement is off in practice (Room never issues `PRAGMA foreign_keys = ON` itself), so
- * such rows survive the copy exactly as they survive in the table today. Deleting them to
- * satisfy a constraint nobody is checking would be discarding training history for tidiness.
- */
+/** Rebuilds `set_inputs` without `note`/`painLevel`/`painLocation`: all three were never
+ *  written, and notes live on `planned_exercises.notes` instead. */
+
+// DROP COLUMN needs API 31 (minSdk 28); `set_inputs` is a leaf, so the rebuild cascades to
+// nothing (MIGRATION_34_35 covers parents). FK enforcement is off during migration — Room's
+// `PRAGMA foreign_keys = ON` runs in `onOpen` after `onUpgrade` — so orphans copy unchanged.
 val MIGRATION_36_37 = object : Migration(36, 37) {
     override fun migrate(db: SupportSQLiteDatabase) {
         if (!hasColumn(db, "set_inputs", "painLevel")) return
@@ -74,8 +50,10 @@ val MIGRATION_36_37 = object : Migration(36, 37) {
             """.trimIndent()
         )
 
+        val oldSeq = sequenceOf(db, "set_inputs")
         db.execSQL("DROP TABLE `set_inputs`")
         db.execSQL("ALTER TABLE `set_inputs_new` RENAME TO `set_inputs`")
+        restoreSequence(db, "set_inputs", oldSeq)
 
         // The index belonged to the dropped table and has to be recreated by hand.
         db.execSQL(
@@ -85,10 +63,7 @@ val MIGRATION_36_37 = object : Migration(36, 37) {
     }
 }
 
-/**
- * Whether a table physically carries a column — the same question Room's schema validation
- * asks a moment later, and the reason this migration is idempotent.
- */
+/** Whether the table physically has the column; makes the migration idempotent. */
 private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean {
     db.query("PRAGMA table_info($table)").use { cursor ->
         val nameIndex = cursor.getColumnIndexOrThrow("name")

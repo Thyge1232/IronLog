@@ -2,10 +2,7 @@ package com.example.mymenuapp.domain.ai
 
 import kotlinx.serialization.json.Json
 
-/**
- * Robust extractor and parser for AI-generated program patches.
- * Extracts JSON blocks from markdown responses, comments, or raw JSON text.
- */
+/** Extracts a JSON patch block from markdown, comments, or raw JSON text. */
 object AiPatchParser {
 
     private val json = Json {
@@ -39,12 +36,42 @@ object AiPatchParser {
         val actionsIndex = input.indexOf("\"actions\"")
         if (actionsIndex == -1) return null
 
-        val startIndex = input.lastIndexOf('{', actionsIndex)
+        // A `{` inside a JSON string (a summary may quote one) is not the object start.
+        var inString = false
+        var escaped = false
+        var startIndex = -1
+        for (i in 0..actionsIndex) {
+            val c = input[i]
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    c == '\\' -> escaped = true
+                    c == '"' -> inString = false
+                }
+            } else {
+                when (c) {
+                    '"' -> inString = true
+                    '{' -> startIndex = i
+                }
+            }
+        }
         if (startIndex == -1) return null
 
         var depth = 0
+        inString = false
+        escaped = false
         for (i in startIndex until input.length) {
-            when (input[i]) {
+            val c = input[i]
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    c == '\\' -> escaped = true
+                    c == '"' -> inString = false
+                }
+                continue
+            }
+            when (c) {
+                '"' -> inString = true
                 '{' -> depth++
                 '}' -> {
                     depth--

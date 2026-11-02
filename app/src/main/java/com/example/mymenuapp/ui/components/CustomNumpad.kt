@@ -1,4 +1,3 @@
-
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
@@ -6,10 +5,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -17,34 +22,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.IronLogCellValue
+import com.composables.icons.lucide.Delete
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.TriangleAlert
+import com.example.mymenuapp.ui.theme.ActionShape
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
+import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetShape
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.signalPalette
 
 /** UI2-#13: tastens rolle, ikke dens farve. Kontrast sikres pr. rolle. */
 enum class NumpadKeyRole { DIGIT, BACKSPACE, STEP, NEXT, DONE }
 
-/** LX6: 4 [PrimaryActionHeight] rækker + gaps, så overlays reserverer plads. */
 private val NumpadKeyGap = 8.dp
-val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 3 + NumpadKeyGap * 2
 
-/** LX25: højde på echo strip, reserveres oven på [NumpadHeight]. */
-val NumpadEchoHeight: Dp = 36.dp
+/** Fire tasterækker plus kant. Overlays reserverer denne + [NumpadEchoHeight]; 640dp viser stadig én sæt-række (#R3:UX-001a). */
+val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 4 + 32.dp
+
+/** LX25: echo-striben reserveres oven på [NumpadHeight]; højden følger displayLarge + luft, så stor tekst ikke klippes. */
+val NumpadEchoHeight: Dp
+    @Composable get() = with(LocalDensity.current) {
+        MaterialTheme.typography.displayLarge.lineHeight.toDp()
+    } + NumpadKeyGap * 2
 
 @Immutable
 data class NumpadConfig(
@@ -57,17 +73,23 @@ data class NumpadConfig(
     val echoValue: String? = null,
     /** Hvilken celle der tastes i ("Bench Press · Set 2"). */
     val echoContext: String? = null,
+    /** En tastet værdi langt over tidligere løft: vises uden at blokere værdien. */
+    val echoWarning: String? = null,
     val showNextButton: Boolean = true,
     val showDoneButton: Boolean = true,
+    /** Neutral: builder NEXT goes to the next field, not the next set (UI-04). */
+    val nextLabel: String = "Next",
+    val doneLabel: String = "Done",
+    /** Lukker pad'en uden at skrive den tastede værdi. null skjuler handlingen. */
+    val cancelLabel: String = "Cancel",
     val onKeyPress: (String) -> Unit,
     val onBackspace: () -> Unit,
     val onContextAdd: (() -> Unit)? = null,
     val onContextSub: (() -> Unit)? = null,
     val onNext: (() -> Unit)? = null,
-    val onDone: (() -> Unit)? = null
+    val onDone: (() -> Unit)? = null,
+    val onCancel: (() -> Unit)? = null
 )
-
-
 
 @Composable
 fun CustomNumpad(
@@ -76,146 +98,233 @@ fun CustomNumpad(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shadowElevation = 12.dp
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = SheetShape
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-        if (config.echoLabel != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(NumpadEchoHeight)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = config.echoLabel,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-                Text(
-                    // An empty string means the first keystroke has not landed yet. An em dash
-                    // says "nothing typed" without the strip changing height under the thumb.
-                    text = config.echoValue?.ifEmpty { "—" } ?: "—",
-                    style = IronLogCellValue,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                if (config.echoContext != null) {
-                    Text(
-                        text = config.echoContext,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp)
         ) {
-
-            Column(
-                modifier = Modifier.weight(0.75f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-
-                for (row in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"))) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { digit ->
-                            NumpadButton(text = digit, modifier = Modifier.weight(1f)) {
-                                config.onKeyPress(digit)
-                            }
+            // Cancel står fast i stribens forkant, væk fra taltastaturet og backspace-kolonnen (B3-06).
+            if (config.echoLabel != null || config.onCancel != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = NumpadEchoHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    config.onCancel?.let { cancel ->
+                        NumpadCancelAction(label = config.cancelLabel, onClick = cancel)
+                    }
+                    if (config.echoLabel != null) {
+                        Text(
+                            text = config.echoLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight(650),
+                            maxLines = 1
+                        )
+                        Text(
+                            // Em dash when nothing is typed, so the strip keeps its height under the thumb.
+                            text = config.echoValue?.ifEmpty { "—" } ?: "—",
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            // A typed number is never wrapped or clipped: it steps down a size
+                            // instead, so large text keeps the value whole inside the strip.
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                            autoSize = TextAutoSize.StepBased(
+                                // Eet trin ned ad typografiskalaen, ikke en raa sp-vaerdi.
+                                minFontSize = MaterialTheme.typography.headlineSmall.fontSize,
+                                maxFontSize = MaterialTheme.typography.displayLarge.fontSize
+                            )
+                        )
+                        if (config.echoContext != null) {
+                            Text(
+                                text = config.echoContext,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NumpadButton(
-                        text = if (config.decimalSeparatorEnabled) "." else "",
-                        modifier = Modifier.weight(1f),
-                        enabled = config.decimalSeparatorEnabled
-                    ) { config.onKeyPress(".") }
-                    NumpadButton(text = "0", modifier = Modifier.weight(1f)) { config.onKeyPress("0") }
-                    NumpadButton(
-                        text = "⌫",
-                        modifier = Modifier.weight(1f),
-                        role = NumpadKeyRole.BACKSPACE,
-                        contentLabel = "Backspace"
-                    ) { config.onBackspace() }
+                Spacer(Modifier.height(NumpadKeyGap))
+                config.echoWarning?.let { warning ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = NumpadKeyGap),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Lucide.TriangleAlert,
+                            contentDescription = null,
+                            tint = numpadWarningColor(),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = warning,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = numpadWarningColor(),
+                            maxLines = 2
+                        )
+                    }
                 }
             }
 
-
-            Column(
-                modifier = Modifier.weight(0.25f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (config.contextStepAdd != null) {
-                    NumpadButton(
-                        text = config.contextStepAdd,
-                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        role = NumpadKeyRole.STEP
-                    ) { config.onContextAdd?.invoke() }
-                }
-                if (config.contextStepSub != null) {
-                    NumpadButton(
-                        text = config.contextStepSub,
-                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        role = NumpadKeyRole.STEP
-                    ) { config.onContextSub?.invoke() }
-                }
-                if (config.showNextButton) {
-                    NumpadButton(
-                        text = "NEXT",
-                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        role = NumpadKeyRole.NEXT
-                    ) { config.onNext?.invoke() }
-                }
-                if (config.showDoneButton) {
-                    NumpadButton(
-                        text = "DONE",
-                        modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
-                        role = NumpadKeyRole.DONE
-                    ) { config.onDone?.invoke() }
-                }
-            }
-        }
+            NumpadKeyGrid(config)
         }
     }
 }
 
+@Composable
+private fun NumpadKeyGrid(config: NumpadConfig) {
+    Column(verticalArrangement = Arrangement.spacedBy(NumpadKeyGap)) {
+        NumpadKeyRow {
+            DigitKey("7", config)
+            DigitKey("8", config)
+            DigitKey("9", config)
+            NumpadButton(
+                modifier = Modifier.weight(1f),
+                role = NumpadKeyRole.BACKSPACE,
+                contentLabel = "Backspace",
+                icon = Lucide.Delete
+            ) { config.onBackspace() }
+        }
+        NumpadKeyRow {
+            DigitKey("4", config)
+            DigitKey("5", config)
+            DigitKey("6", config)
+            if (config.decimalSeparatorEnabled) DigitKey(".", config) else NumpadKeySpacer()
+        }
+        NumpadKeyRow {
+            DigitKey("1", config)
+            DigitKey("2", config)
+            DigitKey("3", config)
+            config.contextStepSub?.let { step ->
+                NumpadButton(
+                    text = step,
+                    modifier = Modifier.weight(1f),
+                    role = NumpadKeyRole.STEP
+                ) { config.onContextSub?.invoke() }
+            } ?: NumpadKeySpacer()
+        }
+        NumpadKeyRow {
+            if (config.showNextButton) {
+                NumpadButton(
+                    text = config.nextLabel,
+                    modifier = Modifier.weight(1f),
+                    role = NumpadKeyRole.NEXT
+                ) { config.onNext?.invoke() }
+            } else NumpadKeySpacer()
+            DigitKey("0", config)
+            config.contextStepAdd?.let { step ->
+                NumpadButton(
+                    text = step,
+                    modifier = Modifier.weight(1f),
+                    role = NumpadKeyRole.STEP
+                ) { config.onContextAdd?.invoke() }
+            } ?: NumpadKeySpacer()
+            if (config.showDoneButton) {
+                NumpadButton(
+                    text = config.doneLabel,
+                    modifier = Modifier.weight(1f),
+                    role = NumpadKeyRole.DONE
+                ) { config.onDone?.invoke() }
+            } else NumpadKeySpacer()
+        }
+    }
+}
+
+@Composable
+private fun NumpadKeyRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(NumpadKeyGap),
+        content = content
+    )
+}
+
+@Composable
+private fun RowScope.DigitKey(key: String, config: NumpadConfig) {
+    NumpadButton(text = key, modifier = Modifier.weight(1f)) { config.onKeyPress(key) }
+}
+
+@Composable
+private fun RowScope.NumpadKeySpacer() {
+    Spacer(Modifier.weight(1f))
+}
+
+/** Tredje tier: lukker uden at skrive den tastede værdi (UX-008). */
+@Composable
+private fun NumpadCancelAction(label: String, onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onClick()
+        },
+        modifier = Modifier
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp),
+        shape = ActionShape,
+        color = Color.Transparent
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight(650),
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/** Advarselsfarve mod pad'ens flade; målt ≥ 4,5:1 i begge temaer. */
+@Composable
+internal fun numpadWarningColor(): Color = signalPalette(SignalRole.WARNING).base
 
 /** UI2-#13: container og indhold kommer altid parvis fra rollen. */
-private data class NumpadKeyColors(val container: Color, val content: Color, val border: Color?)
+internal data class NumpadKeyColors(
+    val container: Color,
+    val content: Color,
+    val border: BorderStroke? = null
+)
 
-/** Tonale flader uden kasserammer for renere overflade. */
 @Composable
-private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
+internal fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     val scheme = MaterialTheme.colorScheme
     return when (role) {
-        NumpadKeyRole.DIGIT -> NumpadKeyColors(scheme.surfaceContainerHigh, scheme.onSurface, null)
-        NumpadKeyRole.BACKSPACE ->
-            NumpadKeyColors(scheme.surfaceContainerHighest, scheme.onSurfaceVariant, null)
-        NumpadKeyRole.STEP ->
-            NumpadKeyColors(scheme.surfaceContainerHighest, scheme.onSurfaceVariant, null)
-        NumpadKeyRole.NEXT ->
-            NumpadKeyColors(scheme.primaryContainer, scheme.onPrimaryContainer, null)
-        NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary, null)
+        NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE ->
+            NumpadKeyColors(scheme.surfaceContainerHighest, scheme.onSurface)
+
+        // Samme flade som pad'en; konturen bærer rollen (3,5:1 lys, 4,1:1 mørk) — B3-01.
+        NumpadKeyRole.STEP, NumpadKeyRole.NEXT ->
+            NumpadKeyColors(
+                container = scheme.surfaceContainerHigh,
+                content = scheme.onSurface,
+                border = BorderStroke(1.dp, ControlOutline)
+            )
+
+        NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary)
     }
 }
 
-/** Haptisk feedback pr. tast-rolle jf. [TouchRole]. */
 private val NumpadKeyRole.touchRole: TouchRole
     get() = when (this) {
         NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE -> TouchRole.KEY
@@ -225,16 +334,22 @@ private val NumpadKeyRole.touchRole: TouchRole
 
 @Composable
 private fun NumpadButton(
-    text: String,
+    text: String = "",
     modifier: Modifier = Modifier,
     role: NumpadKeyRole = NumpadKeyRole.DIGIT,
-    enabled: Boolean = true,
-    /** P25: ContentDescription for taster som ⌫ der ikke er selvforklarende tekst. */
+    /** Taster uden selvforklarende tekst (⌫) får en label. */
     contentLabel: String? = null,
+    icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
     val colors = numpadKeyColors(role)
     val haptic = LocalHapticFeedback.current
+    val textStyle = when (role) {
+        NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE ->
+            MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.SemiBold)
+
+        else -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+    }
 
     Surface(
         onClick = {
@@ -242,35 +357,37 @@ private fun NumpadButton(
             onClick()
         },
         modifier = modifier
-            .height(PrimaryActionHeight)
+            .heightIn(min = PrimaryActionHeight)
             .then(
                 if (contentLabel != null) Modifier.semantics { contentDescription = contentLabel }
                 else Modifier
             ),
-        shape = MaterialTheme.shapes.medium,
+        shape = ActionShape,
         color = colors.container,
-        border = colors.border?.let { BorderStroke(1.dp, it) },
-        enabled = enabled,
-        tonalElevation = 2.dp
+        border = colors.border
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Én linje, softWrap = false med autoSize mod overflow ved lange labels.
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
-                ),
-                fontWeight = FontWeight.Bold,
-                color = colors.content,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Visible,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = 14.sp,
-                    maxFontSize = MaterialTheme.typography.titleLarge.fontSize
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.content,
+                    modifier = Modifier.size(24.dp)
                 )
-            )
+            } else {
+                Text(
+                    text = text,
+                    style = textStyle,
+                    color = colors.content,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = ironLogScaleIndependentFloor(14f, textStyle.fontSize),
+                        maxFontSize = textStyle.fontSize
+                    )
+                )
+            }
         }
     }
 }

@@ -10,7 +10,8 @@ Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompt
 
 ```markdown
 - **Rolle & Skill:** Flash, `<ui-builder|domain-builder|testing>` (skill-teksten står over briefen; afleveringsformat §2, kommentarstandard §6).
-- **Arbejdstræ & Startcommit:** `<sti-til-worktree>` på grenen `agents/<slug>` (udgår fra `main` @ `<hash>`).
+- **Arbejdstræ & Startcommit:** `<sti-til-worktree>` på grenen `agents/<slug>` (udgår fra `<base>` @ `<hash>`).
+- **Filer (ejet):** `<komma-separeret liste over filer, som dette spor må skrive; ingen fælles fil med et andet spor>`.
 - **Mål (1 sætning):** <Hvad der skal ændres og hvorfor>.
 - **Læs kun disse filer/linjer** (altid `fil:start-slut`, også for `docs/` — aldrig hele hovedbøger/handoffs; ~4k tokens pr. agent, målt 2026-10-21):
   - `<sti/Fil.kt:start-slut>` (<hvad der ligger her>)
@@ -20,8 +21,8 @@ Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompt
   2. <Konkret ændring 2>
   3. **Kommentar-sanering:** Slet/forkort alle eksisterende kommentarblokke > 3 linjer i de berørte funktioner/filer til 0–3 linjer (`python tools/detect_antipatterns.py <ændrede-filer>`).
 - **Fravalg (rør IKKE):** <Filer/logik uden for scope>.
-- **Verifikation:** Kør `<eksakt kommando, fx ./gradlew testDebugUnitTest --tests "..." og python tools/detect_antipatterns.py <fil>>`.
-- **Aflevering:** Commit med eksplicitte filstier og svar præcis i 4-felts skabelonen (`SKABELONER.md` §2, ≤ 30 linjer).
+- **Verifikation:** Kør `python tools/detect_antipatterns.py <ændrede-filer>`; Gradle køres af Orkestratoren, ikke af builderen. Skriv `KRÆVER GRADLE: <TestKlasse>` hvis ændringen skal måles før fletning.
+- **Aflevering:** Commit med eksplicitte filstier og svar præcis i 4-felts skabelonen (`SKABELONER.md` §2, ≤ 20 linjer).
 ```
 
 Samling og token-standarder: skill `skriv-brief`. Briefens første linje henviser til skill-filen og §1b; de kopieres ikke ind.
@@ -30,7 +31,7 @@ Samling og token-standarder: skill `skriv-brief`. Briefens første linje henvise
 
 ```markdown
 - **Startcommit:** står i briefens første linje. Arbejd kun i dette worktree; `docs/` røres ikke.
-- **Regler (`AGENTS.md` §3 er indlæst; gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
+- **Regler (`AGENTS.md` §4 er indlæst; gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
 - **Aflevering:** `docs/arkitektur/SKABELONER.md` §2.
 ```
 

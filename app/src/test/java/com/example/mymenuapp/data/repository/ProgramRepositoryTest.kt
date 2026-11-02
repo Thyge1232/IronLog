@@ -3,27 +3,43 @@ package com.example.mymenuapp.data.repository
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.domain.TimeSource
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 class ProgramRepositoryTest {
 
     private val programDao = mockk<ProgramDao>(relaxed = true)
+    private val workoutDao = mockk<WorkoutDao>(relaxed = true)
     private val db = mockk<AppDatabase>(relaxed = true)
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val storedPrograms = MutableStateFlow<List<ProgramTemplate>>(emptyList())
+    private val testTimestamp = 1700000000000L
+    private val fakeTimeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long = testTimestamp
+    }
     private lateinit var repository: ProgramRepository
 
     @Before
@@ -32,7 +48,8 @@ class ProgramRepositoryTest {
         coEvery { db.withTransaction<Any?>(any()) } coAnswers {
             secondArg<suspend () -> Any?>().invoke()
         }
-        repository = ProgramRepository(programDao, db, testDispatcher)
+        every { programDao.getAllPrograms() } returns storedPrograms
+        repository = ProgramRepository(programDao, workoutDao, db, json, testDispatcher, fakeTimeSource)
     }
 
     @After
@@ -54,19 +71,54 @@ class ProgramRepositoryTest {
 
         repository.saveFullProgram(program, listOf(day("Push") to listOf(exerciseSlot(1L))))
 
-        coVerify(exactly = 0) { programDao.deleteDaysByProgramId(any()) }
+        coVerify(exactly = 0) { programDao.deleteDayById(any()) }
     }
 
     @Test
-    fun `saving an existing program clears its days first, so the save is a replace not an append`() = runTest {
+    fun `saving an existing program updates it in place instead of deleting its days`() = runTest {
+        // REPLACE + delete recreated every day row on each autosave, so ids churned and a failed
+        // write could leave the program without days (R3:LOGIC-009a).
         val program = ProgramTemplate(id = 5L, name = "Existing Program")
-        coEvery { programDao.insertProgram(program) } returns 5L
-        coEvery { programDao.insertDay(any()) } returns 50L
-        coEvery { programDao.insertSlots(any()) } returns listOf(500L)
+        coEvery { programDao.getProgramById(5L) } returns ProgramTemplate(id = 5L, name = "Existing Program")
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(50L to listOf(500L))
 
         repository.saveFullProgram(program, listOf(day("Push") to listOf(exerciseSlot(1L))))
 
-        coVerify { programDao.deleteDaysByProgramId(5L) }
+        coVerify { programDao.updateFullProgram(any(), any()) }
+        coVerify(exactly = 0) { programDao.deleteDayById(any()) }
+        coVerify(exactly = 0) { programDao.insertProgram(any()) }
+    }
+
+    @Test
+    fun `saving a program deleted since it was loaded leaves no program behind`() = runTest {
+        // Autosave keeps the old id; falling through to the insert branch would quietly
+        // recreate the program the owner just deleted, once per save (#78).
+        val deleted = ProgramTemplate(id = 5L, name = "PPL")
+        coEvery { programDao.getProgramById(5L) } returns null
+        coEvery { programDao.insertProgram(any()) } coAnswers {
+            storedPrograms.value = storedPrograms.value + firstArg<ProgramTemplate>().copy(id = 9L)
+            9L
+        }
+
+        val result = repository.saveFullProgram(deleted, listOf(day("Push") to listOf(exerciseSlot(1L))))
+
+        assertNull("a save for a deleted program must report that nothing was written", result)
+        assertTrue("the program list must stay empty", repository.allPrograms.first().isEmpty())
+        coVerify(exactly = 0) { programDao.insertProgram(any()) }
+        coVerify(exactly = 0) { programDao.insertSlots(any()) }
+    }
+
+    @Test
+    fun `saving keeps the stored creation time so the list does not reorder`() = runTest {
+        val stored = ProgramTemplate(id = 5L, name = "Existing Program", createdAt = 1234L)
+        val incoming = ProgramTemplate(id = 5L, name = "Existing Program", createdAt = 9999L)
+        val captured = slot<ProgramTemplate>()
+        coEvery { programDao.getProgramById(5L) } returns stored
+        coEvery { programDao.updateFullProgram(capture(captured), any()) } returns emptyList()
+
+        repository.saveFullProgram(incoming, emptyList())
+
+        assertEquals(1234L, captured.captured.createdAt)
     }
 
     @Test
@@ -90,9 +142,8 @@ class ProgramRepositoryTest {
         coEvery { programDao.insertProgram(program) } returns 7L
         coEvery { programDao.insertDay(any()) } returns 70L
 
-        val (programId, dayResults) = repository.saveFullProgram(
-            program,
-            listOf(day("Rest") to emptyList())
+        val (programId, dayResults) = requireNotNull(
+            repository.saveFullProgram(program, listOf(day("Rest") to emptyList()))
         )
 
         assertEquals(7L, programId)
@@ -107,14 +158,121 @@ class ProgramRepositoryTest {
         coEvery { programDao.insertDay(any()) } returnsMany listOf(70L, 71L)
         coEvery { programDao.insertSlots(any()) } returnsMany listOf(listOf(700L), listOf(710L, 711L))
 
-        val (_, dayResults) = repository.saveFullProgram(
-            program,
-            listOf(
-                day("Push") to listOf(exerciseSlot(1L)),
-                day("Pull") to listOf(exerciseSlot(2L), exerciseSlot(3L))
+        val (_, dayResults) = requireNotNull(
+            repository.saveFullProgram(
+                program,
+                listOf(
+                    day("Push") to listOf(exerciseSlot(1L)),
+                    day("Pull") to listOf(exerciseSlot(2L), exerciseSlot(3L))
+                )
             )
         )
 
         assertEquals(listOf(70L to listOf(700L), 71L to listOf(710L, 711L)), dayResults)
+    }
+
+    @Test
+    fun `editing a slot's reps drops the carried-over reps, leaving other slots alone`() = runTest {
+        val repsChanged = ExerciseSlot(id = 11L, workoutDayId = 4L, exerciseId = 1L, orderIndex = 0, targetReps = 8)
+        val repsSame = ExerciseSlot(id = 12L, workoutDayId = 4L, exerciseId = 2L, orderIndex = 1, targetReps = 10)
+        coEvery { programDao.getProgramById(5L) } returns ProgramTemplate(id = 5L, name = "P")
+        coEvery { programDao.getDaysWithSlotsForProgramSync(5L) } returns listOf(
+            ProgramDao.WorkoutDayWithSlots(
+                WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0),
+                listOf(repsChanged, repsSame)
+            )
+        )
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(4L to listOf(11L, 12L))
+
+        repository.saveFullProgram(
+            ProgramTemplate(id = 5L, name = "P"),
+            listOf(
+                WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0) to
+                    listOf(repsChanged.copy(targetReps = 12), repsSame)
+            )
+        )
+
+        coVerify(exactly = 1) { workoutDao.clearNextSessionTargetReps(4L, 1L, testTimestamp) }
+        coVerify(exactly = 0) { workoutDao.clearNextSessionTargetReps(4L, 2L, any()) }
+    }
+
+    @Test
+    fun `saving an active program syncs open planned exercises for all slots`() = runTest {
+        val activeProgram = ProgramTemplate(id = 5L, name = "PPL", isActive = true)
+        val dayTemplate = WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0)
+        val slot1 = ExerciseSlot(
+            id = 11L,
+            workoutDayId = 4L,
+            exerciseId = 1L,
+            orderIndex = 0,
+            targetSets = 4,
+            targetReps = 8,
+            targetRpe = 8.5f,
+            progressionStrategyJson = """{"type":"RpeAuto"}"""
+        )
+        val slot2 = ExerciseSlot(
+            id = 12L,
+            workoutDayId = 4L,
+            exerciseId = 2L,
+            orderIndex = 1,
+            targetSets = 3,
+            targetReps = 10,
+            targetRpe = 7.5f,
+            progressionStrategyJson = """{"type":"RpeAuto"}"""
+        )
+
+        coEvery { programDao.getProgramById(5L) } returns activeProgram
+        coEvery { programDao.getDaysWithSlotsForProgramSync(5L) } returns listOf(
+            ProgramDao.WorkoutDayWithSlots(dayTemplate, listOf(slot1, slot2))
+        )
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(4L to listOf(11L, 12L))
+
+        repository.saveFullProgram(
+            activeProgram,
+            listOf(dayTemplate to listOf(slot1, slot2))
+        )
+
+        coVerify(exactly = 1) {
+            workoutDao.updateOpenPlannedExerciseForWeek(
+                exerciseId = 1L,
+                dayId = 4L,
+                sets = 4,
+                rpe = 8.5f,
+                json = """{"type":"RpeAuto"}""",
+                now = testTimestamp
+            )
+        }
+        coVerify(exactly = 1) {
+            workoutDao.updateOpenPlannedExerciseForWeek(
+                exerciseId = 2L,
+                dayId = 4L,
+                sets = 3,
+                rpe = 7.5f,
+                json = """{"type":"RpeAuto"}""",
+                now = testTimestamp
+            )
+        }
+    }
+
+    @Test
+    fun `saving an inactive program does not sync open planned exercises`() = runTest {
+        val inactiveProgram = ProgramTemplate(id = 5L, name = "PPL", isActive = false)
+        val dayTemplate = WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0)
+        val slot = ExerciseSlot(id = 11L, workoutDayId = 4L, exerciseId = 1L, orderIndex = 0)
+
+        coEvery { programDao.getProgramById(5L) } returns inactiveProgram
+        coEvery { programDao.getDaysWithSlotsForProgramSync(5L) } returns listOf(
+            ProgramDao.WorkoutDayWithSlots(dayTemplate, listOf(slot))
+        )
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(4L to listOf(11L))
+
+        repository.saveFullProgram(
+            inactiveProgram,
+            listOf(dayTemplate to listOf(slot))
+        )
+
+        coVerify(exactly = 0) {
+            workoutDao.updateOpenPlannedExerciseForWeek(any(), any(), any(), any(), any(), any())
+        }
     }
 }

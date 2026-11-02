@@ -27,6 +27,8 @@ import javax.inject.Singleton
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
+private const val EXERCISE_REST_PREFIX = "rest_seconds_exercise_"
+
 // AC10: SYSTEM is the default; the override exists for gym lighting.
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -64,23 +66,22 @@ class UserPreferencesRepository @Inject constructor(
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
-    private val VOLUME_COCKPIT_ENABLED_KEY = booleanPreferencesKey("volume_cockpit_enabled")
+    private val AI_IMPORT_UNDO_KEY = stringPreferencesKey("ai_import_undo_json")
+    private val DATA_SEEDED_KEY = booleanPreferencesKey("data_seeded")
+    private val ASKED_NOTIFICATION_PERMISSION_KEY = booleanPreferencesKey("asked_notification_permission")
 
     // IOException falls back to defaults for reads; exportSnapshot must not use this.
     private val prefsData: Flow<Preferences> = dataStore.data.catch { e ->
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
 
-    private val lastExportDestinationKey = stringPreferencesKey("last_export_destination")
-
-    val lastExportDestination: Flow<String?> = prefsData.map { prefs ->
-        prefs[lastExportDestinationKey]
+    val askedNotificationPermission: Flow<Boolean> = prefsData.map { prefs ->
+        prefs[ASKED_NOTIFICATION_PERMISSION_KEY] ?: false
     }
 
-    suspend fun saveLastExportDestination(destination: String?) {
+    suspend fun setAskedNotificationPermission(asked: Boolean) {
         dataStore.edit { prefs ->
-            if (destination == null) prefs.remove(lastExportDestinationKey)
-            else prefs[lastExportDestinationKey] = destination
+            prefs[ASKED_NOTIFICATION_PERMISSION_KEY] = asked
         }
     }
 
@@ -93,6 +94,15 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { prefs -> prefs[lastBackupAtKey] = epochMillis }
     }
 
+    private val lastBackupSizeBytesKey = longPreferencesKey("last_backup_size_bytes")
+
+    // B12-05: size of the file the last verified export wrote; 0 when the provider cannot report it.
+    val lastBackupSizeBytes: Flow<Long?> = prefsData.map { prefs -> prefs[lastBackupSizeBytesKey] }
+
+    suspend fun setLastBackupSizeBytes(bytes: Long) {
+        dataStore.edit { prefs -> prefs[lastBackupSizeBytesKey] = bytes }
+    }
+
 
     val userPreferencesFlow: Flow<UserPreferences> = prefsData.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
@@ -102,7 +112,7 @@ class UserPreferencesRepository @Inject constructor(
         }.toSet()
 
         UserPreferences(
-            startDate = dateString?.let { LocalDate.parse(it) },
+            startDate = dateString?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
             nextWorkoutIndex = preferences[NEXT_WORKOUT_INDEX_KEY] ?: 0,
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
             isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
@@ -132,7 +142,12 @@ class UserPreferencesRepository @Inject constructor(
                 aiSelectedExercises = (p[AI_SELECTED_EXERCISES] ?: emptySet()).mapNotNull { it.toLongOrNull() },
                 timerBeepEnabled = p[TIMER_BEEP_ENABLED_KEY],
                 themeMode = p[THEME_MODE_KEY],
-                volumeCockpitEnabled = p[VOLUME_COCKPIT_ENABLED_KEY]
+                volumeCockpitEnabled = null,
+                exerciseRestSeconds = p.asMap().entries.mapNotNull { (key, value) ->
+                    val name = key.name
+                    if (!name.startsWith(EXERCISE_REST_PREFIX) || value !is Int) return@mapNotNull null
+                    name.removePrefix(EXERCISE_REST_PREFIX).toLongOrNull()?.let { it to value }
+                }.toMap()
             )
         }
 
@@ -143,13 +158,42 @@ class UserPreferencesRepository @Inject constructor(
             p[TIMER_SOUND_ENABLED_KEY] = s.timerSoundEnabled
             p[HAS_SEEN_AI_DISCLAIMER_KEY] = s.hasSeenAiDisclaimer
             p[NEXT_WORKOUT_INDEX_KEY] = s.nextWorkoutIndex
-            if (s.startDate != null) p[START_DATE_KEY] = s.startDate else p.remove(START_DATE_KEY)
-            s.pinnedKeyLiftIds?.let { p[PINNED_KEY_LIFT_IDS] = it.map { id -> id.toString() }.toSet() }
-            s.restTimerSeconds?.let { p[REST_TIMER_SECONDS_KEY] = it.coerceIn(30, 600) }
-            s.aiSelectedExercises?.let { p[AI_SELECTED_EXERCISES] = it.map { id -> id.toString() }.toSet() }
-            s.timerBeepEnabled?.let { p[TIMER_BEEP_ENABLED_KEY] = it }
-            s.themeMode?.let { p[THEME_MODE_KEY] = it }
-            s.volumeCockpitEnabled?.let { p[VOLUME_COCKPIT_ENABLED_KEY] = it }
+            val startDate = s.startDate?.takeIf { runCatching { LocalDate.parse(it) }.isSuccess }
+            if (startDate != null) p[START_DATE_KEY] = startDate else p.remove(START_DATE_KEY)
+            // A null field means the backup predates it; keeping the phone's value would mix two databases.
+            if (s.pinnedKeyLiftIds != null) {
+                p[PINNED_KEY_LIFT_IDS] = s.pinnedKeyLiftIds.map { id -> id.toString() }.toSet()
+            } else {
+                p.remove(PINNED_KEY_LIFT_IDS)
+            }
+            if (s.restTimerSeconds != null) {
+                p[REST_TIMER_SECONDS_KEY] = s.restTimerSeconds.coerceIn(30, 600)
+            } else {
+                p.remove(REST_TIMER_SECONDS_KEY)
+            }
+            if (s.aiSelectedExercises != null) {
+                p[AI_SELECTED_EXERCISES] = s.aiSelectedExercises.map { id -> id.toString() }.toSet()
+            } else {
+                p.remove(AI_SELECTED_EXERCISES)
+            }
+            if (s.timerBeepEnabled != null) {
+                p[TIMER_BEEP_ENABLED_KEY] = s.timerBeepEnabled
+            } else {
+                p.remove(TIMER_BEEP_ENABLED_KEY)
+            }
+            if (s.themeMode != null) p[THEME_MODE_KEY] = s.themeMode else p.remove(THEME_MODE_KEY)
+            p.asMap().keys
+                .filter { it.name.startsWith(EXERCISE_REST_PREFIX) }
+                .forEach { p.remove(it) }
+            s.exerciseRestSeconds.orEmpty().forEach { (exerciseId, seconds) ->
+                p[exerciseRestKey(exerciseId)] = seconds.coerceIn(30, 600)
+            }
+            // A restored timer would count down against a session from the old database.
+            p.remove(SESSION_START_TIME_KEY)
+            p.remove(SESSION_START_DATE_KEY)
+            p.remove(TIMER_DEADLINE_KEY)
+            // The undo snapshot points at row ids from the database that was just replaced.
+            p.remove(AI_IMPORT_UNDO_KEY)
         }
     }
 
@@ -162,10 +206,9 @@ class UserPreferencesRepository @Inject constructor(
 
     fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = prefsData.map { prefs ->
         val time = prefs[SESSION_START_TIME_KEY]
-        val dateString = prefs[SESSION_START_DATE_KEY]
-        if (time != null && dateString != null) {
-            time to LocalDate.parse(dateString)
-        } else null
+        val date = prefs[SESSION_START_DATE_KEY]
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        if (time != null && date != null) time to date else null
     }
     suspend fun clearSessionStart() {
         dataStore.edit { prefs ->
@@ -192,8 +235,9 @@ class UserPreferencesRepository @Inject constructor(
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }
 
-    fun getPinnedKeyLiftIds(): Flow<Set<Long>> = prefsData.map { prefs ->
-        prefs[PINNED_KEY_LIFT_IDS]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    /** Null means the key was never written; an empty set means the user cleared every lift. */
+    fun getPinnedKeyLiftIds(): Flow<Set<Long>?> = prefsData.map { prefs ->
+        prefs[PINNED_KEY_LIFT_IDS]?.mapNotNull { it.toLongOrNull() }?.toSet()
     }
 
     suspend fun savePinnedKeyLiftIds(ids: Set<Long>) {
@@ -239,6 +283,34 @@ class UserPreferencesRepository @Inject constructor(
 
 
 
+    /** The last AI import's undo snapshot as JSON; null once undone, dismissed or never made. */
+    val aiImportUndoJson: Flow<String?> = prefsData.map { prefs -> prefs[AI_IMPORT_UNDO_KEY] }
+
+    suspend fun saveAiImportUndoJson(json: String) {
+        dataStore.edit { prefs -> prefs[AI_IMPORT_UNDO_KEY] = json }
+    }
+
+    suspend fun clearAiImportUndo() {
+        dataStore.edit { prefs -> prefs.remove(AI_IMPORT_UNDO_KEY) }
+    }
+
+    /** True once the first-run seed has run, so deleting a seeded program does not bring it back. */
+    suspend fun isDataSeeded(): Boolean = prefsData.first()[DATA_SEEDED_KEY] ?: false
+
+    suspend fun markDataSeeded() {
+        dataStore.edit { prefs -> prefs[DATA_SEEDED_KEY] = true }
+    }
+
+    private fun exerciseRestKey(exerciseId: Long) = intPreferencesKey("$EXERCISE_REST_PREFIX$exerciseId")
+
+    /** Rest length chosen for one exercise; null falls back to the global [setRestTimerSeconds]. */
+    fun getExerciseRestSeconds(exerciseId: Long): Flow<Int?> =
+        prefsData.map { prefs -> prefs[exerciseRestKey(exerciseId)] }
+
+    suspend fun setExerciseRestSeconds(exerciseId: Long, seconds: Int) {
+        dataStore.edit { prefs -> prefs[exerciseRestKey(exerciseId)] = seconds.coerceIn(30, 600) }
+    }
+
     // AC3/AC4: clamped because a restored backup or an older build can be out of range.
     suspend fun setRestTimerSeconds(seconds: Int) {
         dataStore.edit { prefs -> prefs[REST_TIMER_SECONDS_KEY] = seconds.coerceIn(30, 600) }
@@ -266,12 +338,4 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    // Fase 2 (4): default ON so a cockpit problem can be rolled back one release.
-    val volumeCockpitEnabled: Flow<Boolean> = prefsData.map { prefs ->
-        prefs[VOLUME_COCKPIT_ENABLED_KEY] ?: true
-    }
-
-    suspend fun setVolumeCockpitEnabled(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[VOLUME_COCKPIT_ENABLED_KEY] = enabled }
-    }
 }

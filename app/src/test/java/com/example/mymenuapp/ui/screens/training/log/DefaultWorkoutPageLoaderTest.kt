@@ -24,12 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * The real loader, against mocked repositories.
- *
- * `runTest` is safe here and nowhere near `WorkoutSessionViewModel` — see CLAUDE.md rule 27. This
- * class has no `init`, no scope and no self-rescheduling loop; it is one suspend function.
- */
+/** The real loader against mocked repositories: one suspend function, so `runTest` is safe here. */
 class DefaultWorkoutPageLoaderTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -49,7 +44,7 @@ class DefaultWorkoutPageLoaderTest {
     fun setUp() {
         loader = DefaultWorkoutPageLoader(
             loggingRepository, exerciseRepository, workoutRepository,
-            Json { ignoreUnknownKeys = true }, testDispatcher, testDispatcher
+            testDispatcher, testDispatcher
         )
     }
 
@@ -229,6 +224,24 @@ class DefaultWorkoutPageLoaderTest {
         }
 
     @Test
+    fun `a 15-rep set with the higher e1RM is not a session PR`() = runTest(testDispatcher) {
+        givenWorkout(
+            exercises = listOf(
+                PlannedExerciseWithSets(
+                    plannedExercise(), listOf(loggedSet(1L, 1, weight = 200.0, reps = 15))
+                )
+            )
+        )
+        coEvery {
+            loggingRepository.getPersonalRecordsForExercises(any(), any())
+        } returns mapOf(templateId to 150.0)
+
+        val loaded = loader.load(day, null)
+
+        assertFalse(loaded.exercises.single().isPrInSession)
+    }
+
+    @Test
     fun `a first-ever session is not a PR, however heavy it was`() = runTest(testDispatcher) {
         givenWorkout(
             exercises = listOf(
@@ -317,7 +330,25 @@ class DefaultWorkoutPageLoaderTest {
 
         val loaded = loader.load(day, null)
 
-        assertEquals("→ 102.5×5 @8", loaded.exercises.single().targetDisplay)
+        assertEquals("→ 102.5 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
+    }
+
+    @Test
+    fun `a session row with no progression shows no invented plan`() = runTest(testDispatcher) {
+        // An exercise added to a day carries no progression; a plan line here would be one
+        // nobody chose (R5:LOGIC-003c).
+        givenWorkout(
+            exercises = listOf(
+                PlannedExerciseWithSets(
+                    plannedExercise(strategyJson = null),
+                    listOf(loggedSet(1L, 1, completed = false))
+                )
+            )
+        )
+
+        val loaded = loader.load(day, periodization)
+
+        assertNull(loaded.exercises.single().targetDisplay)
     }
 
     @Test
@@ -335,7 +366,7 @@ class DefaultWorkoutPageLoaderTest {
 
             val loaded = loader.load(day, null)
 
-            assertEquals("✓ 100×5 @8", loaded.exercises.single().targetDisplay)
+            assertEquals("✓ 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
         }
 
     @Test
@@ -352,7 +383,7 @@ class DefaultWorkoutPageLoaderTest {
 
         val loaded = loader.load(day, null)
 
-        assertEquals("✓ 3 × 100×5 @8", loaded.exercises.single().targetDisplay)
+        assertEquals("✓ 3 × 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
     }
 
     @Test
@@ -369,13 +400,13 @@ class DefaultWorkoutPageLoaderTest {
 
         val loaded = loader.load(day, null)
 
-        assertEquals("✓ Top 100×5 @8", loaded.exercises.single().targetDisplay)
+        assertEquals("✓ Top 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
     }
 
     @Test
     fun `auto-generated sets are left out of the finished summary's count`() =
         runTest(testDispatcher) {
-            // "✓ 4 × 100×5" for one top set plus three back-offs would claim work at a weight
+            // "✓ 4 × 100 kg × 5" for one top set plus three back-offs would claim work at a weight
             // that was never lifted four times.
             givenWorkout(
                 completed = true,
@@ -393,7 +424,7 @@ class DefaultWorkoutPageLoaderTest {
 
             val loaded = loader.load(day, null)
 
-            assertEquals("✓ 100×5 @8", loaded.exercises.single().targetDisplay)
+            assertEquals("✓ 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
         }
 
     @Test
@@ -556,13 +587,7 @@ class DefaultWorkoutPageLoaderTest {
             assertEquals(BlockType.PEAK.weekConfig(1).baseRpe, strategy.targetRpe)
         }
 
-    /**
-     * The stored column beats inference, and that is the point of storing it.
-     *
-     * CLAUDE.md rule 24: keying the block's reach off an inferred property was correct only by
-     * coincidence. `progression_preset` is what block changes never rewrite, so a lifter who
-     * chose their own RPE keeps it through a Peak week.
-     */
+    /** The stored column beats inference: a Peak week must not rewrite a lifter's own RPE (rule 24). */
     @Test
     fun `a stored custom preset survives the block`() = runTest(testDispatcher) {
         val peak = periodization.copy(blockType = BlockType.PEAK, weekInBlock = 1)

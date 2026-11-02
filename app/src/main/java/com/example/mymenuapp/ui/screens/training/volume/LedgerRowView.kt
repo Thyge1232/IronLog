@@ -1,21 +1,21 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -29,312 +29,393 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.domain.volume.ChainOperator
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.Supplier
-import com.example.mymenuapp.domain.volume.VolumeChain
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
-import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.min
 
-fun VolumeChain.renderChain(): String {
-    val lhs = if (factors.isEmpty()) "$baseline"
-    else "$baseline × " + factors.joinToString(" × ") { "%.2f".format(Locale.US, it.value) }
-    val op = when (operator) {
-        ChainOperator.EXACT -> "="
-        ChainOperator.ROUNDED,
-        ChainOperator.CLAMP_HIGH,
-        ChainOperator.CLAMP_LOW -> "→"
-    }
-    return "$lhs $op $target"
+/** Tavlens listeender: 20dp i top/bund, 6dp som inderste radius, 4dp mellem rækkerne. */
+internal fun ledgerTileShape(isFirst: Boolean, isLast: Boolean): Shape {
+    val edge = 20.dp
+    val inner = 6.dp
+    return RoundedCornerShape(
+        topStart = if (isFirst) edge else inner,
+        topEnd = if (isFirst) edge else inner,
+        bottomStart = if (isLast) edge else inner,
+        bottomEnd = if (isLast) edge else inner
+    )
 }
 
-internal fun volumeStatusLabel(status: VolumeRowStatus, planned: Int, target: Int): String {
+@Composable
+internal fun LedgerTile(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(content = content)
+    }
+}
+
+/** Afvigelsen er neutral tekst; kun "On target" bærer den grønne dom. */
+internal fun volumeDeltaLabel(planned: Int, target: Int): String {
     val diff = planned - target
-    return when (status) {
-        VolumeRowStatus.IN_BAND ->
-            if (diff == 0) "On target"
-            else "OK ${if (diff > 0) "+" else "−"}${abs(diff)}"
-        VolumeRowStatus.OVER -> "Over +$diff"
-        VolumeRowStatus.UNDER -> "Behind −${abs(diff)}"
+    val unit = if (abs(diff) == 1) "set" else "sets"
+    return when {
+        diff == 0 -> "On target"
+        diff > 0 -> "+$diff $unit"
+        else -> "−${abs(diff)} $unit"
     }
 }
 
-internal fun volumeStatusRole(status: VolumeRowStatus): SignalRole = when (status) {
-    VolumeRowStatus.IN_BAND -> SignalRole.SUCCESS
-    VolumeRowStatus.OVER -> SignalRole.WARNING
-    VolumeRowStatus.UNDER -> SignalRole.DANGER
+/** B7-02: båndstatus som ord, så "In band" og "−4 sets" læses som ét svar. */
+internal fun volumeStatusWord(status: VolumeRowStatus): String = when (status) {
+    VolumeRowStatus.IN_BAND -> "In band"
+    VolumeRowStatus.OVER -> "Above band"
+    VolumeRowStatus.UNDER -> "Under band"
 }
 
-private const val ZoneAlpha = 0.60f
+internal fun volumeRowLabel(status: VolumeRowStatus, planned: Int, target: Int): String {
+    if (target == 0) {
+        return if (planned > 0) "$planned ${if (planned == 1) "set" else "sets"} · no direct target" else "No direct target"
+    }
+    val delta = if (planned == 0) "0 sets" else volumeDeltaLabel(planned, target)
+    return "${volumeStatusWord(status)} · $delta"
+}
 
-// VolumeBar skaleres mod target (planned == target = 100%); OVER bruger rampens over-farve.
+/** #76: "faktisk" er den valgte uge; en uge uden data (fx en fremtidig uge) vises som "—". */
+internal fun actualWeekLabel(actual: Int?): String = "Actual ${actual ?: "—"}"
+
+/** Overskridelse er data, ikke fare (DESIGN.md:295 regel 7). */
+internal fun volumeOvershootRole(): SignalRole = SignalRole.NEUTRAL
+
+@Composable
+private fun DeltaLabel(status: VolumeRowStatus, planned: Int, target: Int) {
+    val label = volumeRowLabel(status, planned, target)
+    if (planned > 0 && planned == target) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Lucide.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                maxLines = 2
+            )
+        }
+    } else {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2
+        )
+    }
+}
+
+/** Målstregen ligger fast på target; skalaen er target × 1,25, så et mål aldrig rammer kanten. */
 @Composable
 fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
-    val band = VolumeTolerance.band(row.chain.target)
     val target = row.chain.target
-    val targetMax = target.toFloat().coerceAtLeast(1f)
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val tick = MaterialTheme.colorScheme.onSurfaceVariant
-    val rawProgress = if (target > 0) row.planned.toFloat() / targetMax else 0f
-    val progress = when (row.status) {
-        VolumeRowStatus.IN_BAND -> rawProgress.coerceAtMost(1.0f)
-        VolumeRowStatus.OVER -> rawProgress.coerceAtLeast(1.31f)
-        VolumeRowStatus.UNDER -> rawProgress
-    }
-    val fill = com.example.mymenuapp.ui.theme.volumeRampColor(progress)
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
+    val fill = MaterialTheme.colorScheme.primary
+    val overFill = signalPalette(volumeOvershootRole()).base
+    // Kanten males kun uden for fyldet; primary mod track: 7.80:1 i dark, 3.17:1 i light (R7:A11Y-001).
+    val bandEdge = MaterialTheme.colorScheme.primary
+    val tick = MaterialTheme.colorScheme.onSurface
+    val tickOnFill = MaterialTheme.colorScheme.onPrimary
 
     Canvas(
         modifier = modifier
-            .width(48.dp)
-            .height(10.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .fillMaxWidth()
+            .height(16.dp)
     ) {
-        val h = size.height
-        val w = size.width
-        drawRect(track, size = size)
+        val barHeight = 8.dp.toPx()
+        val top = (size.height - barHeight) / 2f
+        val radius = CornerRadius(barHeight / 2f)
+        drawRoundRect(
+            color = track,
+            topLeft = Offset(0f, top),
+            size = Size(size.width, barHeight),
+            cornerRadius = radius
+        )
         if (target > 0) {
-            val zx0 = (w * (band.first.toFloat() / targetMax)).coerceIn(0f, w)
-            drawRect(
-                color = tick.copy(alpha = ZoneAlpha),
-                topLeft = Offset(zx0, 0f),
-                size = Size(w - zx0, h)
+            val edges = volumeBandEdges(target)
+            val bandLeft = edges.left * size.width
+            val bandRight = edges.right * size.width
+            drawRoundRect(
+                color = bandColor,
+                topLeft = Offset(bandLeft, top),
+                size = Size(bandRight - bandLeft, barHeight),
+                cornerRadius = radius
             )
-            val fillFrac = (row.planned / targetMax).coerceIn(0f, 1f)
-            drawRect(fill, size = Size(w * fillFrac, h))
-            val stroke = 2.dp.toPx()
+            val targetX = size.width / VOLUME_BAR_SCALE
+            val fillFraction = volumeBarFillFraction(row.planned, target)
+            val fillWidth = fillFraction * size.width
+            val withinTarget = min(fillWidth, targetX)
+            if (withinTarget > 0f) {
+                drawRoundRect(
+                    color = fill,
+                    topLeft = Offset(0f, top),
+                    size = Size(withinTarget, barHeight),
+                    cornerRadius = radius
+                )
+            }
+            if (fillWidth > targetX) {
+                drawRoundRect(
+                    color = overFill,
+                    topLeft = Offset(targetX, top),
+                    size = Size(fillWidth - targetX, barHeight)
+                )
+            }
+            // B7-01: kanten males kun der, hvor fyldet ikke allerede dækker den.
+            val edgeStroke = 1.5.dp.toPx()
+            if (volumeBandEdgeVisible(edges.left, fillFraction)) {
+                drawLine(
+                    color = bandEdge,
+                    start = Offset(bandLeft, top),
+                    end = Offset(bandLeft, top + barHeight),
+                    strokeWidth = edgeStroke
+                )
+            }
+            if (volumeBandEdgeVisible(edges.right, fillFraction)) {
+                drawLine(
+                    color = bandEdge,
+                    start = Offset(bandRight, top),
+                    end = Offset(bandRight, top + barHeight),
+                    strokeWidth = edgeStroke
+                )
+            }
             drawLine(
                 color = tick,
-                start = Offset(w - stroke / 2f, 0f),
-                end = Offset(w - stroke / 2f, h),
-                strokeWidth = stroke
+                start = Offset(targetX, top - 3.dp.toPx()),
+                end = Offset(targetX, top + barHeight + 3.dp.toPx()),
+                strokeWidth = 2.dp.toPx()
             )
-        }
-    }
-}
-
-// Fast 72dp minimumsbredde låser kolonne-alignment.
-@Composable
-private fun StatusPill(
-    status: VolumeRowStatus,
-    planned: Int,
-    target: Int,
-    modifier: Modifier = Modifier
-) {
-    if (planned == 0) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            shape = RoundedCornerShape(4.dp),
-            modifier = modifier
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
-            ) {
-                Text(
-                    text = "0 sets",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    textAlign = TextAlign.Center
+            if (fillWidth > targetX) {
+                // Målstregen over fyldet skal være synlig: onPrimary mod onSurfaceVariant = 5,81:1.
+                drawLine(
+                    color = tickOnFill,
+                    start = Offset(targetX, top),
+                    end = Offset(targetX, top + barHeight),
+                    strokeWidth = 2.dp.toPx()
                 )
             }
         }
-        return
-    }
-
-    val role = volumeStatusRole(status)
-    val text = volumeStatusLabel(status, planned, target)
-    val palette = signalPalette(role)
-    Surface(
-        color = palette.tint,
-        shape = RoundedCornerShape(4.dp),
-        modifier = modifier
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = palette.onTint,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
 }
+
+internal const val VOLUME_BAR_SCALE = 1.25f
+
+/** Båndet er en lys zone i fyldets farve, så det ikke smelter sammen med fyldet (1,14:1 før). */
+internal const val VOLUME_BAND_ALPHA = 0.3f
+
+/** B7-01: en båndkant inde under fyldet er usynlig og må ikke males oven på det. */
+internal fun volumeBandEdgeVisible(edge: Float, fill: Float): Boolean = edge > fill
+
+/** Båndets venstre og højre kant som andel af sporets bredde. */
+internal data class VolumeBandEdges(val left: Float, val right: Float)
+
+internal fun volumeBandEdges(target: Int): VolumeBandEdges {
+    require(target > 0) { "Båndet tegnes kun for target > 0" }
+    val scale = target * VOLUME_BAR_SCALE
+    val band = VolumeTolerance.band(target)
+    return VolumeBandEdges(
+        left = (band.first / scale).coerceIn(0f, 1f),
+        right = (band.last / scale).coerceIn(0f, 1f)
+    )
+}
+
+/** Fyldets andel af sporet; over target rager det forbi målstregen på 0,8 (DS-02). */
+internal fun volumeBarFillFraction(planned: Int, target: Int): Float =
+    if (target <= 0) 0f else (planned / (target * VOLUME_BAR_SCALE)).coerceIn(0f, 1f)
 
 @Composable
 fun LedgerRowView(
     row: LedgerRow,
+    actual: Int?,
     expanded: Boolean,
     onToggle: () -> Unit,
     onSupplier: ((Supplier) -> Unit)?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(6.dp)
 ) {
     val haptic = LocalHapticFeedback.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .animateContentSize()
-            .heightIn(min = SecondaryActionHeight)
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = "Toggle ${row.muscle.displayName()} details") {
-                haptic.perform(TouchRole.TICK)
-                onToggle()
-            }
-            .padding(vertical = 8.dp)
-    ) {
-        Row(
+    LedgerTile(shape = shape, modifier = modifier) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = SecondaryActionHeight),
-            verticalAlignment = Alignment.CenterVertically
+                .animateContentSize()
+                .clickable(onClickLabel = "Toggle ${row.muscle.displayName()} details") {
+                    haptic.perform(TouchRole.TICK)
+                    onToggle()
+                }
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Text(
-                text = row.muscle.displayName(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = row.muscle.displayName(),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (row.chain.target == 0) {
+                    Text(
+                        text = if (row.planned > 0) {
+                            "${row.planned} ${if (row.planned == 1) "set" else "sets"} · no direct target"
+                        } else {
+                            "No direct target"
+                        },
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                } else {
+                    Text(
+                        text = "${row.planned} / ${row.chain.target}",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "sets",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
 
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.height(4.dp))
             VolumeBar(row = row)
-            Spacer(Modifier.width(8.dp))
-
-            // #8: Fast 44dp slot til fraktionen sikrer perfekt vertikal alignment
-            Text(
-                text = "${row.planned}/${row.chain.target}",
-                modifier = Modifier
-                    .widthIn(min = 44.dp)
-                    .semantics {
-                        contentDescription = "${row.planned} of ${row.chain.target} sets"
-                    },
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
-
-            Spacer(Modifier.width(8.dp))
-            // #8: Fast 88dp slot til status-pillen
-            StatusPill(
-                status = row.status,
-                planned = row.planned,
-                target = row.chain.target
-            )
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        if (expanded) {
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(4.dp))
 
-            if (row.suppliers.isNotEmpty()) {
-                row.suppliers.forEach { s ->
-                    val supplierClick = onSupplier
-                    val supplierModifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = SecondaryActionHeight)
-                        .clip(MaterialTheme.shapes.small)
-                        .then(
-                            if (supplierClick != null) {
-                                Modifier.clickable(
-                                    onClickLabel = "Adjust sets for ${s.exerciseName}"
-                                ) { supplierClick(s) }
-                            } else Modifier
-                        )
-                        .padding(vertical = 4.dp, horizontal = 4.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DeltaLabel(status = row.status, planned = row.planned, target = row.chain.target)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = actualWeekLabel(actual),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
 
-                    Row(
-                        modifier = supplierModifier,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.Center
+            if (expanded) {
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(4.dp))
+
+                if (row.suppliers.isNotEmpty()) {
+                    row.suppliers.forEach { s ->
+                        val supplierClick = onSupplier
+                        val supplierModifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = SecondaryActionHeight)
+                            .then(
+                                if (supplierClick != null) {
+                                    Modifier.clickable(
+                                        onClickLabel = "Adjust sets for ${s.exerciseName}"
+                                    ) { supplierClick(s) }
+                                } else Modifier
+                            )
+                            .padding(vertical = 4.dp, horizontal = 4.dp)
+
+                        Row(
+                            modifier = supplierModifier,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = s.exerciseName,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "${s.dayName} · ${s.countedSets}\u00A0${if (s.countedSets == 1) "set" else "sets"}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (supplierClick != null) {
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = s.exerciseName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "${s.dayName} · ${s.countedSets}\u00A0${if (s.countedSets == 1) "set" else "sets"}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (supplierClick != null) {
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
+                } else {
+                    Text(
+                        text = "No exercises planned",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
                 }
-            } else {
-                Text(
-                    text = "No exercises planned",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
             }
         }
     }

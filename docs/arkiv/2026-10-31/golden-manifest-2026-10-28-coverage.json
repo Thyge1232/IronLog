@@ -1,0 +1,303 @@
+{
+ "date": "2026-10-28",
+ "decision": "#82 [AUTO-BESLUTTET — kræver ejer-review]",
+ "base": "95b71146",
+ "cause": "fase 2b golden-dækning: 29 manglende tilstande (g-log, g-program, g-data)",
+ "reviewed": "alle 58 set lys/mørk før commit; log-copy-history-empty viste klippet titel → kodefejl rettet (CopyHistoryBottomSheet.kt:87 height→heightIn) og genoptaget; volume-cockpit-zero-volume-expanded-dark var ustabil (trykeffekt) → testen lader uret løbe 1 s",
+ "counts": {
+  "changed": 0,
+  "new": 58
+ },
+ "files": [
+  {
+   "png": "ai-coach-studio-privacy-gate-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "ai-coach-studio-privacy-gate-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "edit-exercise-delete-dialog-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "edit-exercise-delete-dialog-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "edit-exercise-discard-dialog-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "edit-exercise-discard-dialog-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "exercise-library-batch-selection-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "exercise-library-batch-selection-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "exercise-library-load-failed-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "exercise-library-load-failed-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "exercise-library-no-match-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "exercise-library-no-match-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "log-backup-working-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-backup-working-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-card-delete-menu-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-card-delete-menu-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-completed-readonly-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-completed-readonly-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-copy-history-empty-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-copy-history-empty-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-delete-exercise-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-delete-exercise-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-editing-topbar-menu-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-editing-topbar-menu-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-finish-blocked-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-finish-blocked-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-leave-session-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-leave-session-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-notes-history-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-notes-history-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-post-session-advance-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-post-session-advance-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-rest-timer-presets-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-rest-timer-presets-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-today-empty-dark.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "log-today-empty-light.png",
+   "change": "new",
+   "class": "LogStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-advance-dialog-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-advance-dialog-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-custom-progression-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-custom-progression-discard-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-custom-progression-discard-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-custom-progression-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-periodization-edit-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-builder-periodization-edit-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-list-delete-confirm-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-list-delete-confirm-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-list-row-menu-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-list-row-menu-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-list-switch-active-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "program-list-switch-active-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "progress-screen-load-failed-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "progress-screen-load-failed-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-load-error-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-load-error-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-zero-volume-expanded-dark.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "volume-cockpit-zero-volume-expanded-light.png",
+   "change": "new",
+   "class": "DataStatesScreenshotTest"
+  },
+  {
+   "png": "volume-supplier-set-editor-dark.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  },
+  {
+   "png": "volume-supplier-set-editor-light.png",
+   "change": "new",
+   "class": "ProgramStatesScreenshotTest"
+  }
+ ]
+}

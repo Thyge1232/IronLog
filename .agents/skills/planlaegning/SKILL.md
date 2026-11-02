@@ -12,18 +12,18 @@ En plan er en **arbejdsordre**: en session eller subagent uden denne samtale ska
 1. **Skriv status først — målt i koden, ikke arvet fra rapporter.**
    - Slå området op i `docs/arkitektur/PROJEKTKORT.md` og `DATAFLOW-OG-RISICI.md`.
    - Grep kilden (`app/src/`) før et trin skrives: findes funktionen/feltet allerede, eller findes en tilsvarende helper (regel 14)? Findes den, hedder trinnet *"genbrug/udvid X"* eller udgår.
-   - Læs `docs/<område>/owner_decisions.md` og `bash tools/open-items.sh`. Omgør planen en tidligere beslutning, citér den ordret og skriv, hvad der har ændret sig siden (regel 31).
+   - Læs `docs/<område>/owner_decisions.md`, `bash tools/open-items.sh` og — hvis den findes — `docs/redesign/fundregister-*.md`. Omgør planen en tidligere beslutning, citér den ordret og skriv, hvad der har ændret sig siden (regel 31).
    - Opdel status i tre lister: **Kører** (`fil:linje` + kaldsvej fra skærmen og ned), **Målt** (testtal fra `docs/baseline.md`, portstatus), **Vides ikke / `[UMÅLT]`**.
    - **Færdig når:** tabellen `Område | Status | fil:linje | Kommando/kilde` er udfyldt, og relevante `owner_decisions.md`-poster er citeret.
 
-2. **Del i faser og trin efter afhængigheder.** Højst **3 spor pr. bølge**; flere fund fordeles på de samme tre grene. (Målt 2026-10-25: 7 spor gav 7 reviewere, 2 merge-konflikter og en ekstra fix-runde for samme kode.)
+2. **Del i faser og trin efter afhængigheder — med maksimal parallelisme.** Antallet af spor pr. bølge er **ikke loftet til 3**; brug så mange som opgaven kan bære. Kravet er, at skrivende spor har **disjunkte filgrupper** (ingen fælles fil/ViewModel), og at hver reviewer får ≤ ~800 linjer. Rører to spor samme fil, kører de i rækkefølge. (Målt 2026-10-25: 7 spor uden denne opdeling gav 7 reviewere, 2 merge-konflikter og en ekstra fix-runde; fejlen var overlappende filer, ikke antallet.)
    - Én fase = ét formål i én sætning UDEN *"og"*.
    - Hvert trin har fire faste felter:
      - **Artefakt:** eksakte filstier (`Fil.kt`, testklasse, hovedbog) — *"undersøgt"* er ikke et artefakt.
      - **Accept:** se trin 3.
      - **Afhængigheder:** hvilke trin der skal lande først, og hvilke der kan køre parallelt i separate worktrees (`bash tools/new-worktree.sh <slug>`). Rører to spor samme fil/ViewModel, kører de i rækkefølge (`A → B`).
      - **Risiko:** hvordan trinnet kan fejle tavst (fx kaldsvej uden skriver, manglende `Flow`-stub i `init{}`, `Locale`-komma, `Float` gennem `formatWeight`, Roborazzi-golden påvirket).
-   - **Færdig når:** hvert trin har de fire felter og peger på det konkrete problem, det løser (`AGENTS.md` §3 *Pragmatisk før overkompliceret*).
+   - **Færdig når:** hvert trin har de fire felter og peger på det konkrete problem, det løser (`AGENTS.md` §4 *Præmisser*).
    - **Megafiler deles løbende:** mål `find app/src/main -name '*.kt' -exec wc -l {} + | sort -rn | awk '$1>1000'`. Rører en runde en fil > 1.000 linjer (undtaget seed-data), er rundens første spor en opdeling af netop den fil: ren flyt, ingen adfærd, berørte tests uændrede og grønne, hver ny fil < 800 linjer. ViewModels deles efter en køreplansrække (`R<n>`), aldrig som sidegevinst i et feature-spor.
 
 3. **Skriv skarpt acceptkriterium pr. trin (3 linjer):**
@@ -39,9 +39,9 @@ En plan er en **arbejdsordre**: en session eller subagent uden denne samtale ska
 5. **Skriv eksplicit hvad planen IKKE gør (fravalg).**
    - Navngiv nærliggende fristelser, som bevidst holdes ude af scope, med én linjes begrundelse (så `ui-builder`/`domain-builder` ikke udvider runden undervejs).
 
-6. **Slut med NÆSTE HANDLING — og afvent brugerens `"Go"`** (under stående mandat #28/#29 udføres næste handling straks).
-   - Planen slutter med ét konkret næste skridt (oprettelse af worktree og subagent-brief efter **`docs/arkitektur/SKABELONER.md` §1** på maks. 25 linjer uden kodestumper i prompten: **Flash** (ny `opencode run`-session) til review/QA, **Flash** (opencode; `AGENTS.md` *Subagenter og modeller*) til al implementering i `ui-builder`, `domain-builder` og `testing`).
-   - Ingen produktionskode skrives før brugeren har givet `"Go"` — undtagen køreplansrækker under #28/#29.
+6. **Slut med NÆSTE HANDLING — og fortsæt straks under stående mandat** (#28/#29/#71). Planen slutter med ét konkret næste skridt (oprettelse af worktree og subagent-brief efter **`docs/arkitektur/SKABELONER.md` §1** på maks. 25 linjer uden kodestumper i prompten: **Flash** (ny `opencode run`-session) til review/QA, **Flash** (opencode; `AGENTS.md` *Subagenter og modeller*) til al implementering i `ui-builder`, `domain-builder` og `testing`).
+   - Under mandatet skrives produktionskode straks efter planen; uden mandat kræves brugerens `"Go"`.
+   - Beslutninger, der vælges undervejs, logges som `[AUTO-BESLUTTET — kræver ejer-review]` i `owner_decisions.md`, før næste spor starter.
 
 ## Må ikke
 

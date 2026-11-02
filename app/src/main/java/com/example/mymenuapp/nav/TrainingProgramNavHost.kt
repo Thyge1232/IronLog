@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -14,7 +15,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.example.mymenuapp.ui.screens.analytics.AiExportScreen
-import com.example.mymenuapp.ui.screens.analytics.AnalyticsScreen
+import com.example.mymenuapp.ui.screens.analytics.ProgressScreen
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
@@ -27,6 +28,10 @@ import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import com.example.mymenuapp.ui.screens.settings.SettingsScreen
 import com.example.mymenuapp.BuildConfig
+
+// #38: brand-vælgerens Edit og øvelsesrækken åbner samme editor; testen bruger samme handler.
+internal fun exerciseEditorHandler(navigate: (Screen.EditExercise) -> Unit): (Long) -> Unit =
+    { exerciseId -> navigate(Screen.EditExercise(exerciseId = exerciseId)) }
 
 @Composable
 fun TrainingProgramNavHost(
@@ -47,29 +52,54 @@ fun TrainingProgramNavHost(
                 savedStateHandle.getStateFlow<List<Long>?>("selected_exercises", null)
                     .collectLatest { ids ->
                         if (ids.isNullOrEmpty()) return@collectLatest
+                        val date = savedStateHandle.get<Long>("selected_exercises_date")
+                            ?.let { LocalDate.ofEpochDay(it) }
+                            ?: viewModel.state.value.currentPageDate
                         savedStateHandle.remove<List<Long>>("selected_exercises")
-                        viewModel.addExercisesToWorkout(ids, LocalDate.now())
+                        viewModel.addExercisesToWorkout(ids, date)
+                    }
+            }
+            // IL-133: navnet på en ny øvelse fra editoren; S02 giver skærmen en parameter og sender den videre.
+            // rememberSaveable: navnet må ikke gå tabt, hvis skærmen roterer, før det er valgt.
+            var savedExerciseName by rememberSaveable { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                savedStateHandle.getStateFlow<String?>("saved_exercise_name", null)
+                    .collectLatest { name ->
+                        if (name == null) return@collectLatest
+                        savedExerciseName = name
+                        savedStateHandle.remove<String>("saved_exercise_name")
                     }
             }
             WorkoutCalendarScreen(
-                initialDate = LocalDate.now(),
                 viewModel = viewModel,
-                onNavigateToBackup = { navController.navigate(Screen.Backup) }
+                onNavigateToBackup = { navController.navigate(Screen.Backup) },
+                onCreateExercise = {
+                    navController.navigate(Screen.EditExercise(exerciseId = -1L))
+                },
+                onEditExercise = { exerciseId ->
+                    navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
+                },
+                onCreateProgram = {
+                    // ProgramList både viser eksisterende programmer og tilbyder at oprette et nyt.
+                    navController.navigate(Screen.ProgramList)
+                },
+                onCurrentDateChanged = { date ->
+                    savedStateHandle["selected_exercises_date"] = date.toEpochDay()
+                },
+                savedExerciseName = savedExerciseName,
+                onConsumeSavedExercise = { savedExerciseName = null }
             )
         }
         composable<Screen.ProgramList> {
             TrainingProgramListScreen(
-                onBack = { navController.popBackStack() },
+                onOpenSettings = { navController.navigate(Screen.Settings) },
                 onNavigateToProgramBuilder = { programId ->
                     navController.navigate(Screen.ProgramOverview(programId = programId))
                 },
                 onCreateNewProgram = {
                     navController.navigate(Screen.ProgramOverview(programId = -1L))
                 },
-                onStartWorkout = { programId ->
-                    runCatching {
-                        navController.getBackStackEntry<Screen.WorkoutUnified>()
-                    }.getOrNull()?.savedStateHandle?.set("selected_program_id", programId)
+                onStartWorkout = { _ ->
                     navController.navigate(Screen.WorkoutUnified) {
                         popUpTo(navController.graph.findStartDestination().id) {
                             saveState = true
@@ -113,8 +143,27 @@ fun TrainingProgramNavHost(
         }
 
         composable<Screen.Analytics> {
-            AnalyticsScreen(
-                onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) }
+            ProgressScreen(
+                onNavigateToAiExport = { fromDate, toDate, exerciseIds ->
+                    navController.navigate(
+                        Screen.AiExport(
+                            programId = -1L,
+                            fromDate = fromDate.toString(),
+                            toDate = toDate.toString(),
+                            keyLiftIds = exerciseIds
+                        )
+                    )
+                },
+                onOpenSettings = { navController.navigate(Screen.Settings) },
+                onNavigateToLog = {
+                    navController.navigate(Screen.WorkoutUnified) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             )
         }
 
@@ -124,6 +173,7 @@ fun TrainingProgramNavHost(
 
         composable<Screen.Settings> {
             SettingsScreen(
+                onBack = { navController.popBackStack() },
                 onNavigateToBackup = { navController.navigate(Screen.Backup) },
                 onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
                 appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
@@ -149,16 +199,20 @@ fun TrainingProgramNavHost(
                         }
                     }
             }
+            val openExerciseEditor = exerciseEditorHandler { navController.navigate(it) }
             ExerciseLibraryScreen(
                 isBatchAddMode = isBatchAddMode,
                 savedExerciseName = savedExerciseName,
                 onConsumeSavedExercise = { savedExerciseName = null },
+                hasPendingSavedResult = { backStackEntry.savedStateHandle.contains("saved_exercise_name") },
+                onOpenSettings = { navController.navigate(Screen.Settings) },
                 onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->
                     if (!route.isSelectionMode) {
-                        navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
+                        openExerciseEditor(exerciseId)
                     }
                 },
+                onEditExerciseClick = openExerciseEditor,
                 onBatchAdd = { selectedIds ->
                     if (route.isSelectionMode) {
                         navController.previousBackStackEntry?.savedStateHandle?.set(
@@ -170,7 +224,8 @@ fun TrainingProgramNavHost(
                 },
                 onAddExerciseClick = {
                     navController.navigate(Screen.EditExercise(exerciseId = -1L))
-                }
+                },
+                navController = navController
             )
         }
         composable<Screen.EditExercise> { backStackEntry ->
@@ -178,10 +233,13 @@ fun TrainingProgramNavHost(
             EditExerciseScreen(
                 exerciseId = route.exerciseId,
                 onBack = { navController.popBackStack() },
+                navController = navController,
                 onSaved = { name ->
-                    navController.previousBackStackEntry
-                        ?.savedStateHandle
-                        ?.set("saved_exercise_name", name)
+                    if (route.exerciseId == -1L) {
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set("saved_exercise_name", name)
+                    }
                     navController.popBackStack()
                 }
             )

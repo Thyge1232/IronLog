@@ -12,15 +12,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T3 (D2/D4): kæde og target ser samme rotationsfaktor — asymmetri-regressionen.
- * T6 (D5): kreditering — primære muskler, fuldt sæt, heltal; tom liste → CORE.
- * Plus Gate2Port-adfærdstests (porten arver legacy-kroppens regler 1:1).
- */
+/** T3/T6/Gate2Port: rotationsfaktor, kreditering og legacy-portens 1:1-adfærd. */
 class PlannedVolumeCalculatorTest {
 
     // Samme konfiguration som DatabaseModule's @Named("ironlog_json") — strategi-fixtures
-    // skal kunne afkode tilbage til RpeAuto for at ligne det der faktisk ligger i databasen.
+    // skal kunne afkode tilbage til den gemte subtype for at ligne databasen.
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -28,6 +24,10 @@ class PlannedVolumeCalculatorTest {
         serializersModule = SerializersModule {
             polymorphic(ProgressionStrategy::class) {
                 subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
+                subclass(
+                    ProgressionStrategy.DoubleProgression::class,
+                    ProgressionStrategy.DoubleProgression.serializer()
+                )
             }
         }
     }
@@ -85,7 +85,30 @@ class PlannedVolumeCalculatorTest {
         val expected = Math.round(25 * week.multiplier * 0.86f)
         assertEquals(24, expected)                      // 23.65 → 24 (ikke 23)
         assertEquals(expected, row.chain.target)
-        assertEquals(8, row.planned)
+        assertEquals(8, row.planned)                    // uskaleret: de 8 deklarerede sæt
+    }
+
+    @Test
+    fun `the plan stays unscaled while the target follows the block multiplier`() {
+        val inp = inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 4)))
+        val week1 = ledger(inp, week = CycleWeek(0, BlockType.ACCUMULATION, 1, 1.10f, 7.5f))
+            .first { it.muscle == MuscleGroup.CHEST }
+        val week3 = ledger(inp, week = CycleWeek(2, BlockType.ACCUMULATION, 3, 1.40f, 7.5f))
+            .first { it.muscle == MuscleGroup.CHEST }
+
+        assertEquals(4, week1.planned)                  // Today genererer de 4 deklarerede sæt
+        assertEquals(4, week3.planned)                  // blokmultiplikatoren rammer kun målet
+        assertEquals(9, week1.chain.target)             // round(8 × 1.10)
+        assertEquals(11, week3.chain.target)            // round(8 × 1.40) = 11
+    }
+
+    @Test
+    fun `a taper week does not zero a one-set slot`() {
+        val inp = inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.QUADS), sets = 1)))
+        val peakWeek2 = ledger(inp, week = CycleWeek(8, BlockType.PEAK, 2, 0.40f, 9.0f))
+            .first { it.muscle == MuscleGroup.QUADS }
+
+        assertEquals(1, peakWeek2.planned)              // uskaleret: 1 deklareret sæt, også ved ×0.40
     }
 
     // ── T6: kreditering (D5) ─────────────────────────────────────────────────
@@ -154,6 +177,19 @@ class PlannedVolumeCalculatorTest {
     }
 
     @Test
+    fun `back-off slots ignore the block multiplier`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 2, backoffPercentage = 0.85f)
+        )
+        val week3 = CycleWeek(2, BlockType.ACCUMULATION, 3, 1.40f, 7.5f)
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, strategyJson = strategy))),
+            week = week3
+        )
+        assertEquals(3, rows.first { it.muscle == MuscleGroup.CHEST }.planned)   // 1 top + 2 back-offs
+    }
+
+    @Test
     fun `back-offs still count when the top set is below the threshold`() {
         val strategy = json.encodeToString<ProgressionStrategy>(
             ProgressionStrategy.RpeAuto(targetRpe = 6f, backoffSetCount = 2, backoffPercentage = 0.85f)
@@ -162,6 +198,29 @@ class PlannedVolumeCalculatorTest {
             inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.BICEPS), sets = 1, rpe = "6.0", strategyJson = strategy)))
         )
         assertEquals(2, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
+    }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy strategy row without type still plans its back-offs`() {
+        val legacy = """{"targetRpe":6.0,"targetReps":8,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.BICEPS), sets = 1, rpe = "6.0", strategyJson = legacy)))
+        )
+        assertEquals(2, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
+    }
+
+    // K3:DATA-11
+    @Test
+    fun `a double progression target rpe overrides the slot's rpe`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.DoubleProgression(targetRpe = 6f, smallestIncrementKg = 2.5f)
+        )
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 4, rpe = "9.0", strategyJson = strategy)))
+        )
+        assertEquals(0, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
     }
 
     @Test
@@ -175,6 +234,80 @@ class PlannedVolumeCalculatorTest {
     @Test
     fun `an unparseable rpe counts rather than silently vanishing`() {
         val rows = ledger(inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.QUADS), sets = 5, rpe = ""))))
-        assertEquals(5, rows.first { it.muscle == MuscleGroup.QUADS }.planned)
+        assertEquals(5, rows.first { it.muscle == MuscleGroup.QUADS }.planned)   // uskaleret: 5 deklarerede sæt
+    }
+
+    @Test
+    fun `a block-default slot takes the selected week's back-offs`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 2, backoffPercentage = 0.85f)
+        )
+        val blockDefault = slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "7.0", strategyJson = strategy)
+            .copy(followsWeekConfig = true)
+        val custom = slot(2, 1, listOf(MuscleGroup.QUADS), sets = 1, rpe = "7.0", strategyJson = strategy)
+        val week3 = CycleWeek(2, BlockType.ACCUMULATION, 3, 1.40f, 7.5f)
+
+        val rows = ledger(inputs(trainingDays(2), listOf(blockDefault, custom)), week = week3)
+
+        assertEquals(4, rows.first { it.muscle == MuscleGroup.CHEST }.planned)   // 1 top + 3 back-offs
+        assertEquals(3, rows.first { it.muscle == MuscleGroup.QUADS }.planned)   // gemt JSON: 2 back-offs
+    }
+
+    @Test
+    fun `a double progression slot counts its declared sets`() {
+        val strategyJson = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.DoubleProgression(
+                minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f
+            )
+        )
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 4, rpe = "8.0", strategyJson = strategyJson)))
+        )
+        assertEquals(4, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
+    @Test
+    fun `a block-default slot scrubbed to Intensification week 3 converts to straight sets`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 2, backoffPercentage = 0.85f)
+        )
+        val blockDefault = slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "7.0", strategyJson = strategy)
+            .copy(followsWeekConfig = true)
+        val intWeek3 = CycleWeek(6, BlockType.INTENSIFICATION, 3, 0.90f, 9.0f)
+
+        val rows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = intWeek3)
+
+        assertEquals("1 top set + 2 back-offs must become 3 straight sets in INT week 3", 3, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
+    @Test
+    fun `a block-default slot scrubbed to Peak week 1 converts to straight sets`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 2, backoffPercentage = 0.85f)
+        )
+        val blockDefault = slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "7.0", strategyJson = strategy)
+            .copy(followsWeekConfig = true)
+        val peakWeek1 = CycleWeek(7, BlockType.PEAK, 1, 0.55f, 8.5f)
+
+        val rows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = peakWeek1)
+
+        assertEquals("1 top set + 2 back-offs must become 3 straight sets in Peak week 1", 3, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
+    @Test
+    fun `a block-default slot scrubbed to Peak week 2 converts to straight sets and Deload counts 0 hard sets`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 2, backoffPercentage = 0.85f)
+        )
+        val blockDefault = slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "7.0", strategyJson = strategy)
+            .copy(followsWeekConfig = true)
+        val peakWeek2 = CycleWeek(8, BlockType.PEAK, 2, 0.40f, 9.0f)
+        val deloadWeek = CycleWeek(9, BlockType.DELOAD, 1, 0.50f, 6.5f)
+
+        val peakRows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = peakWeek2)
+        val deloadRows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = deloadWeek)
+
+        assertEquals("1 top set + 2 back-offs must become 3 straight sets in Peak week 2", 3, peakRows.first { it.muscle == MuscleGroup.CHEST }.planned)
+        assertEquals("Deload baseRpe 6.5 is below RPE 7 threshold so planned hard sets are 0", 0, deloadRows.first { it.muscle == MuscleGroup.CHEST }.planned)
     }
 }

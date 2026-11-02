@@ -6,14 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -35,31 +33,35 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
-import com.composables.icons.lucide.History
-import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.data.repository.SessionStats
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun CopyHistoryBottomSheet(
     sessions: List<PlannedWorkout>,
+    summaries: Map<Long, SessionStats>,
     onSelect: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    targetDate: LocalDate? = null
+    targetDate: LocalDate? = null,
+    today: LocalDate
 ) {
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -67,8 +69,11 @@ fun CopyHistoryBottomSheet(
         header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
-                icon = Lucide.History,
-                closeContentDescription = "Close copy history"
+                closeContentDescription = "Close copy history",
+                subtitle = targetDate?.let {
+                    "Pick a completed session to copy into " +
+                        it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
+                } ?: "Pick a completed session to copy"
             ) {
                 Text("Copy workout", modifier = Modifier.weight(1f))
             }
@@ -78,7 +83,7 @@ fun CopyHistoryBottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp),
+                    .heightIn(min = 120.dp),
                 contentAlignment = Alignment.Center
             ) {
                 EmptyStateCompact(
@@ -88,7 +93,6 @@ fun CopyHistoryBottomSheet(
                 )
             }
         } else {
-            val today = LocalDate.now()
             val sectioned = remember(sessions, today) {
                 groupSessionsByRecency(sessions, today)
             }
@@ -110,8 +114,10 @@ fun CopyHistoryBottomSheet(
                             groupSessions.forEach { session ->
                                 SessionRow(
                                     session = session,
+                                    stats = summaries[session.id],
                                     onClick = { onSelect(session.scheduledDate) },
-                                    targetDate = targetDate
+                                    targetDate = targetDate,
+                                    today = today
                                 )
                             }
                         }
@@ -121,8 +127,6 @@ fun CopyHistoryBottomSheet(
         }
     }
 }
-
-
 
 /** S5: `today` er parameter, så ugegrænsen kan testes og ikke fryser i remember. Uge starter mandag. */
 internal fun groupSessionsByRecency(
@@ -140,11 +144,25 @@ internal fun groupSessionsByRecency(
     }.entries.map { it.key to it.value }
 }
 
+/** Metadata for the expanded row; unknown values are omitted instead of rendered as zero. */
+internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): String? {
+    val exercises = stats?.exerciseCount?.takeIf { it > 0 }?.let {
+        "$it ${if (it == 1) "exercise" else "exercises"}"
+    }
+    val duration = session.durationMinutes?.takeIf { it > 0 }?.let { formatSessionDuration(it) }
+    val volume = stats?.totalVolumeKg?.roundToInt()?.takeIf { it > 0 }?.let {
+        "${formatCount(it)} kg"
+    }
+    return listOfNotNull(exercises, duration, volume).joinToString(" · ").ifBlank { null }
+}
+
 @Composable
 private fun SessionRow(
     session: PlannedWorkout,
+    stats: SessionStats?,
     onClick: () -> Unit,
-    targetDate: LocalDate? = null
+    targetDate: LocalDate? = null,
+    today: LocalDate
 ) {
     val haptic = LocalHapticFeedback.current
     var isExpanded by remember { mutableStateOf(false) }
@@ -155,64 +173,45 @@ private fun SessionRow(
             isExpanded = !isExpanded
         },
         shape = MaterialTheme.shapes.medium,
-        color = if (isExpanded) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+        color = if (isExpanded) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                // #5-rest: hele rækken er target (≥56dp); indre COPY-knap fanger selv sit tap.
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .padding(12.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = session.scheduledDate.format(
-                            DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
+                        text = listOfNotNull(
+                            session.scheduledDate.format(
+                                DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+                            ),
+                            session.dayType?.takeIf { it.isNotBlank() }
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight(650),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    if (session.scheduledDate.year != LocalDate.now().year) {
+                    if (session.scheduledDate.year != today.year) {
                         Text(
                             text = session.scheduledDate.year.toString(),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val tagLabel = session.dayType ?: "Custom"
-                    val tagBg = if (session.dayType != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                    val tagTextColor = if (session.dayType != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-
-                    Surface(
-                        shape = IronLogCompactShape,
-                        color = tagBg
-                    ) {
-                        Text(
-                            text = tagLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = tagTextColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    Icon(
-                        imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = if (isExpanded) "Collapse" else "Expand",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
             AnimatedVisibility(visible = isExpanded) {
@@ -222,15 +221,23 @@ private fun SessionRow(
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    // This one carried no height at all and rendered at Material's ~40dp,
-                    // below the 48dp floor the rest of the app targets.
+                    sessionMetaLabel(session, stats)?.let { meta ->
+                        Text(
+                            text = meta,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                    }
                     IronLogPrimaryButton(
                         text = targetDate?.let {
                             "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
                         } ?: "Copy this workout",
                         onClick = onClick,
                         icon = Icons.Default.ContentCopy,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        height = SecondaryActionHeight,
+                        shape = PillShape
                     )
                 }
             }

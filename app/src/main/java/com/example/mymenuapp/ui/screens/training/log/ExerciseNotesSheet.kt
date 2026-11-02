@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,11 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SheetValue
@@ -33,9 +37,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
@@ -43,11 +49,10 @@ import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
-import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
 import com.example.mymenuapp.ui.theme.SheetContainer
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -62,7 +67,9 @@ fun ExerciseNotesSheet(
     exerciseId: Long,
     onDismiss: () -> Unit,
     onSaveNotes: (String?) -> Unit,
-    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>
+    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
+    /** Callers pass the TimeSource-derived date. */
+    today: LocalDate
 ) {
     var notesText by rememberSaveable { mutableStateOf(initialNotes) }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -117,14 +124,7 @@ fun ExerciseNotesSheet(
         onDismissRequest = requestDismiss,
         sheetState = notesSheetState,
         header = {
-            IronLogSheetHeader(
-                onClose = requestDismiss,
-                icon = Lucide.NotebookPen,
-                closeContentDescription = "Close exercise notes",
-                subtitle = exerciseName
-            ) {
-                Text("Exercise notes")
-            }
+            ExerciseNotesHeader(exerciseName)
         },
         footer = {
             if (selectedTab == 0) {
@@ -168,7 +168,7 @@ fun ExerciseNotesSheet(
                 onClick = { selectedTab = 0 },
                 selectedContentColor = MaterialTheme.colorScheme.primary,
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = { Text("Current note", fontWeight = FontWeight.Bold) }
+                text = { Text("Current note", fontWeight = FontWeight(650)) }
             )
             Tab(
                 selected = selectedTab == 1,
@@ -178,7 +178,7 @@ fun ExerciseNotesSheet(
                 text = {
                     Text(
                         text = if (historicalNotes.isNotEmpty()) "History (${historicalNotes.size})" else "History",
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight(650)
                     )
                 }
             )
@@ -238,7 +238,7 @@ fun ExerciseNotesSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(historicalNotes, key = { it.first }) { (dateStr, noteStr) ->
-                                val weekTag = remember(dateStr) {
+                                val weekTag = remember(dateStr, today) {
                                     runCatching {
                                         LocalDate.parse(
                                             dateStr,
@@ -248,7 +248,6 @@ fun ExerciseNotesSheet(
                                             )
                                         )
                                     }.getOrNull()?.let { d ->
-                                        val today = LocalDate.now()
                                         val thisWeekStart = today.with(DayOfWeek.MONDAY)
                                         val lastWeekStart = thisWeekStart.minusWeeks(1)
                                         when {
@@ -272,12 +271,9 @@ fun ExerciseNotesSheet(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = dateStr,
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontFamily = DataFontFamily,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight(650),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                                 if (weekTag != null) {
                                                     Spacer(Modifier.width(8.dp))
@@ -288,7 +284,7 @@ fun ExerciseNotesSheet(
                                                         Text(
                                                             text = weekTag,
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.Bold,
+                                                            fontWeight = FontWeight(650),
                                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                             modifier = Modifier.padding(
                                                                 horizontal = 6.dp,
@@ -307,7 +303,7 @@ fun ExerciseNotesSheet(
                                                 Text(
                                                     "Copy to note",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight(650)
                                                 )
                                             }
                                         }
@@ -323,6 +319,48 @@ fun ExerciseNotesSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Uden X: footeren har Cancel, og to ens afvisninger var B8f-fundet. */
+@Composable
+private fun ExerciseNotesHeader(exerciseName: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Lucide.NotebookPen,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Exercise notes",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            )
+            Text(
+                text = exerciseName,
+                style = IronLogSheetSubtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
     }
 }

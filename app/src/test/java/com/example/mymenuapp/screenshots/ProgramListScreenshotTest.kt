@@ -1,11 +1,26 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.screens.training.program.create.ProgramCardTestTagPrefix
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
+import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEvent
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListUiState
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListViewModel
@@ -13,8 +28,12 @@ import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,13 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/**
- * Screenshot tests for TrainingProgramListScreen (#UX-02).
- *
- * Covers:
- * - Empty state (first run with no programs created) in Light and Dark mode.
- * - Populated state (active hero card and inactive cards with recency sorting) in Light and Dark mode.
- */
+/** Programlistens tomme, fyldte og indlæsende tilstand i lys og mørk. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -36,6 +49,9 @@ class ProgramListScreenshotTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    /** Fast dato: recency-teksten skal ikke afhænge af, hvornår testen kører. */
+    private val screenDate = LocalDate.of(2026, 10, 29)
 
     private val populatedPrograms = listOf(
         ProgramSummary(
@@ -47,7 +63,7 @@ class ProgramListScreenshotTest {
             dayNames = "Upper Heavy, Lower Quad, Upper Hypertrophy, Lower Hams",
             daysCount = 4,
             exerciseCount = 22,
-            lastTrainedDate = LocalDate.now()
+            lastTrainedDate = screenDate
         ),
         ProgramSummary(
             program = ProgramTemplate(
@@ -58,7 +74,7 @@ class ProgramListScreenshotTest {
             dayNames = "Push 1, Pull 1, Legs 1, Push 2, Pull 2, Legs 2",
             daysCount = 6,
             exerciseCount = 30,
-            lastTrainedDate = LocalDate.now().minusDays(3)
+            lastTrainedDate = screenDate.minusDays(3)
         ),
         ProgramSummary(
             program = ProgramTemplate(
@@ -83,15 +99,20 @@ class ProgramListScreenshotTest {
         isLoading = false
     )
 
-    private fun render(dark: Boolean, state: TrainingProgramListUiState) {
+    private val loadingState = TrainingProgramListUiState(
+        programs = emptyList(),
+        isLoading = true
+    )
+
+    private fun render(dark: Boolean, state: TrainingProgramListUiState): TrainingProgramListViewModel {
         val viewModel = mockk<TrainingProgramListViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
         every { viewModel.effect } returns emptyFlow<TrainingProgramListEffect>()
+        every { viewModel.today } returns screenDate
 
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 TrainingProgramListScreen(
-                    onBack = {},
                     onNavigateToProgramBuilder = {},
                     onCreateNewProgram = {},
                     onStartWorkout = {},
@@ -99,6 +120,7 @@ class ProgramListScreenshotTest {
                 )
             }
         }
+        return viewModel
     }
 
     private fun capture(name: String, dark: Boolean, state: TrainingProgramListUiState) {
@@ -115,10 +137,219 @@ class ProgramListScreenshotTest {
         capture("program-list-empty-dark", dark = true, state = emptyState)
 
     @Test
+    fun `program list empty has one create entry`() {
+        render(dark = false, state = emptyState)
+        compose.onAllNodesWithText("Create program").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Create program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list root tab has no back affordance`() {
+        render(dark = false, state = populatedState)
+        compose.onAllNodesWithText("Program").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)
+    }
+
+    // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
+    @Test
+    fun `program list root tab exposes the shared Settings action`() {
+        render(dark = false, state = populatedState)
+        compose.onNodeWithContentDescription("Settings").assertExists()
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list loading light`() =
+        capture("program-list-loading-light", dark = false, state = loadingState)
+
+    @Test
+    fun `program list loading dark`() =
+        capture("program-list-loading-dark", dark = true, state = loadingState)
+
+    @Test
     fun `program list populated light`() =
         capture("program-list-populated-light", dark = false, state = populatedState)
 
     @Test
     fun `program list populated dark`() =
         capture("program-list-populated-dark", dark = true, state = populatedState)
+
+    @Test
+    fun `program list edit program only exists in the open menu`() {
+        val viewModel = render(dark = false, state = populatedState)
+
+        compose.onAllNodesWithText("Edit program").assertCountEquals(0)
+        compose.onAllNodesWithText("Continue").assertCountEquals(1)
+
+        compose.onNodeWithContentDescription(
+            "More options for Upper/Lower Bench Specialization"
+        ).performClick()
+
+        compose.onAllNodesWithText("Edit program").assertCountEquals(1)
+        compose.onNodeWithText("Edit program").performClick()
+
+        verify { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(1L)) }
+    }
+
+    @Test
+    fun `program list has no per-day summary line`() {
+        render(dark = false, state = populatedState)
+
+        compose.onAllNodesWithText("Upper Heavy").assertCountEquals(0)
+        compose.onAllNodesWithText("Push 1").assertCountEquals(0)
+        compose.onAllNodesWithText("4 days ·\u00A0next\u00A0Upper Heavy +3").assertCountEquals(0)
+        compose.onAllNodesWithText("6 days ·\u00A0next\u00A0Push 1 +5").assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list shows no day summary for a single day either`() {
+        render(
+            dark = false,
+            state = TrainingProgramListUiState(
+                programs = listOf(
+                    populatedPrograms.first().copy(dayNames = "Upper Heavy", daysCount = 1)
+                ),
+                isLoading = false
+            )
+        )
+
+        compose.onAllNodesWithText("1 day ·\u00A0next\u00A0Upper Heavy").assertCountEquals(0)
+    }
+
+    /** Formatet låses i `TrainingProgramListMetaTest`; her bevises blokbinding pr. kort og ingen "Week N of M". */
+    @Test
+    fun `program list shows the block name in the week line`() {
+        render(
+            dark = false,
+            state = TrainingProgramListUiState(
+                programs = listOf(
+                    populatedPrograms.first(),
+                    populatedPrograms[1].copy(
+                        program = populatedPrograms[1].program.copy(
+                            blockType = BlockType.INTENSIFICATION.name,
+                            weekInBlock = 2
+                        )
+                    )
+                ),
+                isLoading = false
+            )
+        )
+
+        compose.onAllNodesWithText("Accumulation", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Intensification", substring = true).assertCountEquals(1)
+        // Formen "Week N of M" må ikke kunne dukke op i nogen af kortets linjer.
+        compose.onAllNodesWithText(" of ", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list disables delete for the active program`() {
+        render(dark = false, state = populatedState)
+
+        compose.onNodeWithContentDescription(
+            "More options for Upper/Lower Bench Specialization"
+        ).performClick()
+
+        compose.onNodeWithText("Delete").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `program list keeps delete enabled for an inactive program`() {
+        render(dark = false, state = populatedState)
+
+        compose.onNodeWithContentDescription(
+            "More options for Push Pull Legs Hypertrophy"
+        ).performClick()
+
+        compose.onNodeWithText("Delete").assertIsEnabled()
+    }
+
+    @Test
+    fun `program list fab clears every card at scroll top`() {
+        render(dark = false, state = populatedState)
+
+        val fab = compose
+            .onNodeWithContentDescription("Create program")
+            .getUnclippedBoundsInRoot()
+
+        populatedPrograms.forEach { summary ->
+            val card = compose
+                .onNodeWithTag("$ProgramCardTestTagPrefix${summary.program.id}")
+                .getUnclippedBoundsInRoot()
+            assertTrue(
+                "${summary.program.name} ligger under FAB'en (kortets bund ${card.bottom}, FAB'ens top ${fab.top})",
+                card.bottom <= fab.top || card.top >= fab.bottom
+            )
+        }
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `program list populated large font light`() =
+        capture("program-list-populated-large-font-light", dark = false, state = populatedState)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `program list populated large font dark`() =
+        capture("program-list-populated-large-font-dark", dark = true, state = populatedState)
+
+    /** Pillen havde fast højde 28dp og klippede teksten ved fontScale 2,0. */
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `active status pill does not clip at fontScale 1_5`() {
+        render(dark = false, state = populatedState)
+
+        assertStatusPillIsNotClipped("Active")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `active status pill does not clip at fontScale 2_0`() {
+        render(dark = false, state = populatedState)
+
+        assertStatusPillIsNotClipped("Active")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `inactive program shows no status pill and keeps one Activate button`() {
+        render(
+            dark = false,
+            state = TrainingProgramListUiState(
+                programs = listOf(populatedPrograms[1]),
+                isLoading = false
+            )
+        )
+
+        compose.onAllNodesWithText("Inactive", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Activate", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `status pills large font light`() =
+        capture("program-list-status-pills-large-font-light", dark = false, state = populatedState)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `status pills large font dark`() =
+        capture("program-list-status-pills-large-font-dark", dark = true, state = populatedState)
+
+    private fun assertStatusPillIsNotClipped(label: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onAllNodesWithText(label, useUnmergedTree = true)[0]
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(results)
+        val layout = results.first()
+
+        assertEquals("$label skal stå på én linje", 1, layout.lineCount)
+        assertFalse("$label må ikke klippes lodret", layout.didOverflowHeight)
+        // didOverflowWidth måler den tilbudte bredde, ikke den brugte; mål den tegnede linje i stedet.
+        val inkWidth = layout.getLineRight(0) - layout.getLineLeft(0)
+        assertTrue(
+            "$label må ikke klippes vandret: tekst ${inkWidth}px i ${layout.size.width}px",
+            inkWidth <= layout.size.width + 0.5f
+        )
+    }
 }

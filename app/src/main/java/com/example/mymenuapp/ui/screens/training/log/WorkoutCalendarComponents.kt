@@ -1,9 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,54 +10,46 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.times
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.graphics.Color
 import com.composables.icons.lucide.CalendarPlus
+import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.Lucide
-import com.example.mymenuapp.ui.components.IronLogBottomSheet
-import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.theme.SheetContainer
-import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.composables.icons.lucide.Moon
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import com.example.mymenuapp.ui.components.muscleShortCode
+import com.example.mymenuapp.ui.components.EmptyStateCompact
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.theme.IronLogDataLabel
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import androidx.compose.ui.semantics.contentDescription
-// LX20: delt scrollAwareFadeEdges fra ui/components/FadeEdges.kt; kaldet sætter absolut bredde.
-// Se docs/arkiv/2026-08-09/ledgers/modelsheet-loggings/implementation_log.md (LX20).
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.volumeRampColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
@@ -69,127 +60,162 @@ const val PAGER_PAGE_COUNT = 2000
 const val PAGER_CENTER = 1000
 
 
-
-
-
-// Tilføj import hvis manglende: import androidx.compose.material.icons.filled.Today
 @Composable
 fun NoWorkoutContent(
     date: LocalDate,
     isToday: Boolean,
-    programName: String? = null,
+    isFuture: Boolean,
+    plannedDayType: String?,
+    rotationDays: Int,
     onStart: () -> Unit,
     onImportFromProgram: () -> Unit,
     onCopyFromHistory: () -> Unit,
-    onGoToToday: () -> Unit
+    onGoToToday: () -> Unit,
+    hasProgram: Boolean = true,
+    /** False on a fresh log: there is nothing to copy, so the action would open an empty picker. */
+    hasWorkoutHistory: Boolean = true,
+    nextUpDayName: String? = null,
+    onStartNextUp: () -> Unit = {},
+    onCreateProgram: () -> Unit = {}
 ) {
-    val formatter = remember(date) { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
-    // LX27 (Q2): ét navneord — "Workout" overalt (ikke "session").
-    val title = "Rest day"
-    val formattedDate = date.format(formatter)
-    val subtitle = if (!programName.isNullOrBlank()) "$programName · $formattedDate"
-    else formattedDate
+    val formattedDate = remember(date) {
+        date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
+    }
+    val wasPlanned = !isToday && !isFuture
+    val subtitle = when {
+        wasPlanned && !plannedDayType.isNullOrBlank() ->
+            "$plannedDayType was planned for this day. No sets were recorded."
+        wasPlanned -> "No sets were recorded on $formattedDate."
+        else -> "This is a rest day in your $rotationDays-day rotation."
+    }
 
-    EmptyStateLayout(
-        title = title,
-        subtitle = subtitle,
-        primaryButtonText = if (isToday) "Start Workout" else "Plan Workout",
-        onPrimaryClick = onStart,
-        secondaryButton1Text = "Copy from History",
-        onSecondary1Click = onCopyFromHistory,
-        secondaryButton2Text = "Import Template",
-        onSecondary2Click = onImportFromProgram,
-        secondaryButton3Text = if (!isToday) "Jump to Today" else null,
-        secondaryButton3Icon = Icons.Default.Today,
-        onSecondary3Click = if (!isToday) onGoToToday else null
-    )
-}
+    val nextUp = nextUpDayName?.takeIf { isToday && hasProgram }
 
-
-/**
- * Hard sets per muscle over the rotation containing the day on screen (not its calendar week).
- */
-@Composable
-fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
-    val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
-    if (muscleVolumes.isEmpty()) return
-
-    val scrollState = rememberScrollState()
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        val count = muscleVolumes.size
-        val spacing = 8.dp
-        val innerPadding = ScreenPadding
-        val available = maxWidth - (innerPadding * 2)
-        // LX16: 72.dp item (ikke 64) så "BCK 12/14" ikke klippes ved stor skrift; ×fontScale.
-        val minItemWidth = 72.dp * LocalDensity.current.fontScale
-
-        val fitsWithoutScroll = count > 0 &&
-                (count * minItemWidth + (count - 1) * spacing) <= available
-        val itemWidth = if (fitsWithoutScroll) {
-            (available - (count - 1) * spacing) / count.toFloat()
-        } else {
-            minItemWidth
-        }
-        // #8-fade styres af faktisk scroll-state. LX20: absolut 12dp kant, så den ikke dækker tal.
-        val canScrollLeft = scrollState.canScrollBackward
-        val canScrollRight = scrollState.canScrollForward
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .scrollAwareFadeEdges(
-                    MaterialTheme.colorScheme.surface,
-                    canScrollLeft,
-                    canScrollRight,
-                    fadeWidth = 12.dp
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            when {
+                !hasProgram -> EmptyStateCompact(
+                    title = "No workout yet",
+                    subtitle = "Create a program to plan your days, or log a workout by hand.",
+                    icon = Lucide.CalendarPlus,
+                    actionLabel = "Create a program",
+                    onAction = onCreateProgram,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                .horizontalScroll(scrollState)
-                .padding(horizontal = innerPadding),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            muscleVolumes.forEach { vol ->
-                val target = vol.weeklyTarget
-                val done = vol.hardSetsDone
-                val progress = if (target > 0) done.toFloat() / target else 0f
 
-                // Shared with the builder's volume bar, which had an identical copy. See
-                // volumeRampColor for why this is a ramp and not a SignalRole.
-                val color = volumeRampColor(progress)
+                nextUp != null -> EmptyStateCompact(
+                    title = "Next up: $nextUp",
+                    subtitle = subtitle,
+                    icon = Lucide.Moon,
+                    actionLabel = "Start $nextUp",
+                    onAction = onStartNextUp,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-                val code = muscleShortCode(vol.muscleGroup)
-                val label = if (target > 0) "$code $done/$target" else code
-                Column(
-                    modifier = Modifier.width(itemWidth),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFeatureSettings = "tnum"
-                        ),  // 12sp mono
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    LinearProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = color,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
-                }
+                else -> EmptyStateCompact(
+                    title = if (wasPlanned) "Nothing logged" else "Nothing planned",
+                    subtitle = subtitle,
+                    icon = if (wasPlanned) Lucide.CalendarX2 else Lucide.Moon,
+                    actionLabel = when {
+                        isToday -> "Start workout"
+                        wasPlanned -> "Log it now"
+                        else -> "Add a workout"
+                    },
+                    onAction = onStart,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
+            if (!hasProgram || nextUp != null) {
+                EmptyDayTextAction(
+                    text = if (wasPlanned) "Log it now" else "Start empty workout",
+                    onClick = onStart
+                )
+            }
+            if (hasWorkoutHistory) {
+                EmptyDayTextAction(text = "Copy from history", onClick = onCopyFromHistory)
+            }
+            if (hasProgram) EmptyDayTextAction(text = "Import template", onClick = onImportFromProgram)
+            if (!isToday) EmptyDayTextAction(text = "Jump to today", onClick = onGoToToday)
         }
     }
 }
+
+/** Forløbet dag med loggede sæt, men uden afsluttet pas: afslut eller kassér. */
+@Composable
+fun PartialDayBanner(onFinish: () -> Unit, onDiscard: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Never finished",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        EmptyDayTextAction(
+            text = "Discard",
+            onClick = onDiscard,
+            contentColor = MaterialTheme.colorScheme.error
+        )
+        EmptyDayTextAction(
+            text = "Finish",
+            onClick = onFinish,
+            contentColor = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun EmptyDayTextAction(
+    text: String,
+    onClick: () -> Unit,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight: FontWeight = FontWeight(650)
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = SecondaryActionHeight),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = contentColor
+        )
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = fontWeight
+        )
+    }
+}
+
+
+/** Én linje, fx "Chest 2/8 · Triceps 4/4" (#92e); ingen kort, ingen bjælker. */
+@Composable
+fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
+    if (muscleVolumes.isEmpty()) return
+
+    Text(
+        text = rotationVolumeLine(muscleVolumes),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
+        style = IronLogDataLabel,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+internal fun rotationVolumeLine(muscleVolumes: List<MuscleVolume>): String =
+    muscleVolumes.joinToString(" · ") { volume ->
+        val name = volume.muscleGroup.displayName()
+        if (volume.weeklyTarget > 0) "$name ${volume.hardSetsDone}/${volume.weeklyTarget}"
+        else "$name ${volume.hardSetsDone}"
+    }
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -225,6 +251,15 @@ fun TemplatePickerBottomSheet(
                     canScrollDown = listState.canScrollForward
                 )
         ) {
+            if (programsWithDays.values.all { it.isEmpty() }) {
+                item(key = "no-templates") {
+                    EmptyStateCompact(
+                        title = "No templates yet",
+                        subtitle = "Create a program with training days to import them here.",
+                        icon = Lucide.CalendarX2
+                    )
+                }
+            }
             programsWithDays.forEach { (program, days) ->
                 if (days.isEmpty()) return@forEach
                 item(key = "program-${program.id}") {
@@ -253,7 +288,7 @@ fun TemplatePickerBottomSheet(
                                     Text(
                                         text = day.name,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight(650),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )

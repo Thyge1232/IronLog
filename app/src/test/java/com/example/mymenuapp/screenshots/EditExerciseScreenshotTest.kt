@@ -2,8 +2,17 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -14,6 +23,7 @@ import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -21,11 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The edit screen had no golden. The state is a populated custom exercise so every section that
- * can render does: name, muscles (primary + secondaries), equipment, and the advanced brand/
- * increment block, which the screen auto-expands when a brand or non-default increment is set.
- */
+/** Populated custom exercise: name, equipment, brand/increment and muscles all render. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -42,18 +48,24 @@ class EditExerciseScreenshotTest {
         equipment = EquipmentType.MACHINE,
         brand = "Hammer Strength",
         preferredIncrementKg = 5.0f,
-        originalIsCustom = true
+        originalPreferredIncrementKg = 2.5f,
+        originalIsCustom = true,
+        isDirty = true
     )
 
-    private fun render(dark: Boolean) {
+    private fun render(
+        dark: Boolean,
+        exerciseId: Long = 42L,
+        state: EditExerciseUiState = editState
+    ): EditExerciseViewModel {
         val viewModel = mockk<EditExerciseViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(editState)
+        every { viewModel.uiState } returns MutableStateFlow(state)
 
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     EditExerciseScreen(
-                        exerciseId = 42L,
+                        exerciseId = exerciseId,
                         onBack = {},
                         onSaved = {},
                         viewModel = viewModel
@@ -61,10 +73,11 @@ class EditExerciseScreenshotTest {
                 }
             }
         }
+        return viewModel
     }
 
-    private fun capture(name: String, dark: Boolean) {
-        render(dark = dark)
+    private fun capture(name: String, dark: Boolean, exerciseId: Long = 42L, state: EditExerciseUiState = editState) {
+        render(dark = dark, exerciseId = exerciseId, state = state)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -73,4 +86,134 @@ class EditExerciseScreenshotTest {
 
     @Test
     fun `edit exercise dark`() = capture("edit-exercise-dark", dark = true)
+
+    @Test
+    fun `edit exercise shows the brand default and the override`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Machine default 2.5 kg · Override 5 kg").assertExists()
+    }
+
+    @Test
+    fun `machine exercise shows the brand row`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Brand").assertExists()
+        compose.onNodeWithText("Weight step").assertExists()
+    }
+
+    @Test
+    fun `barbell exercise hides the brand row but keeps the weight step`() {
+        render(
+            dark = false,
+            state = editState.copy(equipment = EquipmentType.BARBELL, brand = "Eleiko")
+        )
+
+        compose.onAllNodesWithText("Brand").assertCountEquals(0)
+        compose.onAllNodesWithText("Eleiko").assertCountEquals(0)
+        compose.onNodeWithText("Weight step").assertExists()
+    }
+
+    @Test
+    fun `create exercise light`() = capture(
+        "create-exercise-light",
+        dark = false,
+        exerciseId = -1L,
+        state = EditExerciseUiState(isLoading = false)
+    )
+
+    @Test
+    fun `create exercise dark`() = capture(
+        "create-exercise-dark",
+        dark = true,
+        exerciseId = -1L,
+        state = EditExerciseUiState(isLoading = false)
+    )
+
+    @Test
+    fun `edit exercise delete lives in the overflow`() {
+        val viewModel = render(dark = false)
+
+        compose.onAllNodesWithText("Delete exercise").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onAllNodesWithText("Delete exercise").assertCountEquals(1)
+        compose.onNodeWithText("Delete exercise").performClick()
+
+        verify { viewModel.requestDelete() }
+    }
+
+    @Test
+    fun `built in exercise can be deleted like any other (#94-2)`() {
+        render(dark = false, state = editState.copy(originalIsCustom = false))
+
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(1)
+    }
+
+    @Test
+    fun `new exercise has no overflow menu`() {
+        render(dark = false, exerciseId = -1L, state = EditExerciseUiState(isLoading = false))
+
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
+    @Test
+    fun `create exercise requires name and primary muscle`() {
+        render(dark = false, exerciseId = -1L, state = EditExerciseUiState(isLoading = false))
+
+        compose.onNodeWithText("Name and primary muscle are required.").assertExists()
+        compose.onNodeWithText("Save exercise").assertIsNotEnabled()
+        compose.onAllNodesWithText("Name is required").assertCountEquals(0)
+        compose.onAllNodesWithText("Select at least one primary muscle").assertCountEquals(0)
+    }
+
+    @Test
+    fun `name only still needs a primary muscle`() {
+        render(
+            dark = false,
+            exerciseId = -1L,
+            state = EditExerciseUiState(isLoading = false, name = "Cable Fly")
+        )
+
+        compose.onNodeWithText("Name and primary muscle are required.").assertExists()
+        compose.onNodeWithText("Save exercise").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `edit exercise hides the requirement when complete`() {
+        render(dark = false)
+
+        compose.onAllNodesWithText("Name and primary muscle are required.").assertCountEquals(0)
+        compose.onNodeWithText("Save exercise").assertIsEnabled()
+    }
+
+    // R8:LOGIC-014
+    @Test
+    fun `an unchanged exercise disables save`() {
+        render(dark = false, state = editState.copy(isDirty = false))
+
+        compose.onNodeWithText("Save exercise").assertIsNotEnabled()
+    }
+
+    // R7:LOGIC-011
+    @Test
+    fun `a duplicate signature offers update existing and cancel`() {
+        val viewModel = render(dark = false, state = editState.copy(pendingDuplicateId = 5L))
+
+        compose.onNodeWithText("Update existing").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+
+        verify { viewModel.dismissDuplicate() }
+    }
+
+    // R7:LOGIC-012
+    @Test
+    fun `the brand picker offers Cybex`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Hammer Strength").performClick()
+
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction())[1].performScrollToNode(androidx.compose.ui.test.hasText("Cybex"))
+        compose.onNodeWithText("Cybex").assertExists()
+    }
 }

@@ -4,17 +4,16 @@ import com.example.mymenuapp.data.local.RawPrSet
 
 object ActualRepPrCalculator {
 
-    /**
-     * Finds the actual rep PR for a single exercise according to the specificity hierarchy:
-     * 1. 1-rep set with max weight (tie-breaker: newest date)
-     * 2. 2-rep set with max weight (tie-breaker: newest date)
-     * 3. 3-rep set with max weight (tie-breaker: newest date)
-     * 4. Lowest available rep count with max weight (tie-breaker: newest date)
-     *
-     * Returns null if there are no completed sets with weight > 0 and reps > 0.
-     */
+    /** Laveste rep-tal vinder, derefter tungeste vægt; kun sæt inden for den fælles gyldighedsregel. */
     fun calculate(sets: List<RawPrSet>): ActualRepPr? {
-        val validSets = sets.filter { it.weight > 0.0 && it.reps > 0 }
+        val reliable = sets.filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
+        if (reliable.isEmpty()) return null
+        val dayMaxByDate = reliable.groupBy { it.exerciseId to it.date }
+            .mapValues { (_, daySets) -> daySets.maxOf { it.weight } }
+        val validSets = reliable.filterNot { set ->
+            val dayMax = dayMaxByDate[set.exerciseId to set.date] ?: set.weight
+            HardSetConstants.isWarmup(set.weight, dayMax)
+        }
         if (validSets.isEmpty()) return null
 
         val minReps = validSets.minOf { it.reps }

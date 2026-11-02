@@ -1,0 +1,152 @@
+package com.example.mymenuapp.ui.screens.training.program.create
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/** EJ-2026-10-29a: håndtag, titel/undertitel og preset-chip deler én lodret akse med lige luft. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+// Native grafik måler rigtig tekst; uden den er etiketter 0 dp brede, og chippen polstres til 48 dp.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ProgramBuilderExerciseCardTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val slot = ExerciseSlotDraft(
+        id = 101L,
+        exerciseId = 1L,
+        exerciseName = "Squat",
+        equipment = "BARBELL",
+        sets = "3",
+        reps = "5",
+        weight = "140",
+        rpe = "8.0",
+        progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
+        primaryMuscles = listOf(MuscleGroup.QUADS)
+    )
+
+    private fun showCard(cardSlot: ExerciseSlotDraft = slot) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.testTag("card")) {
+                        ExerciseSlotCard(
+                            slot = cardSlot,
+                            dayName = "Lower 1",
+                            blockPreview = null,
+                            jsonParser = Json { ignoreUnknownKeys = true },
+                            dragHandleModifier = null,
+                            onCellTap = {},
+                            onSwipeStep = { _, _ -> },
+                            onUpdatePreset = {},
+                            onSetDoubleProgressionRange = { _, _ -> },
+                            onSaveCustom = { _, _, _, _ -> },
+                            onRemove = {},
+                            onSaveNotes = {},
+                            onFetchHistoryNotes = { emptyList() },
+                            today = LocalDate.of(2026, 10, 29)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `handle title subtitle and preset chip share one vertical axis`() {
+        showCard()
+
+        val card = compose.onNodeWithTag("card", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val handle = compose.onNodeWithContentDescription("Reorder Squat", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Squat", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val subtitle = compose.onNodeWithText("3 × 5", substring = true, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val chip = compose.onNode(hasText("Block sync") and hasClickAction())
+            .getUnclippedBoundsInRoot()
+
+        val textCenter = (title.top.value + subtitle.bottom.value) / 2f
+        assertEquals("håndtaget skal dele akse med teksten", textCenter, handle.centerY(), 0.5f)
+        assertEquals("chippen skal dele akse med teksten", textCenter, chip.centerY(), 0.5f)
+        assertTrue("chippen må ikke stå over titlen", chip.centerY() >= title.centerY())
+        val chipCenter = chip.centerY()
+        assertTrue("chippen skal stå centreret i kortet", card.centerY() in (chipCenter - 0.5f)..(chipCenter + 0.5f))
+
+        val above = title.top.value - card.top.value
+        val below = card.bottom.value - subtitle.bottom.value
+        assertEquals("der skal være lige meget luft over og under teksten", above, below, 0.5f)
+        assertEquals(
+            "håndtaget skal have lige meget luft over og under sig",
+            handle.top.value - card.top.value,
+            card.bottom.value - handle.bottom.value,
+            0.5f
+        )
+        assertEquals(
+            "chippen skal have lige meget luft over og under sig",
+            chip.top.value - card.top.value,
+            card.bottom.value - chip.bottom.value,
+            0.5f
+        )
+    }
+
+    @Test
+    fun `the preset chip keeps clear of the card edge and the title`() {
+        showCard()
+
+        val card = compose.onNodeWithTag("card", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Squat", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val chip = compose.onNode(hasText("Block sync") and hasClickAction())
+            .getUnclippedBoundsInRoot()
+
+        assertEquals("chippen skal have 16dp luft til højre kant", 16f, card.right.value - chip.right.value, 0.5f)
+        assertTrue(
+            "chippen skal have mindst 4dp luft til over- og underkant",
+            chip.top.value - card.top.value >= 4f && card.bottom.value - chip.bottom.value >= 4f
+        )
+        assertTrue("chippen må ikke røre titlen", chip.left.value - title.right.value >= 8f)
+        assertOnGrid(card.right.value - chip.right.value, "luften til højre kant")
+        assertOnGrid(chip.top.value - card.top.value, "luften over chippen")
+    }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy strategy json still shows the back-off prescription`() {
+        val legacy = """{"targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        showCard(slot.copy(progressionStrategyJson = legacy))
+
+        compose.onNodeWithText("1 × 5 + 2 back-off", substring = true).assertExists()
+    }
+
+    private fun assertOnGrid(value: Float, what: String) {
+        val steps = value / 4f
+        val offGrid = kotlin.math.abs(steps - kotlin.math.round(steps))
+        assertTrue("$what (${value}dp) skal følge 4-dp-gitteret", offGrid <= 0.125f)
+    }
+
+    private fun androidx.compose.ui.unit.DpRect.centerY(): Float = (top.value + bottom.value) / 2f
+}

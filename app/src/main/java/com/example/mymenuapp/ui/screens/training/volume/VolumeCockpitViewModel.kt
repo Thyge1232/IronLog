@@ -5,8 +5,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.RotationRange
+import com.example.mymenuapp.domain.RotationSession
+import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -16,35 +21,51 @@ import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.components.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @HiltViewModel
+@OptIn(ExperimentalCoroutinesApi::class)
 class VolumeCockpitViewModel @Inject constructor(
     private val targetsRepository: MuscleGroupTargetRepository,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    private val analyticsRepository: AnalyticsRepository,
+    private val timeSource: TimeSource
 ) : ViewModel() {
 
     private val inputs = MutableStateFlow<ProgramVolumeInputs?>(null)
+    private val actualByMuscle = MutableStateFlow<Map<MuscleGroup, Int>?>(null)
     private var bindJob: Job? = null
+    private var actualsJob: Job? = null
+    private var boundHost: VolumeCockpitHost? = null
+
     fun bind(host: VolumeCockpitHost) {
+        boundHost = host
         bindJob?.cancel()
         bindJob = viewModelScope.launch {
-            val first = host.programInputs.first()
+            val first = host.programInputs.first().withoutEmptyDays()
             val storedWeek = CyclePlan.cycle.getOrNull(selectedWeekIndex.value)
             if (storedWeek == null ||
                 storedWeek.block != first.blockType ||
@@ -55,7 +76,51 @@ class VolumeCockpitViewModel @Inject constructor(
                 )
             }
             inputs.value = first
-            host.programInputs.drop(1).collect { inputs.value = it }
+            host.programInputs.drop(1).collect { inputs.value = it.withoutEmptyDays() }
+        }
+        bindActuals(host)
+    }
+
+    private fun bindActuals(host: VolumeCockpitHost) {
+        actualsJob?.cancel()
+        actualsJob = viewModelScope.launch {
+            val repository = analyticsRepository
+            host.programId
+                .flatMapLatest { programId ->
+                    if (programId == null) {
+                        flowOf<Map<MuscleGroup, Int>?>(null)
+                    } else {
+                        val today = timeSource.today()
+                        combine(
+                            inputs.filterNotNull(),
+                            selectedWeekIndex,
+                            repository.getCompletedSessionDays(
+                                programId = programId,
+                                since = today.minusDays(ROTATION_LOOKBACK_DAYS)
+                            )
+                        ) { inp, weekIndex, sessions -> Triple(inp, weekIndex, sessions) }
+                            .map { (inp, weekIndex, sessions) ->
+                                selectedWeekRange(inp, sessions, weekIndex, today)
+                            }
+                            .distinctUntilChanged()
+                            .flatMapLatest { range ->
+                                if (range == null) {
+                                    flowOf<Map<MuscleGroup, Int>?>(null)
+                                } else {
+                                    repository.getMuscleVolume(range.start, range.end)
+                                        .map { stats ->
+                                            stats.associateBy({ it.muscleGroup }, { it.hardSets })
+                                        }
+                                }
+                            }
+                            .catch { e ->
+                                Log.e("IronLog", "VolumeCockpit actual volume flow crashed", e)
+                                emit(null)
+                            }
+                    }
+                }
+                .flowOn(defaultDispatcher)
+                .collect { actualByMuscle.value = it }
         }
     }
 
@@ -70,22 +135,34 @@ class VolumeCockpitViewModel @Inject constructor(
         expandedRaw.map { it?.let { n -> runCatching { MuscleGroup.valueOf(n) }.getOrNull() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    fun retryLoad() {
+        retryBaselines()
+        boundHost?.let { bind(it) }
+    }
+
     fun toggleExpanded(muscle: MuscleGroup) {
         savedStateHandle.set(KEY_EXPANDED,
             if (expandedRaw.value == muscle.name) null else muscle.name)
     }
 
-    // #6: Fejlhåndtering på baselines-flow
     private val baselinesError = MutableStateFlow(false)
+    private val retryTrigger = MutableStateFlow(0)
 
+    fun retryBaselines() {
+        retryTrigger.update { it + 1 }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val rawBaselines: StateFlow<Map<MuscleGroup, Int>> =
-        targetsRepository.getAllTargetsFlow()
-            .catch { e ->
-                Log.e("IronLog", "VolumeCockpit targets flow crashed", e)
-                baselinesError.value = true
-                emit(emptyMap())
-            }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        retryTrigger.flatMapLatest {
+            baselinesError.value = false
+            targetsRepository.getAllTargetsFlow()
+                .catch { e ->
+                    Log.e("IronLog", "VolumeCockpit targets flow crashed", e)
+                    baselinesError.value = true
+                    emit(emptyMap())
+                }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     // ── Ugevalg ──
     fun selectWeek(index: Int) {
@@ -112,14 +189,15 @@ class VolumeCockpitViewModel @Inject constructor(
         val rotationDays: Int,
         val isAuto: Boolean,
         val delta: DeltaLine?,
-        val hasError: Boolean = false
+        val hasError: Boolean = false,
+        val actualByMuscle: Map<MuscleGroup, Int>? = null
     ) {
         val hasTargets: Boolean get() = rows.isNotEmpty()
     }
 
     val state: StateFlow<CockpitState?> =
-        combine(inputs, rawBaselines, selectedWeekIndex, baselinesError) {
-                inp, bases, weekIdx, hasErr ->
+        combine(inputs, rawBaselines, selectedWeekIndex, baselinesError, actualByMuscle) {
+                inp, bases, weekIdx, hasErr, actuals ->
             if (inp == null) return@combine null
             withContext(defaultDispatcher) {
                 val wk = CyclePlan.cycle[weekIdx]
@@ -130,9 +208,9 @@ class VolumeCockpitViewModel @Inject constructor(
                 val delta = computeDeltaLine(unsorted, week1Rows, CyclePlan.cycle.first())
                 CockpitState(
                     week = wk,
-                    currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock),
+                    currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock, clamp = true),
                     rows = sorted,
-                    inBandCount = unsorted.count { it.status == VolumeRowStatus.IN_BAND },
+                    inBandCount = unsorted.inBandCount(),
                     restDaysPerRotation = inp.restDaysPerRotation,
                     trainingDaysPerRotation = inp.trainingDaysPerRotation,
                     rotationDays = RotationCalculator.rotationLength(
@@ -142,7 +220,8 @@ class VolumeCockpitViewModel @Inject constructor(
                     ),
                     isAuto = inp.restDaysPerRotation < 0,
                     delta = delta,
-                    hasError = hasErr
+                    hasError = hasErr,
+                    actualByMuscle = actuals
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -150,6 +229,12 @@ class VolumeCockpitViewModel @Inject constructor(
     companion object {
         private const val KEY_WEEK = "vc_week"
         private const val KEY_EXPANDED = "vc_expanded"
+
+        /** Længste rotation vinduet skal kunne rumme. */
+        private const val LONGEST_ROTATION_DAYS = 14L
+
+        /** Stripen går op til `cycle.lastIndex` uger tilbage; hver kræver en hel rotation med data. */
+        private val ROTATION_LOOKBACK_DAYS = CyclePlan.cycle.lastIndex * LONGEST_ROTATION_DAYS
     }
 }
 
@@ -160,8 +245,52 @@ internal fun computeDeltaLine(
 ): VolumeCockpitViewModel.DeltaLine? {
     if (selectedRows.isEmpty()) return null
     return VolumeCockpitViewModel.DeltaLine(
-        totalTargets = selectedRows.sumOf { it.chain.target },
-        week1Total = week1Rows.sumOf { it.chain.target },
+        totalTargets = selectedRows.countedTargets(),
+        week1Total = week1Rows.countedTargets(),
         week1Multiplier = week1.multiplier
     )
 }
+
+/** Samme filter som skærmens total (#47): muskler uden planlagt volumen tælles ikke. */
+internal fun List<LedgerRow>.countedTargets(): Int =
+    filter { it.planned > 0 }.sumOf { it.chain.target }
+
+/** #76: en muskel uden planlagt volumen hører ikke i båndet, uanset hvilken række den fik. */
+internal fun List<LedgerRow>.inBandCount(): Int =
+    count { it.planned > 0 && it.status == VolumeRowStatus.IN_BAND }
+
+/** Tomme dage er ikke træningsdage i builderens ark; cockpittet tæller dem ens (R3:LOGIC-010c). */
+internal fun ProgramVolumeInputs.withoutEmptyDays(): ProgramVolumeInputs =
+    copy(days = days.filter { day -> day.isRestDay || slots.any { it.dayId == day.dayId } })
+
+/** Stregens uge → rotationen der lå dér; uger efter programmets nuværende uge har ingen data (#76). */
+internal fun selectedWeekRange(
+    inputs: ProgramVolumeInputs,
+    sessions: List<RotationSession>,
+    selectedWeekIndex: Int,
+    today: LocalDate
+): RotationRange? {
+    val currentIndex = CyclePlan.currentWeekIndex(inputs.blockType, inputs.weekInBlock, clamp = true) ?: return null
+    var weeksBack = currentIndex - selectedWeekIndex
+    if (weeksBack < 0) return null
+    var anchor = today
+    while (weeksBack > 0) {
+        anchor = rotationWindow(inputs, sessions, anchor, today).start.minusDays(1)
+        weeksBack--
+    }
+    return rotationWindow(inputs, sessions, anchor, today)
+}
+
+private fun rotationWindow(
+    inputs: ProgramVolumeInputs,
+    sessions: List<RotationSession>,
+    date: LocalDate,
+    today: LocalDate
+): RotationRange = RotationCalculator.windowContaining(
+    sessions = sessions,
+    trainingDays = inputs.trainingDaysPerRotation,
+    restDaysPerRotation = inputs.restDaysPerRotation,
+    restDaysInList = inputs.restDaysInList,
+    date = date,
+    today = today
+)

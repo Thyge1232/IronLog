@@ -3,6 +3,8 @@ package com.example.mymenuapp.data.repository
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.models.MuscleGroup
 import kotlinx.coroutines.flow.Flow
@@ -50,15 +52,14 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
-    fun `the volume cockpit flag defaults on and round-trips`() = runTest {
-        // Planens Fase 2 (4): default ON — de gamle ark ligger bag flagget én release.
-        assertEquals(true, repository.volumeCockpitEnabled.first())
+    fun `askedNotificationPermission defaults to false and round-trips`() = runTest {
+        assertEquals(false, repository.askedNotificationPermission.first())
 
-        repository.setVolumeCockpitEnabled(false)
-        assertEquals(false, repository.volumeCockpitEnabled.first())
+        repository.setAskedNotificationPermission(true)
+        assertEquals(true, repository.askedNotificationPermission.first())
 
-        repository.setVolumeCockpitEnabled(true)
-        assertEquals(true, repository.volumeCockpitEnabled.first())
+        repository.setAskedNotificationPermission(false)
+        assertEquals(false, repository.askedNotificationPermission.first())
     }
 
     @Test
@@ -173,16 +174,6 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
-    fun `last export destination can be set and then unset with null`() = runTest {
-        repository.saveLastExportDestination("gemini")
-        assertEquals("gemini", repository.lastExportDestination.first())
-
-        repository.saveLastExportDestination(null)
-
-        assertNull(repository.lastExportDestination.first())
-    }
-
-    @Test
     fun `export then import restores every field, including a null start date`() = runTest {
         repository.toggleFavoriteExercise(7L)
         repository.toggleMuscleVisibility(MuscleGroup.CALVES)
@@ -195,6 +186,47 @@ class UserPreferencesRepositoryTest {
         val restored = freshRepository.exportSnapshot()
         assertEquals(exported, restored)
         assertNull(restored.startDate)
+    }
+
+    @Test
+    fun `an unparseable stored start date reads as absent rather than crashing the flow`() = runTest {
+        dataStore.updateData {
+            it.toMutablePreferences().apply { this[stringPreferencesKey("program_start_date")] = "2026-02-30" }
+        }
+
+        assertNull(repository.userPreferencesFlow.first().startDate)
+    }
+
+    @Test
+    fun `an unparseable session date reads as no session rather than crashing`() = runTest {
+        dataStore.updateData {
+            it.toMutablePreferences().apply {
+                this[longPreferencesKey("session_start_time_ms")] = 1234L
+                this[stringPreferencesKey("session_start_date")] = "not-a-date"
+            }
+        }
+
+        assertNull(repository.getSessionStart().first())
+    }
+
+    @Test
+    fun `importing a snapshot with an unreadable start date clears it instead of storing it`() = runTest {
+        repository.importSnapshot(PreferencesSnapshot(startDate = "2026-01-15"))
+
+        repository.importSnapshot(PreferencesSnapshot(startDate = "not-a-date"))
+
+        assertNull(repository.userPreferencesFlow.first().startDate)
+    }
+
+    @Test
+    fun `importing a snapshot clears the session start and timer deadline`() = runTest {
+        repository.saveSessionStart(time = 1234L, date = LocalDate.of(2026, 3, 14))
+        repository.saveTimerDeadline(999L)
+
+        repository.importSnapshot(PreferencesSnapshot(startDate = "2026-01-15"))
+
+        assertNull(repository.getSessionStart().first())
+        assertNull(repository.getTimerDeadline().first())
     }
 
     @Test
@@ -228,7 +260,6 @@ class UserPreferencesRepositoryTest {
         repository.saveAiSelectedExercises(setOf(2L, 9L))
         repository.setTimerBeepEnabled(true)
         repository.setThemeMode(ThemeMode.DARK)
-        repository.setVolumeCockpitEnabled(false)
         val exported = repository.exportSnapshot()
 
         val fresh = UserPreferencesRepository(FakeDataStore())
@@ -240,21 +271,20 @@ class UserPreferencesRepositoryTest {
         assertEquals(setOf(2L, 9L), restored.aiSelectedExercises?.toSet())
         assertEquals(true, restored.timerBeepEnabled)
         assertEquals("DARK", restored.themeMode)
-        assertEquals(false, restored.volumeCockpitEnabled)
+        assertNull(restored.volumeCockpitEnabled)
         assertEquals(setOf(1L, 5L), fresh.getPinnedKeyLiftIds().first())
         assertEquals(setOf(2L, 9L), fresh.getAiSelectedExercises().first())
         assertEquals(ThemeMode.DARK, fresh.userPreferencesFlow.first().themeMode)
-        assertEquals(false, fresh.volumeCockpitEnabled.first())
     }
 
+    // K3:DATA-16 / R8:LOGIC-009
     @Test
-    fun `an old-format snapshot leaves the six current values standing`() = runTest {
+    fun `an old-format snapshot clears the nullable values instead of keeping the phone's`() = runTest {
         repository.savePinnedKeyLiftIds(setOf(3L))
         repository.setRestTimerSeconds(240)
         repository.saveAiSelectedExercises(setOf(9L))
         repository.setTimerBeepEnabled(true)
         repository.setThemeMode(ThemeMode.DARK)
-        repository.setVolumeCockpitEnabled(false)
         val old = Json.decodeFromString(
             PreferencesSnapshot.serializer(),
             """
@@ -270,11 +300,77 @@ class UserPreferencesRepositoryTest {
 
         repository.importSnapshot(old)
 
-        assertEquals(setOf(3L), repository.getPinnedKeyLiftIds().first())
-        assertEquals(240, repository.userPreferencesFlow.first().restTimerSeconds)
-        assertEquals(setOf(9L), repository.getAiSelectedExercises().first())
-        assertTrue(repository.userPreferencesFlow.first().isTimerBeepEnabled)
-        assertEquals(ThemeMode.DARK, repository.userPreferencesFlow.first().themeMode)
-        assertEquals(false, repository.volumeCockpitEnabled.first())
+        assertNull(repository.getPinnedKeyLiftIds().first())
+        assertEquals(180, repository.userPreferencesFlow.first().restTimerSeconds)
+        assertEquals(emptySet<Long>(), repository.getAiSelectedExercises().first())
+        assertFalse(repository.userPreferencesFlow.first().isTimerBeepEnabled)
+        assertEquals(ThemeMode.SYSTEM, repository.userPreferencesFlow.first().themeMode)
+    }
+
+    // K3:DATA-16 / R8:LOGIC-009
+    @Test
+    fun `restoring a backup clears the AI import undo from the old database`() = runTest {
+        repository.saveAiImportUndoJson("{\"appliedAtMs\":1}")
+
+        repository.importSnapshot(PreferencesSnapshot())
+
+        assertNull(repository.aiImportUndoJson.first())
+    }
+
+    // K3:DATA-16 / R8:LOGIC-009
+    @Test
+    fun `per-exercise rest lengths survive a backup round trip`() = runTest {
+        repository.setExerciseRestSeconds(7L, 120)
+        val exported = repository.exportSnapshot()
+
+        val fresh = UserPreferencesRepository(FakeDataStore())
+        fresh.importSnapshot(exported)
+
+        assertEquals(mapOf(7L to 120), exported.exerciseRestSeconds)
+        assertEquals(120, fresh.getExerciseRestSeconds(7L).first())
+    }
+
+    // K3:DATA-16 / R8:LOGIC-009
+    @Test
+    fun `a restore drops per-exercise rest lengths the backup does not carry`() = runTest {
+        repository.setExerciseRestSeconds(7L, 120)
+        repository.setExerciseRestSeconds(8L, 90)
+
+        repository.importSnapshot(PreferencesSnapshot(exerciseRestSeconds = mapOf(7L to 120)))
+
+        assertEquals(120, repository.getExerciseRestSeconds(7L).first())
+        assertNull(repository.getExerciseRestSeconds(8L).first())
+    }
+
+    @Test
+    fun `the AI undo snapshot survives and clears`() = runTest {
+        assertNull(repository.aiImportUndoJson.first())
+
+        repository.saveAiImportUndoJson("{\"a\":1}")
+        assertEquals("{\"a\":1}", repository.aiImportUndoJson.first())
+
+        repository.clearAiImportUndo()
+        assertNull(repository.aiImportUndoJson.first())
+    }
+
+    @Test
+    fun `seeded flag is false until marked`() = runTest {
+        assertFalse(repository.isDataSeeded())
+
+        repository.markDataSeeded()
+
+        assertTrue(repository.isDataSeeded())
+    }
+
+    @Test
+    fun `rest length is stored per exercise and clamped`() = runTest {
+        assertNull(repository.getExerciseRestSeconds(7L).first())
+
+        repository.setExerciseRestSeconds(7L, 120)
+        repository.setExerciseRestSeconds(8L, 5)
+
+        assertEquals(120, repository.getExerciseRestSeconds(7L).first())
+        assertEquals(30, repository.getExerciseRestSeconds(8L).first())
+        assertNull(repository.getExerciseRestSeconds(9L).first())
     }
 }
