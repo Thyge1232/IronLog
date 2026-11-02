@@ -47,7 +47,29 @@ Risiko: `p1-log-input` — en ekstra commit ved cellskift må ikke skrive, når 
 
 Accept pr. spor: hvert ID rettet eller meldt `KANDIDAT` med manglende fil; hver ændret regel har en test, der er rød uden rettelsen (mutation efter fletning); `detect_antipatterns` 0; goldens ændres kun på spor-skærmene. Reviewere fordeles efter målt diff (≤ ~800 linjer).
 
-Bølge 3 (fil-overlap eller tværgående): DS-012 fortryd overalt (#125.3), A11Y-009, LOGIC-019, UX-002, UX-022, LOGIC-026, UX-046, samt de 47 `[DELVIS]`-rækker fra bølge 2 (KANDIDAT i `w2-briefs/out-rev-*.md`). Nye kandidater fra landingen: Discard i topmenuen for ufærdig dag (UX-010-rest, #126.2); mørke goldens godtages med op til 15 % ændrede pixels (sammenligningens tolerance); `copy-history-expanded-*` uden test (forældreløs siden `0c90ce07`); nav-labels ved 2,0× og datostribens prikker telefonmåles. Mutation efter landing (5 regler): 3 røde; uden vogtende test: LOGIC-032 nyeste pas i vinduet (`AiReportEngine.kt` `frozenVolumeMultiplier`) og UX-008 Next starter på rækkens tal (`WorkoutSessionInput.kt` WEIGHT→REPS). UI-007 og dialoger kant til kant: telefonmåling.
+## Bølge 3 — rester og tværgående fund (11 spor, disjunkte filer; skill `planlaegning` 2026-11-02)
+
+Status (målt @ `7bed979f`): 2735 tests/0 fejl; ingen ejet fil > 1.000 linjer (største `ProgramBuilderViewModel.kt` 932). Kilde for rester: `[DELVIS]`-rækker + KANDIDAT-linjer samlet i `C:/IronLog/workingtree/w3-briefs/kand-w2.txt`. Fortryd-mønster findes: `ExerciseLibraryViewmodel.kt:52,118` (Undo-snackbar efter sletning) genbruges til DS-012 (#125.3).
+
+| Spor | Fund (rest) | Skill | Ejede filer (kort) |
+|---|---|---|---|
+| `w3-shell` | LOGIC-008, LOGIC-014, LOGIC-007 (tekst), UX-007 (skal), DS-001 (Today-hoved), DS-007 (ScaffoldBars), DS-014, UX-002 (nav), UX-035 (15-loft) | ui-builder | `nav/IronLogScaffold.kt`, `nav/ScaffoldBars.kt`, `nav/ScaffoldTimerViewModel.kt`, `ui/theme/Theme.kt`, `log/WorkoutSessionFinish.kt`, `nav/ShellBarsScreenshotTest.kt` |
+| `w3-calendar` | UX-012, UX-018, UX-003 (numpad), LOGIC-026, LOGIC-025 (tekst), UX-002 (datostribe), UX-007 (`numpadConfigFor`) | ui-builder | `log/WorkoutCalendarScreen.kt`, `WorkoutCalendarContent.kt`, `WorkoutCalendarMessages.kt`, `SessionMetricsStepScreen.kt`, `WorkoutSessionViewModel.kt`, `DateStrip.kt`, `PostWorkoutSurveyScreenshotTest.kt` |
+| `w3-gridcard` | LOGIC-024 (kald), UI-005 (kort+picker), DS-015 (PR-form), A11Y-009 (kort) | ui-builder | `log/ExerciseGridCard.kt`, `log/QuickExercisePickerSheet.kt` |
+| `w3-postsession` | LOGIC-011 (visning), UX-034 (Effort), UX-011, LOGIC-029 (rest), UX-016 (rest), A11Y-009 (post/survey) | ui-builder | `log/PostSessionFlashScreen.kt`, `PostSessionFlashComponents.kt`, `PostWorkoutSurveySheet.kt` |
+| `w3-library` | DS-012 (bibliotek+editor), UX-022, DS-004 (`EditExerciseScreen.kt:627`), UX-040 (param) | ui-builder | `exercises/library/*` (Library-skærm/-VM, EditExercise-skærm/-VM, BrandPicker), `nav/TrainingProgramNavHost.kt`, `create/TrainingProgramListScreen.kt`, `coverage/ProgramStatesScreenshotTest.kt` |
+| `w3-builder` | DS-012 (builder+presets), LOGIC-017 (rest), død `ProgressionPresetTag`-gren, Lucide-chevron, `customRpePresets(0)` | ui-builder | `create/ProgramBuilderViewModel.kt`, `ProgramBuilderExerciseCard.kt`, `ProgramBuilderPresets.kt`, `ProgramBuilderVolumeCard.kt`, `CustomProgressionBottomSheet.kt`, `components/ProgressionPresetTag.kt`, `domain/ProgressionEngine.kt` |
+| `w3-cockpit` | LOGIC-015, DS-012 (cockpit), DS-011 (egen stepper), A11Y-009 (ledger) | ui-builder | `volume/VolumeCockpitViewModel.kt`, `VolumeCockpitScreen.kt`, `MuscleTargetEditorSheet.kt`, `LedgerRowView.kt` |
+| `w3-components` | DS-004 (`FlowChipGroup` multiSelect), UI-011 (supportingText), DS-007 (stepper/arkhoved/DESIGN.md), A11Y-010 (numpad) | ui-builder | `components/FlowChipGroup.kt`, `IronLogTextField.kt`, `IndustrialStepper.kt`, `IronLogSheetHeader.kt`, `CustomNumpad.kt`, `DESIGN.md` |
+| `w3-progress-ai` | LOGIC-019, LOGIC-020 (rest), DS-018 (chips), DS-005 (CoachCta), test for LOGIC-032 | domain-builder | `analytics/ProgressScreen.kt`, `ProgressScreenComponents.kt`, `AnalyticsViewModel.kt`, `ExerciseDetail.kt`, `domain/ai/AiReportEngine.kt` |
+| `w3-data` | UX-035 (øvelsesnavne), K-DE-1 (4. sted), A11Y-009 (kopi-ark) | domain-builder | `data/repository/LoggingRepository.kt`, `data/local/WorkoutDao.kt` (kun forespørgsel), `log/WorkoutPageLoader.kt`, `log/CopyHistoryBottomSheet.kt` |
+| `w3-tests` | UX-046 (goldens for skal-grene uden golden), test for UX-008 (Next starter på rækkens tal), mørke goldens' tolerance, forældreløse `copy-history-expanded-*` | testing | nye testfiler i `app/src/test/java/.../screenshots/` og `.../log/`, `app/src/test/screenshots/copy-history-expanded-*.png` (sletning) |
+
+Accept pr. spor: hvert ID rettet eller meldt `KANDIDAT`; hver ændret regel har en test, der er rød uden rettelsen; `detect_antipatterns` 0. Landing: først `designRules testDebugUnitTest --tests <reviewer-lister>` (skill `laeg-agentarbejde-ind` §3.2), så fuld port. `w3-tests` accept for tolerance: en bevidst ændret mørk golden gør `verifyRoborazziDebug` rød, eller årsagen er dokumenteret med fil:linje.
+
+Risiko: DS-012 i tre spor (library/builder/cockpit) skal bruge samme besked "X removed · Undo" og samme varighed; briefen peger på `ExerciseLibraryViewmodel.kt:118` som mønster. `w3-shell` ejer `Theme.kt` (DS-014 `signalRoleForDelta` slettes sammen med sit kald i `ScaffoldBars.kt`).
+
+Fravalg i bølge 3: LOGIC-013 (kræver Room-migration/snapshot pr. pas — ejerbeslutning, strukturvindue); DS-010/DS-017 (`surfaceVariant` = global visuel beslutning — ejer); UX-036 "Keep for next time" (ny slot-skrivning = ny funktion); DS-002/DS-003/DS-006 (29/7/6 filer på tværs af alle spor → egen bølge 3b efter fletning); UX-010 Discard i topmenu (kræver `w3-shell` + `w3-calendar` → 3b, banneret har Discard indtil da, #126.2); UI-002 og datostribens prikker (telefonmåling).
 
 ## Bølge 2+ (oprindelig note)
 
