@@ -245,7 +245,15 @@ fun WorkoutCalendarScreen(
     val settledIsToday by remember(pagerState, pageToDate, today) {
         derivedStateOf { pageToDate(pagerState.settledPage) == today }
     }
-    val backAction = workoutBackAction(numpadOpen, anyExpandedOnSettled, settledIsToday)
+    // The post-session summary covers the pager, so "go to today" would be a Back press with no
+    // visible effect. Before the handlers were merged Back left the screen from the summary, and
+    // the summary has its own Done; keep that instead of scrolling an invisible page.
+    val postSessionVisible = uiMeta.isSessionFinished && uiMeta.sessionSummary != null
+    val backAction = workoutBackAction(
+        numpadOpen = numpadOpen,
+        cardExpanded = anyExpandedOnSettled,
+        settledIsToday = settledIsToday || postSessionVisible
+    )
     BackHandler(enabled = backAction != null) {
         when (backAction) {
             WorkoutBackAction.CLOSE_NUMPAD -> viewModel.clearActiveInput()
