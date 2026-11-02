@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 private val StepperValueMinWidth = 40.dp
 private const val StepperValueGrowFontScale = 2.0f
 
+/** Den ene stepper (DS-011): pill-knapper med 48 dp trykareal på en 16 dp-kortflade; skærme bygger ikke egen. */
 @Composable
 internal fun IndustrialStepperCard(
     label: String,
