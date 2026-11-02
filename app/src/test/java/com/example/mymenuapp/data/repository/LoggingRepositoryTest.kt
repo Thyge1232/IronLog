@@ -1128,6 +1128,9 @@ class LoggingRepositoryTest {
             coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returnsMany
                 listOf(deleted, prev)
             coEvery { workoutDao.deleteWorkoutCascade(99L) } just Runs
+            coEvery { workoutDao.getExercisesForWorkoutDirect(99L) } returns listOf(
+                plannedExercise(nextSessionTargetWeight = 115.0)
+            )
             coEvery { workoutDao.getExercisesForWorkoutDirect(90L) } returns listOf(
                 plannedExercise(nextSessionTargetWeight = 105.0, nextSessionTargetReps = 6)
             )
@@ -1150,6 +1153,9 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returnsMany
             listOf(deleted, null)
         coEvery { workoutDao.deleteWorkoutCascade(99L) } just Runs
+        coEvery { workoutDao.getExercisesForWorkoutDirect(99L) } returns listOf(
+            plannedExercise(nextSessionTargetWeight = 115.0)
+        )
         coEvery { programDao.getSlotsForDay(templateDayId) } returns
             listOf(slotOnDay(500L, exerciseId = 100L, orderIndex = 0))
         coEvery { programDao.updateSlotWeightDirect(500L, null) } just Runs
@@ -1157,6 +1163,25 @@ class LoggingRepositoryTest {
         repository.deleteWorkoutCascade(99L)
 
         coVerify(exactly = 1) { programDao.updateSlotWeightDirect(500L, null) }
+        coVerify(exactly = 0) { programDao.updateSlotRepsDirect(any(), any()) }
+    }
+
+    @Test
+    fun `deleting a session that never advanced a slot keeps the program weight`() = runTest {
+        val deleted = completedWorkout(templateDayId).copy(id = 99L)
+        every { workoutDao.getAllCompletedWorkouts() } returns flowOf(listOf(deleted))
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returnsMany
+            listOf(deleted, null)
+        coEvery { workoutDao.deleteWorkoutCascade(99L) } just Runs
+        // A plain slot has no progression strategy, so the finish wrote no next-session target.
+        coEvery { workoutDao.getExercisesForWorkoutDirect(99L) } returns listOf(plannedExercise())
+        coEvery { programDao.getSlotsForDay(templateDayId) } returns
+            listOf(slotOnDay(500L, exerciseId = 100L, orderIndex = 0))
+
+        repository.deleteWorkoutCascade(99L)
+
+        coVerify(exactly = 1) { workoutDao.deleteWorkoutCascade(99L) }
+        coVerify(exactly = 0) { programDao.updateSlotWeightDirect(any(), any()) }
         coVerify(exactly = 0) { programDao.updateSlotRepsDirect(any(), any()) }
     }
 

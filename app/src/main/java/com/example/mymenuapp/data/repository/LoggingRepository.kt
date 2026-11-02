@@ -590,10 +590,21 @@ class LoggingRepository @Inject constructor(
                 .firstOrNull { it.id == workoutId }
             val dayId = deleted?.dayId?.takeIf { it > 0L }
             db.withTransaction {
-                val isLatestForDay = dayId
-                    ?.let { workoutDao.getLastCompletedWorkoutByDayId(it)?.id == workoutId } == true
+                val day = dayId ?: run {
+                    workoutDao.deleteWorkoutCascade(workoutId)
+                    return@withTransaction
+                }
+                val isLatestForDay =
+                    workoutDao.getLastCompletedWorkoutByDayId(day)?.id == workoutId
+                // Only the rows this session actually advanced carry a next-session target;
+                // a slot without one keeps the weight the program (or the user) gave it.
+                val advancedRows = if (isLatestForDay) {
+                    workoutDao.getExercisesForWorkoutDirect(workoutId)
+                        .filter { it.nextSessionTargetWeight != null || it.nextSessionTargetReps != null }
+                } else {
+                    emptyList()
+                }
                 workoutDao.deleteWorkoutCascade(workoutId)
-                val day = dayId ?: return@withTransaction
                 if (!isLatestForDay) return@withTransaction
                 val prev = workoutDao.getLastCompletedWorkoutByDayId(day)
                 val prevExercises = prev
@@ -603,6 +614,11 @@ class LoggingRepository @Inject constructor(
                 programDao.getSlotsForDay(day).sortedBy { it.orderIndex }.forEach { slot ->
                     val idx = occurrenceCounters.getOrDefault(slot.exerciseId, 0)
                     occurrenceCounters[slot.exerciseId] = idx + 1
+                    val advancedRow = advancedRows
+                        .filter { it.exerciseId == slot.exerciseId }
+                        .sortedBy { it.id }
+                        .getOrNull(idx)
+                        ?: return@forEach
                     val matchedPrev = prevExercises
                         .filter { it.exerciseId == slot.exerciseId }
                         .sortedBy { it.id }
