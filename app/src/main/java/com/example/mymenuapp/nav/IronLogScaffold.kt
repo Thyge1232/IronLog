@@ -598,7 +598,7 @@ internal fun logTopBarHeader(
             editing
         )
     }
-    return LogTopBarHeader(LogTopBarTitle, parts.joinToString(" · ").ifEmpty { null })
+    return LogTopBarHeader(LogTopBarTitle, parts.joinToString(" · ").takeIf { it.isNotEmpty() })
 }
 
 @Composable
