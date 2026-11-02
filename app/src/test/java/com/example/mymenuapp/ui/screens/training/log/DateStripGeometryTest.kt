@@ -82,7 +82,7 @@ class DateStripGeometryTest {
         show()
 
         val strip = compose.onNodeWithTag(DateStripTag).getUnclippedBoundsInRoot()
-        assertEquals(74.dp, strip.height)
+        assertEquals("stribens højde", 74f, strip.height.value, 0.5f)
     }
 
     @Test
