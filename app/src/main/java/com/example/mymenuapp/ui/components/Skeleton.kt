@@ -87,21 +87,27 @@ private fun SkeletonCard(
     )
 }
 
-/** Spinner i et tomt område; kun til korte, lokale ventetider. */
+/** Spinner i et tomt område; labelen står som synlig tekst, ikke kun i semantics (K-B2-2). */
 @Composable
 fun LoadingArea(
     modifier: Modifier = Modifier,
     label: String = "Loading"
 ) {
-    Box(
+    Column(
         modifier = modifier.semantics {
             liveRegion = LiveRegionMode.Polite
-            contentDescription = label
         },
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         CircularProgressIndicator(
             modifier = Modifier.size(28.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
