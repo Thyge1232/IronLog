@@ -71,6 +71,16 @@ internal fun workoutBackAction(
     else -> null
 }
 
+/** K-A-1: en ny besked erstatter den viste, så to hurtige sletninger ikke venter 4 s hver. */
+internal suspend fun SnackbarHostState.showReplacing(
+    message: String,
+    actionLabel: String? = null,
+    duration: SnackbarDuration = SnackbarDuration.Short
+): SnackbarResult {
+    currentSnackbarData?.dismiss()
+    return showSnackbar(message = message, actionLabel = actionLabel, duration = duration)
+}
+
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalFoundationApi::class,
@@ -172,14 +182,14 @@ fun WorkoutCalendarScreen(
 
     LaunchedEffect(uiMeta.errorMessage) {
         uiMeta.errorMessage?.let {
-            snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
+            snackbarHostState.showReplacing(message = it, duration = SnackbarDuration.Long)
             viewModel.clearError()
         }
     }
 
     LaunchedEffect(Unit) {
         viewModel.exerciseDeletedEvent.collect { payload ->
-            val result = snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showReplacing(
                 message = exerciseDeletedMessage(payload.exercise?.template?.name),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
@@ -192,18 +202,18 @@ fun WorkoutCalendarScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.notesSaved.collect { msg -> snackbarHostState.showSnackbar(msg) }
+        viewModel.notesSaved.collect { msg -> snackbarHostState.showReplacing(msg) }
     }
 
     LaunchedEffect(Unit) {
         viewModel.dbSyncError.collect { msg ->
-            snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Long)
+            snackbarHostState.showReplacing(message = msg, duration = SnackbarDuration.Long)
         }
     }
 
     LaunchedEffect(Unit) {
         viewModel.setDeletedEvent.collect { payload ->
-            val result = snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showReplacing(
                 message = setDeletedMessage(payload, pageCache[payload.date]?.exercises.orEmpty()),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
@@ -214,7 +224,7 @@ fun WorkoutCalendarScreen(
 
     LaunchedEffect(Unit) {
         viewModel.swapUndoEvent.collect { payload ->
-            val result = snackbarHostState.showSnackbar(
+            val result = snackbarHostState.showReplacing(
                 message = swapUndoMessage(payload, pageCache[payload.date]?.exercises.orEmpty()),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
