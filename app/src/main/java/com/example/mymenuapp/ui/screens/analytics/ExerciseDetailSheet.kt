@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TrendingUp
+import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
@@ -119,7 +120,8 @@ internal fun ExerciseDetailSheet(
                                     maxLines = 1
                                 )
                                 if (plotSeries.size >= 2) {
-                                    val plotDelta = plotSeries.last() - plotSeries.first()
+                                    // Half against half, as the row and the AI report (LOGIC-019).
+                                    val plotDelta = E1rmTrendCalculator.of(plotSeries.map { it.toDouble() })!!.delta.toFloat()
                                     val deltaText = if (isRel) {
                                         String.format(Locale.US, "%+.2f×BW", plotDelta)
                                     } else {

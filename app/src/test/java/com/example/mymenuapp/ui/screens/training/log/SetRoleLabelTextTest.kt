@@ -98,7 +98,7 @@ class SetRoleLabelTextTest {
         compose.onNodeWithText("Top set").assertIsDisplayed()
         compose.onNodeWithText("set 1").assertIsDisplayed()
         compose.onAllNodesWithText("Back-off").assertCountEquals(2)
-        compose.onAllNodesWithText("85%").assertCountEquals(2)
+        compose.onAllNodesWithText("85% of", substring = true).assertCountEquals(2)
         compose.onNodeWithText("· then 2 back-offs at 85%", substring = true).assertExists()
     }
 

@@ -49,7 +49,9 @@ Accept pr. spor: hvert ID rettet eller meldt `KANDIDAT` med manglende fil; hver 
 
 ## Bølge 3 — rester og tværgående fund (11 spor, disjunkte filer; skill `planlaegning` 2026-11-02)
 
-Status (målt @ `7bed979f`): 2735 tests/0 fejl; ingen ejet fil > 1.000 linjer (største `ProgramBuilderViewModel.kt` 932). Kilde for rester: `[DELVIS]`-rækker + KANDIDAT-linjer samlet i `C:/IronLog/workingtree/w3-briefs/kand-w2.txt`. Fortryd-mønster findes: `ExerciseLibraryViewmodel.kt:52,118` (Undo-snackbar efter sletning) genbruges til DS-012 (#125.3).
+[FLETTET 2026-11-02 — merges `ca22ea4e`…`e7876eb3` (11 grene, alle PASS); port: 2821 tests, 0 unit-fejl efter rettelser, **155 røde goldens i 26 klasser ikke set/optaget**; registerrækker IKKE lukket endnu; DS-011-delen i `MuscleTargetEditorSheet` rullet tilbage (`951b1c72`: rækker 64 → 118 dp); LOGIC-017 RD-R2-undtagelse #127; KANDIDAT-rester: `kandidater-b3.md`]
+
+Status (målt @ `7bed979f`): 2735 tests/0 fejl; ingen ejet fil > 1.000 linjer (største `ProgramBuilderViewModel.kt` 932). Kilde for rester: `[DELVIS]`-rækker + KANDIDAT-linjer samlet i `docs/redesign/verif-r9/kandidater-b2.md`. Fortryd-mønster findes: `ExerciseLibraryViewmodel.kt:52,118` (Undo-snackbar efter sletning) genbruges til DS-012 (#125.3).
 
 | Spor | Fund (rest) | Skill | Ejede filer (kort) |
 |---|---|---|---|
@@ -57,7 +59,7 @@ Status (målt @ `7bed979f`): 2735 tests/0 fejl; ingen ejet fil > 1.000 linjer (s
 | `w3-calendar` | UX-012, UX-018, UX-003 (numpad), LOGIC-026, LOGIC-025 (tekst), UX-002 (datostribe), UX-007 (`numpadConfigFor`) | ui-builder | `log/WorkoutCalendarScreen.kt`, `WorkoutCalendarContent.kt`, `WorkoutCalendarMessages.kt`, `SessionMetricsStepScreen.kt`, `WorkoutSessionViewModel.kt`, `DateStrip.kt`, `PostWorkoutSurveyScreenshotTest.kt` |
 | `w3-gridcard` | LOGIC-024 (kald), UI-005 (kort+picker), DS-015 (PR-form), A11Y-009 (kort) | ui-builder | `log/ExerciseGridCard.kt`, `log/QuickExercisePickerSheet.kt` |
 | `w3-postsession` | LOGIC-011 (visning), UX-034 (Effort), UX-011, LOGIC-029 (rest), UX-016 (rest), A11Y-009 (post/survey) | ui-builder | `log/PostSessionFlashScreen.kt`, `PostSessionFlashComponents.kt`, `PostWorkoutSurveySheet.kt` |
-| `w3-library` | DS-012 (bibliotek+editor), UX-022, DS-004 (`EditExerciseScreen.kt:627`), UX-040 (param) | ui-builder | `exercises/library/*` (Library-skærm/-VM, EditExercise-skærm/-VM, BrandPicker), `nav/TrainingProgramNavHost.kt`, `create/TrainingProgramListScreen.kt`, `coverage/ProgramStatesScreenshotTest.kt` |
+| `w3-library` | DS-012 (bibliotek+editor), UX-022, DS-004 (`EditExerciseScreen.kt:627`) (UX-040-param var allerede væk) | ui-builder | `exercises/library/*` (Library-skærm/-VM, EditExercise-skærm/-VM, BrandPicker), `nav/TrainingProgramNavHost.kt`, `create/TrainingProgramListScreen.kt`, `coverage/ProgramStatesScreenshotTest.kt` |
 | `w3-builder` | DS-012 (builder+presets), LOGIC-017 (rest), død `ProgressionPresetTag`-gren, Lucide-chevron, `customRpePresets(0)` | ui-builder | `create/ProgramBuilderViewModel.kt`, `ProgramBuilderExerciseCard.kt`, `ProgramBuilderPresets.kt`, `ProgramBuilderVolumeCard.kt`, `CustomProgressionBottomSheet.kt`, `components/ProgressionPresetTag.kt`, `domain/ProgressionEngine.kt` |
 | `w3-cockpit` | LOGIC-015, DS-012 (cockpit), DS-011 (egen stepper), A11Y-009 (ledger) | ui-builder | `volume/VolumeCockpitViewModel.kt`, `VolumeCockpitScreen.kt`, `MuscleTargetEditorSheet.kt`, `LedgerRowView.kt` |
 | `w3-components` | DS-004 (`FlowChipGroup` multiSelect), UI-011 (supportingText), DS-007 (stepper/arkhoved/DESIGN.md), A11Y-010 (numpad) | ui-builder | `components/FlowChipGroup.kt`, `IronLogTextField.kt`, `IndustrialStepper.kt`, `IronLogSheetHeader.kt`, `CustomNumpad.kt`, `DESIGN.md` |

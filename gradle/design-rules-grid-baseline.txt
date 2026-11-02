@@ -13,4 +13,4 @@ ui/screens/training/program/create/ProgramBuilderSheets.kt:1
 ui/screens/training/program/create/TrainingProgramListScreen.kt:1
 ui/screens/training/volume/CycleStrip.kt:1
 ui/screens/training/volume/LedgerRowView.kt:2
-ui/screens/training/volume/VolumeCockpitScreen.kt:4
+ui/screens/training/volume/VolumeCockpitScreen.kt:3

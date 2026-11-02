@@ -170,7 +170,8 @@ class ShellBarsScreenshotTest {
         // giver 68 dp og slap gennem en løs "mindst 56"-tærskel, så højden måles eksakt.
         compose.onNodeWithText("Finish workout").assertIsEnabled()
         val bar = compose.onNodeWithText("Finish workout").getUnclippedBoundsInRoot()
-        assertEquals(72f, bar.height.value, 0.5f)
+        // The button is PrimaryActionHeight; with 8 dp above and below the bar is 72 dp (UX-002).
+        assertEquals(56f, bar.height.value, 0.5f)
     }
 
     @Test

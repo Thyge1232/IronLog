@@ -11,6 +11,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -37,6 +38,8 @@ class ScaffoldTimerViewModelTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { prefs.getTimerDeadline() } returns flowOf(null)
+        every { prefs.userPreferencesFlow } returns emptyFlow()
+        every { prefs.askedNotificationPermission } returns flowOf(false)
         coEvery { prefs.saveTimerDeadline(any()) } just Runs
         coEvery { prefs.clearTimerDeadline() } just Runs
         coEvery { prefs.setRestTimerSeconds(any()) } just Runs
@@ -57,5 +60,7 @@ class ScaffoldTimerViewModelTest {
         assertTrue(manager.timerState.value.isRunning)
         assertEquals(120, manager.timerState.value.totalSeconds)
         coVerify(exactly = 0) { prefs.setRestTimerSeconds(any()) }
+        // The fake clock never moves, so a running countdown would tick forever under runTest.
+        manager.stopTimer()
     }
 }

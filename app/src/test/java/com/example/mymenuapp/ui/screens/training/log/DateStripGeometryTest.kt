@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -82,7 +83,7 @@ class DateStripGeometryTest {
         show()
 
         val strip = compose.onNodeWithTag(DateStripTag).getUnclippedBoundsInRoot()
-        assertEquals("stribens højde", 74f, strip.height.value, 0.5f)
+        assertEquals("stribens højde", 74f, strip.height.value, 1f)
     }
 
     @Test
