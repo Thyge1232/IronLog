@@ -58,7 +58,6 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
-import com.example.mymenuapp.ui.theme.ControlBorderStroke
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -324,10 +323,10 @@ private fun RestTimerActionButton(
         onClick = onClick,
         height = TimerActionHeight,
         shape = shape,
-        border = ControlBorderStroke,
+        border = null,
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.primary
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ),
         contentPadding = PaddingValues(horizontal = horizontalPadding),
         modifier = Modifier.semantics { contentLabel?.let { this.contentDescription = it } }
