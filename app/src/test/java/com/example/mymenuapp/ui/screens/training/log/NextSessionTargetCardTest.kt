@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.composables.icons.lucide.ArrowDown
@@ -103,7 +105,7 @@ class NextSessionTargetCardTest {
     }
 
     @Test
-    fun `a held weight is called out under the row`() {
+    fun `a held weight is not repeated under the row`() {
         compose.setContent {
             IronLogTheme {
                 PostSessionFlashScreen(
@@ -123,7 +125,8 @@ class NextSessionTargetCardTest {
         }
 
         compose.onNodeWithText("100 kg × 5").assertExists()
-        compose.onNodeWithText("Weight held").assertExists()
+        compose.onNodeWithText("Hold").assertExists()
+        compose.onAllNodesWithText("Weight held").assertCountEquals(0)
     }
 
     /** K3-03: a hold caused by missing RPE is named once, not as both a hold and a missing RPE. */
@@ -153,7 +156,7 @@ class NextSessionTargetCardTest {
         }
 
         compose.onNodeWithText("Held — RPE missing on the working set").assertExists()
-        compose.onNodeWithText("Weight held").assertDoesNotExist()
+        compose.onAllNodesWithText("Weight held").assertCountEquals(0)
     }
 
     @Test
@@ -178,7 +181,7 @@ class NextSessionTargetCardTest {
 
         compose.onNodeWithText("100 →").assertExists()
         compose.onNodeWithText("102.5 kg × 5").assertExists()
-        compose.onNodeWithText("Weight held").assertDoesNotExist()
+        compose.onAllNodesWithText("Weight held").assertCountEquals(0)
     }
 
     /** R8:UI-001: 2-rækkers layout med øvelsesnavn i række 1 og transition i række 2. */
@@ -216,7 +219,7 @@ class NextSessionTargetCardTest {
         compose.onNodeWithText("100 →").assertExists()
         compose.onNodeWithText("102.5 kg × 5").assertExists()
         compose.onNodeWithText("Triceps Pushdown").assertExists()
-        compose.onNodeWithText("Weight held").assertExists()
+        compose.onAllNodesWithText("Weight held").assertCountEquals(0)
         compose.onNodeWithText("40 kg × 5").assertExists()
     }
 }

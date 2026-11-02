@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -197,6 +198,10 @@ fun PostSessionFlashScreen(
             )
         }
     }
+    // Back on the report finishes it instead of dropping the app to the background (UX-037).
+    if (!showAdvanceConfirm && !showMetrics) {
+        BackHandler(onBack = onDone)
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
@@ -289,19 +294,13 @@ fun PostSessionFlashScreen(
             }
         }
         val rpeDeviation = summary.avgSignedRpeDeviation
-        val rpeStatus = when {
-            !summary.hasRpeData || rpeDeviation == null -> null
-            abs(rpeDeviation) < AnalyticsCalculator.RPE_ON_PLAN_BAND -> "on plan"
-            rpeDeviation > 0f -> "over"
-            else -> "under"
-        }
         val rpeText = when {
             rpeDeviation == null -> "—"
             abs(rpeDeviation) < 0.001f -> "±0.0"
             else -> formatSignedRpeDev(rpeDeviation)
         }
         val rpeFootnote = if (summary.hasRpeData) {
-            "${formatPercent(summary.rpeCompliancePercent)} of sets on plan"
+            rpeOnPlanFootnote(summary.rpeCompliancePercent)
         } else {
             "no RPE logged"
         }
@@ -381,7 +380,6 @@ fun PostSessionFlashScreen(
                         StatTile(
                             label = "RPE vs plan",
                             value = rpeText,
-                            unit = rpeStatus,
                             footnote = rpeFootnote,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
@@ -391,10 +389,7 @@ fun PostSessionFlashScreen(
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
-                    if (
-                        activePeriodization?.blockType?.expectsLowerVolume == true &&
-                        (summary.volumeDeltaKg ?: 0.0) < 0.0
-                    ) {
+                    if (expectsLowerVolumeNote(activePeriodization, summary)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
@@ -407,7 +402,8 @@ fun PostSessionFlashScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Lower volume expected in ${activePeriodization.blockType.displayName}",
+                                text = "Lower volume expected in " +
+                                    (activePeriodization?.blockType?.displayName ?: "this block"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -536,7 +532,13 @@ private fun PeriodizationCard(
         onAdvanceClick()
     }
     IndustrialSectionCard {
-        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue)
+        Text(
+            text = "${current.blockType.displayName} · week " +
+                "${current.weekInBlock.coerceAtMost(current.blockType.maxWeeks)} of ${current.blockType.maxWeeks}",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextBlue,
+            maxLines = 1
+        )
         Spacer(modifier = Modifier.height(12.dp))
         if (isLastSessionInWeek) {
             IronLogTertiaryButton(
@@ -578,7 +580,7 @@ private fun PeriodizationCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Session $sessionsDone of $sessionsTotal this week",
+                        text = "Session $sessionsDone of $sessionsTotal in this rotation",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
@@ -587,7 +589,7 @@ private fun PeriodizationCard(
             }
             Spacer(modifier = Modifier.height(12.dp))
             IronLogTertiaryButton(
-                text = "Advance week early",
+                text = "Advance rotation early",
                 onClick = advance,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -654,4 +656,29 @@ internal fun StatTile(
             }
         }
     }
+}
+
+private const val EXPLAINED_VOLUME_DROP = 0.05
+
+/** Only an expected, material drop in the block's own multiplier earns the note (LOGIC-029). */
+internal fun expectsLowerVolumeNote(
+    periodization: ProgramPeriodization?,
+    summary: AnalyticsCalculator.SessionSummary
+): Boolean {
+    val current = periodization ?: return false
+    val block = current.blockType
+    if (!block.expectsLowerVolume) return false
+    val delta = summary.volumeDeltaKg ?: return false
+    if (delta >= 0.0) return false
+    val previous = summary.previousSessionTonnage?.takeIf { it > 0.0 } ?: return false
+    if (abs(delta) / previous < EXPLAINED_VOLUME_DROP) return false
+    val currentMultiplier = block.weekConfig(current.weekInBlock).volumeMultiplier
+    return currentMultiplier < previousWeekMultiplier(block, current.weekInBlock) - 1e-6f
+}
+
+/** The multiplier the comparison session was prescribed at: last week, or the block before this one. */
+private fun previousWeekMultiplier(block: BlockType, weekInBlock: Int): Float {
+    if (weekInBlock > 1) return block.weekConfig(weekInBlock - 1).volumeMultiplier
+    val previousBlock = BlockType.entries.firstOrNull { it.nextBlock() == block } ?: block
+    return previousBlock.weekConfig(previousBlock.maxWeeks).volumeMultiplier
 }

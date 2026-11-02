@@ -82,9 +82,9 @@ class PostSessionAdvanceDialogTest {
         assertEquals("bekræftelsen skal kalde onAdvanceWeek præcis én gang", 1, advances)
     }
 
-    /** R7:UX-005/R8:A11Y-005: "Advance week early" åbner samme bekræftelsesdialog før ugens sidste pas. */
+    /** R7:UX-005/R8:A11Y-005: "Advance rotation early" åbner samme bekræftelsesdialog før rotationens sidste pas. */
     @Test
-    fun `advance week early button opens advance dialog when not last session in week`() {
+    fun `advance rotation early button opens advance dialog when not last session in rotation`() {
         var advances = 0
         compose.setContent {
             IronLogTheme {
@@ -103,7 +103,7 @@ class PostSessionAdvanceDialogTest {
             }
         }
 
-        compose.onNodeWithText("Advance week early").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Advance rotation early").performSemanticsAction(SemanticsActions.OnClick)
 
         compose.onNodeWithText("${advanceLabel(weekOne)}?").assertExists()
         compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
