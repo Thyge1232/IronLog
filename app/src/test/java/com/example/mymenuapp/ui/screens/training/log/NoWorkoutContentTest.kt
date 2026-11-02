@@ -70,7 +70,7 @@ class NoWorkoutContentTest {
     }
 
     @Test
-    fun `a future rest day offers to add a workout`() {
+    fun `a future empty day offers to add a workout`() {
         show(isFuture = true)
 
         compose.onNodeWithText("Add a workout").assertIsDisplayed()
@@ -108,5 +108,24 @@ class NoWorkoutContentTest {
         compose.onNodeWithText("Next up: Pull A").assertIsDisplayed()
         compose.onNodeWithText("Start Pull A").assertIsDisplayed().performClick()
         assertTrue("the primary action starts the next day", started)
+    }
+
+    // LOGIC-009: "Next up" er en sekvens, ikke en hviledag.
+    @Test
+    fun `today with next up is a rotation step and not a rest day`() {
+        show(isFuture = false, isToday = true, nextUpDayName = "Pull A")
+
+        compose.onNodeWithText("Next in your 8-day rotation.").assertIsDisplayed()
+        compose.onNodeWithText("This is a rest day in your 8-day rotation.").assertDoesNotExist()
+    }
+
+    // LOGIC-009: en fremtidig tom dag er ikke en hviledag.
+    @Test
+    fun `a future empty day says nothing is logged instead of rest day`() {
+        show(isFuture = true)
+
+        compose.onNodeWithText("Nothing logged yet").assertIsDisplayed()
+        compose.onNodeWithText("This is a rest day in your 8-day rotation.").assertDoesNotExist()
+        compose.onNodeWithText("Nothing planned").assertDoesNotExist()
     }
 }

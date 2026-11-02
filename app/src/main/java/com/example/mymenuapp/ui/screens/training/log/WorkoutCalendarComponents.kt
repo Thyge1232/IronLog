@@ -1,19 +1,21 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.CalendarX2
+import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Moon
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -44,10 +48,13 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.screens.training.volume.DELOAD_NOT_COUNTED
+import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.IronLogDataLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.ImmutableList
@@ -82,14 +89,16 @@ fun NoWorkoutContent(
         date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
     }
     val wasPlanned = !isToday && !isFuture
+    val nextUp = nextUpDayName?.takeIf { isToday && hasProgram }
+    // LOGIC-009: "Next up" er næste dag i sekvensen, ikke en hviledag; en fremtidig dag er ulogget.
     val subtitle = when {
         wasPlanned && !plannedDayType.isNullOrBlank() ->
             "$plannedDayType was planned for this day. No sets were recorded."
         wasPlanned -> "No sets were recorded on $formattedDate."
-        else -> "This is a rest day in your $rotationDays-day rotation."
+        nextUp != null -> "Next in your $rotationDays-day rotation."
+        isToday -> "This is a rest day in your $rotationDays-day rotation."
+        else -> null
     }
-
-    val nextUp = nextUpDayName?.takeIf { isToday && hasProgram }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -106,16 +115,24 @@ fun NoWorkoutContent(
                 nextUp != null -> EmptyStateCompact(
                     title = "Next up: $nextUp",
                     subtitle = subtitle,
-                    icon = Lucide.Moon,
+                    icon = Lucide.Dumbbell,
                     actionLabel = "Start $nextUp",
                     onAction = onStartNextUp,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 else -> EmptyStateCompact(
-                    title = if (wasPlanned) "Nothing logged" else "Nothing planned",
+                    title = when {
+                        wasPlanned -> "Nothing logged"
+                        isFuture -> "Nothing logged yet"
+                        else -> "Nothing planned"
+                    },
                     subtitle = subtitle,
-                    icon = if (wasPlanned) Lucide.CalendarX2 else Lucide.Moon,
+                    icon = when {
+                        wasPlanned -> Lucide.CalendarX2
+                        isFuture -> Lucide.CalendarPlus
+                        else -> Lucide.Moon
+                    },
                     actionLabel = when {
                         isToday -> "Start workout"
                         wasPlanned -> "Log it now"
