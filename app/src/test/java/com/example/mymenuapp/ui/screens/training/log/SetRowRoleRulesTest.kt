@@ -6,9 +6,10 @@ import org.junit.Test
 class SetRowRoleRulesTest {
 
     @Test
-    fun `a role title is abbreviated to its initials over 1x`() {
+    fun `only a hyphenated role title is abbreviated over 1x`() {
         assertEquals("B/O", abbreviateSetRole("Back-off"))
-        assertEquals("T/S", abbreviateSetRole("Top set"))
+        // "Top set" knækker ikke ved en bindestreg og må derfor ikke blive "T/S" (A11Y-003).
+        assertEquals("Top set", abbreviateSetRole("Top set"))
     }
 
     @Test

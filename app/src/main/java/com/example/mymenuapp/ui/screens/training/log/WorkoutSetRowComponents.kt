@@ -90,10 +90,12 @@ private const val SetLabelWrapFontScale = 1.0f
 /** Markøren er en prik uden synlig tekst; denne label er dens eneste semantik (læses også af tests). */
 internal const val NextSetMarkerDescription = "Next set"
 
-/** Over 1,0× forkortes rollen ("B/O"), så ordet ikke knækker midt i en bindestreg (A11Y-003). */
-internal fun abbreviateSetRole(title: String): String =
-    title.split('-', ' ').filter { it.isNotBlank() }
+/** Over 1,0× forkortes en bindestregsrolle ("B/O"), så ordet ikke knækker; "Top set" står uændret (A11Y-003). */
+internal fun abbreviateSetRole(title: String): String {
+    if (!title.contains('-')) return title
+    return title.split('-').filter { it.isNotBlank() }
         .joinToString("/") { part -> part.take(1).uppercase(Locale.ENGLISH) }
+}
 
 /** Undertitlen bærer kun procentsatsen; sætnummeret står ikke i 72dp-kolonnen (A11Y-003). */
 internal fun setRoleSubtitle(subtitle: String): String = subtitle.substringAfterLast(" · ")
