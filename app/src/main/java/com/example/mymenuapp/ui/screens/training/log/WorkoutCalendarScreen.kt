@@ -56,6 +56,20 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+/** What Back closes on the calendar; `null` means Back leaves the screen. */
+internal enum class WorkoutBackAction { CLOSE_NUMPAD, CLOSE_CARD, GO_TO_TODAY }
+
+internal fun workoutBackAction(
+    numpadOpen: Boolean,
+    cardExpanded: Boolean,
+    settledIsToday: Boolean
+): WorkoutBackAction? = when {
+    numpadOpen -> WorkoutBackAction.CLOSE_NUMPAD
+    cardExpanded -> WorkoutBackAction.CLOSE_CARD
+    !settledIsToday -> WorkoutBackAction.GO_TO_TODAY
+    else -> null
+}
+
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalFoundationApi::class,
@@ -228,8 +242,17 @@ fun WorkoutCalendarScreen(
         viewModel.activeInput.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
 
-    BackHandler(enabled = numpadOpen || anyExpandedOnSettled) {
-        if (numpadOpen) viewModel.clearActiveInput() else expandedStates.clear()
+    val settledIsToday by remember(pagerState, pageToDate, today) {
+        derivedStateOf { pageToDate(pagerState.settledPage) == today }
+    }
+    val backAction = workoutBackAction(numpadOpen, anyExpandedOnSettled, settledIsToday)
+    BackHandler(enabled = backAction != null) {
+        when (backAction) {
+            WorkoutBackAction.CLOSE_NUMPAD -> viewModel.clearActiveInput()
+            WorkoutBackAction.CLOSE_CARD -> expandedStates.clear()
+            WorkoutBackAction.GO_TO_TODAY -> viewModel.requestScrollToToday()
+            null -> Unit
+        }
     }
     LaunchedEffect(pagerState) {
         var firstSettle = true
