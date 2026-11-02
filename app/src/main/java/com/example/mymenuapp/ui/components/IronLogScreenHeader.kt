@@ -28,7 +28,6 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 
 /** Højden er fælles for rod og underskærm; kun titelstørrelsen skifter (DS-001). */
 private val HeaderMinHeight = 56.dp
-private val HeaderVerticalPadding = 8.dp
 private val HeaderBackStartPadding = 8.dp
 private val HeaderIconSize = 22.dp
 
@@ -51,9 +50,7 @@ fun IronLogScreenHeader(
             .heightIn(min = HeaderMinHeight)
             .padding(
                 start = if (onBack == null) ScreenPadding else HeaderBackStartPadding,
-                top = HeaderVerticalPadding,
-                end = 8.dp,
-                bottom = HeaderVerticalPadding
+                end = 8.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
