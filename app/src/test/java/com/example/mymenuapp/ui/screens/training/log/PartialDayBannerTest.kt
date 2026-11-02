@@ -6,12 +6,13 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** R8:A11Y-005: PartialDayBanner finish vs discard adskillelse og handlinger. */
+/** UX-010: banneret er ren status; afslut-baren er skærmens eneste Finish. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class PartialDayBannerTest {
@@ -19,27 +20,35 @@ class PartialDayBannerTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @Test
-    fun `partial day banner renders prompt and actions trigger callbacks`() {
-        var finished = 0
-        var discarded = 0
+    private fun show(logged: Int, total: Int, onDiscard: () -> Unit = {}) {
         compose.setContent {
             IronLogTheme {
-                PartialDayBanner(
-                    onFinish = { finished++ },
-                    onDiscard = { discarded++ }
-                )
+                PartialDayBanner(loggedSets = logged, totalSets = total, onDiscard = onDiscard)
             }
         }
+    }
 
-        compose.onNodeWithText("Never finished").assertExists()
+    @Test
+    fun `the banner states how much of the day is logged`() {
+        show(logged = 3, total = 8)
 
-        compose.onNodeWithText("Finish").performClick()
-        assertEquals(1, finished)
-        assertEquals(0, discarded)
+        compose.onNodeWithText("Never finished · 3 of 8 sets logged").assertExists()
+    }
+
+    @Test
+    fun `the banner offers no second Finish`() {
+        show(logged = 3, total = 8)
+
+        compose.onNodeWithText("Finish").assertDoesNotExist()
+        assertTrue(partialDayStatus(3, 8).startsWith("Never finished · 3 of 8 sets logged"))
+    }
+
+    @Test
+    fun `discard still leaves the banner`() {
+        var discarded = 0
+        show(logged = 3, total = 8, onDiscard = { discarded++ })
 
         compose.onNodeWithText("Discard").performClick()
-        assertEquals(1, finished)
         assertEquals(1, discarded)
     }
 }

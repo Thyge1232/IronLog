@@ -586,9 +586,6 @@ fun WorkoutCalendarScreen(
                         nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }
                     },
                     onCreateProgram = onCreateProgram,
-                    onFinishPartial = { date ->
-                        viewModel.finishWorkout(date = date, sleep = null, stress = null, fatigueRating = null)
-                    },
                     onDiscardPartial = { date -> discardPartialDate = date.toEpochDay() },
                     onDateSelected = { selectedDate ->
                         val targetPage =

@@ -157,9 +157,9 @@ fun NoWorkoutContent(
     }
 }
 
-/** Forløbet dag med loggede sæt, men uden afsluttet pas: afslut eller kassér. */
+/** UX-010: banneret er ren status; afslut-baren er skærmens eneste Finish. */
 @Composable
-fun PartialDayBanner(onFinish: () -> Unit, onDiscard: () -> Unit) {
+fun PartialDayBanner(loggedSets: Int, totalSets: Int, onDiscard: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -167,7 +167,7 @@ fun PartialDayBanner(onFinish: () -> Unit, onDiscard: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Never finished",
+            text = partialDayStatus(loggedSets, totalSets),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
@@ -177,14 +177,11 @@ fun PartialDayBanner(onFinish: () -> Unit, onDiscard: () -> Unit) {
             onClick = onDiscard,
             contentColor = MaterialTheme.colorScheme.error
         )
-        EmptyDayTextAction(
-            text = "Finish",
-            onClick = onFinish,
-            contentColor = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
+
+internal fun partialDayStatus(loggedSets: Int, totalSets: Int): String =
+    "Never finished · $loggedSets of $totalSets sets logged"
 
 @Composable
 private fun EmptyDayTextAction(

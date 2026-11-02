@@ -109,7 +109,6 @@ fun WorkoutCalendarContent(
     nextUpDayName: String? = null,
     onStartNextUp: (LocalDate) -> Unit = {},
     onCreateProgram: () -> Unit = {},
-    onFinishPartial: (LocalDate) -> Unit = {},
     onDiscardPartial: (LocalDate) -> Unit = {},
     onEditExercise: (Long) -> Unit = {},
 ) {
@@ -129,8 +128,10 @@ fun WorkoutCalendarContent(
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) in partialDates) {
             val settled = pageToDate(pagerState.settledPage)
+            val settledSets = pageCache[settled]?.exercises.orEmpty().flatMap { it.sets }
             PartialDayBanner(
-                onFinish = { onFinishPartial(settled) },
+                loggedSets = settledSets.count { it.isCompleted },
+                totalSets = settledSets.size,
                 onDiscard = { onDiscardPartial(settled) }
             )
         }
