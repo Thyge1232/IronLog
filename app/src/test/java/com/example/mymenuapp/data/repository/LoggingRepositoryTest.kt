@@ -24,6 +24,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -1103,5 +1104,74 @@ class LoggingRepositoryTest {
 
         assertEquals(listOf("Bench Press", "Cable Row"), stats.exerciseNames)
         assertEquals(3, stats.exerciseCount)
+    }
+
+    // ── Sletning af et afsluttet pas ruller slottens mål tilbage (#128.1 / LOGIC-013) ──
+
+    private fun slotOnDay(id: Long, exerciseId: Long, orderIndex: Int, weight: Double? = 110.0) =
+        ExerciseSlot(
+            id = id,
+            workoutDayId = templateDayId,
+            exerciseId = exerciseId,
+            orderIndex = orderIndex,
+            targetWeight = weight
+        )
+
+    @Test
+    fun `deleting the latest completed session restores the previous session's target on the slot`() =
+        runTest {
+            val deleted = completedWorkout(templateDayId).copy(id = 99L)
+            val prev = completedWorkout(templateDayId).copy(
+                id = 90L, scheduledDate = LocalDate.of(2025, 12, 30)
+            )
+            every { workoutDao.getAllCompletedWorkouts() } returns flowOf(listOf(deleted))
+            coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returnsMany
+                listOf(deleted, prev)
+            coEvery { workoutDao.deleteWorkoutCascade(99L) } just Runs
+            coEvery { workoutDao.getExercisesForWorkoutDirect(90L) } returns listOf(
+                plannedExercise(nextSessionTargetWeight = 105.0, nextSessionTargetReps = 6)
+            )
+            coEvery { programDao.getSlotsForDay(templateDayId) } returns
+                listOf(slotOnDay(500L, exerciseId = 100L, orderIndex = 0))
+            coEvery { programDao.updateSlotWeightDirect(500L, 105.0) } just Runs
+            coEvery { programDao.updateSlotRepsDirect(500L, 6) } just Runs
+
+            repository.deleteWorkoutCascade(99L)
+
+            coVerify(exactly = 1) { workoutDao.deleteWorkoutCascade(99L) }
+            coVerify(exactly = 1) { programDao.updateSlotWeightDirect(500L, 105.0) }
+            coVerify(exactly = 1) { programDao.updateSlotRepsDirect(500L, 6) }
+        }
+
+    @Test
+    fun `deleting the only completed session clears the slot target`() = runTest {
+        val deleted = completedWorkout(templateDayId).copy(id = 99L)
+        every { workoutDao.getAllCompletedWorkouts() } returns flowOf(listOf(deleted))
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returnsMany
+            listOf(deleted, null)
+        coEvery { workoutDao.deleteWorkoutCascade(99L) } just Runs
+        coEvery { programDao.getSlotsForDay(templateDayId) } returns
+            listOf(slotOnDay(500L, exerciseId = 100L, orderIndex = 0))
+        coEvery { programDao.updateSlotWeightDirect(500L, null) } just Runs
+
+        repository.deleteWorkoutCascade(99L)
+
+        coVerify(exactly = 1) { programDao.updateSlotWeightDirect(500L, null) }
+        coVerify(exactly = 0) { programDao.updateSlotRepsDirect(any(), any()) }
+    }
+
+    @Test
+    fun `deleting an older completed session leaves the slot alone`() = runTest {
+        val deleted = completedWorkout(templateDayId).copy(id = 99L)
+        val latest = completedWorkout(templateDayId).copy(id = 100L)
+        every { workoutDao.getAllCompletedWorkouts() } returns flowOf(listOf(deleted, latest))
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns latest
+        coEvery { workoutDao.deleteWorkoutCascade(99L) } just Runs
+
+        repository.deleteWorkoutCascade(99L)
+
+        coVerify(exactly = 1) { workoutDao.deleteWorkoutCascade(99L) }
+        coVerify(exactly = 0) { programDao.getSlotsForDay(any()) }
+        coVerify(exactly = 0) { programDao.updateSlotWeightDirect(any(), any()) }
     }
 }

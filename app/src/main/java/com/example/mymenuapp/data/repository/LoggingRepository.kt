@@ -19,6 +19,7 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -583,7 +584,39 @@ class LoggingRepository @Inject constructor(
 
     suspend fun deleteWorkoutCascade(workoutId: Long) {
         withContext(ioDispatcher) {
-            workoutDao.deleteWorkoutCascade(workoutId)
+            // #128.1: a deleted latest session must not keep its progression on the slot.
+            // The read is a Flow, so it stays outside the transaction (no read on the writer).
+            val deleted = workoutDao.getAllCompletedWorkouts().first()
+                .firstOrNull { it.id == workoutId }
+            val dayId = deleted?.dayId?.takeIf { it > 0L }
+            db.withTransaction {
+                val isLatestForDay = dayId
+                    ?.let { workoutDao.getLastCompletedWorkoutByDayId(it)?.id == workoutId } == true
+                workoutDao.deleteWorkoutCascade(workoutId)
+                val day = dayId ?: return@withTransaction
+                if (!isLatestForDay) return@withTransaction
+                val prev = workoutDao.getLastCompletedWorkoutByDayId(day)
+                val prevExercises = prev
+                    ?.let { workoutDao.getExercisesForWorkoutDirect(it.id) }
+                    .orEmpty()
+                val occurrenceCounters = mutableMapOf<Long, Int>()
+                programDao.getSlotsForDay(day).sortedBy { it.orderIndex }.forEach { slot ->
+                    val idx = occurrenceCounters.getOrDefault(slot.exerciseId, 0)
+                    occurrenceCounters[slot.exerciseId] = idx + 1
+                    val matchedPrev = prevExercises
+                        .filter { it.exerciseId == slot.exerciseId }
+                        .sortedBy { it.id }
+                        .getOrNull(idx)
+                    programDao.updateSlotWeightDirect(
+                        slot.id,
+                        matchedPrev?.nextSessionTargetWeight?.takeIf { it > 0.0 }
+                    )
+                    val restoredReps = matchedPrev?.nextSessionTargetReps
+                    if (restoredReps != null && restoredReps > 0) {
+                        programDao.updateSlotRepsDirect(slot.id, restoredReps)
+                    }
+                }
+            }
         }
     }
 
