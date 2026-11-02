@@ -732,7 +732,7 @@ fun WorkoutCalendarScreen(
     }
 }
 
-/** UX-018: the one finish confirmation; the screenshot test renders this instead of copying the copy. */
+/** UX-018: the one finish confirmation; the screenshot test renders this instead of keeping its own copy. */
 @Composable
 internal fun UnfinishedSetsDialog(
     incompleteSets: Int,
