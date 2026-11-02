@@ -473,7 +473,15 @@ class CustomNumpadTest {
         val digit = probe.colors.getValue(NumpadKeyRole.DIGIT)
         assertEquals(probe.scheme.surfaceContainerHighest, digit.container)
         assertEquals(probe.scheme.onSurface, digit.content)
-        assertNull("taltaster skal ikke have kontrolkant", digit.border)
+        // A11Y-010: fladen er den samme som sæt-cellens, så kanten skal bære, at det er en tast.
+        val border = requireNotNull(digit.border) { "taltasten mangler kontrolkant (A11Y-010)" }
+        val borderColor = (border.brush as SolidColor).value
+        assertEquals(probe.scheme.outline, borderColor)
+        assertNotEquals(probe.scheme.outlineVariant, borderColor)
+        assertTrue(
+            "taltastens kant skal maale mindst 3:1, var ${contrast(borderColor, digit.container)}",
+            contrast(borderColor, digit.container) >= 3.0
+        )
     }
 
     @Test
@@ -483,10 +491,10 @@ class CustomNumpadTest {
     fun `trin- og naestetaster har kontrolkant i moerkt tema`() = assertStepAndNextAreOutlined(dark = true)
 
     @Test
-    fun `taltaster beholder den fyldte flade i lyst tema`() = assertDigitsKeepFilledSurface(dark = false)
+    fun `taltaster har 3 til 1 kant i lyst tema`() = assertDigitsKeepFilledSurface(dark = false)
 
     @Test
-    fun `taltaster beholder den fyldte flade i moerkt tema`() = assertDigitsKeepFilledSurface(dark = true)
+    fun `taltaster har 3 til 1 kant i moerkt tema`() = assertDigitsKeepFilledSurface(dark = true)
 }
 
 @RunWith(AndroidJUnit4::class)

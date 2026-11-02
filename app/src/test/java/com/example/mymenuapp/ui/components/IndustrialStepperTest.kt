@@ -56,7 +56,11 @@ class IndustrialStepperTest {
         return requireNotNull(result)
     }
 
-    private data class ValueProbe(val onSurface: Color, val onSurfaceVariant: Color)
+    private data class ValueProbe(
+        val onSurface: Color,
+        val onSurfaceVariant: Color,
+        val card: Color
+    )
 
     private fun showCard(dark: Boolean): ValueProbe {
         var probe: ValueProbe? = null
@@ -64,7 +68,8 @@ class IndustrialStepperTest {
             IronLogTheme(darkTheme = dark) {
                 probe = ValueProbe(
                     onSurface = MaterialTheme.colorScheme.onSurface,
-                    onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+                    onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant,
+                    card = MaterialTheme.colorScheme.surfaceVariant
                 )
                 Surface(color = MaterialTheme.colorScheme.background) {
                     IndustrialStepperCard(
@@ -116,6 +121,17 @@ class IndustrialStepperTest {
         assertNotEquals(probe.onSurfaceVariant, color)
     }
 
+    /** DS-007: labelen er neutral; blå ville gøre et ikon eller en label til en handling. */
+    private fun assertLabelIsOnSurfaceVariant(dark: Boolean) {
+        val probe = showCard(dark)
+        val color = layoutOf("Rest").layoutInput.style.color
+        assertEquals(probe.onSurfaceVariant, color)
+        assertTrue(
+            "labelen skal maale mindst 4,5:1 mod kortet, var ${contrast(color, probe.card)}",
+            contrast(color, probe.card) >= 4.5
+        )
+    }
+
     @Test
     fun `hvilefladen er surfaceBright med outline-ramme i lyst tema`() = assertRestIsBrightWithOutline(dark = false)
 
@@ -127,6 +143,12 @@ class IndustrialStepperTest {
 
     @Test
     fun `vaerdien staar i onSurface i moerkt tema`() = assertValueIsOnSurface(dark = true)
+
+    @Test
+    fun `labelen staar i onSurfaceVariant i lyst tema`() = assertLabelIsOnSurfaceVariant(dark = false)
+
+    @Test
+    fun `labelen staar i onSurfaceVariant i moerkt tema`() = assertLabelIsOnSurfaceVariant(dark = true)
 
     @Test
     fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i moerkt tema`() {

@@ -315,8 +315,13 @@ internal data class NumpadKeyColors(
 internal fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     val scheme = MaterialTheme.colorScheme
     return when (role) {
+        // A11Y-010: tonen alene skiller ikke tasten fra cellen (1,2:1); samme 3:1-kant som trin/naest.
         NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE ->
-            NumpadKeyColors(scheme.surfaceContainerHighest, scheme.onSurface)
+            NumpadKeyColors(
+                container = scheme.surfaceContainerHighest,
+                content = scheme.onSurface,
+                border = BorderStroke(1.dp, ControlOutline)
+            )
 
         // Samme flade som pad'en; konturen bærer rollen (3,5:1 lys, 4,1:1 mørk) — B3-01.
         NumpadKeyRole.STEP, NumpadKeyRole.NEXT ->
