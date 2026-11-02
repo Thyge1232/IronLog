@@ -135,7 +135,7 @@ internal fun groupSessionsByRecency(
     }.entries.map { it.key to it.value }
 }
 
-/** Metadata for the expanded row; unknown values are omitted instead of rendered as zero. */
+/** Metadata for a session row; unknown values are omitted instead of rendered as zero. */
 internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): String? {
     val exercises = stats?.exerciseCount?.takeIf { it > 0 }?.let {
         "$it ${if (it == 1) "exercise" else "exercises"}"
