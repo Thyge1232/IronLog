@@ -51,8 +51,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.AccentBarWidth
 import com.example.mymenuapp.ui.theme.HighlightAlpha
-import com.example.mymenuapp.ui.theme.IronLogRowStatusStyle
-import com.example.mymenuapp.ui.theme.IronLogRowSubtitleStyle
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -158,12 +156,12 @@ internal fun IronLogRow(
     }
 }
 
-// #2: recency/status er prosa → body-S, ikke label. 12sp, onSurfaceVariant (≈8,8:1 på background).
+/** Én body-S (13/500) bærer både status og undertekst; 12 sp-kopierne udgik med DS-013. */
 @Composable
 internal fun RowStatus(text: String) {
     Text(
         text = text,
-        style = IronLogRowStatusStyle,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = rowTextMaxLines(),
         overflow = TextOverflow.Ellipsis
@@ -324,7 +322,7 @@ internal fun RowTitle(
 internal fun RowSubtitle(text: String) {
     Text(
         text = text,
-        style = IronLogRowSubtitleStyle,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = rowTextMaxLines(),
         overflow = TextOverflow.Ellipsis

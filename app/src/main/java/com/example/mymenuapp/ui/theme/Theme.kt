@@ -125,7 +125,7 @@ private val DarkColorScheme = darkColorScheme(
     // Primær handling = fuld mætning (docs/redesign/owner_decisions.md #37).
     primary = Color(0xFF4C9AFF),
     onPrimary = Color(0xFF04203F),
-    primaryContainer = Color(0xFF0E2A4A),
+    primaryContainer = Color(0xFF1A3F63),
     onPrimaryContainer = Color(0xFFBFDCFF),
     inversePrimary = Color(0xFF1560D0),
     secondary = Color(0xFFB7C3D6),
@@ -279,13 +279,6 @@ val IronLogAutoSizeFloorCaption: TextUnit
     @Composable get() = ironLogScaleIndependentFloor(floorDp = 10f, max = 20.sp)
 val IronLogAutoSizeFloorValue: TextUnit
     @Composable get() = ironLogScaleIndependentFloor(floorDp = 14f, max = 28.sp)
-
-// 12sp-stilarter til rækkers status og undertekst.
-val IronLogRowStatusStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Normal)
-
-val IronLogRowSubtitleStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
 
 /** Autosize-gulv på [floorDp] uanset fontScale (et sp-gulv vokser og stopper aldrig krympningen); loft [max]. */
 @Composable

@@ -1,16 +1,25 @@
 package com.example.mymenuapp.ui.theme
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.io.File
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
-/** #76 og L51: farve- og højderegler der ellers kun ses i en golden. */
+/** #76, L51, UI-004 og DS-013: farve-, højde- og typografiregler der ellers kun ses i en golden. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class ThemeTokensTest {
@@ -31,6 +40,27 @@ class ThemeTokensTest {
         return requireNotNull(fill) to requireNotNull(onFill)
     }
 
+    private fun scheme(dark: Boolean): ColorScheme {
+        var result: ColorScheme? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                result = MaterialTheme.colorScheme
+            }
+        }
+        compose.waitForIdle()
+        return requireNotNull(result)
+    }
+
+    private fun source(path: String): String {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            val file = File(dir, path)
+            if (file.isFile) return file.readText()
+            dir = dir.parentFile
+        }
+        error("Kunne ikke finde $path fra ${System.getProperty("user.dir")}")
+    }
+
     @Test
     fun `moerk destruktiv flade er EF5350 med moerk tekst`() {
         val (fill, onFill) = probe(dark = true)
@@ -49,4 +79,54 @@ class ThemeTokensTest {
     fun `chip-hoejden er 40dp`() {
         assertEquals(40.dp, ChipMinHeight)
     }
+
+    /** UI-004: den mørke sekundærflade skal kunne læses som en knap, ikke som en tekstlabel. */
+    @Test
+    fun `moerk primaercontainer maaler mindst 1_5 mod surfaceContainer`() {
+        val s = scheme(dark = true)
+        val ratio = contrast(s.primaryContainer, s.surfaceContainer)
+        assertTrue(
+            "mørk primaryContainer måler ${String.format(java.util.Locale.US, "%.2f", ratio)}:1 mod surfaceContainer",
+            ratio >= 1.5
+        )
+        assertTrue(
+            "TextBlue på primaryContainer skal fortsat måle mindst 4,5:1",
+            contrast(s.onPrimaryContainer, s.primaryContainer) >= 4.5
+        )
+    }
+
+    /** DS-013: typografien har ét body-S-trin; 12 sp-kopierne af samme stil må ikke vende tilbage. */
+    @Test
+    fun `body-S er et trin og de to 12sp-kopier er slettet`() {
+        var mediumSize = 0f
+        var smallSize = 0f
+        compose.setContent {
+            IronLogTheme {
+                mediumSize = MaterialTheme.typography.bodyMedium.fontSize.value
+                smallSize = MaterialTheme.typography.bodySmall.fontSize.value
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(13f, mediumSize, 0.01f)
+        assertEquals(mediumSize, smallSize, 0.01f)
+        assertEquals(13.sp.value, smallSize, 0.01f)
+
+        val theme = source("app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt")
+        assertFalse("IronLogRowStatusStyle er tilbage", theme.contains("IronLogRowStatusStyle"))
+        assertFalse("IronLogRowSubtitleStyle er tilbage", theme.contains("IronLogRowSubtitleStyle"))
+    }
+}
+
+private fun luminance(color: Color): Double =
+    0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue)
+
+private fun linear(channel: Float): Double {
+    val c = channel.toDouble()
+    return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+}
+
+private fun contrast(a: Color, b: Color): Double {
+    val la = luminance(a)
+    val lb = luminance(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 }
