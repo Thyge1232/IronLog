@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -353,11 +354,17 @@ fun WorkoutSessionScreen(
                     }
                     if (!isToday) {
                         item(key = "jump_to_today_button", contentType = "action_button") {
-                            ListActionRow(
-                                text = "Jump to today",
-                                icon = Icons.Default.Today,
-                                onClick = onGoToToday
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // UX-031: samme tekstknap med ikon som tom-tilstanden.
+                                EmptyDayTextAction(
+                                    text = "Jump to today",
+                                    icon = Icons.Default.Today,
+                                    onClick = onGoToToday
+                                )
+                            }
                         }
                     }
                 }
