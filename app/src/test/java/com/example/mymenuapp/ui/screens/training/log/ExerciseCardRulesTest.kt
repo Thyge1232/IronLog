@@ -5,6 +5,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Locale
 
 class ExerciseCardRulesTest {
 
@@ -31,19 +32,48 @@ class ExerciseCardRulesTest {
     fun `last line names the top set and counts the back-offs`() {
         val history = listOf(set(1, 100.0, 6), set(2, 85.0, 6), set(3, 85.0, 6))
 
-        assertEquals("Last 100×6 (+2 back-offs)", lastSessionLine(history, backoff))
+        assertEquals("Last 100 kg × 6 (+2 back-offs)", lastSessionLine(history, backoff))
     }
 
     @Test
     fun `last line without back-offs counts plain sets`() {
         val history = listOf(set(1, 100.0, 6), set(2, 100.0, 5))
 
-        assertEquals("Last 100×6 (+1 set)", lastSessionLine(history, null))
+        assertEquals("Last 100 kg × 6 (+1 set)", lastSessionLine(history, null))
     }
 
     @Test
     fun `last line is empty without history`() {
         assertNull(lastSessionLine(emptyList(), backoff))
+    }
+
+    // Regel 28: alle tal er Locale.US, også når telefonen står på dansk.
+    @Test
+    fun `last line keeps the English decimal point under a Danish locale`() {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("da-DK"))
+            assertEquals("Last 102.5 kg × 6", lastSessionLine(listOf(set(1, 102.5, 6)), null))
+        } finally {
+            Locale.setDefault(original)
+        }
+    }
+
+    @Test
+    fun `back-off label names the logged top set`() {
+        val sets = listOf(set(1, 100.0, 8), set(2, 85.0, 8))
+
+        assertEquals(
+            SetRoleLabel("Back-off", "set 2 · 85% of 100 kg"),
+            setRoleLabel(2, backoff, topSetWeightKg(sets, suggestedWeight = null))
+        )
+    }
+
+    @Test
+    fun `top-set weight falls back to the suggested load`() {
+        assertEquals(100.0, topSetWeightKg(emptyList(), suggestedWeight = 100.0)!!, 0.0)
+        assertEquals(100.0, topSetWeightKg(listOf(set(1, 0.0, 8)), suggestedWeight = 100.0)!!, 0.0)
+        assertNull(topSetWeightKg(emptyList(), suggestedWeight = 0.0))
     }
 
     @Test
