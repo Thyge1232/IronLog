@@ -30,11 +30,11 @@ P1: LOGIC-001, LOGIC-002, LOGIC-003, UX-001, A11Y-001 sandt nu; LOGIC-004 er eje
 - **A4 UX-020:** #97 står (Double progression under Custom-genvejene). Byg kun: "HIT" omdøbes, så navnet ikke lover ét sæt til failure.
 - **A5 UX-023:** #111 står (FlowRow-dagvælger). Byg kun volumenkortet som én linje.
 
-## Ejerkonflikter — til interview
+## Ejerkonflikter — afgjort i interview (#125)
 
-- **I1 DS-007:** farvesemantik i datostribe og sæt-rækker (grøn = færdig ét sted, ufærdig et andet). #64 afgør kun valgt dag (flade, ingen ✓); farverne er uafgjort og ændrer appens visuelle sprog.
-- **I2 LOGIC-006:** Progress' "top set" er efter #14/#47 sættet med færrest reps. Review9 foreslår periodens bedste e1RM-sæt. Ændrer en ejerbeslutning.
-- **I3 DS-012:** DESIGN.md's "fortryd frem for bekræft" mod #66 (Delete exercise kræver bekræftelse). Undo overalt ophæver #66.
+- **I1 DS-007:** farvesemantik i datostribe og sæt-rækker (grøn = færdig ét sted, ufærdig et andet). #64 afgør kun valgt dag (flade, ingen ✓); farverne er uafgjort og ændrer appens visuelle sprog. **Ejer: ens farvesprog bygges.**
+- **I2 LOGIC-006:** Progress' "top set" er efter #14/#47 sættet med færrest reps. Review9 foreslår periodens bedste e1RM-sæt. Ændrer en ejerbeslutning. **Ejer: #14 står; kun etiketten tydeliggøres.**
+- **I3 DS-012:** DESIGN.md's "fortryd frem for bekræft" mod #66 (Delete exercise kræver bekræftelse). Undo overalt ophæver #66. **Ejer: fortryd overalt; overflow-placeringen fra #66 står.**
 
 ## Ikke afgjort
 
