@@ -212,20 +212,35 @@ private fun EmptyDayTextAction(
 
 /** Én linje, fx "Chest 2/8 · Triceps 4/4" (#92e); ingen kort, ingen bjælker. */
 @Composable
-fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
+fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, isDeloadWeek: Boolean = false) {
     if (muscleVolumes.isEmpty()) return
 
-    Text(
-        text = rotationVolumeLine(muscleVolumes),
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
-        style = IronLogDataLabel,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis
-    )
+            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
+    ) {
+        Text(
+            text = rotationVolumeLine(muscleVolumes),
+            style = IronLogDataLabel,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        // LOGIC-004/#76: deload tæller 0 hårde sæt; cockpittet forklarer det, Todays bar skal også.
+        rotationVolumeNote(isDeloadWeek)?.let { note ->
+            Text(
+                text = note,
+                modifier = Modifier.padding(top = 2.dp),
+                style = IronLogDataLabel,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
+
+internal fun rotationVolumeNote(isDeloadWeek: Boolean): String? =
+    if (isDeloadWeek) DELOAD_NOT_COUNTED else null
 
 internal fun rotationVolumeLine(muscleVolumes: List<MuscleVolume>): String =
     muscleVolumes.joinToString(" · ") { volume ->

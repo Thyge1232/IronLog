@@ -99,6 +99,7 @@ fun WorkoutCalendarContent(
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
     onSetExerciseRestSeconds: (Long, Int) -> Unit,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
+    isDeloadWeek: Boolean = false,
     hideDateChrome: Boolean = false,
     hasProgram: Boolean = true,
     hasWorkoutHistory: Boolean = true,
@@ -131,7 +132,7 @@ fun WorkoutCalendarContent(
             )
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {
-            RotationVolumeBar(muscleVolumes = muscleVolumes)
+            RotationVolumeBar(muscleVolumes = muscleVolumes, isDeloadWeek = isDeloadWeek)
         }
         HorizontalPager(
             state = pagerState,

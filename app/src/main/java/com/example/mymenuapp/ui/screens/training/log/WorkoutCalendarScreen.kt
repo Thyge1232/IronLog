@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.ClipboardX
 import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -574,6 +575,7 @@ fun WorkoutCalendarScreen(
                     isEditingCompletedSession = uiMeta.isEditingCompletedSession,
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     muscleVolumes = muscleVolumes,
+                    isDeloadWeek = uiMeta.activeProgramPeriodization?.blockType == BlockType.DELOAD,
                     hideDateChrome = anyExpandedOnSettled,
                     hasProgram = hasProgram,
                     hasWorkoutHistory = recentSessions.isNotEmpty(),
