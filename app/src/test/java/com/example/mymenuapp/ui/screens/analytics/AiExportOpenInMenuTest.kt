@@ -25,7 +25,8 @@ class AiExportOpenInMenuTest {
 
     private fun setExportSurface(
         onChatGpt: () -> Unit = {},
-        onGemini: () -> Unit = {}
+        onGemini: () -> Unit = {},
+        onExportCsv: () -> Unit = {}
     ) {
         compose.setContent {
             IronLogTheme {
@@ -36,7 +37,8 @@ class AiExportOpenInMenuTest {
                     ),
                     initialTab = 0,
                     onChatGpt = onChatGpt,
-                    onGemini = onGemini
+                    onGemini = onGemini,
+                    onExportCsv = onExportCsv
                 )
             }
         }
@@ -77,5 +79,18 @@ class AiExportOpenInMenuTest {
         compose.onNodeWithText("Open in…").performClick()
         compose.onNodeWithText("ChatGPT").assertHasClickAction()
         compose.onNodeWithText("Gemini").assertHasClickAction()
+    }
+
+    @Test
+    fun `the csv export sits in the menu, so the footer keeps two actions`() {
+        var csvClicks = 0
+        setExportSurface(onExportCsv = { csvClicks++ })
+
+        compose.onAllNodesWithText("Export CSV").assertCountEquals(0)
+
+        compose.onNodeWithText("Open in…").performClick()
+        compose.onNodeWithText("Export CSV").assertIsDisplayed().performClick()
+
+        assertEquals(1, csvClicks)
     }
 }
