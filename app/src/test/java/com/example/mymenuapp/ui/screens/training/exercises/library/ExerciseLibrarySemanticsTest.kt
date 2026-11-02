@@ -444,6 +444,28 @@ class ExerciseLibrarySemanticsTest {
         verify(exactly = 1) { viewModel.dismissExerciseDetail() }
     }
 
+    // R9:LOGIC-019 — arket skriver støjbåndet som plateau, ikke som et tal.
+    @Test
+    fun `a move inside the noise band reads as flat in the detail sheet`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            exerciseDetail = ExerciseDetailState(
+                exerciseId = 1L,
+                exerciseName = "Bench Press",
+                isLoading = false,
+                e1rmSeries = listOf(100f, 100.5f)
+            )
+        )
+        compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
+
+        compose.onNodeWithText("~ flat").assertExists()
+    }
+
     // R9:DS-012 — sletning melder navnet og tilbyder Undo.
     @Test
     fun `a deleted exercise is named in the undo snackbar`() {
