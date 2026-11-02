@@ -46,6 +46,10 @@ class ShellInsetScreenshotTest {
 
     private val today = LocalDate.of(2026, 10, 28)
 
+    // 3-knaps bundnavigation tager 48dp; gestenavigation 24dp. Værste inset skal med.
+    private val standaloneNavInset = 48.dp
+    private val bottomNavHeight = 80.dp
+
     private val progressState = AnalyticsUiState(
         selectedPeriod = ChartPeriod.LAST_12_WEEKS,
         today = today,
@@ -179,7 +183,7 @@ class ShellInsetScreenshotTest {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    CompositionLocalProvider(LocalBottomBarPadding provides 80.dp) {
+                    CompositionLocalProvider(LocalBottomBarPadding provides bottomNavHeight) {
                         EmptyProgressSample()
                     }
                 }
@@ -188,8 +192,32 @@ class ShellInsetScreenshotTest {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val button = compose.onNodeWithText("Log bodyweight").getUnclippedBoundsInRoot()
         assertTrue(
-            "Log bodyweight ender ved ${button.bottom}; barens top er ${root.bottom - 80.dp}",
-            button.bottom <= root.bottom - 80.dp
+            "Log bodyweight ender ved ${button.bottom}; barens top er ${root.bottom - bottomNavHeight}",
+            button.bottom <= root.bottom - bottomNavHeight
+        )
+    }
+
+    @Test
+    fun `ai export footer clears the standalone navigation inset`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    CompositionLocalProvider(LocalBottomBarPadding provides standaloneNavInset) {
+                        AiExportSample()
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val copyPrompt = compose.onNodeWithText("Copy prompt").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Copy prompt ender ved ${copyPrompt.bottom}; systeminset'en på " +
+                "${standaloneNavInset.value}dp skal være fri",
+            copyPrompt.bottom <= root.bottom - standaloneNavInset
         )
     }
 
@@ -205,8 +233,9 @@ class ShellInsetScreenshotTest {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
+                    // Standalone-skærme (AI export) har ikke bundnavigation, men arver systeminset'en.
                     CompositionLocalProvider(
-                        LocalBottomBarPadding provides if (showNavBar) 80.dp else 0.dp
+                        LocalBottomBarPadding provides if (showNavBar) bottomNavHeight else standaloneNavInset
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             content()
