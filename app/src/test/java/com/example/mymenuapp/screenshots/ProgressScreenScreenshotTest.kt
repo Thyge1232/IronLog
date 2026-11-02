@@ -315,6 +315,22 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("Ask the coach", substring = true).assertExists()
     }
 
+    // R9:DS-005: denne tilstand er det eneste sted, coach-knappen vises, så dens trin
+    // (sekundær flade) kan kun måles på et billede.
+    @Test
+    fun `nothing in period light`() = capture(
+        "progress-nothing-in-period-light",
+        dark = false,
+        state = emptyState.copy(hasHistory = true)
+    )
+
+    @Test
+    fun `nothing in period dark`() = capture(
+        "progress-nothing-in-period-dark",
+        dark = true,
+        state = emptyState.copy(hasHistory = true)
+    )
+
     // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
     @Test
     fun `progress root tab exposes the shared Settings action`() {
