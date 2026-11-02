@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -49,7 +50,7 @@ class ProgramBuilderExerciseCardTest {
         primaryMuscles = listOf(MuscleGroup.QUADS)
     )
 
-    private fun showCard(cardSlot: ExerciseSlotDraft = slot) {
+    private fun showCard(cardSlot: ExerciseSlotDraft = slot, onRemove: () -> Unit = {}) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -65,7 +66,7 @@ class ProgramBuilderExerciseCardTest {
                             onUpdatePreset = {},
                             onSetDoubleProgressionRange = { _, _ -> },
                             onSaveCustom = { _, _, _, _ -> },
-                            onRemove = {},
+                            onRemove = onRemove,
                             onSaveNotes = {},
                             onFetchHistoryNotes = { emptyList() },
                             today = LocalDate.of(2026, 10, 29)
@@ -149,6 +150,20 @@ class ProgramBuilderExerciseCardTest {
 
         compose.onNodeWithText("Squat · Barbell", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("3 × 5 · 140 kg @8", useUnmergedTree = true).assertExists()
+    }
+
+    // R9:DS-012 (#125.3): sletning sker straks; Undo i builderens snackbar er fortrydelsen, ikke en dialog.
+    @Test
+    fun `removing an exercise from the edit sheet takes effect without a confirmation`() {
+        var removed = 0
+        showCard(onRemove = { removed++ })
+
+        compose.onNode(hasText("Squat · Barbell", substring = true) and hasClickAction()).performClick()
+        compose.onNodeWithText("Remove from day").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Delete exercise?").assertDoesNotExist()
+        assertEquals(1, removed)
     }
 
     private fun assertOnGrid(value: Float, what: String) {

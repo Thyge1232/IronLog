@@ -687,7 +687,7 @@ class ProgramBuilderViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            _snackbarEvent.emit(BuilderSnackbar("Deleted: ${day.name}", withUndo = true))
+            _snackbarEvent.emit(BuilderSnackbar("${day.name} removed", withUndo = true))
         }
         triggerAutoSave()
     }
@@ -742,7 +742,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 isDirty = true
             )
         }
-        viewModelScope.launch { _snackbarEvent.emit(BuilderSnackbar("Deleted: ${slot.exerciseName}", withUndo = true)) }
+        viewModelScope.launch { _snackbarEvent.emit(BuilderSnackbar("${slot.exerciseName} removed", withUndo = true)) }
         triggerAutoSave()
     }
 

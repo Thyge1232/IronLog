@@ -72,16 +72,14 @@ private const val StepperStackFontScale = 2.0f
 internal fun sanitizeCustomStrategy(s: ProgressionStrategy.RpeAuto): ProgressionStrategy.RpeAuto {
     val withBackoffs =
         if (s.backoffSetCount > 0 && s.backoffPercentage <= 0f) s.copy(backoffPercentage = 0.85f) else s
-    return if (withBackoffs.backoffSetCount > 0) {
-        withBackoffs.copy(targetRpe = withBackoffs.targetRpe.coerceAtLeast(HardSetConstants.RPE_THRESHOLD))
-    } else {
-        withBackoffs
-    }
+    return withBackoffs.copy(
+        targetRpe = ProgressionEngine.prescribedTopRpe(withBackoffs, withBackoffs.targetRpe)
+    )
 }
 
-internal fun customRpePresets(backoffCount: Int) =
-    if (backoffCount > 0) RPE_PRESETS.filter { it >= HardSetConstants.RPE_THRESHOLD }.toPersistentList()
-    else RPE_PRESETS
+/** Custom-arket har altid mindst én back-off, så kun RPE'er på eller over gulvet udbydes. */
+internal fun customRpePresets() =
+    RPE_PRESETS.filter { it >= HardSetConstants.RPE_THRESHOLD }.toPersistentList()
 
 /** Back-off-RPE'en er top-RPE − 2 gulvet ved 7, så afstanden afhænger af top-sættet; teksten siger den faktiske. */
 internal fun backoffHelpText(topRpe: Float): String {
@@ -273,7 +271,7 @@ fun CustomProgressionBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetGroupLabel("TARGET RPE (TOP SET)")
                 FlowChipGroup(
-                    items = customRpePresets(strategy.backoffSetCount),
+                    items = customRpePresets(),
                     selected = setOf(strategy.targetRpe),
                     onSelect = { rpe -> strategy = sanitizeCustomStrategy(strategy.copy(targetRpe = rpe)) },
                     label = { formatRpe(it) }
