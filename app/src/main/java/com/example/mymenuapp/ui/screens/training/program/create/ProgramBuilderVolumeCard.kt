@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -99,7 +99,7 @@ internal fun VolumeRotationCard(
                     .semantics { heading() }
             )
             Icon(
-                imageVector = Icons.Default.ChevronRight,
+                imageVector = Lucide.ChevronRight,
                 contentDescription = null,
                 tint = metaColor,
                 modifier = Modifier.size(16.dp)
