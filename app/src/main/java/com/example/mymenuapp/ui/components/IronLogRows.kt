@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -391,7 +390,7 @@ internal fun RowChevron(expanded: Boolean, targetName: String? = null) {
     // BLD-04: rækken er klik-målet, så beskrivelsen er eneste skelnen mellem sektioner; [targetName] er valgfri.
     val verb = if (expanded) "Collapse" else "Expand"
     Icon(
-        imageVector = Icons.Default.KeyboardArrowDown,
+        imageVector = Lucide.ChevronDown,
         contentDescription = if (targetName != null) "$verb $targetName" else verb,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier

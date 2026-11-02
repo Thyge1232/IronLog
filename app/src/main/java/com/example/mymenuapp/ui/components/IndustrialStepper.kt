@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,6 +42,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
@@ -106,7 +106,7 @@ internal fun IndustrialStepperCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 IndustrialStepperButton(
-                    Icons.Default.Remove, onDecrease,
+                    Lucide.Minus, onDecrease,
                     Modifier, decreaseEnabled, repeatable,
                     label = "Decrease $label"
                 )
@@ -124,7 +124,7 @@ internal fun IndustrialStepperCard(
                         .widthIn(min = valueMinWidth)
                 )
                 IndustrialStepperButton(
-                    Icons.Default.Add, onIncrease,
+                    Lucide.Plus, onIncrease,
                     Modifier, increaseEnabled, repeatable,
                     label = "Increase $label"
                 )
