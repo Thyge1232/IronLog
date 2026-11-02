@@ -51,7 +51,7 @@ class S01bLogicTest {
     }
 
     @Test
-    fun `the numpad warns only for a typed weight over twice the best`() {
+    fun `the numpad warns only for a typed weight over twice the last session`() {
         val weight = ActiveInputTarget(
             exerciseId = 1L,
             setId = 2L,
@@ -63,6 +63,12 @@ class S01bLogicTest {
         assertEquals(WEIGHT_ECHO_WARNING, weightEchoWarning(weight))
         assertNull(weightEchoWarning(weight.copy(weightEcho = false)))
         assertNull(weightEchoWarning(weight.copy(type = AdjustType.REPS)))
+    }
+
+    // LOGIC-025: the reference is the last session, never an all-time best, so the copy must say so.
+    @Test
+    fun `the echo warning names the last session`() {
+        assertEquals("Over 2× last session — check", WEIGHT_ECHO_WARNING)
     }
 
     @Test
