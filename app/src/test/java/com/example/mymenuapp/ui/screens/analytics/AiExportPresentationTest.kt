@@ -86,6 +86,13 @@ class AiExportPresentationTest {
     }
 
     @Test
+    fun `the hard set rule includes the sets without a logged RPE`() {
+        // Volume counts an unrated set at DEFAULT_RPE (8), so "RPE ≥ 7" alone made the export
+        // read as if a user who skips RPE gets no credit for the work.
+        assertEquals("Hard set = RPE ≥ 7, or no RPE logged", hardSetRuleText())
+    }
+
+    @Test
     fun `a target action without a resolved day shows the name alone`() {
         val target = ValidatedAiAction.AdjustTarget(
             id = "c", exerciseId = 3, exerciseName = "Bench Press",

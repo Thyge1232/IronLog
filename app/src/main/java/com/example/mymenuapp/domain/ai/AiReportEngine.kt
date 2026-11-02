@@ -199,9 +199,9 @@ class AiReportEngine @Inject constructor(
         }
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Volume vs Targets)")
-            builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count the app's weekly heatmap shows and the targets are set against, so the percentages here and in the app agree.")
+            builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count Volume Cockpit shows and the targets are set against, so the percentages here and in the app agree.")
             builder.appendLine("> Secondary work is listed separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage: a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages use each row's target: the baseline pro-rated to the row's window. The active block's multiplier scales only the newest row; older rows are held against the unscaled baseline, since their block is unknown. The list below is the unscaled baseline.")
+            builder.appendLine("> Percentages use each row's target: the baseline pro-rated to the row's window and scaled by the block week that window's sessions were logged in, so rows can be compared. The active block's multiplier applies only to the newest row and only when that row has no session yet. The list below is the unscaled baseline.")
             val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
             if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
                 // Rows are not weeks; say so when the window is a single day.
@@ -209,13 +209,13 @@ class AiReportEngine @Inject constructor(
                     "> Rows are ROTATIONS of ${windowDays.single()} days, not calendar weeks — this program does not run on a 7-day cycle."
                 )
             }
-            // One unscaled map feeds the header; each row is pro-rated to its window, and only
-            // the newest row is scaled by the current block multiplier.
+            // One unscaled map feeds the header; each row is pro-rated to its window, scaled by
+            // the block week frozen on that window's own sessions.
             val unscaledTargets = (baselineTargets.keys + muscleTargets.keys).associateWith {
                 baselineTargets[it] ?: com.example.mymenuapp.data.models.getDefaultTarget(it)
             }
             // The block's current week multiplier, the same number the app scales the header with.
-            val volumeMultiplier = activeProgram
+            val activeMultiplier = activeProgram
                 ?.blockType?.weekConfig(activeProgram.week)?.volumeMultiplier
             if (unscaledTargets.isNotEmpty()) {
                 val targetStr = unscaledTargets.entries
@@ -225,6 +225,14 @@ class AiReportEngine @Inject constructor(
                 builder.appendLine("> Baseline weekly targets (before block scaling): $targetStr")
             }
             val newestKey = weeklyVolume.keys.max()
+            // Older rows were held against the unscaled baseline, so compliance could not be
+            // compared across rows; the fallback only covers a newest row with no session yet.
+            fun multiplierForWindow(key: Int, data: WeeklyVolumeData): Float? {
+                volumeWindow(key, data)
+                    ?.let { window -> frozenVolumeMultiplier(workouts, window) }
+                    ?.let { return it }
+                return activeMultiplier.takeIf { key == newestKey }
+            }
             weeklyVolume.toSortedMap().forEach { (key, data) ->
                 val year = key / 100
                 val week = key % 100
@@ -247,7 +255,7 @@ class AiReportEngine @Inject constructor(
                             computeEffectiveTarget(
                                 muscle = muscle,
                                 baseline = it,
-                                volumeMultiplier = volumeMultiplier.takeIf { key == newestKey },
+                                volumeMultiplier = multiplierForWindow(key, data),
                                 rotationDays = data.windowDays
                             )
                         }
@@ -550,6 +558,39 @@ class AiReportEngine @Inject constructor(
         java.time.DayOfWeek.SUNDAY -> "Sun"
     }
 
+    /** The dates a volume row covers: a rotation starts at its key, an ISO week at its Monday. */
+    private fun volumeWindow(key: Int, data: WeeklyVolumeData): ClosedRange<LocalDate>? =
+        if (data.label != null) {
+            val start = runCatching { LocalDate.ofEpochDay(key.toLong()) }.getOrNull()
+                ?: return null
+            start..start.plusDays((data.windowDays - 1).coerceAtLeast(0).toLong())
+        } else {
+            val year = key / 100
+            val week = key % 100
+            if (week !in 1..53) return null
+            val monday = runCatching {
+                LocalDate.of(year, 1, 4)
+                    .with(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR, week.toLong())
+                    .with(java.time.temporal.ChronoField.DAY_OF_WEEK, 1L)
+            }.getOrNull() ?: return null
+            val sameWeek = monday.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) == year &&
+                monday.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR) == week
+            if (!sameWeek) return null
+            monday..monday.plusDays(6)
+        }
+
+    /** The volume multiplier of the newest session inside [window]; null when none carries one. */
+    private fun frozenVolumeMultiplier(
+        workouts: List<WorkoutWithExercisesAndSetsManual>,
+        window: ClosedRange<LocalDate>
+    ): Float? = workouts
+        .filter { it.workout.scheduledDate in window }
+        .sortedBy { it.workout.scheduledDate }
+        .lastNotNullOfOrNull { w ->
+            val week = w.workout.weekInBlock ?: return@lastNotNullOfOrNull null
+            val raw = w.workout.blockType ?: return@lastNotNullOfOrNull null
+            BlockType.fromString(raw).weekConfig(week).volumeMultiplier
+        }
 
     private fun appendStrengthTrendSection(
         builder: StringBuilder,
