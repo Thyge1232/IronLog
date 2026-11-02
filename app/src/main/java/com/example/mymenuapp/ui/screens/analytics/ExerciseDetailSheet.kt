@@ -176,14 +176,15 @@ private fun SheetLine(text: String, emphasised: Boolean = false) {
     )
 }
 
-/** Rækkens ×BW pr. dato når den dækker samme dage som arket; ellers seneste vejning som før (LOGIC-020). */
+/** Rækkens ×BW pr. dato, også når vejninger mangler på nogle dage: en anden divisor ville give et andet delta end rækken (LOGIC-020). */
 internal fun relativeSeriesForSheet(
     e1rmSeries: List<Float>,
     rowRelativeSeries: List<Float>?,
     bodyweightKg: Double?
 ): List<Float>? = when {
-    rowRelativeSeries != null && rowRelativeSeries.isNotEmpty() &&
-        rowRelativeSeries.size == e1rmSeries.size -> rowRelativeSeries
+    rowRelativeSeries?.isNotEmpty() == true -> rowRelativeSeries
+    // Rækken findes, men ingen vejning dækker dens dage: arket må ikke opfinde en relativ serie.
+    rowRelativeSeries != null -> null
     bodyweightKg != null && bodyweightKg > 0.0 -> e1rmSeries.map { (it / bodyweightKg).toFloat() }
     else -> null
 }

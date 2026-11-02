@@ -31,14 +31,27 @@ class ExerciseDetailRelativeSeriesTest {
     }
 
     @Test
-    fun `en serie der ikke daekker samme dage bruges ikke`() {
-        val plot = relativeSeriesForSheet(
-            e1rmSeries = listOf(121f),
-            rowRelativeSeries = listOf(1.40f, 1.60f),
-            bodyweightKg = 82.4
-        )!!
-        assertEquals(1, plot.size)
-        assertEquals(121f / 82.4f, plot[0], 0.0001f)
+    fun `raekkens serie bruges ogsaa naar den har faerre dage end arket`() {
+        // En vejning der mangler på en dag må ikke skifte divisor: deltaet skal blive rækkens.
+        assertEquals(
+            listOf(1.40f, 1.60f),
+            relativeSeriesForSheet(
+                e1rmSeries = listOf(121f, 123f, 125f),
+                rowRelativeSeries = listOf(1.40f, 1.60f),
+                bodyweightKg = 82.4
+            )
+        )
+    }
+
+    @Test
+    fun `raekke uden daekkende vejning giver ingen relativ serie`() {
+        assertNull(
+            relativeSeriesForSheet(
+                e1rmSeries = listOf(121f, 125f),
+                rowRelativeSeries = emptyList(),
+                bodyweightKg = 82.4
+            )
+        )
     }
 
     @Test
