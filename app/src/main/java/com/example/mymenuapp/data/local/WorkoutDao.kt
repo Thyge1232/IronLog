@@ -463,6 +463,18 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getSessionStats(workoutIds: List<Long>): List<SessionStatsRow>
 
+    // Separate from the stats aggregate because GROUP_CONCAT cannot keep the session's own order
+    // and the row only names the first few lifts.
+    @Query("""
+        SELECT pe.workoutId AS workoutId, e.name AS name
+        FROM planned_exercises pe
+        JOIN exercises e ON e.id = pe.exerciseId
+        WHERE pe.workoutId IN (:workoutIds)
+        AND pe.isDeleted = 0
+        ORDER BY pe.workoutId, pe.`order`, pe.id
+    """)
+    suspend fun getSessionExerciseNames(workoutIds: List<Long>): List<SessionExerciseNameRow>
+
     // PR-01: RPE is not required. e1RM recomputed in Kotlin via OneRMCalculator (BUG-03).
     data class RawCompletedSet(
         val exerciseId: Long,
@@ -713,6 +725,8 @@ ORDER BY s.setNumber ASC
         val exerciseCount: Int,
         val totalVolumeKg: Double
     )
+
+    data class SessionExerciseNameRow(val workoutId: Long, val name: String)
     data class ExercisePR(val exerciseId: Long, val personalRecord: Double)
     // DailyMax1RM and SummaryStats went with the two queries that returned them — a row type
     // with no query is the next agent's invitation to write the query back.

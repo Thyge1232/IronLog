@@ -29,8 +29,13 @@ import javax.inject.Named
 import javax.inject.Singleton
 
 
-/** A completed session's exercises (non-deleted planned ones) and the volume of its completed sets. */
-data class SessionStats(val exerciseCount: Int, val totalVolumeKg: Double)
+/** A completed session's exercises (non-deleted planned ones), the volume of its completed sets
+ *  and the lift names the copy sheet lists, in the session's own order. */
+data class SessionStats(
+    val exerciseCount: Int,
+    val totalVolumeKg: Double,
+    val exerciseNames: List<String> = emptyList()
+)
 
 
 @Singleton
@@ -633,8 +638,15 @@ class LoggingRepository @Inject constructor(
     suspend fun getSessionStats(workoutIds: List<Long>): Map<Long, SessionStats> =
         withContext(ioDispatcher) {
             if (workoutIds.isEmpty()) return@withContext emptyMap()
+            val names = workoutDao.getSessionExerciseNames(workoutIds)
+                .groupBy({ it.workoutId }, { it.name })
             workoutDao.getSessionStats(workoutIds).associate {
-                it.workoutId to SessionStats(it.exerciseCount, it.totalVolumeKg)
+                it.workoutId to SessionStats(
+                    exerciseCount = it.exerciseCount,
+                    totalVolumeKg = it.totalVolumeKg,
+                    // Same lift twice in one session still names it once.
+                    exerciseNames = names[it.workoutId].orEmpty().distinct()
+                )
             }
         }
 

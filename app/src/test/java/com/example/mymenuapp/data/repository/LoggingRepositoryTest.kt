@@ -1088,4 +1088,20 @@ class LoggingRepositoryTest {
         assertEquals(10, insertedSets.captured.first().reps)
         assertEquals(8.5f, insertedSets.captured.first().rpe)
     }
+
+    @Test
+    fun `session stats carry each session's lift names once, in session order`() = runTest {
+        coEvery { workoutDao.getSessionStats(listOf(1L)) } returns
+            listOf(WorkoutDao.SessionStatsRow(workoutId = 1L, exerciseCount = 3, totalVolumeKg = 1200.0))
+        coEvery { workoutDao.getSessionExerciseNames(listOf(1L)) } returns listOf(
+            WorkoutDao.SessionExerciseNameRow(1L, "Bench Press"),
+            WorkoutDao.SessionExerciseNameRow(1L, "Cable Row"),
+            WorkoutDao.SessionExerciseNameRow(1L, "Bench Press")
+        )
+
+        val stats = repository.getSessionStats(listOf(1L)).getValue(1L)
+
+        assertEquals(listOf("Bench Press", "Cable Row"), stats.exerciseNames)
+        assertEquals(3, stats.exerciseCount)
+    }
 }

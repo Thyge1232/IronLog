@@ -137,14 +137,26 @@ internal fun groupSessionsByRecency(
 
 /** Metadata for a session row; unknown values are omitted instead of rendered as zero. */
 internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): String? {
-    val exercises = stats?.exerciseCount?.takeIf { it > 0 }?.let {
-        "$it ${if (it == 1) "exercise" else "exercises"}"
-    }
+    val exercises = exerciseNamesLabel(stats)
     val duration = session.durationMinutes?.takeIf { it > 0 }?.let { formatSessionDuration(it) }
     val volume = stats?.totalVolumeKg?.roundToInt()?.takeIf { it > 0 }?.let {
         "${formatCount(it)} kg"
     }
     return listOfNotNull(exercises, duration, volume).joinToString(" · ").ifBlank { null }
+}
+
+/** Up to three names say which session it was; older rows without names fall back to the count. */
+private const val MAX_NAMED_EXERCISES = 3
+
+private fun exerciseNamesLabel(stats: SessionStats?): String? {
+    val count = stats?.exerciseCount ?: 0
+    val names = stats?.exerciseNames.orEmpty().take(MAX_NAMED_EXERCISES)
+    if (names.isEmpty()) {
+        return count.takeIf { it > 0 }?.let { "$it ${if (it == 1) "exercise" else "exercises"}" }
+    }
+    val hidden = count - names.size
+    val listed = names.joinToString(", ")
+    return if (hidden > 0) "$listed +$hidden" else listed
 }
 
 @Composable

@@ -43,8 +43,16 @@ class CopyHistoryScreenshotTest {
     )
 
     private val summaries = mapOf(
-        1L to SessionStats(exerciseCount = 1, totalVolumeKg = 850.0),
-        2L to SessionStats(exerciseCount = 3, totalVolumeKg = 12_340.0)
+        1L to SessionStats(
+            exerciseCount = 1,
+            totalVolumeKg = 850.0,
+            exerciseNames = listOf("Deadlift")
+        ),
+        2L to SessionStats(
+            exerciseCount = 3,
+            totalVolumeKg = 12_340.0,
+            exerciseNames = listOf("Bench Press", "Incline Press", "Cable Row")
+        )
     )
 
     private fun show(dark: Boolean) {
@@ -69,14 +77,16 @@ class CopyHistoryScreenshotTest {
     fun `copy history light`() {
         show(dark = false)
         compose.onNodeWithText("Pick a completed session to copy into Sat, Oct 24").assertExists()
-        compose.onNodeWithText("3 exercises · 47 min · 12,340 kg").assertExists()
+        compose.onNodeWithText("Bench Press, Incline Press, Cable Row · 47 min · 12,340 kg")
+            .assertExists()
         capture("copy-history-light")
     }
 
     @Test
     fun `copy history dark`() {
         show(dark = true)
-        compose.onNodeWithText("3 exercises · 47 min · 12,340 kg").assertExists()
+        compose.onNodeWithText("Bench Press, Incline Press, Cable Row · 47 min · 12,340 kg")
+            .assertExists()
         capture("copy-history-dark")
     }
 }
