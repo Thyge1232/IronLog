@@ -290,12 +290,8 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    fun startRestTimer(seconds: Int, persistAsDefault: Boolean = true) {
-        if (persistAsDefault) {
-            _state.update { it.copy(restTimerDuration = seconds) }
-            // The bar's preset sets the persisted default (AC3/AC4); an exercise's own length must not.
-            viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
-        }
+    /** Starter ét nedtælling; den gemte standardhvile bliver i Settings (LOGIC-007). */
+    fun startRestTimer(seconds: Int) {
         startRestTimerService(seconds)
     }
 
@@ -381,7 +377,7 @@ class WorkoutSessionViewModel @Inject constructor(
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
         invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
-        sets = sets, startRestTimer = { seconds -> startRestTimer(seconds, persistAsDefault = false) },
+        sets = sets, startRestTimer = { seconds -> startRestTimer(seconds) },
         startExerciseRestTimer = ::startExerciseRestTimer, timeSource = timeSource,
     )
 
