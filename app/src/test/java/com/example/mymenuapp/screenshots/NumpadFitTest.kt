@@ -152,10 +152,12 @@ class NumpadFitTest {
             }
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
+                    // Når afslut-baren vises, lægger den selv systeminset'en på (skallen gør det
+                    // samme); ellers er inset'en indholdets bund, som navInsetFloor i skallen.
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .padding(bottom = navigationBarInset)
+                            .padding(bottom = if (barsVisible) 0.dp else navigationBarInset)
                     ) {
                         WorkoutLogTopBar(
                             title = "Upper/Lower Squat",
@@ -171,7 +173,9 @@ class NumpadFitTest {
                                 currentPageIsToday = true,
                                 currentPageDayType = "LOWER 1 - SQUAT"
                             ),
-                            canFinish = barsVisible,
+                            // Skallen regner canFinish af loggedSetCount, ikke af barernes synlighed:
+                            // fixturen har ét logget sæt, også mens numpaden dækker baren.
+                            canFinish = true,
                             onSettingsClick = {},
                             onFinishClick = {},
                             onEditTargetsClick = {},
@@ -301,16 +305,23 @@ class NumpadFitTest {
         )
     }
 
-    /** Ved 2,0 er kravet, at pad'en bliver inde i indholdsfladen oven over systeminset'en. */
+    /** Ved 1,5/2,0 måles båndet over pad'en (#90/K4): det skal rumme én sæt-række, og pad'en
+     *  skal blive inde i indholdsfladen oven over systeminset'en. */
     private fun assertNumpadInsideContent() {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val content = compose.onNodeWithTag("contentArea").getUnclippedBoundsInRoot()
         val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
+        val freeBand = numpad.top - content.top
 
         assertTrue(
             "numpad bund ${numpad.bottom.value}dp > indholdets bund ${content.bottom.value}dp " +
                 "ved fontScale ${compose.density.fontScale}",
             numpad.bottom.value <= content.bottom.value + 0.5f
+        )
+        assertTrue(
+            "frit bånd over numpad ${freeBand.value}dp < sæt-rækkehøjde ${SetRowHeight.value}dp " +
+                "ved fontScale ${compose.density.fontScale}",
+            freeBand.value + 0.5f >= SetRowHeight.value
         )
         assertTrue(
             "indholdet slutter ${content.bottom.value}dp; systeminset'en på " +

@@ -13,11 +13,14 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -38,6 +41,7 @@ import com.example.mymenuapp.ui.screens.training.log.CopyHistoryBottomSheet
 import com.example.mymenuapp.ui.screens.training.log.ExerciseGridCard
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
+import com.example.mymenuapp.ui.screens.training.log.NextSessionTargetUi
 import com.example.mymenuapp.ui.screens.training.log.PAGER_CENTER
 import com.example.mymenuapp.ui.screens.training.log.PAGER_PAGE_COUNT
 import com.example.mymenuapp.ui.screens.training.log.PostSessionFlashScreen
@@ -305,6 +309,27 @@ class LogStatesScreenshotTest {
     fun `notes discard dialog dark`() =
         capture("log-notes-discard-dark", dark = true, window = true, before = ::discardNoteDialog) { NotesSample() }
 
+    /** Kandidat (verif-r9 bølge 1): fremrykningens plads i sidste pas skal ses uden dialogen åben;
+     *  de to goldens nedenfor viser kun det åbne bekræftelseslag. Rulles til "Next time", så
+     *  rækkefølgen fremrykning over NextSessionCard står i billedet. */
+    private fun lastSessionPlacement() {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Next time"))
+    }
+
+    @Test
+    fun `post session advance placement without dialog light`() = capture(
+        "log-post-session-advance-closed-light",
+        dark = false,
+        before = ::lastSessionPlacement
+    ) { PostSessionSample(withNextTargets = true) }
+
+    @Test
+    fun `post session advance placement without dialog dark`() = capture(
+        "log-post-session-advance-closed-dark",
+        dark = true,
+        before = ::lastSessionPlacement
+    ) { PostSessionSample(withNextTargets = true) }
+
     @Test
     fun `post session advance light`() = capture(
         "log-post-session-advance-light",
@@ -479,13 +504,20 @@ class LogStatesScreenshotTest {
     }
 
     @Composable
-    private fun PostSessionSample() {
+    private fun PostSessionSample(withNextTargets: Boolean = false) {
         PostSessionFlashScreen(
             summary = summary,
             isToday = true,
             activePeriodization = periodization,
             weekSessionsDone = 5,
             weekSessionsTotal = 5,
+            nextSessionTargets = if (withNextTargets) {
+                listOf(
+                    NextSessionTargetUi(exerciseName = "Bench Press", weight = 102.5, reps = 8, rpe = 8f)
+                )
+            } else {
+                emptyList()
+            },
             onAdvanceWeek = {},
             onExport = {},
             onNavigateToBackup = {},
