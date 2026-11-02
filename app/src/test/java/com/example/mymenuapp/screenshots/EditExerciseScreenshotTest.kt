@@ -155,7 +155,7 @@ class EditExerciseScreenshotTest {
         compose.onAllNodesWithText("Delete exercise").assertCountEquals(1)
         compose.onNodeWithText("Delete exercise").performClick()
 
-        verify { viewModel.requestDelete() }
+        verify { viewModel.deleteExercise() }
     }
 
     @Test

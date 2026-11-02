@@ -41,10 +41,8 @@ data class EditExerciseUiState(
     val noticeMessage: String? = null,
     val showDiscardDialog: Boolean = false,
     val showValidationErrors: Boolean = false,
-    val showDeleteDialog: Boolean = false,
-    /** Antal programmer øvelsen indgår i; hentes når slette-dialogen åbnes. */
-    val deleteUsageCount: Int = 0,
-    val isDeleted: Boolean = false,
+    /** Sat når sletningen er gennemført; skærmen sender id og navn tilbage til bibliotekets Undo (#125.3). */
+    val deletedExercise: LibraryDeleteRequest? = null,
     /** Navn, brand og udstyr som de var ved indlæsning; bruges til at se et skift på en øvelse med historik. */
     val originalName: String = "",
     val originalBrand: String = "",
@@ -53,16 +51,6 @@ data class EditExerciseUiState(
     /** Sættes når navn, udstyr og brand allerede findes; dialogen tilbyder at opdatere den række. */
     val pendingDuplicateId: Long? = null
 )
-
-/** Slette-dialogens tekst; blød sletning, så historik og programmer bevares. */
-internal fun deleteDialogBody(name: String, programCount: Int): String {
-    val usage = when (programCount) {
-        0 -> "It is not used in any program."
-        1 -> "It is used in 1 program, which keeps it."
-        else -> "It is used in $programCount programs, which keep it."
-    }
-    return "Delete '$name'? $usage Your history is kept."
-}
 
 internal const val MAX_MUSCLES_PER_ROW = 2
 
@@ -111,10 +99,9 @@ class EditExerciseViewModel @Inject constructor(
                             originalIsCustom = exercise.isCustom,
                             isDirty = false, showDiscardDialog = false,
                             showValidationErrors = false,
-                            showDeleteDialog = false,
+                            deletedExercise = null,
                             pendingDuplicateId = null,
-                            savedExerciseId = null,
-                            isDeleted = false
+                            savedExerciseId = null
                         )
                     } else it.copy(isLoading = false, errorMessage = "Exercise not found")
                 }
@@ -199,44 +186,39 @@ class EditExerciseViewModel @Inject constructor(
         val cleaned = weight.replace(',', '.').filter { c -> c.isDigit() || c == '.' }
         if (cleaned.count { c -> c == '.' } <= 1) it.copy(startingWeightKg = cleaned, isDirty = true) else it
     }
-    /** Henter programantallet først, så dialogen viser det fra første billede. */
-    fun requestDelete() {
+    /** Sletter straks og blødt, så historik og programmer bevares (#125.3). */
+    fun deleteExercise() {
         if (currentExerciseId == -1L) return
-        viewModelScope.launch {
-            val count = try {
-                exerciseRepository.getExerciseUsageCount(currentExerciseId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                updateState { it.copy(errorMessage = "Failed to check programs: ${e.message}") }
-                return@launch
-            }
-            updateState { it.copy(showDeleteDialog = true, deleteUsageCount = count) }
-        }
-    }
-
-    fun dismissDelete() {
-        updateState { it.copy(showDeleteDialog = false) }
-    }
-
-    fun confirmDelete() {
-        if (currentExerciseId == -1L) return
+        val deleted = LibraryDeleteRequest(currentExerciseId, _uiState.value.name.trim())
         viewModelScope.launch {
             try {
-                exerciseRepository.softDeleteExercise(currentExerciseId)
-                updateState { it.copy(isDeleted = true, showDeleteDialog = false) }
+                exerciseRepository.softDeleteExercise(deleted.id)
+                // Intet er tilbage at gemme: ellers spørger Back om "Discard changes?" på en slettet øvelse.
+                updateState { it.copy(deletedExercise = deleted, isDirty = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                updateState {
-                    it.copy(
-                        showDeleteDialog = false,
-                        errorMessage = "Failed to delete: ${e.message}"
-                    )
-                }
+                updateState { it.copy(errorMessage = "Failed to delete: ${e.message}") }
             }
         }
     }
+
+    /** Fortryder sletningen, når editoren selv bærer Undo-snackbaren. */
+    fun undoDelete() {
+        val deleted = _uiState.value.deletedExercise ?: return
+        updateState { it.copy(deletedExercise = null) }
+        viewModelScope.launch {
+            try {
+                exerciseRepository.restoreExercise(deleted.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateState { it.copy(errorMessage = "Failed to undo: ${e.message}") }
+            }
+        }
+    }
+
+    fun consumeDeleted() = updateState { it.copy(deletedExercise = null) }
 
     fun dismissBrandChange() { updateState { it.copy(showBrandChangeDialog = false) } }
 

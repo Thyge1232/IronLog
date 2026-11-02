@@ -78,11 +78,11 @@ internal fun brandDisplayName(brand: String?): String =
             }
         }
 
-/** Arket vælger eller åbner editoren; teksten må ikke love et detaljeark, der ikke findes (UX-043). */
+/** Arket vælger eller åbner historikken; teksten må ikke love en handling, rækketrykket ikke gør (UX-043). */
 internal fun brandPickerModeHint(isSingleSelect: Boolean, isSelecting: Boolean): String = when {
     isSingleSelect -> "tap a brand to choose it"
     isSelecting -> "tap one or more brands"
-    else -> "tap a brand to edit it"
+    else -> "tap a brand to see its history"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

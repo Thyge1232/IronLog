@@ -7,7 +7,10 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -44,7 +47,10 @@ class ExerciseLibraryViewModelTest {
 
     private val exerciseRepository = mockk<ExerciseRepository>()
     private val analyticsRepository = mockk<AnalyticsRepository>()
+    private val trainingProgramRepository = mockk<TrainingProgramRepository>()
+    private val loggingRepository = mockk<LoggingRepository>()
     private val userPrefsRepository = mockk<UserPreferencesRepository>()
+    private val timeSource = mockk<TimeSource>()
     private lateinit var viewModel: ExerciseLibraryViewModel
 
     private fun meta(
@@ -82,7 +88,10 @@ class ExerciseLibraryViewModelTest {
         viewModel = ExerciseLibraryViewModel(
             exerciseRepository,
             analyticsRepository,
+            trainingProgramRepository,
+            loggingRepository,
             userPrefsRepository,
+            timeSource,
             testDispatcher,
             testDispatcher,
             savedStateHandle
@@ -127,63 +136,53 @@ class ExerciseLibraryViewModelTest {
     // SWP-01: den bevogtede `toggleExerciseSelection(id, isSwapMode = true)`, en gren kun
     // bibliotekets swap-mode kunne nå — og den mode kunne aldrig blive sand.
 
+    // R9:DS-012 / #125.3 — sletning sker straks; Undo er tilbuddet i stedet for en dialog.
     @Test
-    fun `requesting delete loads the program count and name, cancel clears it without touching the repository`() {
+    fun `deleting soft-deletes at once and offers undo by name`() = runTest(testDispatcher) {
         setUp(listOf(meta(9L, "Squat")))
-        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 3
 
-        viewModel.requestDelete(9L)
-        assertEquals(LibraryDeleteRequest(9L, "Squat", 3), viewModel.deleteRequest.value)
+        viewModel.deleteExercise(9L)
+        advanceUntilIdle()
 
-        viewModel.cancelDelete()
-
-        assertNull(viewModel.deleteRequest.value)
-        coVerify(exactly = 0) { exerciseRepository.softDeleteExercise(any()) }
-    }
-
-    @Test
-    fun `confirming delete soft-deletes, clears the request and offers undo`() {
-        setUp(listOf(meta(9L, "Squat")))
-        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 0
-        viewModel.requestDelete(9L)
-
-        viewModel.confirmDelete()
-
-        assertNull(viewModel.deleteRequest.value)
-        assertEquals(LibraryDeleteRequest(9L, "Squat", 0), viewModel.deletedExercise.value)
+        assertEquals(LibraryDeleteRequest(9L, "Squat"), viewModel.deletedExercise.value)
         coVerify { exerciseRepository.softDeleteExercise(9L) }
     }
 
     @Test
-    fun `undo restores the deleted exercise and clears the undo offer`() {
+    fun `undo restores the deleted exercise and clears the undo offer`() = runTest(testDispatcher) {
         setUp(listOf(meta(9L, "Squat")))
-        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 1
         coEvery { exerciseRepository.restoreExercise(9L) } just Runs
-        viewModel.requestDelete(9L)
-        viewModel.confirmDelete()
+        viewModel.deleteExercise(9L)
+        advanceUntilIdle()
 
         viewModel.undoDelete()
+        advanceUntilIdle()
 
         coVerify { exerciseRepository.restoreExercise(9L) }
         assertNull(viewModel.deletedExercise.value)
     }
 
     @Test
-    fun `a failing program count opens no dialog and reports an error`() {
-        coEvery { exerciseRepository.getExerciseUsageCount(9L) } throws IllegalStateException("db")
+    fun `a failing delete reports an error and offers no undo`() = runTest(testDispatcher) {
+        setUp(listOf(meta(9L, "Squat")))
+        coEvery { exerciseRepository.softDeleteExercise(9L) } throws IllegalStateException("db")
 
-        viewModel.requestDelete(9L)
+        viewModel.deleteExercise(9L)
+        advanceUntilIdle()
 
-        assertNull(viewModel.deleteRequest.value)
-        assertEquals("Failed to check programs: db", viewModel.errorMessage.value)
+        assertNull(viewModel.deletedExercise.value)
+        assertEquals("Failed to delete: db", viewModel.errorMessage.value)
     }
 
     @Test
-    fun `confirming delete with no pending request does nothing`() {
-        viewModel.confirmDelete()
+    fun `a delete handed back from the editor offers undo without deleting again`() = runTest(testDispatcher) {
+        setUp(listOf(meta(9L, "Squat")))
 
+        viewModel.onExerciseDeletedFromEditor(9L, "Squat")
+        advanceUntilIdle()
+
+        assertEquals(LibraryDeleteRequest(9L, "Squat"), viewModel.deletedExercise.value)
         coVerify(exactly = 0) { exerciseRepository.softDeleteExercise(any()) }
-        assertNull(viewModel.deletedExercise.value)
     }
 
     @Test
@@ -360,11 +359,10 @@ class ExerciseLibraryViewModelTest {
     @Test
     fun `deleting a selected exercise drops its id from the selection`() = runTest(testDispatcher) {
         setUp(listOf(meta(9L, "Squat")))
-        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 0
         viewModel.startSelectionWithItem(9L)
 
-        viewModel.requestDelete(9L)
-        viewModel.confirmDelete()
+        viewModel.deleteExercise(9L)
+        advanceUntilIdle()
 
         assertTrue(viewModel.selectedIds.value.isEmpty())
     }
@@ -662,6 +660,54 @@ class ExerciseLibraryViewModelTest {
         assertTrue(viewModel.uiState.value.e1RmByExerciseId.isEmpty())
     }
 
+    // R9:UX-022 — historikken nås fra biblioteket i stedet for editoren.
+    @Test
+    fun `opening an exercise detail fills the last session and the e1RM series`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press")))
+        every { timeSource.wallClockMs() } returns java.time.Instant.parse("2026-10-28T12:00:00Z").toEpochMilli()
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        coEvery { analyticsRepository.getRawPrSetsForExercises(listOf(1L)) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 100.0, reps = 3, rpe = 9f, date = LocalDate.of(2026, 10, 27), setNumber = 1)
+        )
+
+        viewModel.openExerciseDetail(1L)
+        advanceUntilIdle()
+
+        val detail = viewModel.exerciseDetail.value!!
+        assertEquals("Bench Press", detail.exerciseName)
+        assertFalse(detail.isLoading)
+        assertEquals(com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSet(100.0, 3, 9f), detail.lastSets.single())
+        assertEquals(1, detail.e1rmSeries.size)
+    }
+
+    @Test
+    fun `a failing history read leaves the detail sheet open without data`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press")))
+        every { timeSource.wallClockMs() } returns java.time.Instant.parse("2026-10-28T12:00:00Z").toEpochMilli()
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } throws IllegalStateException("db")
+
+        viewModel.openExerciseDetail(1L)
+        advanceUntilIdle()
+
+        val detail = viewModel.exerciseDetail.value!!
+        assertFalse(detail.isLoading)
+        assertTrue(detail.lastSets.isEmpty())
+    }
+
+    @Test
+    fun `dismissing the detail sheet clears it`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press")))
+        every { timeSource.wallClockMs() } returns java.time.Instant.parse("2026-10-28T12:00:00Z").toEpochMilli()
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns emptyList()
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        viewModel.openExerciseDetail(1L)
+        advanceUntilIdle()
+
+        viewModel.dismissExerciseDetail()
+
+        assertNull(viewModel.exerciseDetail.value)
+    }
+
     // K3:STATE-01
     @Test
     fun `library state survives process death via SavedStateHandle`() = runTest(testDispatcher) {
@@ -678,7 +724,10 @@ class ExerciseLibraryViewModelTest {
         val restoredVm = ExerciseLibraryViewModel(
             exerciseRepository,
             analyticsRepository,
+            trainingProgramRepository,
+            loggingRepository,
             userPrefsRepository,
+            timeSource,
             testDispatcher,
             testDispatcher,
             savedStateHandle = handle
@@ -698,12 +747,9 @@ class ExerciseLibraryViewModelTest {
     @Test
     fun `undoDeleteExercise restores deleted exercise and clears deletedExercise`() = runTest(testDispatcher) {
         setUp(listOf(meta(1L, "Bench Press")))
-        coEvery { exerciseRepository.getExerciseUsageCount(1L) } returns 0
         coEvery { exerciseRepository.restoreExercise(1L) } just Runs
-        val deleteReq = LibraryDeleteRequest(1L, "Bench Press", 0)
-        viewModel.requestDelete(1L)
-        advanceUntilIdle()
-        viewModel.confirmDelete()
+        val deleteReq = LibraryDeleteRequest(1L, "Bench Press")
+        viewModel.deleteExercise(1L)
         advanceUntilIdle()
 
         assertEquals(deleteReq, viewModel.deletedExercise.value)
