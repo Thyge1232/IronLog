@@ -176,27 +176,30 @@ class WorkoutSetRowScreenshotTest {
     fun `workout set row backoff 2x dark`() =
         captureBackoff("workout-set-row-backoff-2x-dark", dark = true)
 
-    /** 72dp-kolonnen: titel og undertitel må ombryde, men ikke klippes, og prikken har egen kolonne til venstre. */
-    private fun assertBackoffFits() {
+    /** 72dp-kolonnen: forkortelsen må ikke klippes, og prikken har egen kolonne til venstre (A11Y-003). */
+    private fun assertBackoffFits(title: String, subtitle: String, fullTitle: String) {
         showBackoff(dark = false)
 
-        assertWrappedWithoutClipping("Back-off")
-        assertWrappedWithoutClipping("set 2 · 85 %")
+        compose.onNodeWithContentDescription(fullTitle, useUnmergedTree = true).assertExists()
+        assertWrappedWithoutClipping(title)
+        assertWrappedWithoutClipping(subtitle)
 
         val marker = compose.onNodeWithContentDescription(NextSetMarkerDescription, useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val title = compose.onNodeWithText("Back-off", useUnmergedTree = true)
+        val titleBounds = compose.onNodeWithText(title, useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        assertTrue("markøren overlapper titlen", marker.right <= title.left)
+        assertTrue("markøren overlapper titlen", marker.right <= titleBounds.left)
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
-    fun `backoff label keeps percent unclipped and marker apart at 1_3x`() = assertBackoffFits()
+    fun `backoff label keeps percent unclipped and marker apart at 1_3x`() =
+        assertBackoffFits(title = "B/O", subtitle = "85 %", fullTitle = "Back-off")
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
     @Test
-    fun `backoff label fits without clipping or marker overlap at 2x`() = assertBackoffFits()
+    fun `backoff label fits without clipping or marker overlap at 2x`() =
+        assertBackoffFits(title = "B/O", subtitle = "85 %", fullTitle = "Back-off")
 
     private fun assertWrappedWithoutClipping(text: String) {
         val node = compose.onNodeWithText(text, useUnmergedTree = true)
