@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -85,6 +86,7 @@ import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.collectLatest
@@ -266,6 +268,19 @@ fun TrainingProgramListScreen(
     ) { innerPadding ->
         if (uiState.isLoading) {
             ProgramListSkeleton(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+        } else if (uiState.loadError) {
+            // Fejlen må ikke ligne en tom liste: en ny bruger ville oprette et program oveni (R9:LOGIC-018).
+            EmptyStateCompact(
+                title = "Failed to load programs",
+                subtitle = "Check storage and retry",
+                icon = Icons.Default.Warning,
+                actionLabel = "Retry",
+                onAction = { viewModel.onEvent(TrainingProgramListEvent.OnRetryLoad) },
+                role = SignalRole.DANGER,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)

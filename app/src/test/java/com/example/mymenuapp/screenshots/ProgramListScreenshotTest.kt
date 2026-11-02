@@ -104,6 +104,12 @@ class ProgramListScreenshotTest {
         isLoading = true
     )
 
+    private val errorState = TrainingProgramListUiState(
+        programs = emptyList(),
+        isLoading = false,
+        loadError = true
+    )
+
     private fun render(dark: Boolean, state: TrainingProgramListUiState): TrainingProgramListViewModel {
         val viewModel = mockk<TrainingProgramListViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
@@ -156,6 +162,26 @@ class ProgramListScreenshotTest {
         render(dark = false, state = populatedState)
         compose.onNodeWithContentDescription("Settings").assertExists()
         compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list error light`() =
+        capture("program-list-error-light", dark = false, state = errorState)
+
+    @Test
+    fun `program list error dark`() =
+        capture("program-list-error-dark", dark = true, state = errorState)
+
+    @Test
+    fun `program list error offers retry instead of an empty list`() {
+        val viewModel = render(dark = false, state = errorState)
+
+        // En tom liste ville bede brugeren oprette et program oveni de tre, der ikke blev læst.
+        compose.onAllNodesWithText("No programs created").assertCountEquals(0)
+        compose.onAllNodesWithText("Failed to load programs").assertCountEquals(1)
+        compose.onNodeWithText("Retry").performClick()
+
+        verify { viewModel.onEvent(TrainingProgramListEvent.OnRetryLoad) }
     }
 
     @Test
