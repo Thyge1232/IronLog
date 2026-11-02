@@ -725,6 +725,26 @@ class WorkoutSessionPageTest {
         assertEquals(180, viewModel.state.value.restTimerDuration)
     }
 
+    // LOGIC-007: the preset menu changes this rest; the persisted default belongs to Settings.
+    @Test
+    fun `a rest preset starts that countdown without touching the saved default`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.startRestTimer(240)
+        settle()
+
+        verify { timerManager.startTimer(240) }
+        coVerify(exactly = 0) { userPrefsRepository.setRestTimerSeconds(any()) }
+        assertEquals(
+            "regningen må ikke ændre standardhvile",
+            180,
+            viewModel.state.value.restTimerDuration
+        )
+    }
+
     @Test
     fun `un-completing a set does not start a rest timer`() {
         observePages()
