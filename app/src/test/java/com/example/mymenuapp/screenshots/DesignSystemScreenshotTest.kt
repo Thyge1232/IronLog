@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,13 +25,25 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogRootHeader
+import com.example.mymenuapp.ui.components.IronLogRow
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogSettingRow
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.NumpadConfig
+import com.example.mymenuapp.ui.components.PeriodChips
+import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.InputShape
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.signalPalette
@@ -46,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
 // Goldens for Theme.kt: token sheet, numpad and stepper in both schemes, diffed as PNG.
 // `testDebugUnitTest` alone does not enforce them — only a Roborazzi task does (verifyDesign).
 
-private val SwatchShape = RoundedCornerShape(6.dp)
+private val SwatchShape = InputShape
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
@@ -176,8 +187,99 @@ private fun TokenSheet() {
     }
 }
 
-/** The numpad: the one real screen surface here rather than a swatch board. */
+/** De delte komponenter på én tavle: header, chips, knapper, rækker og stepper (DS-001…DS-005, UI-001). */
 @Composable
+private fun ComponentBoard() {
+    val longLabel = "Bench press med meget langt øvelsesnavn der ombrydes"
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column {
+            IronLogRootHeader(title = "Program", onOpenSettings = {})
+            CompactIndustrialTopBar(
+                title = "Backup",
+                subtitle = "Upper Lower · Block 2",
+                onBack = {}
+            )
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Section("CHIPS") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IronLogFilterChip(
+                                selected = true,
+                                onClick = {},
+                                label = { Text("Chest") }
+                            )
+                            IronLogFilterChip(
+                                selected = false,
+                                onClick = {},
+                                label = { Text("Back") }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IronLogFilterChip(
+                                selected = true,
+                                onClick = {},
+                                multiSelect = true,
+                                label = { Text("Chest") }
+                            )
+                            IronLogFilterChip(
+                                selected = false,
+                                onClick = {},
+                                multiSelect = true,
+                                label = { Text("Back") }
+                            )
+                        }
+                        PeriodChips(
+                            items = listOf("1M", "3M", "1Y"),
+                            selected = "3M",
+                            onSelect = {},
+                            label = { it }
+                        )
+                    }
+                }
+                Section("BUTTONS") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IronLogPrimaryButton(text = "Start", onClick = {}, height = SecondaryActionHeight)
+                        IronLogSecondaryButton(text = "Edit", onClick = {})
+                        IronLogTertiaryButton(text = "Cancel", onClick = {})
+                    }
+                }
+                Section("ROWS") {
+                    Column(Modifier.width(220.dp)) {
+                        IronLogRow { RowTitle(text = longLabel, maxLines = 2) }
+                        IronLogSettingRow(
+                            label = longLabel,
+                            subtitle = "3 sets · last 2026-10-30",
+                            trailing = {}
+                        )
+                    }
+                }
+                Section("STEPPER") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IndustrialStepperCard(
+                            label = "REPS",
+                            value = "8",
+                            onDecrease = {},
+                            onIncrease = {},
+                            modifier = Modifier.width(160.dp)
+                        )
+                        IndustrialStepperCard(
+                            label = "BACKOFFS",
+                            value = "2",
+                            onDecrease = {},
+                            onIncrease = {},
+                            modifier = Modifier.width(160.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The numpad: the one real screen surface here rather than a swatch board. */@Composable
 private fun NumpadSample() = CustomNumpad(
     config = NumpadConfig(
         echoLabel = "KG",
@@ -247,6 +349,14 @@ class DesignSystemScreenshotTest {
     @Test
     @Config(qualifiers = "w393dp-h1400dp-440dpi")
     fun tokenSheet_dark() = capture("tokens-dark", dark = true) { TokenSheet() }
+
+    @Test
+    @Config(qualifiers = "w393dp-h1400dp-440dpi")
+    fun componentBoard_light() = capture("components-light", dark = false) { ComponentBoard() }
+
+    @Test
+    @Config(qualifiers = "w393dp-h1400dp-440dpi")
+    fun componentBoard_dark() = capture("components-dark", dark = true) { ComponentBoard() }
 
     @Test
     fun numpad_light() = capture("numpad-light", dark = false) { NumpadSample() }
