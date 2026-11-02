@@ -49,6 +49,7 @@ import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.StarOff
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.data.local.ExerciseDao
+import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.ui.components.GroupedCardItem
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
@@ -80,11 +81,13 @@ internal fun LazyListScope.exerciseLibraryGroups(
         val brandCount = rowItems.sumOf { item ->
             (item as? ExerciseListItem.VariantGroup)?.variants?.size ?: 0
         }
+        val hasFilter = uiState.hasActiveFilter()
         stickyHeader(key = muscleGroup) {
             MuscleGroupHeader(
                 title = muscleGroup.displayName(),
                 filteredCount = rowItems.size,
-                totalCount = uiState.totalExerciseCountByMuscle[muscleGroup],
+                // Uden filter er hele gruppen vist; "/N" ville gentage rækketallet med en anden enhed (UI-010).
+                totalCount = if (hasFilter) uiState.totalExerciseCountByMuscle[muscleGroup] else null,
                 brandCount = brandCount
             )
         }
@@ -300,16 +303,44 @@ fun ExerciseLibraryRow(
 
 @Composable
 fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null, brandCount: Int = 0) {
-    val showSplit = totalCount != null && totalCount != filteredCount
-    val unitLabel = remember(filteredCount, totalCount, showSplit) {
-        if ((if (showSplit) totalCount!! else filteredCount) == 1) "exercise" else "exercises"
-    }
     IronLogGroupHeader(title = title.replace("_", " "), trailing = {
         RowCountBadge(filteredCount)
         Spacer(Modifier.width(4.dp))
-        val countLabel = if (showSplit) "/ $totalCount\u00A0$unitLabel" else unitLabel
-        RowStatus(if (brandCount > 0) "$countLabel · $brandCount\u00A0brands" else countLabel)
+        RowStatus(
+            muscleGroupCountStatus(
+                rows = filteredCount,
+                totalRows = totalCount,
+                brandCount = brandCount
+            )
+        )
     })
+}
+
+/** "/N" hører kun til et filtreret resultat; uden filter er rækketallet hele sandheden (UI-010). */
+internal fun ExerciseLibraryUiState.hasActiveFilter(): Boolean =
+    filterMuscle != null ||
+        filterEquipmentType != null ||
+        filterFavoritesOnly ||
+        searchQuery.isNotBlank()
+
+/** Overskriftens tælling: rækker, valgfrit "/N" og gruppens antal brands. */
+internal fun muscleGroupCountStatus(rows: Int, totalRows: Int?, brandCount: Int): String {
+    val unit = if ((totalRows ?: rows) == 1) "exercise" else "exercises"
+    val count = if (totalRows != null && totalRows != rows) "/ $totalRows\u00A0$unit" else unit
+    val brands = when {
+        brandCount <= 0 -> null
+        brandCount == 1 -> "1\u00A0brand"
+        else -> "$brandCount\u00A0brands"
+    }
+    return listOfNotNull(count, brands).joinToString(" · ")
+}
+
+/** Udstyr først, som enkeltøvelsens "Barbell · Eleiko"; brandantallet kommer bagefter (UI-010). */
+internal fun variantGroupSubtitle(equipment: EquipmentType?, brandCount: Int, selectedCount: Int): String {
+    val brands = if (brandCount == 1) "1\u00A0brand" else "$brandCount\u00A0brands"
+    val parts = listOfNotNull(equipment?.displayName(), brands).toMutableList()
+    if (selectedCount > 0) parts += "$selectedCount\u00A0selected"
+    return parts.joinToString(" · ")
 }
 
 private val FavoriteStarSize = 14.dp
@@ -432,10 +463,11 @@ private fun FlatVariantGroupRow(
     isSingleSelect: Boolean,
     onClick: () -> Unit
 ) {
-    val equipName = group.equipment?.displayName()
-    val brandsPart = if (equipName != null) "${group.variants.size}\u00A0brands · $equipName"
-    else "${group.variants.size}\u00A0brands"
-    val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount\u00A0selected" else brandsPart
+    val subtitle = variantGroupSubtitle(
+        equipment = group.equipment,
+        brandCount = group.variants.size,
+        selectedCount = selectedCount
+    )
 
     if (isSelecting) {
         // Hele rækken åbner brand-sheetet; "N selected" i undertitlen viser delvist valg.
