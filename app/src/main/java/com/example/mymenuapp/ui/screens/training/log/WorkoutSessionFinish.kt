@@ -259,8 +259,9 @@ internal class WorkoutSessionFinish(
                                 } else if (workingSets.any { it.reps < exercise.targetReps }) {
                                     verdict = SessionVerdict.REGRESS
                                 }
-                                val oldFailures = exercise.consecutiveFailures ?: 0
-                                val newFailures = if (verdict == SessionVerdict.REGRESS) oldFailures + 1 else 0
+                                // Double progression never drops the weight on short reps, so a
+                                // streak here would warn about a consequence that does not exist.
+                                val newFailures = 0
                                 isRpeMissing = isDoubleProgressionRpeMissing(rpeStrategy, loggedSets)
                                 target to newFailures
                             }
