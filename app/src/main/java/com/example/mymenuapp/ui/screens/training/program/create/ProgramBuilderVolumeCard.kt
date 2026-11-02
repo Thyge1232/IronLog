@@ -40,7 +40,8 @@ internal const val ProgramBuilderVolumeCardTag = "program-builder-volume-card"
  *  så builderen og cockpittet dømmer ens; uden planlagt volumen findes der intet bånd at rapportere. */
 internal fun volumeBandSummary(rows: List<LedgerRow>): String {
     val trained = rows.filter { it.planned > 0 }
-    if (trained.isEmpty()) return "No volume planned yet"
+    // Læses altid efter "Volume: ", så sætningen er ikke egennavn-stor (R9:UX-023).
+    if (trained.isEmpty()) return "no volume planned yet"
     val inBand = trained.count { it.status == VolumeRowStatus.IN_BAND }
     val head = "$inBand of ${trained.size} in band"
     return when (val attention = trained.size - inBand) {
