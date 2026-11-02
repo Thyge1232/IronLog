@@ -6,13 +6,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.height
 import androidx.lifecycle.SavedStateHandle
@@ -230,6 +234,7 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
         compose.onNodeWithText("0 visible").assertExists()
         compose.onNodeWithText("Edit baselines").assertDoesNotExist()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Baselines"))
         compose.onNodeWithText("Baselines").performClick()
 
         compose.onNodeWithText("Weekly baselines").assertIsDisplayed()
