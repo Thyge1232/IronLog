@@ -164,6 +164,22 @@ class VolumeCockpitScreenshotTest {
     }
 
     @Test
+    fun `target calculation dialog names the three factors only (UX-038)`() {
+        compose.setContent {
+            IronLogTheme {
+                TargetCalculationInfoDialog(onDismiss = {})
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Total targets", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Progression intensity", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("the stepper edits this baseline", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Block: Volume ±% for the selected cycle week.", substring = true).assertExists()
+        compose.onNodeWithText("Rotation: Scales with the rotation length (days ÷ 7).", substring = true).assertExists()
+    }
+
+    @Test
     fun `target calculation dialog light`() =
         captureTargetCalculationDialog("volume-target-calculation-light", dark = false)
 
