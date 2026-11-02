@@ -1,14 +1,18 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import com.example.mymenuapp.data.local.PlannedExerciseWithSets
+import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.domain.TimeSource
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentMapOf
@@ -46,6 +50,16 @@ class WorkoutSessionFinishFailureStreakTest {
             minReps = 8,
             maxReps = 12,
             targetRpe = 8f,
+            smallestIncrementKg = 2.5f
+        )
+    )
+
+    private val rpeAutoJson = jsonParser.encodeToString(
+        ProgressionStrategy.serializer(),
+        ProgressionStrategy.RpeAuto(
+            targetRpe = 8f,
+            targetReps = 8,
+            backoffSetCount = 0,
             smallestIncrementKg = 2.5f
         )
     )
@@ -105,6 +119,158 @@ class WorkoutSessionFinishFailureStreakTest {
         }
         assertEquals("the stored streak is zero too", 0, written.single().single().failures)
     }
+
+    @Test
+    fun `a hold names the cause on the card`() {
+        val state = MutableStateFlow(
+            WorkoutSessionState(
+                currentPageDate = day,
+                pageCache = persistentMapOf(day to testPage(day, exercises = listOf(rpeAutoExercise())))
+            )
+        )
+        val testDispatcher = UnconfinedTestDispatcher()
+        finishFor(state, testDispatcher)
+            .finishWorkout(day, sleep = null, stress = null, fatigueRating = null)
+        testDispatcher.scheduler.runCurrent()
+
+        val target = state.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.HOLD, target.verdict)
+        assertEquals(HoldReason.REPS_SHORT, target.holdReason)
+        assertEquals("Held — reps below target", nextTargetNote(target))
+    }
+
+    @Test
+    fun `each hold reason names its own cause`() {
+        val hold = NextSessionTargetUi(
+            exerciseName = "Bench Press",
+            weight = 100.0,
+            reps = 8,
+            rpe = 8f,
+            verdict = SessionVerdict.HOLD
+        )
+        val reasons = mapOf(
+            HoldReason.SETS_SHORT to "Held — fewer working sets than planned",
+            HoldReason.REPS_SHORT to "Held — reps below target",
+            HoldReason.EFFORT_OVER to "Held — RPE above target",
+            HoldReason.UNDER_PRESCRIBED to "Held — weight below target"
+        )
+        reasons.forEach { (reason, note) ->
+            assertEquals(note, nextTargetNote(hold.copy(holdReason = reason)))
+        }
+        assertNull("an unknown hold stays quiet", nextTargetNote(hold.copy(holdReason = null)))
+    }
+
+    @Test
+    fun `re-locking an edited session does not count the same failure twice`() {
+        val stored = testWorkout(id = 42L, date = day, isCompleted = true).copy(
+            sleepQuality = 4,
+            lifeStress = 2,
+            sessionFatigueRating = 7f,
+            bodyweightKg = 80.0,
+            durationMinutes = 45L,
+            blockType = "HYPERTROPHY",
+            weekInBlock = 2,
+            sessionStartedAt = 123L
+        )
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns stored
+        coEvery { loggingRepository.getExercisesWithSetsSync(42L) } returns listOf(
+            PlannedExerciseWithSets(regressedExercise(), listOf(regressedSet()))
+        )
+        val testDispatcher = UnconfinedTestDispatcher()
+
+        finishFor(MutableStateFlow(WorkoutSessionState()), testDispatcher)
+            .recalculateTargetsForCompletedWorkout(day)
+        testDispatcher.scheduler.runCurrent()
+
+        val written = mutableListOf<List<LoggingRepository.TargetUpdate>>()
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = 42L,
+                sleep = 4,
+                stress = 2,
+                fatigueRating = 7f,
+                bodyweightKg = 80.0,
+                targetUpdates = capture(written),
+                slotUpdates = any(),
+                durationMinutes = 45L,
+                blockType = "HYPERTROPHY",
+                weekInBlock = 2,
+                sessionStartedAt = 123L
+            )
+        }
+        val update = written.single().single()
+        assertEquals("the stored streak is discounted, then this session counts once", 1, update.failures)
+        assertEquals("a first failure holds the weight", 100.0, update.weight, 0.001)
+    }
+
+    private fun finishFor(
+        state: MutableStateFlow<WorkoutSessionState>,
+        dispatcher: UnconfinedTestDispatcher
+    ) = WorkoutSessionFinish(
+        state = state,
+        scope = CoroutineScope(dispatcher),
+        ioDispatcher = dispatcher,
+        defaultDispatcher = dispatcher,
+        pageLoader = FakeWorkoutPageLoader(),
+        loggingRepository = loggingRepository,
+        userPrefsRepository = userPrefsRepository,
+        workoutRepository = workoutRepository,
+        programRepository = programRepository,
+        trainingProgramRepository = trainingProgramRepository,
+        jsonParser = jsonParser,
+        toggle = toggle,
+        timeSource = timeSource,
+        surveySaveState = MutableStateFlow(SurveySaveState.IDLE)
+    )
+
+    private fun rpeAutoExercise(): ExerciseWithSets {
+        val built = testExercise(
+            plannedId = 700L,
+            sets = listOf(
+                testSet(
+                    id = 7000L,
+                    plannedExerciseId = 700L,
+                    weight = 100.0,
+                    reps = 6,
+                    rpe = 8f,
+                    isCompleted = true
+                )
+            )
+        )
+        return built.copy(
+            exercise = built.exercise.copy(
+                targetSets = 1,
+                targetReps = 8,
+                targetWeight = 100.0,
+                progressionStrategyJson = rpeAutoJson,
+                consecutiveFailures = 0
+            ),
+            progressionPreset = ProgressionPreset.CUSTOM
+        )
+    }
+
+    /** Already counted once by the finish: streak 1, and a session that missed reps at too high an RPE. */
+    private fun regressedExercise() = PlannedExercise(
+        id = 700L,
+        exerciseId = 70L,
+        workoutId = 42L,
+        order = 0,
+        targetSets = 1,
+        targetReps = 8,
+        targetWeight = 100.0,
+        consecutiveFailures = 1,
+        progressionPreset = ProgressionPreset.CUSTOM.name,
+        progressionStrategyJson = rpeAutoJson
+    )
+
+    private fun regressedSet() = testSet(
+        id = 7000L,
+        plannedExerciseId = 700L,
+        weight = 100.0,
+        reps = 6,
+        rpe = 9.5f,
+        isCompleted = true
+    )
 
     private fun doubleProgressionExercise(): ExerciseWithSets {
         val built = testExercise(

@@ -42,6 +42,7 @@ import com.composables.icons.lucide.TrendingUp
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.formatCount
@@ -158,6 +159,15 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
 /** The note under a row; null when the verdict and arrow already say it (UX-033). */
 internal fun nextTargetNote(target: NextSessionTargetUi): String? = when {
     target.isRpeMissing -> "Held — RPE missing on the working set"
+    target.verdict == SessionVerdict.HOLD -> when (target.holdReason) {
+        HoldReason.SETS_SHORT -> "Held — fewer working sets than planned"
+        HoldReason.REPS_SHORT -> "Held — reps below target"
+        HoldReason.EFFORT_OVER -> "Held — RPE above target"
+        HoldReason.UNDER_PRESCRIBED -> "Held — weight below target"
+        HoldReason.NO_GOVERNING_SET,
+        HoldReason.RPE_MISSING,
+        null -> null
+    }
     target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2 ->
         "Short ${target.failureStreak} sessions in a row, so the weight drops one step"
     else -> null
