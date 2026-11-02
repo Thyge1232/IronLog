@@ -53,7 +53,7 @@ class ExerciseLibraryLabelsTest {
     fun `the group header splits the count only when a filter is active`() {
         // Tallet står i RowCountBadge; statuslinjen bærer kun enheden og "/N".
         assertEquals("exercises", muscleGroupCountStatus(rows = 3, totalRows = null, brandCount = 0))
-        assertEquals("/ 5 exercises", muscleGroupCountStatus(rows = 2, totalRows = 5, brandCount = 0))
+        assertEquals("/ 5\u00A0exercises", muscleGroupCountStatus(rows = 2, totalRows = 5, brandCount = 0))
         assertEquals("exercise", muscleGroupCountStatus(rows = 1, totalRows = null, brandCount = 0))
         assertEquals(
             "exercise · 1\u00A0brand",
