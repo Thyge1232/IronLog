@@ -1,5 +1,9 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,9 +29,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.SnackbarHostState
@@ -162,10 +166,28 @@ internal fun ProgressContent(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
         topBar = {
-            IronLogRootHeader(
-                title = "Progress",
-                onOpenSettings = onOpenSettings
-            )
+            Column {
+                IronLogRootHeader(
+                    title = "Progress",
+                    onOpenSettings = onOpenSettings
+                )
+                // En linje under topbaren skubber ikke listen som den gamle "Refreshing"-række (UI-013).
+                AnimatedVisibility(
+                    visible = uiState.isLoading,
+                    enter = fadeIn(animationSpec = tween(150)),
+                    exit = fadeOut(animationSpec = tween(150))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Refreshing progress"
+                            }
+                    ) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         when {
@@ -269,27 +291,6 @@ internal fun ProgressContent(
                         onSelect = onSelectPeriod,
                         label = { it.label }
                     )
-                }
-                if (uiState.isLoading) {
-                    item(key = "refreshing_indicator") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { contentDescription = "Refreshing progress" },
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Text(
-                                text = "Refreshing",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                 }
                 item(key = "key_lifts") {
                     KeyLiftsCard(

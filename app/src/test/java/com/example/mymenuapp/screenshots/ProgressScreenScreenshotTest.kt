@@ -607,6 +607,8 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithContentDescription("Refreshing progress").assertExists()
         compose.onNodeWithText("Key lifts").assertExists()
         compose.onNodeWithText("No progress yet").assertDoesNotExist()
+        // R9:UI-013: linjen under topbaren erstatter "Refreshing"-rækken, der skubbede listen.
+        compose.onNodeWithText("Refreshing").assertDoesNotExist()
     }
 
     @Test
