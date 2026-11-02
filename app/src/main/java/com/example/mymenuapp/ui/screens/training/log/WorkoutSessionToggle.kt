@@ -150,9 +150,12 @@ internal class WorkoutSessionToggle(
 
 
                     if (isCompleted) {
-                        shouldStartTimer = true; timerDuration = state.value.restTimerDuration
-                        timerTemplateId = mutation.exercises
-                            .firstOrNull { ex -> ex.sets.any { it.id == setId } }?.exercise?.exerciseId
+                        // The last logged set ends the session: a rest timer there stacks under the finish bar.
+                        if (!mutation.allDone) {
+                            shouldStartTimer = true; timerDuration = state.value.restTimerDuration
+                            timerTemplateId = mutation.exercises
+                                .firstOrNull { ex -> ex.sets.any { it.id == setId } }?.exercise?.exerciseId
+                        }
                     } else if (mutation.didUndoSet1) {
                         if (!mutation.exercises.flatMap { it.sets }
                                 .any { it.isCompleted }) shouldStopTimer = true

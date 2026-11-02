@@ -15,6 +15,11 @@ data class LoggedSetData(
 /** What a finished session says should happen to the weight next time. */
 enum class SessionVerdict { PROGRESS, HOLD, REGRESS }
 
+/** Why a session held; null when the verdict moved the weight. First applicable wins. */
+enum class HoldReason { NO_GOVERNING_SET, RPE_MISSING, SETS_SHORT, REPS_SHORT, EFFORT_OVER, UNDER_PRESCRIBED }
+
+data class SessionEvaluation(val verdict: SessionVerdict, val holdReason: HoldReason?)
+
 data class NextSessionTarget(
     val weight: Double,
     val reps: Int,
@@ -88,10 +93,20 @@ object ProgressionEngine {
         sets: List<LoggedSetData>,
         prescribedWeight: Double? = null,
         targetSets: Int = 0,
-    ): SessionVerdict {
+    ): SessionVerdict = evaluateSessionWithReason(strategy, sets, prescribedWeight, targetSets).verdict
+
+    /** [evaluateSession] plus the reason a HOLD held, so the report can name it (LOGIC-011). */
+    fun evaluateSessionWithReason(
+        strategy: ProgressionStrategy.RpeAuto,
+        sets: List<LoggedSetData>,
+        prescribedWeight: Double? = null,
+        targetSets: Int = 0,
+    ): SessionEvaluation {
         val governing = governingSets(strategy, sets)
-        if (governing.isEmpty()) return SessionVerdict.HOLD
-        if (governing.any { it.rpe == null }) return SessionVerdict.HOLD
+        if (governing.isEmpty()) return SessionEvaluation(SessionVerdict.HOLD, HoldReason.NO_GOVERNING_SET)
+        if (governing.any { it.rpe == null }) {
+            return SessionEvaluation(SessionVerdict.HOLD, HoldReason.RPE_MISSING)
+        }
         // Straight sets: stopping after fewer sets than planned is not a clean session.
         val enoughSets = producesBackoffs(strategy) || governing.size >= targetSets
 
@@ -104,11 +119,20 @@ object ProgressionEngine {
                 prescribedWeight > 0.0 &&
                 governing.any { it.weight < prescribedWeight }
 
-        return when {
+        val verdict = when {
             metReps && withinEffort && !underPrescribed && enoughSets -> SessionVerdict.PROGRESS
             missedReps && overEffort -> SessionVerdict.REGRESS
             else -> SessionVerdict.HOLD
         }
+        val reason = when {
+            verdict != SessionVerdict.HOLD -> null
+            !enoughSets -> HoldReason.SETS_SHORT
+            !metReps -> HoldReason.REPS_SHORT
+            governing.any { it.rpe!! > strategy.targetRpe } -> HoldReason.EFFORT_OVER
+            underPrescribed -> HoldReason.UNDER_PRESCRIBED
+            else -> null
+        }
+        return SessionEvaluation(verdict, reason)
     }
 
     fun calculateNextSessionTarget(
