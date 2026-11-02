@@ -55,9 +55,7 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
-import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
-import com.example.mymenuapp.ui.screens.backup.backupDateLabel
-import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
+import com.example.mymenuapp.ui.screens.backup.backupSummaryLabel
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -139,7 +137,7 @@ fun SettingsScreen(
                         ) {
                             RestValuePicker(
                                 currentSeconds = state.restTimerSeconds,
-                                options = REST_OPTIONS,
+                                options = RestTimePresets,
                                 expanded = restMenuOpen,
                                 onDismiss = { restMenuOpen = false },
                                 onSelect = {
@@ -182,7 +180,7 @@ fun SettingsScreen(
                         }
                         HorizontalDivider(color = CardHairline)
                         IronLogSettingRow(
-                            label = "Duck music when rest ends",
+                            label = "Lower music when rest ends",
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,
@@ -219,10 +217,7 @@ fun SettingsScreen(
                     SettingsCard {
                         IronLogSettingRow(
                             label = "Backup & Restore",
-                            subtitle = state.lastBackupAt?.let {
-                                "${backupAgeLabel(it, nowMillis)} · " +
-                                        "${backupStatusLabel(it, nowMillis)}\n${backupDateLabel(it)}"
-                            } ?: "No backup yet",
+                            subtitle = backupSummaryLabel(state.lastBackupAt, nowMillis),
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,
@@ -455,6 +450,3 @@ private val ThemeMode.label: String
         ThemeMode.LIGHT -> "Light"
         ThemeMode.DARK -> "Dark"
     }
-
-// Standardhviletiden tilbyder også 5:00, så en gemt 300 s stadig kan vælges.
-private val REST_OPTIONS = RestTimePresets + 300
