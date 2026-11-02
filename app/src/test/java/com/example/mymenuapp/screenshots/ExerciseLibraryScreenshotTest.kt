@@ -18,6 +18,9 @@ import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSet
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
+import com.example.mymenuapp.ui.screens.analytics.ExerciseNextTarget
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryChipRowTag
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryUiState
@@ -25,10 +28,13 @@ import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibra
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
 import com.example.mymenuapp.ui.screens.training.exercises.library.LibraryDeleteRequest
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -114,15 +120,30 @@ class ExerciseLibraryScreenshotTest {
         totalExerciseCountByMuscle = libraryState.totalExerciseCountByMuscle + (MuscleGroup.CHEST to 4)
     )
 
-    private fun render(dark: Boolean, state: ExerciseLibraryUiState = libraryState) {
+    // R9:UX-022 — detaljearket som et rækketryk nu åbner i stedet for editoren.
+    private val detailState = ExerciseDetailState(
+        exerciseId = 1L,
+        exerciseName = "Bench Press",
+        isLoading = false,
+        lastDate = LocalDate.of(2026, 10, 27),
+        lastSets = listOf(ExerciseDetailSet(100.0, 3, 9f), ExerciseDetailSet(90.0, 5, 8.5f)),
+        e1rmSeries = listOf(105f, 109f, 114.3f),
+        nextTarget = ExerciseNextTarget(90.0, 5, 8f)
+    )
+
+    private fun render(
+        dark: Boolean,
+        state: ExerciseLibraryUiState = libraryState,
+        detail: ExerciseDetailState? = null
+    ) {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
         every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
-        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
         every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.exerciseDetail } returns MutableStateFlow(detail)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
@@ -130,7 +151,6 @@ class ExerciseLibraryScreenshotTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseLibraryScreen(
                         onBack = {},
-                        onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
                         onEditExerciseClick = {},
@@ -159,6 +179,14 @@ class ExerciseLibraryScreenshotTest {
             .captureRoboImage("src/test/screenshots/$name.png")
     }
 
+    // R9:UX-022 — rækketryk åbner historikken; arket ligger i eget vindue, som brand-arket.
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureDetailSheet(name: String, dark: Boolean) {
+        render(dark = dark, detail = detailState)
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
     @Test
     fun `exercise library light`() = capture("exercise-library-light", dark = false)
 
@@ -176,6 +204,14 @@ class ExerciseLibraryScreenshotTest {
         name = "exercise-library-chip-fade-dark",
         dark = true
     )
+
+    @Test
+    fun `exercise library detail sheet light`() =
+        captureDetailSheet("exercise-library-detail-light", dark = false)
+
+    @Test
+    fun `exercise library detail sheet dark`() =
+        captureDetailSheet("exercise-library-detail-dark", dark = true)
 
     @Test
     fun `exercise library empty light`() = capture(

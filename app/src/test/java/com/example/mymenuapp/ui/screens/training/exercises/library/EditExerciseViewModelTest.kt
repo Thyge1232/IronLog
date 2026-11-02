@@ -439,27 +439,46 @@ class EditExerciseViewModelTest {
         assertTrue(state.secondaryMuscles.isEmpty())
     }
 
+    // R9:DS-012 / #125.3 — ingen bekræftelse: slet straks og send id og navn tilbage til Undo.
     @Test
-    fun `delete dialog fetches the program count and delete is soft`() {
+    fun `delete is immediate, soft and handed back to the library for undo`() {
         coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
-        coEvery { exerciseRepository.getExerciseUsageCount(5L) } returns 3
         coEvery { exerciseRepository.softDeleteExercise(5L) } returns Unit
         viewModel.loadExercise(5L)
 
-        viewModel.requestDelete()
-        assertTrue(viewModel.uiState.value.showDeleteDialog)
-        assertEquals(3, viewModel.uiState.value.deleteUsageCount)
+        viewModel.deleteExercise()
 
-        viewModel.confirmDelete()
-        assertTrue(viewModel.uiState.value.isDeleted)
+        assertEquals(
+            LibraryDeleteRequest(5L, "Bench Press"),
+            viewModel.uiState.value.deletedExercise
+        )
         coVerify(exactly = 1) { exerciseRepository.softDeleteExercise(5L) }
     }
 
     @Test
-    fun `delete dialog text names the program count`() {
-        assertTrue(deleteDialogBody("Row", 0).contains("not used in any program"))
-        assertTrue(deleteDialogBody("Row", 1).contains("1 program,"))
-        assertTrue(deleteDialogBody("Row", 4).contains("4 programs"))
+    fun `undo restores the deleted exercise and clears the offer`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.softDeleteExercise(5L) } returns Unit
+        coEvery { exerciseRepository.restoreExercise(5L) } returns Unit
+        viewModel.loadExercise(5L)
+        viewModel.deleteExercise()
+
+        viewModel.undoDelete()
+
+        assertNull(viewModel.uiState.value.deletedExercise)
+        coVerify(exactly = 1) { exerciseRepository.restoreExercise(5L) }
+    }
+
+    @Test
+    fun `a failing delete keeps the editor open and reports the error`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.softDeleteExercise(5L) } throws IllegalStateException("db")
+        viewModel.loadExercise(5L)
+
+        viewModel.deleteExercise()
+
+        assertNull(viewModel.uiState.value.deletedExercise)
+        assertEquals("Failed to delete: db", viewModel.uiState.value.errorMessage)
     }
 
     @Test

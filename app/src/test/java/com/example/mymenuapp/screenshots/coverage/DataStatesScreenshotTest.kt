@@ -31,6 +31,7 @@ import com.example.mymenuapp.ui.screens.analytics.AiExportUiState
 import com.example.mymenuapp.ui.screens.analytics.AiExportViewModel
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseUiState
@@ -158,8 +159,8 @@ class DataStatesScreenshotTest {
         every { viewModel.selectionMode } returns MutableStateFlow(selectionMode)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
-        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
         every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.exerciseDetail } returns MutableStateFlow<ExerciseDetailState?>(null)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
         return viewModel
     }
@@ -171,7 +172,6 @@ class DataStatesScreenshotTest {
             Frame(dark) {
                 ExerciseLibraryScreen(
                     onBack = {},
-                    onExerciseClick = {},
                     onBatchAdd = {},
                     onAddExerciseClick = {},
                     onEditExerciseClick = {},
@@ -190,7 +190,6 @@ class DataStatesScreenshotTest {
             Frame(dark) {
                 ExerciseLibraryScreen(
                     onBack = {},
-                    onExerciseClick = {},
                     onBatchAdd = {},
                     onAddExerciseClick = {},
                     onEditExerciseClick = {},
@@ -209,7 +208,6 @@ class DataStatesScreenshotTest {
             Frame(dark) {
                 ExerciseLibraryScreen(
                     onBack = {},
-                    onExerciseClick = {},
                     onBatchAdd = {},
                     onAddExerciseClick = {},
                     onEditExerciseClick = {},
@@ -242,16 +240,6 @@ class DataStatesScreenshotTest {
     fun `edit exercise discard dialog`() {
         val viewModel = editViewModel(editState.copy(isDirty = true, showDiscardDialog = true))
         capture("edit-exercise-discard-dialog", fullScreen = true) { dark ->
-            Frame(dark) {
-                EditExerciseScreen(exerciseId = 42L, onBack = {}, onSaved = {}, viewModel = viewModel)
-            }
-        }
-    }
-
-    @Test
-    fun `edit exercise delete dialog`() {
-        val viewModel = editViewModel(editState.copy(showDeleteDialog = true))
-        capture("edit-exercise-delete-dialog", fullScreen = true) { dark ->
             Frame(dark) {
                 EditExerciseScreen(exerciseId = 42L, onBack = {}, onSaved = {}, viewModel = viewModel)
             }

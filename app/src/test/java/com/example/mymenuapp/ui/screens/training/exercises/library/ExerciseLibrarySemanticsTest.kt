@@ -224,7 +224,8 @@ class ExerciseLibrarySemanticsTest {
         brandPickerGroup: ExerciseListItem.VariantGroup? = null,
         onEditExerciseClick: (Long) -> Unit = {},
         selectionMode: Boolean = false,
-        selectedIds: Set<Long> = emptySet()
+        selectedIds: Set<Long> = emptySet(),
+        deleted: LibraryDeleteRequest? = null
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         val uiStateFlow = stateFlow ?: MutableStateFlow(state)
@@ -233,8 +234,7 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.selectionMode } returns MutableStateFlow(selectionMode)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
-        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
-        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow(deleted)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
@@ -242,7 +242,6 @@ class ExerciseLibrarySemanticsTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseLibraryScreen(
                         onBack = {},
-                        onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
                         onEditExerciseClick = onEditExerciseClick,
@@ -278,7 +277,6 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.selectionMode } returns MutableStateFlow(true)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
-        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
         every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
@@ -287,7 +285,6 @@ class ExerciseLibrarySemanticsTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseLibraryScreen(
                         onBack = {},
-                        onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
                         onEditExerciseClick = {},
@@ -398,6 +395,42 @@ class ExerciseLibrarySemanticsTest {
 
         verify(exactly = 0) { viewModel.startSelectionWithItem(any()) }
         verify(exactly = 0) { viewModel.toggleExerciseSelection(any()) }
+    }
+
+    // R9:UX-022 — rækketryk åbner historikken; editoren ligger i ⋮.
+    @Test
+    fun `tapping a row opens the exercise history sheet instead of the editor`() {
+        val viewModel = renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onNodeWithText("Bench Press").performClick()
+
+        verify(exactly = 1) { viewModel.openExerciseDetail(1L) }
+        verify(exactly = 0) { viewModel.deleteExercise(any()) }
+    }
+
+    // R9:DS-012 — sletning melder navnet og tilbyder Undo.
+    @Test
+    fun `a deleted exercise is named in the undo snackbar`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            deleted = LibraryDeleteRequest(1L, "Bench Press")
+        )
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Bench Press removed").assertExists()
+        compose.onNodeWithText("Undo").assertExists()
     }
 
     @Test

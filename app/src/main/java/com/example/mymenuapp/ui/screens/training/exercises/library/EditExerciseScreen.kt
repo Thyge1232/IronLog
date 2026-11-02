@@ -35,8 +35,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +55,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.findNavController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -63,6 +66,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.LoadingArea
@@ -144,11 +148,28 @@ fun EditExerciseScreen(
             onSaved(uiState.name.trim().ifBlank { "Exercise" })
         }
     }
-    LaunchedEffect(uiState.isDeleted) {
-        if (!uiState.isDeleted) return@LaunchedEffect
-        // Sletningen er gennemført: tilbage med det samme; biblioteket viser rækken som slettet.
+    LaunchedEffect(uiState.deletedExercise) {
+        val deleted = uiState.deletedExercise ?: return@LaunchedEffect
         haptic.perform(TouchRole.COMMIT)
-        onBack()
+        val libraryEntry = effectiveNavController
+            ?.takeIf { it.previousIsExerciseLibrary() }
+            ?.previousBackStackEntry
+        if (libraryEntry != null) {
+            // Biblioteket bagved bærer Undo-snackbaren efter pop (#125.3).
+            libraryEntry.savedStateHandle["deleted_exercise_id"] = deleted.id
+            libraryEntry.savedStateHandle["deleted_exercise_name"] = deleted.name
+            onBack()
+        } else {
+            // Uden et bibliotek bagved bærer editoren selv Undo, så sletningen ikke står uden fortrydelse.
+            coroutineScope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = "${deleted.name} removed",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.consumeDeleted()
+            }
+        }
     }
     LaunchedEffect(uiState.errorMessage) {
         val message = uiState.errorMessage ?: return@LaunchedEffect
@@ -178,21 +199,6 @@ fun EditExerciseScreen(
                 viewModel.cancelDiscard()
             },
             dismissLabel = "Keep editing"
-        )
-    }
-
-    if (uiState.showDeleteDialog) {
-        IronLogConfirmDialog(
-            title = "Delete exercise?",
-            body = deleteDialogBody(uiState.name, uiState.deleteUsageCount),
-            confirmLabel = "Delete",
-            icon = Lucide.Trash2,
-            onConfirm = { viewModel.confirmDelete() },
-            onDismiss = {
-                haptic.perform(TouchRole.TICK)
-                viewModel.dismissDelete()
-            },
-            destructive = true
         )
     }
 
@@ -286,7 +292,7 @@ fun EditExerciseScreen(
                                 onClick = {
                                     showDeleteMenu = false
                                     haptic.perform(TouchRole.TICK)
-                                    viewModel.requestDelete()
+                                    viewModel.deleteExercise()
                                 }
                             )
                         }
@@ -488,6 +494,10 @@ fun EditExerciseScreen(
     }
 }
 
+/** Sandt når editoren blev åbnet fra biblioteket, som så kan vise Undo efter pop (DS-012). */
+private fun NavController.previousIsExerciseLibrary(): Boolean =
+    previousBackStackEntry?.destination?.hasRoute(Screen.ExerciseLibrary::class) == true
+
 /** Bekræftelse før et navn-/udstyrs-/brandskift på en øvelse med historik; tre valg, ingen skjult handling. */
 @Composable
 private fun BrandChangeDialog(
@@ -657,12 +667,15 @@ private fun EditorChip(
     selected: Boolean,
     onClick: () -> Unit,
     label: String,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    /** DS-004: pill = enkeltvalg, 8 dp + flueben = flervalg. */
+    multiSelect: Boolean = false
 ) {
     IronLogFilterChip(
         selected = selected,
         onClick = onClick,
         enabled = enabled,
+        multiSelect = multiSelect,
         showSelectedCheck = false,
         leadingIcon = { ChipCheckSlot(selected = selected, label = label) },
         label = { Text(label) }
@@ -736,6 +749,7 @@ private fun MuscleRow(
                     selected = isSelected,
                     onClick = { onToggle(muscle) },
                     enabled = isSelected || !full,
+                    multiSelect = true,
                     label = muscle.displayName()
                 )
             }

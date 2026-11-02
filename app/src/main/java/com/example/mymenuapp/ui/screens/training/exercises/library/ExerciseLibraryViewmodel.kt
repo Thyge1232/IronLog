@@ -9,9 +9,18 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
+import com.example.mymenuapp.ui.screens.analytics.buildExerciseDetail
+import com.example.mymenuapp.ui.screens.analytics.chartPeriodRange
+import com.example.mymenuapp.ui.screens.analytics.nextRotationSlot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,10 +33,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
@@ -49,10 +62,11 @@ sealed interface ExerciseListItem {
     }
 }
 
-/** En slettning på vej (dialog åben) eller netop udført (Undo-snackbar). */
-data class LibraryDeleteRequest(val id: Long, val name: String, val programCount: Int) {
-    val exerciseId: Long get() = id
-}
+/** Netop slettet øvelse; skærmen viser Undo-snackbar, indtil [consumeDeleted] kaldes. */
+data class LibraryDeleteRequest(val id: Long, val name: String)
+
+/** Bundarket viser de samme 12 uger som Progress' standardvalg, så e1RM-tallene kan sammenlignes. */
+internal val LibraryDetailPeriod = ChartPeriod.LAST_12_WEEKS
 
 data class ExerciseLibraryUiState(
     val groupedExercises: Map<MuscleGroup, List<ExerciseListItem>> = emptyMap(),
@@ -74,7 +88,10 @@ data class ExerciseLibraryUiState(
 class ExerciseLibraryViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val analyticsRepository: AnalyticsRepository,
+    private val trainingProgramRepository: TrainingProgramRepository,
+    private val loggingRepository: LoggingRepository,
     private val userPrefsRepository: UserPreferencesRepository,
+    private val timeSource: TimeSource,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
@@ -111,12 +128,12 @@ class ExerciseLibraryViewModel @Inject constructor(
     )
     val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
 
-    private val _deleteRequest = MutableStateFlow<LibraryDeleteRequest?>(null)
-    val deleteRequest: StateFlow<LibraryDeleteRequest?> = _deleteRequest.asStateFlow()
-
     private val _deletedExercise = MutableStateFlow<LibraryDeleteRequest?>(null)
     /** Sidst slettede øvelse; skærmen viser Undo-snackbar, indtil [consumeDeleted] kaldes. */
     val deletedExercise: StateFlow<LibraryDeleteRequest?> = _deletedExercise.asStateFlow()
+
+    private val _exerciseDetail = MutableStateFlow<ExerciseDetailState?>(null)
+    val exerciseDetail: StateFlow<ExerciseDetailState?> = _exerciseDetail.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
@@ -212,6 +229,41 @@ class ExerciseLibraryViewModel @Inject constructor(
         _activeBrandPickerGroup.value = null
     }
 
+    /** Åbner detaljearket med det samme og fylder det fra historikken (UX-022). */
+    fun openExerciseDetail(exerciseId: Long) {
+        val name = _libraryData.value.exercises
+            .firstOrNull { it.exercise.id == exerciseId }?.exercise?.name.orEmpty()
+        _exerciseDetail.value = ExerciseDetailState(exerciseId, name)
+        viewModelScope.launch(ioDispatcher) {
+            val detail = try {
+                val sets = analyticsRepository.getRawPrSetsForExercises(listOf(exerciseId))
+                val program = trainingProgramRepository.getActiveProgramFlow().first()
+                val slot = program?.let {
+                    val days = trainingProgramRepository.getDaysWithSlotsForProgram(it.id).first()
+                    nextRotationSlot(days, loggingRepository.getNextScheduledDayId(), exerciseId)
+                }
+                buildExerciseDetail(exerciseId, name, sets, detailWindowStart(), slot)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ExerciseLibrary", "Failed to load exercise detail", e)
+                ExerciseDetailState(exerciseId, name, isLoading = false)
+            }
+            _exerciseDetail.update { current ->
+                if (current?.exerciseId == exerciseId) detail else current
+            }
+        }
+    }
+
+    fun dismissExerciseDetail() {
+        _exerciseDetail.value = null
+    }
+
+    /** Samme venstrekant som Progress: 12 uger, justeret til ugens mandag. */
+    private fun detailWindowStart(): LocalDate = chartPeriodRange(LibraryDetailPeriod, timeSource.today())
+        .first
+        .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
     fun startSelectionWithItem(id: Long) {
         _selectionMode.value = true
         _selectedIds.update { it + id }
@@ -247,33 +299,16 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
-    /** Henter programantallet først, så dialogen viser det fra første billede (som editoren). */
-    fun requestDelete(exerciseId: Long) {
-        viewModelScope.launch {
-            val count = try {
-                exerciseRepository.getExerciseUsageCount(exerciseId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("ExerciseLibrary", "Failed to check programs", e)
-                _errorMessage.value = "Failed to check programs: ${e.message}"
-                return@launch
-            }
-            val name = _libraryData.value.exercises
-                .firstOrNull { it.exercise.id == exerciseId }?.exercise?.name.orEmpty()
-            _deleteRequest.value = LibraryDeleteRequest(exerciseId, name, count)
-        }
-    }
-
-    fun confirmDelete() {
-        val request = _deleteRequest.value ?: return
-        _deleteRequest.value = null
+    /** Sletter straks (#125.3); Undo-snackbaren gendanner rækken, historikken og programpladserne. */
+    fun deleteExercise(exerciseId: Long) {
+        val name = _libraryData.value.exercises
+            .firstOrNull { it.exercise.id == exerciseId }?.exercise?.name.orEmpty()
         // A deleted row must not stay selected: the batch bar would count a row that is gone.
-        _selectedIds.update { it - request.id }
+        _selectedIds.update { it - exerciseId }
         viewModelScope.launch {
             try {
-                exerciseRepository.softDeleteExercise(request.id)
-                _deletedExercise.value = request
+                exerciseRepository.softDeleteExercise(exerciseId)
+                _deletedExercise.value = LibraryDeleteRequest(exerciseId, name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -284,8 +319,10 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
-    fun cancelDelete() {
-        _deleteRequest.value = null
+    /** Editoren sletter selv og sender id og navn tilbage, så biblioteket kan vise Undo (#125.3). */
+    fun onExerciseDeletedFromEditor(exerciseId: Long, name: String) {
+        _selectedIds.update { it - exerciseId }
+        _deletedExercise.value = LibraryDeleteRequest(exerciseId, name)
     }
 
     /** Fortryder den sidste sletning; rækken, historikken og programpladserne er bevaret. */

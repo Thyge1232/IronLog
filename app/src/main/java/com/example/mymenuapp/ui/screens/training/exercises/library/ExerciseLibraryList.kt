@@ -74,7 +74,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
     selectionMode: Boolean,
     isBatchAddMode: Boolean,
     viewModel: ExerciseLibraryViewModel,
-    onExerciseClick: (Long) -> Unit,
+    onOpenDetail: (Long) -> Unit,
     onEditExerciseClick: (Long) -> Unit
 ) {
     uiState.groupedExercises.forEach { (muscleGroup, rowItems) ->
@@ -111,7 +111,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
                             isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
                             onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
                             onEdit = { onEditExerciseClick(meta.exercise.id) },
-                            onDelete = { viewModel.requestDelete(meta.exercise.id) },
+                            onDelete = { viewModel.deleteExercise(meta.exercise.id) },
                             // Langt tryk starter kun multi-select hvor "Add (N)" faktisk tilføjer.
                             onLongClick = if (isBatchAddMode) {
                                 { viewModel.startSelectionWithItem(meta.exercise.id) }
@@ -120,7 +120,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
                                 if (isBatchAddMode || selectionMode) {
                                     viewModel.toggleExerciseSelection(meta.exercise.id)
                                 } else {
-                                    onExerciseClick(meta.exercise.id)
+                                    onOpenDetail(meta.exercise.id)
                                 }
                             }
                         )
