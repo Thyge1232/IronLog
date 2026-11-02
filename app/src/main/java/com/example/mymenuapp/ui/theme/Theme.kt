@@ -294,11 +294,11 @@ fun ironLogScaleIndependentFloor(floorDp: Float, max: TextUnit): TextUnit {
     return if (floor.value > max.value) max else floor
 }
 
-// Tre funktionelle radietrin: gruppe 16, handling 12, input 8 (DESIGN.md §Spacing & radius).
-val GroupShape = RoundedCornerShape(16.dp)
-val ActionShape = RoundedCornerShape(12.dp)
-val IronLogTextFieldShape = RoundedCornerShape(10.dp)
+// Fem radietrin (DS-003): input 8, handling 12, gruppe 16, overlay 28, pill 999.
 val InputShape = RoundedCornerShape(8.dp)
+val ActionShape = RoundedCornerShape(12.dp)
+val GroupShape = RoundedCornerShape(16.dp)
+val IronLogTextFieldShape = InputShape
 
 private val IronLogShapes = androidx.compose.material3.Shapes(
     extraSmall = InputShape,
@@ -307,16 +307,17 @@ private val IronLogShapes = androidx.compose.material3.Shapes(
     large = GroupShape
 )
 
-val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-val DialogShape = RoundedCornerShape(28.dp)
+private val OverlayRadius = 28.dp
+val SheetShape = RoundedCornerShape(topStart = OverlayRadius, topEnd = OverlayRadius)
+val DialogShape = RoundedCornerShape(OverlayRadius)
 val PillShape = RoundedCornerShape(999.dp)
 val SheetSectionShape = GroupShape
 val SetCellShape = InputShape
-val TimerBarShape = RoundedCornerShape(32.dp)
+val TimerBarShape = RoundedCornerShape(OverlayRadius)
 val SheetGutter = 20.dp
 
-// Kortflade: fliser 20. Vælger-rækker åbner et ark, ikke et felt.
-val CardShape = RoundedCornerShape(20.dp)
+// Kortflise og vælger-række arver gruppe- og handlingstrinnet; 20 og 6 udgår (DS-003).
+val CardShape = GroupShape
 val PickerRowShape = ActionShape
 
 val SheetContainer: Color
@@ -422,7 +423,7 @@ fun Modifier.footerTopEdge(): Modifier {
 }
 
 
-val IronLogCompactShape = RoundedCornerShape(6.dp)
+val IronLogCompactShape = InputShape
 
 val SignalGreenOnTint: Color
     @Composable get() = MaterialTheme.colorScheme.onTertiaryContainer
