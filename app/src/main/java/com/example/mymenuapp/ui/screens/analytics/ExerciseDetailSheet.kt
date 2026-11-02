@@ -41,6 +41,7 @@ internal fun ExerciseDetailSheet(
     bodyweightKg: Double? = null,
     /** Rækkens ×BW pr. dato; uden den ville arket dele med én vejning og love et andet delta (LOGIC-020). */
     relativeSeries: List<Float>? = null,
+    onEditExercise: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     IronLogBottomSheet(
@@ -59,7 +60,14 @@ internal fun ExerciseDetailSheet(
                 )
             }
         },
-        footer = { IronLogSheetFooter(primaryText = "Done", onPrimaryClick = onDismiss) }
+        footer = {
+            IronLogSheetFooter(
+                primaryText = "Done",
+                onPrimaryClick = onDismiss,
+                secondaryText = if (onEditExercise != null) "Edit exercise" else null,
+                onSecondaryClick = onEditExercise
+            )
+        }
     ) {
         Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             IronLogSheetSection(title = "Last session") {
@@ -120,24 +128,27 @@ internal fun ExerciseDetailSheet(
                                     maxLines = 1
                                 )
                                 if (plotSeries.size >= 2) {
-                                    // Half against half, as the row and the AI report (LOGIC-019).
-                                    val plotDelta = E1rmTrendCalculator.of(plotSeries.map { it.toDouble() })!!.delta.toFloat()
-                                    val deltaText = if (isRel) {
-                                        String.format(Locale.US, "%+.2f×BW", plotDelta)
-                                    } else {
-                                        formatDeltaE1rmKg(plotDelta)
-                                    }
-                                    Text(
-                                        text = deltaText,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight(650),
-                                        color = if (plotDelta > 0f) {
-                                            MaterialTheme.colorScheme.onTertiaryContainer
+                                    val trend = E1rmTrendCalculator.of(plotSeries.map { it.toDouble() })
+                                    if (trend != null) {
+                                        val isFlat = trend.direction == E1rmTrendCalculator.Direction.FLAT
+                                        val plotDelta = trend.delta.toFloat()
+                                        val deltaText = if (isRel) {
+                                            formatTrendDeltaXbw(plotDelta, isFlat)
                                         } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        maxLines = 1
-                                    )
+                                            formatTrendDeltaKg(plotDelta, isFlat)
+                                        }
+                                        Text(
+                                            text = deltaText,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight(650),
+                                            color = if (!isFlat && plotDelta > 0f) {
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }

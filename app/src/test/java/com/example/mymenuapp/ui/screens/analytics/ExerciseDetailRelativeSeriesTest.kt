@@ -1,10 +1,11 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** Arket skal vise samme ×BW som rækken, ét tryk væk (R9:LOGIC-020). */
+/** Arket skal vise samme ×BW og støjbånd som rækken, ét tryk væk (R9:LOGIC-019/020). */
 class ExerciseDetailRelativeSeriesTest {
 
     @Test
@@ -63,5 +64,18 @@ class ExerciseDetailRelativeSeriesTest {
                 bodyweightKg = null
             )
         )
+    }
+
+    @Test
+    fun `en aendring inde i stoebjaandet viser flat i stedet for tallet`() {
+        val trend = E1rmTrendCalculator.of(listOf(100.0, 100.5))!!
+        assertEquals(E1rmTrendCalculator.Direction.FLAT, trend.direction)
+        assertEquals("~ flat", formatTrendDeltaKg(trend.delta.toFloat(), isFlat = true))
+    }
+
+    @Test
+    fun `relativt stoebjaand viser flat og et sandt nul beholder nul-tegnet`() {
+        assertEquals("~ flat", formatTrendDeltaXbw(0.01f, isFlat = true))
+        assertEquals("±0\u00A0kg", formatTrendDeltaKg(0f, isFlat = true))
     }
 }

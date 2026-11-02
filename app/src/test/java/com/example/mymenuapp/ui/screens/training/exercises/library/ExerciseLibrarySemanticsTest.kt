@@ -226,7 +226,8 @@ class ExerciseLibrarySemanticsTest {
         onEditExerciseClick: (Long) -> Unit = {},
         selectionMode: Boolean = false,
         selectedIds: Set<Long> = emptySet(),
-        deleted: LibraryDeleteRequest? = null
+        deleted: LibraryDeleteRequest? = null,
+        exerciseDetail: ExerciseDetailState? = null
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         val uiStateFlow = stateFlow ?: MutableStateFlow(state)
@@ -236,7 +237,7 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
         every { viewModel.deletedExercise } returns MutableStateFlow(deleted)
-        every { viewModel.exerciseDetail } returns MutableStateFlow<ExerciseDetailState?>(null)
+        every { viewModel.exerciseDetail } returns MutableStateFlow(exerciseDetail)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
@@ -416,6 +417,31 @@ class ExerciseLibrarySemanticsTest {
 
         verify(exactly = 1) { viewModel.openExerciseDetail(1L) }
         verify(exactly = 0) { viewModel.deleteExercise(any()) }
+    }
+
+    @Test
+    fun `the detail sheet edit action closes the sheet and opens the editor`() {
+        val editedIds = mutableListOf<Long>()
+        val viewModel = renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            exerciseDetail = ExerciseDetailState(
+                exerciseId = 1L,
+                exerciseName = "Bench Press",
+                isLoading = false
+            ),
+            onEditExerciseClick = { editedIds += it }
+        )
+        compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
+
+        compose.onNodeWithText("Edit exercise").performClick()
+
+        assertEquals(listOf(1L), editedIds)
+        verify(exactly = 1) { viewModel.dismissExerciseDetail() }
     }
 
     // R9:DS-012 — sletning melder navnet og tilbyder Undo.

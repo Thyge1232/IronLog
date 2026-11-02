@@ -567,11 +567,15 @@ fun ExerciseLibraryScreen(
         )
     }
 
-    // UX-022: historik og e1RM for én øvelse; editoren nås fra rækkens ⋮.
+    // UX-022: historik og e1RM for én øvelse; editoren nås fra rækkens ⋮ eller arkets footer.
     exerciseDetail?.let { detail ->
         ExerciseDetailSheet(
             detail = detail,
             span = chartPeriodSpanLabel(LibraryDetailPeriod),
+            onEditExercise = {
+                viewModel.dismissExerciseDetail()
+                onEditExerciseClick(detail.exerciseId)
+            },
             onDismiss = viewModel::dismissExerciseDetail
         )
     }
