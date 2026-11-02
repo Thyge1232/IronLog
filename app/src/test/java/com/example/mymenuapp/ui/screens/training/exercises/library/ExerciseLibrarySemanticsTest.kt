@@ -423,6 +423,22 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
+    fun `a filtered empty result offers no second create button`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = emptyMap(),
+                filterMuscle = MuscleGroup.CHEST
+            )
+        )
+
+        compose.onNodeWithText("No matching exercises").assertExists()
+        compose.onAllNodes(hasText("Create custom exercise")).assertCountEquals(0)
+        compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
+            .assertCountEquals(1)
+    }
+
+    @Test
     @Config(qualifiers = "w1200dp-h873dp-440dpi")
     fun `equipment filter offers all seven equipment types`() {
         renderLibrary(
