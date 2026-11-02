@@ -102,7 +102,7 @@ class PostWorkoutSurveyScreenshotTest {
         capture("post-session-finish-confirm-dark")
     }
 
-    // UX-018: the golden above must render the screen's own dialog, not a copy of its copy.
+    // UX-018: the golden above must render the screen's own dialog, not its own copy.
     @Test
     fun `finish confirmation is the screen's own dialog`() {
         showFinishConfirm(dark = false)
