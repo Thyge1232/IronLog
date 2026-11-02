@@ -279,7 +279,8 @@ private fun ComponentBoard() {
     }
 }
 
-/** The numpad: the one real screen surface here rather than a swatch board. */@Composable
+/** The numpad: the one real screen surface here rather than a swatch board. */
+@Composable
 private fun NumpadSample() = CustomNumpad(
     config = NumpadConfig(
         echoLabel = "KG",
