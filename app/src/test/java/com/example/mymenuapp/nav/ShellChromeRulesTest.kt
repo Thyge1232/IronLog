@@ -127,6 +127,13 @@ class ShellChromeRulesTest {
     }
 
     @Test
+    fun `optaellingen ryddes af naeste saet eller en ny hvile`() {
+        assertTrue(restDoneClearedBy(isRunning = true, loggedSetCount = 3, loggedSetsWhenDone = 3))
+        assertTrue(restDoneClearedBy(isRunning = false, loggedSetCount = 4, loggedSetsWhenDone = 3))
+        assertFalse(restDoneClearedBy(isRunning = false, loggedSetCount = 3, loggedSetsWhenDone = 3))
+    }
+
+    @Test
     fun `den faste bundplads viser hvilebaren over afslut-baren`() {
         assertEquals(
             WorkoutBottomSlotContent.RestTimer,

@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -233,11 +233,15 @@ fun IronLogScaffold(navController: NavHostController) {
                 break
             }
             delay(1000)
+            // "Done" eller næste sæt kan have ryddet optællingen, mens vi ventede.
+            if (restDoneSecondsAgo != elapsed) break
             restDoneSecondsAgo = elapsed + 1
         }
     }
     LaunchedEffect(timerState.isRunning, loggedSetCount) {
-        if (timerState.isRunning || loggedSetCount > restDoneAtLoggedSets) restDoneSecondsAgo = null
+        if (restDoneClearedBy(timerState.isRunning, loggedSetCount, restDoneAtLoggedSets)) {
+            restDoneSecondsAgo = null
+        }
     }
 
     // LX22: Finish står i bund-baren og i top-menuen; begge kræver mindst ét logget sæt.
@@ -534,6 +538,10 @@ internal fun restBarMode(
     else -> RestBarMode.Hidden
 }
 
+/** UX-004: optællingen ryddes, når næste sæt logges eller en ny hvile starter. */
+internal fun restDoneClearedBy(isRunning: Boolean, loggedSetCount: Int, loggedSetsWhenDone: Int): Boolean =
+    isRunning || loggedSetCount > loggedSetsWhenDone
+
 /** UX-003: hvad den faste bundplads viser; aldrig to flader på én gang. */
 internal fun workoutBottomSlotContent(restMode: RestBarMode, finishVisible: Boolean): WorkoutBottomSlotContent =
     when {
@@ -542,7 +550,7 @@ internal fun workoutBottomSlotContent(restMode: RestBarMode, finishVisible: Bool
         else -> WorkoutBottomSlotContent.None
     }
 
-/** UX-003: én fast højde under et aktivt pas, så log-listen ikke skrumper og vokser midt i et sæt. */
+/** UX-003: fast minimumshøjde under et aktivt pas; ved fontScale ≥1,5 vokser slotten med den stablede hvilebar. */
 @Composable
 internal fun WorkoutBottomSlot(
     content: WorkoutBottomSlotContent,
@@ -553,7 +561,7 @@ internal fun WorkoutBottomSlot(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(WorkoutBottomSlotHeight)
+            .heightIn(min = WorkoutBottomSlotHeight)
             .testTag(WorkoutBottomSlotTag),
         contentAlignment = Alignment.BottomCenter
     ) {
@@ -567,7 +575,9 @@ internal fun WorkoutBottomSlot(
             label = "workoutBottomSlot"
         ) { slot ->
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = WorkoutBottomSlotHeight),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 when (slot) {
