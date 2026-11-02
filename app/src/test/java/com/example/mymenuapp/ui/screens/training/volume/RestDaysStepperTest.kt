@@ -127,7 +127,7 @@ class RestDaysStepperTest {
 
         compose.onNode(
             androidx.compose.ui.test.hasText("2") and
-                androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasContentDescription("Decrease Per rotation"))
+                androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasContentDescription("Decrease rest days"))
         ).assertIsDisplayed()
     }
 
@@ -154,16 +154,16 @@ class RestDaysStepperTest {
 
         compose.onNodeWithText("Auto · 3").assertIsDisplayed()
         compose.onNodeWithText("Edit in Program Builder").assertIsDisplayed()
-        compose.onAllNodesWithContentDescription("Decrease Per rotation").assertCountEquals(0)
-        compose.onAllNodesWithContentDescription("Increase Per rotation").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Decrease rest days").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Increase rest days").assertCountEquals(0)
     }
 
     @Test
     fun `med editorHost findes begge steppere`() {
         setContent(restDays = -1, trainingDays = 4, editorHost = FakeEditorHost())
 
-        compose.onNodeWithContentDescription("Decrease Per rotation").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Increase Per rotation").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Decrease rest days").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Increase rest days").assertIsDisplayed()
     }
 
     // LOGIC-015: har dagslisten hviledage, vinder de i RotationCalculator — så må stepperen
@@ -174,7 +174,7 @@ class RestDaysStepperTest {
 
         compose.onNodeWithText("2 · from day list").assertIsDisplayed()
         compose.onNodeWithText("Edit in Program Builder").assertIsDisplayed()
-        compose.onAllNodesWithContentDescription("Decrease Per rotation").assertCountEquals(0)
-        compose.onAllNodesWithContentDescription("Increase Per rotation").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Decrease rest days").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Increase rest days").assertCountEquals(0)
     }
 }

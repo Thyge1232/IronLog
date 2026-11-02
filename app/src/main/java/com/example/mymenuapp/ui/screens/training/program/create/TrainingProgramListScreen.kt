@@ -482,26 +482,63 @@ private fun ProgramCard(
                 if (active && stackStatusPill) {
                     ProgramStatusPill()
                 }
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
-                )
-                Text(
-                    text = listOfNotNull(week, recency).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (active) {
+                    // Aktivt kort har ingen bundrække: menuen står på meta-linjerne.
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
+                            Text(
+                                text = listOfNotNull(week, recency).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        ProgramOverflowMenuButton(
+                            programName = summary.program.name,
+                            active = true,
+                            isMenuOpen = isMenuOpen,
+                            onMenuOpen = onMenuOpen,
+                            onMenuDismiss = onMenuDismiss,
+                            onEdit = onEdit,
+                            onRename = onRename,
+                            onDelete = onDelete
+                        )
+                    }
+                } else {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                    Text(
+                        text = listOfNotNull(week, recency).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!active) {
+            if (!active) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     IronLogTertiaryButton(
                         text = "Activate",
                         onClick = {
@@ -512,92 +549,116 @@ private fun ProgramCard(
                         shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 20.dp)
                     )
-                }
-                Spacer(Modifier.weight(1f))
-                Box(contentAlignment = Alignment.Center) {
-                    IconButton(
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            onMenuOpen()
-                        },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = "More options for ${summary.program.name}",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    IronLogOverflowMenu(
-                        expanded = isMenuOpen,
-                        onDismissRequest = onMenuDismiss,
-                        header = summary.program.name,
-                        offset = DpOffset(0.dp, 4.dp)
-                    ) {
-                        DropdownMenuItem(
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            text = { Text("Edit program") },
-                            leadingIcon = {
-                                Icon(
-                                    Lucide.SlidersHorizontal,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onMenuDismiss()
-                                onEdit()
-                            }
-                        )
-                        DropdownMenuItem(
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            text = { Text("Rename") },
-                            leadingIcon = {
-                                Icon(
-                                    Lucide.CaseSensitive,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onMenuDismiss()
-                                onRename()
-                            }
-                        )
-                        // 12dp above and below separates the constructive from the destructive group.
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                        // Det aktive program kan ikke slettes; menupunktet er derfor dødt og dæmpet (R4:UX-007).
-                        val deleteColor = if (active) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        }
-                        DropdownMenuItem(
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            text = { Text("Delete", color = deleteColor) },
-                            enabled = !active,
-                            leadingIcon = {
-                                Icon(
-                                    Lucide.Trash2,
-                                    null,
-                                    tint = deleteColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                haptic.perform(TouchRole.REJECT)
-                                onDelete()
-                                onMenuDismiss()
-                            }
-                        )
-                    }
+                    Spacer(Modifier.weight(1f))
+                    ProgramOverflowMenuButton(
+                        programName = summary.program.name,
+                        active = false,
+                        isMenuOpen = isMenuOpen,
+                        onMenuOpen = onMenuOpen,
+                        onMenuDismiss = onMenuDismiss,
+                        onEdit = onEdit,
+                        onRename = onRename,
+                        onDelete = onDelete
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProgramOverflowMenuButton(
+    programName: String,
+    active: Boolean,
+    isMenuOpen: Boolean,
+    onMenuOpen: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(contentAlignment = Alignment.Center) {
+        IconButton(
+            onClick = {
+                haptic.perform(TouchRole.TICK)
+                onMenuOpen()
+            },
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = "More options for $programName",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        IronLogOverflowMenu(
+            expanded = isMenuOpen,
+            onDismissRequest = onMenuDismiss,
+            header = programName,
+            offset = DpOffset(0.dp, 4.dp)
+        ) {
+            DropdownMenuItem(
+                modifier = Modifier.heightIn(min = 48.dp),
+                text = { Text("Edit program") },
+                leadingIcon = {
+                    Icon(
+                        Lucide.SlidersHorizontal,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onMenuDismiss()
+                    onEdit()
+                }
+            )
+            DropdownMenuItem(
+                modifier = Modifier.heightIn(min = 48.dp),
+                text = { Text("Rename") },
+                leadingIcon = {
+                    Icon(
+                        Lucide.CaseSensitive,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onMenuDismiss()
+                    onRename()
+                }
+            )
+            // 12dp above and below separates the constructive from the destructive group.
+            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+            // Det aktive program kan ikke slettes; menupunktet er derfor dødt og dæmpet (R4:UX-007).
+            val deleteColor = if (active) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.error
+            }
+            DropdownMenuItem(
+                modifier = Modifier.heightIn(min = 48.dp),
+                text = { Text("Delete", color = deleteColor) },
+                enabled = !active,
+                leadingIcon = {
+                    Icon(
+                        Lucide.Trash2,
+                        null,
+                        tint = deleteColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = {
+                    haptic.perform(TouchRole.REJECT)
+                    onDelete()
+                    onMenuDismiss()
+                }
+            )
         }
     }
 }
