@@ -696,7 +696,10 @@ class AiReportEngineTest {
         assertTrue(prompt, prompt.contains("W32 2026: BACK: 10.0 sets / target 13 (77%)"))
         assertTrue(
             prompt,
-            prompt.contains("The active block scales only a newest row that has no session yet.")
+            prompt.contains(
+                "The active block's multiplier applies only to the newest row and only when " +
+                    "that row has no session yet."
+            )
         )
     }
 

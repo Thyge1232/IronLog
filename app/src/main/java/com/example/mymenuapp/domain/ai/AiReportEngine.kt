@@ -201,7 +201,7 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### EXECUTIVE SUMMARY (Volume vs Targets)")
             builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count Volume Cockpit shows and the targets are set against, so the percentages here and in the app agree.")
             builder.appendLine("> Secondary work is listed separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage: a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages use each row's target: the baseline pro-rated to the row's window and scaled by the block week that window's sessions were logged in, so rows can be compared. The active block scales only a newest row that has no session yet. The list below is the unscaled baseline.")
+            builder.appendLine("> Percentages use each row's target: the baseline pro-rated to the row's window and scaled by the block week that window's sessions were logged in, so rows can be compared. The active block's multiplier applies only to the newest row and only when that row has no session yet. The list below is the unscaled baseline.")
             val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
             if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
                 // Rows are not weeks; say so when the window is a single day.
