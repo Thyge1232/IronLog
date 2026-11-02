@@ -301,6 +301,16 @@ class ProgressScreenScreenshotTest {
         }
         compose.onNodeWithText("Log a workout").assertExists()
         compose.onNodeWithText("Log bodyweight").assertExists()
+        // R9:UX-027: uden historik fører coach-knappen til en eksport uden data.
+        compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress with history outside the period still offers the coach`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(emptyState.copy(hasHistory = true)) }
+        }
+        compose.onNodeWithText("Nothing in this period").assertExists()
         compose.onNodeWithText("Ask the coach", substring = true).assertExists()
     }
 

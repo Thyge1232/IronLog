@@ -225,15 +225,18 @@ internal fun ProgressContent(
                             .fillMaxWidth()
                             .weight(1f)
                     )
-                    CoachCta(
-                        period = uiState.selectedPeriod,
-                        today = uiState.today,
-                        exerciseIds = emptyList(),
-                        onNavigateToAiExport = onNavigateToAiExport,
-                        modifier = Modifier
-                            .padding(horizontal = ScreenPadding)
-                            .padding(bottom = 8.dp)
-                    )
+                    // Uden historik har coachen ingen data at læse: kun de to rigtige handlinger (UX-027).
+                    if (uiState.hasHistory) {
+                        CoachCta(
+                            period = uiState.selectedPeriod,
+                            today = uiState.today,
+                            exerciseIds = emptyList(),
+                            onNavigateToAiExport = onNavigateToAiExport,
+                            modifier = Modifier
+                                .padding(horizontal = ScreenPadding)
+                                .padding(bottom = 8.dp)
+                        )
+                    }
                     // A weigh-in is progress too, and the KPI tile is not on screen while empty.
                     IronLogTertiaryButton(
                         text = "Log bodyweight",
