@@ -1,0 +1,87 @@
+[
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "create-exercise-light.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "create-exercise-dark.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "edit-exercise-light.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "edit-exercise-dark.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "edit-exercise-brand-change-dialog-light.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "edit-exercise-brand-change-dialog-dark.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "DataStatesScreenshotTest",
+    "png": "edit-exercise-discard-dialog-light.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "DataStatesScreenshotTest",
+    "png": "edit-exercise-discard-dialog-dark.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5",
+    "note": "skjult af lys golden i captureBoth"
+  },
+  {
+    "class": "TrainingBarsScreenshotTest",
+    "png": "k1-datestrip-light.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "TrainingBarsScreenshotTest",
+    "png": "k1-datestrip-dark.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "DateStripMarkersScreenshotTest",
+    "png": "date-strip-markers-light.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  },
+  {
+    "class": "DateStripMarkersScreenshotTest",
+    "png": "date-strip-markers-dark.png",
+    "type": "modified",
+    "wave": "bugfix-2026-11-02",
+    "baseCommit": "51cf7dd5"
+  }
+]

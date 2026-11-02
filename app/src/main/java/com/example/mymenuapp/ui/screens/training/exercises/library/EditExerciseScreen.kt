@@ -668,7 +668,7 @@ private fun EditorChip(
     onClick: () -> Unit,
     label: String,
     enabled: Boolean = true,
-    /** DS-004: pill = enkeltvalg, 8 dp + flueben = flervalg. */
+    /** DS-004: pill = enkeltvalg, 8 dp = flervalg; fluebenet vises ved valg i begge (#131). */
     multiSelect: Boolean = false
 ) {
     IronLogFilterChip(
