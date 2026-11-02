@@ -466,8 +466,7 @@ internal fun followsBlockText(summary: BlockSyncSummary): String {
         else -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName} " +
             "(${names.joinToString(", ")})"
     }
-    return "Only Block sync exercises change: $scope. HIT, Straight sets, Manual, Custom and " +
-        "Double progression keep their own scheme."
+    return "Only Block sync exercises change: $scope. Other exercises keep their own plan."
 }
 
 @Composable

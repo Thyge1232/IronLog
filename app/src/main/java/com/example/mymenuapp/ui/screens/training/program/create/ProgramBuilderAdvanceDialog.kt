@@ -4,10 +4,11 @@ import androidx.compose.runtime.Composable
 import com.composables.icons.lucide.CalendarArrowUp
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 internal fun AdvancePeriodizationDialog(
@@ -49,27 +50,27 @@ private fun advanceConfirmLabel(current: ProgramPeriodization): String =
     }
 
 // Samme tekst for uge- og blokskifte; kun øvelser på blok-strategien ændres (docs/redesign/owner_decisions.md #36).
+// UX-015: tre linjer om blok-strategien, målet og de øvrige øvelser.
 private fun advanceBody(current: ProgramPeriodization): String {
     val next = current.nextBlockType.weekConfig(current.nextWeekInBlock)
     val backoffs = if (next.backoffSets == 0) {
         "no back-offs"
     } else {
-        "${next.backoffSets} × ${formatPercent(next.backoffPercent * 100)} back-offs"
+        "${next.backoffSets} back-offs at ${formatPercent(next.backoffPercent * 100)}"
     }
-    val nextWeek = if (current.isLastWeekInBlock) {
-        "${current.nextBlockType.displayName} week ${current.nextWeekInBlock}"
-    } else {
-        "week ${current.nextWeekInBlock}"
+    return "Block sync lifts: top set RPE ${formatRpe(current.weekConfig.baseRpe)} → " +
+        "${formatRpe(next.baseRpe)}, $backoffs.\n" +
+        "Weekly set targets per muscle: " +
+        "${targetShiftLabel(next.volumeMultiplier / current.weekConfig.volumeMultiplier)}.\n" +
+        "Other exercises keep their own plan."
+}
+
+/** Målets ændring i procent; multiplikatoren selv er intern aritmetik (UX-015). */
+internal fun targetShiftLabel(ratio: Float): String {
+    val percent = ((ratio - 1f) * 100f).roundToInt()
+    return when {
+        percent > 0 -> "+$percent%"
+        percent < 0 -> "−${abs(percent)}%"
+        else -> "0%"
     }
-    val verb = when {
-        next.volumeMultiplier > current.weekConfig.volumeMultiplier -> "rise"
-        next.volumeMultiplier < current.weekConfig.volumeMultiplier -> "drop"
-        else -> "stay"
-    }
-    return "${current.blockType.displayName} week ${current.weekInBlock} → $nextWeek. Only exercises on the " +
-        "block scheme change. Targets $verb ×${formatMultiplier(current.weekConfig.volumeMultiplier)} → " +
-        "×${formatMultiplier(next.volumeMultiplier)}. Planned exercises stay the same; " +
-        "block-scheme top-set RPE ${formatRpe(current.weekConfig.baseRpe)} → " +
-        "${formatRpe(next.baseRpe)}, $backoffs. HIT, straight sets, manual, custom and double " +
-        "progression keep their own scheme."
 }

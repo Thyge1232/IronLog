@@ -56,11 +56,10 @@ class ProgramBuilderAdvanceDialogTest {
         show(weekOne, onConfirm = { confirmed = true })
 
         compose.onNodeWithText("Advance to week 2?").assertExists()
-        compose.onNodeWithText("Accumulation week 1 → week 2", substring = true).assertExists()
+        compose.onNodeWithText("Block sync lifts: top set RPE 7 → 7.5, 2 back-offs at 85%.", substring = true).assertExists()
+        compose.onNodeWithText("Weekly set targets per muscle: +14%.", substring = true).assertExists()
+        compose.onNodeWithText("Other exercises keep their own plan.", substring = true).assertExists()
         compose.onNodeWithText("Completes", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Targets rise ×1.10 → ×1.25. Planned exercises stay the same;", substring = true).assertExists()
-        compose.onNodeWithText("block-scheme top-set RPE 7 → 7.5", substring = true).assertExists()
-        compose.onNodeWithText("2 × 85% back-offs", substring = true).assertExists()
         assertFalse("ugen må ikke være anvendt før bekræftelse", confirmed)
 
         compose.onNodeWithText("Advance").performSemanticsAction(SemanticsActions.OnClick)
@@ -85,10 +84,10 @@ class ProgramBuilderAdvanceDialogTest {
         show(weekOne.copy(weekInBlock = 4))
 
         compose.onNodeWithText("Advance to Intensification week 1?").assertExists()
-        compose.onNodeWithText("Accumulation week 4 → Intensification week 1", substring = true).assertExists()
+        compose.onNodeWithText("Block sync lifts: top set RPE 8 → 8, 2 back-offs at 85%.", substring = true).assertExists()
+        compose.onNodeWithText("Weekly set targets per muscle: −20%.", substring = true).assertExists()
+        compose.onNodeWithText("Other exercises keep their own plan.", substring = true).assertExists()
         compose.onNodeWithText("Completes", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
-        compose.onNodeWithText("HIT, straight sets, manual, custom and double progression keep their own scheme", substring = true).assertExists()
         compose.onNodeWithText("All exercises change", substring = true).assertDoesNotExist()
     }
 }

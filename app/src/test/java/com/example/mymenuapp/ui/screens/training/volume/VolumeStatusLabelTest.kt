@@ -104,6 +104,20 @@ class VolumeStatusLabelTest {
         assertEquals("0%", volumeShiftLabel(1.0f))
     }
 
+    @Test fun `cockpittet navngiver kun Block sync og lader andre skemaer være (UX-015)`() {
+        assertEquals(
+            "Only Block sync exercises change: 0 of 5 exercises on Push. " +
+                "Other exercises keep their own plan.",
+            followsBlockText(
+                BlockSyncSummary(
+                    syncedCount = 0,
+                    totalCount = 5,
+                    dayName = "Push"
+                )
+            )
+        )
+    }
+
     @Test fun `et per-muskel-mål er baseline gange blok gange rotation`() {
         val r = EffectiveWeeklyTarget.effective(20, 20, 1.4f, 0.9f)
         assertEquals(25, r.target)
