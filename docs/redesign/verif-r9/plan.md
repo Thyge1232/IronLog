@@ -23,7 +23,33 @@ Risiko: `p1-log-input` — en ekstra commit ved cellskift må ikke skrive, når 
 
 [AUTO-BESLUTTET — kræver ejer-review] LOGIC-003: etiketten "Closest to best" beholdes; efter rettelsen er den sand (mindste fald).
 
-## Bølge 2+ (planlægges efter landing af bølge 1)
+## Bølge 2 — P2/P3 pr. filgruppe (17 spor, disjunkte filer; briefs genereret ens, filliste = ejerskab)
+
+| Spor | Fund | Skill | Ejer |
+|---|---|---|---|
+| `w2-progress` | LOGIC-006 LOGIC-020 LOGIC-021 LOGIC-022 LOGIC-028 UX-027 A11Y-007 UI-012 UI-013 | ui-builder | 4 filer |
+| `w2-ai-export` | LOGIC-023 LOGIC-032 UX-028 UX-044 DS-019 | domain-builder | 4 filer |
+| `w2-library` | UX-026 UX-042 UX-043 A11Y-013 UI-010 UI-011 | ui-builder | 6 filer |
+| `w2-postsession` | LOGIC-012 UX-012 UX-013 UX-014 UX-016 UX-033 UX-037 A11Y-004 LOGIC-029 | ui-builder | 3 filer |
+| `w2-builder` | UX-019 UX-020 UX-023 UX-024 UX-039 LOGIC-017 A11Y-006 A11Y-011 UI-009 | ui-builder | 6 filer |
+| `w2-program-list` | LOGIC-016 LOGIC-018 A11Y-005 UX-040 | ui-builder | 4 filer |
+| `w2-cockpit` | LOGIC-005 LOGIC-015 UX-015 UX-021 UX-038 UX-041 A11Y-012 DS-018 K-B2-2 | ui-builder | 6 filer |
+| `w2-today-calendar` | LOGIC-004 LOGIC-008 LOGIC-009 UX-009 UX-010 UX-025 UX-031 DS-009 K-A-1 UX-001 | ui-builder | 6 filer |
+| `w2-today-input` | UX-008 LOGIC-007 LOGIC-014 LOGIC-025 UI-006 K-DE-1 | domain-builder | 6 filer |
+| `w2-exercise-card` | LOGIC-010 LOGIC-027 UX-030 UX-032 A11Y-003 A11Y-008 A11Y-010 DS-016 | ui-builder | 2 filer |
+| `w2-shell` | UX-003 UX-004 UX-005 UX-006 UX-011 UX-017 UI-002 | ui-builder | 2 filer |
+| `w2-design-system` | DS-001 DS-002 DS-003 DS-004 DS-005 DS-006 DS-008 DS-010 DS-011 DS-013 DS-017 UI-001 UI-003 UI-004 LOGIC-030 | ui-builder | 9 filer |
+| `w2-date-colors` | DS-007 DS-015 | ui-builder | 2 filer |
+| `w2-domain` | LOGIC-011 LOGIC-013 LOGIC-024 LOGIC-031 UI-005 | domain-builder | 5 filer |
+| `w2-sheets` | UX-034 UX-035 UX-036 UI-008 | ui-builder | 4 filer |
+| `w2-settings` | UX-045 K-B2-1 | ui-builder | 3 filer |
+| `w2-tests` | UX-007 UX-018 DS-014 K-A-3 | testing | 3 filer |
+
+Accept pr. spor: hvert ID rettet eller meldt `KANDIDAT` med manglende fil; hver ændret regel har en test, der er rød uden rettelsen (mutation efter fletning); `detect_antipatterns` 0; goldens ændres kun på spor-skærmene. Reviewere fordeles efter målt diff (≤ ~800 linjer).
+
+Bølge 3 (fil-overlap eller tværgående): DS-012 fortryd overalt (#125.3), A11Y-009, LOGIC-019, UX-002, UX-022, LOGIC-026, UX-046, samt KANDIDAT-meldinger fra bølge 2. UI-007 og dialoger kant til kant: telefonmåling.
+
+## Bølge 2+ (oprindelig note)
 
 P2/P3 grupperet efter filgruppe-kolonnen i registrene; UX-001's påmindelse på Today og A1 (deload-forklaring på Today) rører `log/WorkoutCalendar*` og venter på `p1-log-input`. #125 (datofarver, fortryd overalt, top set-etiket) får hvert sit spor.
 
