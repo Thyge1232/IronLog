@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -29,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -38,7 +35,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.theme.ChipMinHeight
+import com.example.mymenuapp.ui.theme.InputShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -60,6 +62,10 @@ internal fun ironLogChipColors(): SelectableChipColors =
 // Fluebenet ejes af komponenten: kaldesteder må kun sende leadingIcon til ikoner, der ikke er et flueben.
 private val ChipCheckIconSize = 18.dp
 
+/** DS-004: formen bærer antallet — pill = enkeltvalg, 8 dp + flueben = flervalg. */
+internal fun ironLogChipShape(multiSelect: Boolean): Shape =
+    if (multiSelect) InputShape else PillShape
+
 @Composable
 internal fun IronLogFilterChip(
     selected: Boolean,
@@ -68,8 +74,9 @@ internal fun IronLogFilterChip(
     modifier: Modifier = Modifier,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
-    // Removable chip: false — gruppen er valgt per definition, og et tryk sletter.
-    showSelectedCheck: Boolean = true,
+    multiSelect: Boolean = false,
+    // Enkeltvalg har ingen flueben: pill-formen og fyldet bærer valget alene.
+    showSelectedCheck: Boolean = multiSelect,
     minHeight: Dp = ChipMinHeight,
     enabled: Boolean = true,
     colors: SelectableChipColors = ironLogChipColors()
@@ -78,7 +85,7 @@ internal fun IronLogFilterChip(
     val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected && showSelectedCheck) {
         {
             Icon(
-                Icons.Default.Check,
+                Lucide.Check,
                 contentDescription = null,
                 modifier = Modifier.size(ChipCheckIconSize)
             )
@@ -106,7 +113,7 @@ internal fun IronLogFilterChip(
         enabled = enabled,
         leadingIcon = resolvedLeading,
         trailingIcon = trailingIcon,
-        shape = RoundedCornerShape(50),
+        shape = ironLogChipShape(multiSelect),
         colors = colors,
         // #51: valgt chip beholder en kant. En deaktiveret valgt chip (fjern-chips under import)
         // beholder outline, så den ikke ser trykbar ud.
@@ -172,7 +179,7 @@ internal fun IronLogRemovableChip(
         trailingIcon = if (enabled) {
             {
                 Icon(
-                    imageVector = Icons.Default.Close,
+                    imageVector = Lucide.X,
                     contentDescription = "Remove $label",
                     modifier = Modifier.size(20.dp)
                 )
@@ -229,16 +236,20 @@ internal fun <T> PeriodChips(
                     minHeight = SecondaryActionHeight,
                     showSelectedCheck = false,
                     modifier = Modifier.weight(1f),
+                    // UI-003: lige brede chips kræver et fyldt label-område, ellers står teksten
+                    // venstrestillet i chippen. FlowRow-grenen ovenfor må ikke fylde (den er ikke vægtet).
                     label = {
-                        Text(
-                            text = label(item),
-                            maxLines = 1,
-                            softWrap = false,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = IronLogAutoSizeFloorMeta,
-                                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = label(item),
+                                maxLines = 1,
+                                softWrap = false,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = IronLogAutoSizeFloorMeta,
+                                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                                )
                             )
-                        )
+                        }
                     }
                 )
             }
