@@ -151,8 +151,8 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(volumeOvershootRole()).base
-    // Kanten males kun uden for fyldet; primary mod track: 7.80:1 i dark, 3.17:1 i light (R7:A11Y-001).
-    val bandEdge = MaterialTheme.colorScheme.primary
+    // A11Y-012: båndgrænsen er en 2 dp tick i outline, ikke den 30 % zone alene.
+    val bandEdge = MaterialTheme.colorScheme.outline
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnFill = MaterialTheme.colorScheme.onPrimary
 
@@ -200,7 +200,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                 )
             }
             // B7-01: kanten males kun der, hvor fyldet ikke allerede dækker den.
-            val edgeStroke = 1.5.dp.toPx()
+            val edgeStroke = 2.dp.toPx()
             if (volumeBandEdgeVisible(edges.left, fillFraction)) {
                 drawLine(
                     color = bandEdge,

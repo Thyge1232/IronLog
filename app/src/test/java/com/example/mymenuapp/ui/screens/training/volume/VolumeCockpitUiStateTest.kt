@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.height
 import androidx.lifecycle.SavedStateHandle
@@ -146,7 +149,7 @@ class VolumeCockpitUiStateTest {
     @Test
     fun `the cycle card shows one week line instead of the periodization panel`() {
         setContent(editorHost = RecordingEditorHost())
-        compose.onAllNodesWithText("×1.40 · RPE", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Volume +40% · RPE", substring = true).onFirst().assertExists()
         compose.onNodeWithText("Now:", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Advance to week", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Intensification").assertDoesNotExist()
@@ -219,20 +222,28 @@ class VolumeCockpitUiStateTest {
     // ── Empty state ──────────────────────────────────────────────────────
 
     @Test
-    fun `empty state opens the editor in place`() {
+    fun `the Baselines row opens the editor in place`() {
         val editorHost = RecordingEditorHost()
         setContent(allHidden = true, editorHost = editorHost)
 
-        // FUS-4: tomtilstanden handler lokalt — editoren åbnes oven på cockpittet,
-        // ingen onBack-løbetur gennem builderen.
+        // UX-041: én indgang til baselines — rækken, ikke topbaren eller tomtilstanden.
         compose.onNodeWithText("No muscles visible").assertIsDisplayed()
         compose.onNodeWithText("Unhide muscles to see your volume ledger").assertIsDisplayed()
         compose.onNodeWithText("Planned / target").assertDoesNotExist()
         compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
-        compose.onNodeWithText("0 of ${MuscleGroup.entries.size} muscles").assertExists()
-        compose.onAllNodesWithText("Edit baselines")[0].performClick()
+        compose.onNodeWithText("0 visible").assertExists()
+        compose.onNodeWithText("Edit baselines").assertDoesNotExist()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Baselines"))
+        compose.onNodeWithText("Baselines").performClick()
 
         compose.onNodeWithText("Weekly baselines").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the empty ledger shows no band line (UX-041)`() {
+        setContent(allHidden = true, editorHost = null)
+
+        compose.onNodeWithText("muscles in band", substring = true).assertDoesNotExist()
     }
 
     // ── Synlighedslinjen, A2-3 ─────────────────────────────────────────────
@@ -258,7 +269,7 @@ class VolumeCockpitUiStateTest {
                 }
             }
         }
-        compose.onNodeWithText("Showing 9 of 10 muscles · 1 hidden in Program Builder")
+        compose.onNodeWithText("Showing 9 of 10 muscles · 1 hidden from the volume bar")
             .assertIsDisplayed()
     }
 

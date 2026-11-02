@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.ui.screens.training.volume.ledgerTileShape
 import com.example.mymenuapp.ui.theme.CardBorder
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
@@ -83,21 +87,27 @@ private fun SkeletonCard(
     )
 }
 
-/** Spinner i et tomt område; kun til korte, lokale ventetider. */
+/** Spinner i et tomt område; labelen står som synlig tekst, ikke kun i semantics (K-B2-2). */
 @Composable
 fun LoadingArea(
     modifier: Modifier = Modifier,
     label: String = "Loading"
 ) {
-    Box(
+    Column(
         modifier = modifier.semantics {
             liveRegion = LiveRegionMode.Polite
-            contentDescription = label
         },
-        contentAlignment = Alignment.Center
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
         CircularProgressIndicator(
             modifier = Modifier.size(28.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -355,5 +365,137 @@ fun ProgressSkeleton(
             modifier = Modifier.fillMaxWidth().height(SecondaryActionHeight),
             shape = RoundedCornerShape(SkeletonPillRadius)
         )
+    }
+}
+
+/** Cyklussens søjler i skeletet: samme relative højder som `barHeightFor`. */
+private val CockpitSkeletonBarFractions: List<Float> = run {
+    val max = CyclePlan.cycle.maxOf { it.multiplier }
+    CyclePlan.cycle.map { 0.70f * it.multiplier / max }
+}
+
+/** Cockpittets cykluskort, ledger-rækker og indstillinger under indlæsning (DS-018). */
+@Composable
+fun VolumeCockpitSkeleton(
+    modifier: Modifier = Modifier,
+    ledgerRows: Int = 4
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = "Loading volume…",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        SkeletonCard(verticalPadding = 16.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(2) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth(0.6f).height(SkeletonMetaHeight),
+                            shape = RoundedCornerShape(SkeletonHeadingRadius)
+                        )
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth(0.45f).height(SkeletonTitleHeight)
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                CockpitSkeletonBarFractions.forEach { fraction ->
+                    SkeletonBox(
+                        modifier = Modifier.weight(1f).fillMaxHeight(fraction),
+                        shape = RoundedCornerShape(2.dp)
+                    )
+                }
+            }
+            SkeletonBox(
+                modifier = Modifier.fillMaxWidth(0.55f).height(SkeletonMetaHeight)
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SkeletonBox(
+                modifier = Modifier.width(120.dp).height(SkeletonRowTitleHeight),
+                shape = RoundedCornerShape(SkeletonHeadingRadius)
+            )
+            repeat(ledgerRows) { index ->
+                val shape = ledgerTileShape(
+                    isFirst = index == 0,
+                    isLast = index == ledgerRows - 1
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+                        .cardBorder(shape)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SkeletonBox(
+                            modifier = Modifier.fillMaxWidth(0.4f).height(SkeletonRowTitleHeight)
+                        )
+                        Spacer(Modifier.weight(1f))
+                        SkeletonBox(modifier = Modifier.width(48.dp).height(SkeletonRowTitleHeight))
+                    }
+                    SkeletonBox(
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        shape = RoundedCornerShape(4.dp)
+                    )
+                    SkeletonBox(modifier = Modifier.width(88.dp).height(SkeletonMetaHeight))
+                }
+            }
+        }
+        SkeletonCard(verticalPadding = 16.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SkeletonBox(
+                    modifier = Modifier.size(20.dp),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                SkeletonBox(
+                    modifier = Modifier.fillMaxWidth(0.4f).height(SkeletonRowTitleHeight)
+                )
+                Spacer(Modifier.weight(1f))
+                SkeletonBox(
+                    modifier = Modifier.width(112.dp).height(40.dp),
+                    shape = PillShape
+                )
+            }
+            SkeletonBox(modifier = Modifier.fillMaxWidth().height(1.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SkeletonBox(
+                    modifier = Modifier.size(20.dp),
+                    shape = RoundedCornerShape(4.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                SkeletonBox(
+                    modifier = Modifier.fillMaxWidth(0.3f).height(SkeletonRowTitleHeight)
+                )
+                Spacer(Modifier.weight(1f))
+                SkeletonBox(modifier = Modifier.width(72.dp).height(SkeletonRowTitleHeight))
+            }
+        }
     }
 }

@@ -76,7 +76,7 @@ class PostSessionAdvanceDialogTest {
         compose.onNodeWithText(advanceLabel(weekOne)).performSemanticsAction(SemanticsActions.OnClick)
 
         compose.onNodeWithText("${advanceLabel(weekOne)}?").assertExists()
-        compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
+        compose.onNodeWithText("Block sync lifts: top set RPE 7 → 7.5", substring = true).assertExists()
         compose.onNodeWithText("Advance").performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals("bekræftelsen skal kalde onAdvanceWeek præcis én gang", 1, advances)
@@ -106,7 +106,7 @@ class PostSessionAdvanceDialogTest {
         compose.onNodeWithText("Advance rotation early").performSemanticsAction(SemanticsActions.OnClick)
 
         compose.onNodeWithText("${advanceLabel(weekOne)}?").assertExists()
-        compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
+        compose.onNodeWithText("Block sync lifts: top set RPE 7 → 7.5", substring = true).assertExists()
         compose.onNodeWithText("Advance").performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals("bekræftelsen skal kalde onAdvanceWeek ved tidligt ugeskifte", 1, advances)
