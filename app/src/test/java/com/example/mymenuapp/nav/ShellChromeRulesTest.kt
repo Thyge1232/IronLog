@@ -208,6 +208,10 @@ class ShellChromeRulesTest {
         )
         assertEquals("Today", header.title)
         assertEquals("Upper Lower · Accumulation · Wk 3", header.subtitle)
+        assertEquals(
+            bottomNavItems.first { it.route == Screen.WorkoutUnified }.label,
+            LogTopBarTitle
+        )
     }
 
     @Test
