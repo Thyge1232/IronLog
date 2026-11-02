@@ -31,7 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -85,6 +86,7 @@ import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.collectLatest
@@ -101,6 +103,7 @@ internal fun formatRecency(lastTrainedDate: LocalDate?, today: LocalDate): Strin
 internal fun programMeta(summary: ProgramSummary): String {
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = summary.daysCount,
+        restDaysInList = summary.restDaysInList,
         restDaysPerRotation = summary.program.restDaysPerRotation
     )
     return buildString {
@@ -125,7 +128,6 @@ internal const val ProgramCardTestTagPrefix = "program-card-"
 fun TrainingProgramListScreen(
     onNavigateToProgramBuilder: (Long) -> Unit,
     onCreateNewProgram: () -> Unit,
-    onStartWorkout: (Long) -> Unit,
     onOpenSettings: () -> Unit = {},
     viewModel: TrainingProgramListViewModel = hiltViewModel()
 ) {
@@ -269,6 +271,19 @@ fun TrainingProgramListScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             )
+        } else if (uiState.loadError) {
+            // Fejlen må ikke ligne en tom liste: en ny bruger ville oprette et program oveni (R9:LOGIC-018).
+            EmptyStateCompact(
+                title = "Failed to load programs",
+                subtitle = "Check storage and retry",
+                icon = Icons.Default.Warning,
+                actionLabel = "Retry",
+                onAction = { viewModel.onEvent(TrainingProgramListEvent.OnRetryLoad) },
+                role = SignalRole.DANGER,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
         } else if (uiState.programs.isEmpty()) {
             EmptyStateCompact(
                 title = "No programs created",
@@ -325,8 +340,7 @@ fun TrainingProgramListScreen(
                             viewModel.onEvent(
                                 TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
                             )
-                        },
-                        onStartWorkout = { programId -> onStartWorkout(programId) }
+                        }
                     )
                 }
             }
@@ -425,7 +439,6 @@ private fun ProgramCard(
     onActivate: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
-    onStartWorkout: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
@@ -446,57 +459,49 @@ private fun ProgramCard(
             },
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            // Pillen må ikke tage bredden fra navnet: ved 1,3x eller mere står den under navnet (R9:A11Y-005).
+            val stackStatusPill = LocalDensity.current.fontScale >= 1.3f
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
                 ) {
                     Text(
                         text = summary.program.name,
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        text = meta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
-                    )
-                    Text(
-                        text = listOfNotNull(week, recency).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (active && !stackStatusPill) {
+                        Spacer(Modifier.width(8.dp))
+                        ProgramStatusPill()
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                ProgramStatusPill(active = active)
+                if (active && stackStatusPill) {
+                    ProgramStatusPill()
+                }
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+                Text(
+                    text = listOfNotNull(week, recency).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (active) {
-                    IronLogPrimaryButton(
-                        text = "Continue",
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            onStartWorkout(summary.program.id)
-                        },
-                        icon = Icons.Default.PlayArrow,
-                        height = SecondaryActionHeight,
-                        shape = PillShape,
-                        contentPadding = PaddingValues(horizontal = 16.dp)
-                    )
-                    Spacer(Modifier.weight(1f))
-                } else {
+                if (!active) {
                     IronLogTertiaryButton(
                         text = "Activate",
                         onClick = {
@@ -507,8 +512,8 @@ private fun ProgramCard(
                         shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 20.dp)
                     )
-                    Spacer(Modifier.weight(1f))
                 }
+                Spacer(Modifier.weight(1f))
                 Box(contentAlignment = Alignment.Center) {
                     IconButton(
                         onClick = {
@@ -598,31 +603,29 @@ private fun ProgramCard(
 }
 
 @Composable
-private fun ProgramStatusPill(active: Boolean) {
-    if (active) {
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = RoundedCornerShape(percent = 50)
+private fun ProgramStatusPill() {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(percent = 50)
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 28.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Lucide.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Active",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
+            Icon(
+                imageVector = Lucide.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = "Active",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
         }
     }
 }

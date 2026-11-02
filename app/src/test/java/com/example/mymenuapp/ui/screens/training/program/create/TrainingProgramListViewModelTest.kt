@@ -16,9 +16,12 @@ import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -106,6 +109,45 @@ class TrainingProgramListViewModelTest {
         val pendingViewModel = TrainingProgramListViewModel(pendingRepository, timeSource)
 
         assertTrue(pendingViewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `a failing query sets loadError without exposing the raw message`() = runTest(testDispatcher) {
+        val failingRepository = mockk<TrainingProgramRepository>()
+        every { failingRepository.getAllProgramsDaySummary() } returns flow {
+            throw IllegalStateException("SQLITE_ERROR: no such table: program_templates")
+        }
+
+        val vm = TrainingProgramListViewModel(failingRepository, timeSource)
+        advanceUntilIdle()
+
+        // Fejlen er en tilstand med Retry — ikke en tom liste og ikke databasens tekst (R9:LOGIC-018).
+        assertTrue(vm.uiState.value.loadError)
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(vm.uiState.value.programs.isEmpty())
+        assertNull(
+            "databasens tekst må ikke sendes til UI'et",
+            withTimeoutOrNull(1) { vm.effect.first() }
+        )
+    }
+
+    @Test
+    fun `retrying after a failed load shows the programs`() = runTest(testDispatcher) {
+        val retryingRepository = mockk<TrainingProgramRepository>()
+        every { retryingRepository.getAllProgramsDaySummary() } returnsMany listOf(
+            flow<List<ProgramSummary>> { throw IllegalStateException("boom") },
+            flowOf(listOf(summary(1L, "Full Body 3x")))
+        )
+
+        val vm = TrainingProgramListViewModel(retryingRepository, timeSource)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.loadError)
+
+        vm.onEvent(TrainingProgramListEvent.OnRetryLoad)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.loadError)
+        assertEquals(listOf(1L), vm.uiState.value.programs.map { it.program.id })
     }
 
     @Test

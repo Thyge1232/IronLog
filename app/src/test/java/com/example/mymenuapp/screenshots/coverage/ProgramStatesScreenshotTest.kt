@@ -139,7 +139,6 @@ class ProgramStatesScreenshotTest {
             TrainingProgramListScreen(
                 onNavigateToProgramBuilder = {},
                 onCreateNewProgram = {},
-                onStartWorkout = {},
                 viewModel = viewModel
             )
         }

@@ -104,6 +104,12 @@ class ProgramListScreenshotTest {
         isLoading = true
     )
 
+    private val errorState = TrainingProgramListUiState(
+        programs = emptyList(),
+        isLoading = false,
+        loadError = true
+    )
+
     private fun render(dark: Boolean, state: TrainingProgramListUiState): TrainingProgramListViewModel {
         val viewModel = mockk<TrainingProgramListViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
@@ -115,7 +121,6 @@ class ProgramListScreenshotTest {
                 TrainingProgramListScreen(
                     onNavigateToProgramBuilder = {},
                     onCreateNewProgram = {},
-                    onStartWorkout = {},
                     viewModel = viewModel
                 )
             }
@@ -159,6 +164,26 @@ class ProgramListScreenshotTest {
     }
 
     @Test
+    fun `program list error light`() =
+        capture("program-list-error-light", dark = false, state = errorState)
+
+    @Test
+    fun `program list error dark`() =
+        capture("program-list-error-dark", dark = true, state = errorState)
+
+    @Test
+    fun `program list error offers retry instead of an empty list`() {
+        val viewModel = render(dark = false, state = errorState)
+
+        // En tom liste ville bede brugeren oprette et program oveni de tre, der ikke blev læst.
+        compose.onAllNodesWithText("No programs created").assertCountEquals(0)
+        compose.onAllNodesWithText("Failed to load programs").assertCountEquals(1)
+        compose.onNodeWithText("Retry").performClick()
+
+        verify { viewModel.onEvent(TrainingProgramListEvent.OnRetryLoad) }
+    }
+
+    @Test
     fun `program list loading light`() =
         capture("program-list-loading-light", dark = false, state = loadingState)
 
@@ -179,7 +204,6 @@ class ProgramListScreenshotTest {
         val viewModel = render(dark = false, state = populatedState)
 
         compose.onAllNodesWithText("Edit program").assertCountEquals(0)
-        compose.onAllNodesWithText("Continue").assertCountEquals(1)
 
         compose.onNodeWithContentDescription(
             "More options for Upper/Lower Bench Specialization"
@@ -188,6 +212,17 @@ class ProgramListScreenshotTest {
         compose.onAllNodesWithText("Edit program").assertCountEquals(1)
         compose.onNodeWithText("Edit program").performClick()
 
+        verify { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(1L)) }
+    }
+
+    @Test
+    fun `the active card has no Continue button duplicating the bottom nav`() {
+        val viewModel = render(dark = false, state = populatedState)
+
+        // Knappen lovede et pas, den aldrig startede, og gik samme vej som bundnav (R9:UX-040).
+        compose.onAllNodesWithText("Continue").assertCountEquals(0)
+        compose.onNodeWithTag("${ProgramCardTestTagPrefix}1").performClick()
+        compose.waitForIdle()
         verify { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(1L)) }
     }
 
@@ -333,6 +368,47 @@ class ProgramListScreenshotTest {
     @Test
     fun `status pills large font dark`() =
         capture("program-list-status-pills-large-font-dark", dark = true, state = populatedState)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.0f)
+    @Test
+    fun `at normal font the active pill sits beside the name`() {
+        render(dark = false, state = populatedState)
+
+        val name = compose
+            .onNodeWithText("Upper/Lower Bench Specialization", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val pill = compose
+            .onAllNodesWithText("Active", useUnmergedTree = true)[0]
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "pillen skal stå ved navnet: navn højre ${name.right}, pille venstre ${pill.left}",
+            name.right <= pill.left + 1f
+        )
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `at 1_3x the active pill stacks below a full width name`() {
+        render(dark = false, state = populatedState)
+
+        val card = compose.onNodeWithTag("${ProgramCardTestTagPrefix}1").getUnclippedBoundsInRoot()
+        val name = compose
+            .onNodeWithText("Upper/Lower Bench Specialization", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val pill = compose
+            .onAllNodesWithText("Active", useUnmergedTree = true)[0]
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "pillen skal under navnet ved 1,3x: navn bund ${name.bottom}, pille top ${pill.top}",
+            pill.top >= name.bottom - 1f
+        )
+        assertTrue(
+            "navnet skal beholde kortets bredde: ${name.right - name.left} af ${card.right - card.left}",
+            name.right - name.left >= (card.right - card.left) * 0.8f
+        )
+    }
 
     private fun assertStatusPillIsNotClipped(label: String) {
         val results = mutableListOf<TextLayoutResult>()

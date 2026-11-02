@@ -34,6 +34,7 @@ interface ProgramDao {
         @Embedded val program: ProgramTemplate,
         val dayNames: String?,
         val daysCount: Int,                // training days only; rest days excluded (R3:LOGIC-017c)
+        val restDaysInList: Int = 0,       // rest days in the list; rotationLength prefers it (R9:LOGIC-016)
         val exerciseCount: Int,            // COUNT exercise_slots pr. program (via day)
         val lastTrainedDate: LocalDate?    // MAX(planned_workouts.scheduledDate) WHERE isCompleted=1; null = aldrig kørt
     )
@@ -49,6 +50,9 @@ interface ProgramDao {
         (SELECT COUNT(*)
            FROM workout_day_templates
           WHERE programId = pt.id AND isRestDay = 0) as daysCount,
+        (SELECT COUNT(*)
+           FROM workout_day_templates
+          WHERE programId = pt.id AND isRestDay = 1) as restDaysInList,
         COALESCE((
             SELECT COUNT(*)
             FROM exercise_slots es

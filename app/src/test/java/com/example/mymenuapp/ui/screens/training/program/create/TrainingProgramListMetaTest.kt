@@ -33,6 +33,26 @@ class TrainingProgramListMetaTest {
     }
 
     @Test
+    fun `rest days in the list win over the rotation setting`() {
+        // Cockpittet regner med restDaysInList; listen skal vise samme længde (R9:LOGIC-016).
+        val summary = ProgramSummary(
+            program = ProgramTemplate(
+                name = "Upper/Lower",
+                blockType = BlockType.INTENSIFICATION.name,
+                weekInBlock = 2,
+                restDaysPerRotation = 3
+            ),
+            dayNames = null,
+            daysCount = 4,
+            restDaysInList = 1,
+            exerciseCount = 0,
+            lastTrainedDate = null
+        )
+
+        assertEquals("5-day rotation, 4 training days", programMeta(summary))
+    }
+
+    @Test
     fun `program meta says one training day in singular`() {
         val summary = ProgramSummary(
             program = ProgramTemplate(
