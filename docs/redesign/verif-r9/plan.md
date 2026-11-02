@@ -10,7 +10,7 @@ Grundlag: domme i `A.md`…`DE.md`, afgørelser `README.md`, `owner_decisions.md
 | Kode siden review9 | uændret | `git diff --stat b6c8c9c8 HEAD -- app/` = tom | målt 2026-11-02 |
 | Back-tests | ingen | `grep -rln "pressBack\|BackHandler" app/src/test` = 0 | målt 2026-11-02 |
 
-## Bølge 1 — P1 (fire spor, disjunkte filer)
+## Bølge 1 — P1 (fire spor, disjunkte filer) [LUKKET 2026-11-02 — merges `2eeebbec` `bd59ff42` `603c93a8` `86632f5f`; 2553 tests 0 fejl; 8 goldens optaget (`golden-manifest-2026-11-02-r9b1.json`); UX-001-påmindelsen på Today står åben til bølge 2]
 
 | Spor | Fund | Skill | Filer (ejet) | Accept |
 |---|---|---|---|---|

@@ -4,7 +4,7 @@ Domme pr. fund i `review9.md` §6 mod koden @ `4015efb1` (app/ = `b6c8c9c8`). L�
 
 | ID | Prio | Dom | Evidens fil:linje | Filgruppe | Note |
 |---|---|---|---|---|---|
-| A11Y-001 | P1 | sandt nu | nav/ScaffoldBars.kt:315-334 (farver :328-331; labelLarge Theme.kt:186-192) | nav/ | målt 4,17/4,27:1 (#1560D0/#D5DBE3 · #4C9AFF/#30363F); rettelse 8,88/10,28:1 eller 12,89/9,92:1; primary på surfaceContainerHighest; tal: Orkestrator måler |
+| A11Y-001 | P1 | [LUKKET 2026-11-02 — merge `86632f5f`; port 2553/0, mutation rød] sandt nu | nav/ScaffoldBars.kt:315-334 (farver :328-331; labelLarge Theme.kt:186-192) | nav/ | målt 4,17/4,27:1 (#1560D0/#D5DBE3 · #4C9AFF/#30363F); rettelse 8,88/10,28:1 eller 12,89/9,92:1; primary på surfaceContainerHighest; tal: Orkestrator måler |
 | LOGIC-007 | P2 | sandt nu | log/WorkoutSessionViewModel.kt:293-299 ← nav/IronLogScaffold.kt:122-127 | ui/screens/training/log/ | preset persisterer standard og genstarter; kaldsvej Today → RestTimerBar |
 | LOGIC-008 | P2 | sandt nu | log/WorkoutSessionObservers.kt:350-369 → nav/IronLogScaffold.kt:291-303 | nav/ | program uafhængigt af dato; dato kun ved i dag og udvidet |
 | UX-002 | P2 | sandt nu | log/DateStrip.kt:115,209-257; nav/ScaffoldBars.kt:88-91,152,232-234 | nav/ + training/log/ | 394 dp = 56+86+24+80+68+80; tal: Orkestrator måler |
