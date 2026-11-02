@@ -100,59 +100,80 @@ fun NoWorkoutContent(
         else -> null
     }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            when {
-                !hasProgram -> EmptyStateCompact(
-                    title = "No workout yet",
-                    subtitle = "Pick a program to plan your days, or log a workout by hand.",
-                    icon = Lucide.CalendarPlus,
-                    actionLabel = "Pick a program",
-                    onAction = onCreateProgram,
-                    modifier = Modifier.fillMaxWidth()
-                )
+    // DS-009: indholdet er top-forankret, så CTA'en ikke flytter sig mellem dage.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = EmptyStatePadding),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        when {
+            !hasProgram -> EmptyStateCompact(
+                title = "No workout yet",
+                subtitle = "Pick a program to plan your days, or log a workout by hand.",
+                icon = Lucide.CalendarPlus,
+                actionLabel = "Pick a program",
+                onAction = onCreateProgram,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                nextUp != null -> EmptyStateCompact(
-                    title = "Next up: $nextUp",
-                    subtitle = subtitle,
-                    icon = Lucide.Dumbbell,
-                    actionLabel = "Start $nextUp",
-                    onAction = onStartNextUp,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            nextUp != null -> EmptyStateCompact(
+                title = "Next up: $nextUp",
+                subtitle = subtitle,
+                icon = Lucide.Dumbbell,
+                actionLabel = "Start $nextUp",
+                onAction = onStartNextUp,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                else -> EmptyStateCompact(
-                    title = when {
-                        wasPlanned -> "Nothing logged"
-                        isFuture -> "Nothing logged yet"
-                        else -> "Nothing planned"
-                    },
-                    subtitle = subtitle,
-                    icon = when {
-                        wasPlanned -> Lucide.CalendarX2
-                        isFuture -> Lucide.CalendarPlus
-                        else -> Lucide.Moon
-                    },
-                    actionLabel = when {
-                        isToday -> "Start workout"
-                        wasPlanned -> "Log it now"
-                        else -> "Add a workout"
-                    },
-                    onAction = onStart,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (!hasProgram || nextUp != null) {
-                EmptyDayTextAction(
-                    text = if (wasPlanned) "Log it now" else "Start empty workout",
-                    onClick = onStart
-                )
-            }
-            if (hasWorkoutHistory) {
-                EmptyDayTextAction(text = "Copy from history", onClick = onCopyFromHistory)
-            }
-            if (hasProgram) EmptyDayTextAction(text = "Import template", onClick = onImportFromProgram)
-            if (!isToday) EmptyDayTextAction(text = "Jump to today", onClick = onGoToToday)
+            else -> EmptyStateCompact(
+                title = when {
+                    wasPlanned -> "Nothing logged"
+                    isFuture -> "Nothing logged yet"
+                    else -> "Nothing planned"
+                },
+                subtitle = subtitle,
+                icon = when {
+                    wasPlanned -> Lucide.CalendarX2
+                    isFuture -> Lucide.CalendarPlus
+                    else -> Lucide.Moon
+                },
+                actionLabel = when {
+                    isToday -> "Start workout"
+                    wasPlanned -> "Log it now"
+                    else -> "Add a workout"
+                },
+                onAction = onStart,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (!hasProgram || nextUp != null) {
+            EmptyDayTextAction(
+                text = if (wasPlanned) "Log it now" else "Start empty workout",
+                icon = Icons.Default.Add,
+                onClick = onStart
+            )
+        }
+        if (hasWorkoutHistory) {
+            EmptyDayTextAction(
+                text = "Copy from history",
+                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                onClick = onCopyFromHistory
+            )
+        }
+        if (hasProgram) {
+            EmptyDayTextAction(
+                text = "Import template",
+                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                onClick = onImportFromProgram
+            )
+        }
+        if (!isToday) {
+            EmptyDayTextAction(
+                text = "Jump to today",
+                icon = Icons.Default.Today,
+                onClick = onGoToToday
+            )
         }
     }
 }
@@ -183,25 +204,35 @@ fun PartialDayBanner(loggedSets: Int, totalSets: Int, onDiscard: () -> Unit) {
 internal fun partialDayStatus(loggedSets: Int, totalSets: Int): String =
     "Never finished · $loggedSets of $totalSets sets logged"
 
+/** UX-031/DS-009: én tekstknap med ikon for tom-tilstandens handlinger, delt af dag og pas. */
 @Composable
-private fun EmptyDayTextAction(
+internal fun EmptyDayTextAction(
     text: String,
     onClick: () -> Unit,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    fontWeight: FontWeight = FontWeight(650)
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.heightIn(min = SecondaryActionHeight),
+        modifier = modifier.heightIn(min = SecondaryActionHeight),
         contentPadding = PaddingValues(horizontal = 12.dp),
         colors = ButtonDefaults.textButtonColors(
             contentColor = contentColor
         )
     ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+        }
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = fontWeight
+            fontWeight = FontWeight(650)
         )
     }
 }
