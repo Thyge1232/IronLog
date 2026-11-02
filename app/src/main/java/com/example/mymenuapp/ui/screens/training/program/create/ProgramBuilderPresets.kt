@@ -25,7 +25,9 @@ internal class ProgramBuilderPresets(
     fun applyPreset(dayId: Long, slotId: Long, preset: ProgressionPreset) {
         if (!hasSlot(dayId, slotId)) return
         host.pushUndo()
+        var removedStrategy = false
         host.updateExerciseSlot(dayId, slotId) { slot ->
+            removedStrategy = preset == ProgressionPreset.NONE && slot.progressionStrategyJson != null
             val currentBlock = uiState.value.blockType
             val (newJson, newRpe) = when (preset) {
                 ProgressionPreset.BLOCK_DEFAULT -> {
@@ -70,6 +72,7 @@ internal class ProgramBuilderPresets(
         }
         host.finalizeUndo()   // re-picking the active preset must not leave an empty undo step
         host.triggerAutoSave()
+        if (removedStrategy) host.notify("Progression removed", withUndo = true)
     }
 
     fun setDoubleProgressionRange(dayId: Long, slotId: Long, minReps: Int, maxReps: Int) {

@@ -47,7 +47,6 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -113,7 +112,6 @@ internal fun ExerciseSlotCard(
     }
     var showSetsInfo by rememberSaveable { mutableStateOf(false) }
     var showNotesSheet by rememberSaveable { mutableStateOf(false) }
-    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
     val backoffStrategy = remember(slot.progressionStrategyJson) {
         ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
@@ -245,7 +243,7 @@ internal fun ExerciseSlotCard(
             },
             onRemove = {
                 showEditSheet = false
-                showDeleteConfirm = true
+                onRemove()
             }
         )
     }
@@ -321,18 +319,6 @@ internal fun ExerciseSlotCard(
             },
             onFetchHistoryNotes = onFetchHistoryNotes,
             today = today
-        )
-    }
-    if (showDeleteConfirm) {
-        IronLogConfirmDialog(
-            title = "Delete exercise?",
-            body = "Remove ${slot.exerciseName} from this day?",
-            confirmLabel = "Delete",
-            onConfirm = {
-                showDeleteConfirm = false
-                onRemove()
-            },
-            onDismiss = { showDeleteConfirm = false }
         )
     }
 }
