@@ -1,10 +1,10 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
@@ -28,7 +25,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,12 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -75,10 +66,10 @@ import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
-import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.VolumeCockpitSkeleton
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
@@ -643,11 +634,16 @@ private fun RestDaysCard(
         val trainingDays = s.trainingDaysPerRotation
         val resolvedAuto = if (trainingDays in 1..7) 7 - trainingDays else 0
 
-        val canDecrease = if (editorHost == null) false
+        // LOGIC-015: dagslistens hviledage vinder i RotationCalculator, så stepperen må ikke
+        // kunne love en rotation den ikke får. Uden editorHost er rækken ren læsning.
+        val fromDayList = s.restDaysInList > 0
+        val editable = editorHost != null && !fromDayList
+
+        val canDecrease = if (!editable) false
         else if (currentRestDays == -1) (resolvedAuto > 0)
         else true
 
-        val canIncrease = if (editorHost == null) false
+        val canIncrease = if (!editable) false
         else if (currentRestDays == -1) (resolvedAuto < 7)
         else currentRestDays < 7
 
@@ -677,71 +673,27 @@ private fun RestDaysCard(
             label = "Rest days",
             onClick = null
         ) {
-            if (editorHost != null) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            RoundedCornerShape(50)
-                        )
-                        .padding(horizontal = 4.dp)
-                ) {
-                    RepeatablePressBox(
-                        onStep = onDecreaseRestDays,
-                        enabled = canDecrease,
-                        pressedShape = CircleShape,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Decrease rest days"
-                            }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Remove,
-                            contentDescription = null,
-                            tint = if (canDecrease) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Text(
-                        text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 6.dp)
-                    )
-                    RepeatablePressBox(
-                        onStep = onIncreaseRestDays,
-                        enabled = canIncrease,
-                        pressedShape = CircleShape,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Increase rest days"
-                            }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = if (canIncrease) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+            if (editable) {
+                // DS-011: samme stepper som resten af appen — egen sammensætning må ikke opstå.
+                IndustrialStepperCard(
+                    label = "Per rotation",
+                    value = restDaysValueLabel(currentRestDays, trainingDays),
+                    onDecrease = onDecreaseRestDays,
+                    onIncrease = onIncreaseRestDays,
+                    modifier = Modifier.width(IntrinsicSize.Min),
+                    decreaseEnabled = canDecrease,
+                    increaseEnabled = canIncrease
+                )
             } else {
                 Text(
-                    text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
+                    text = if (fromDayList) restDaysFromDayListLabel(s.restDaysInList)
+                    else restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
-        if (editorHost == null) {
+        if (!editable) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Edit in Program Builder",
@@ -787,6 +739,10 @@ private fun RestDaysCard(
         }
     }
 }
+
+/** LOGIC-015: har dagslisten egne hviledage, viser rækken listens tal — ikke stepperens. */
+internal fun restDaysFromDayListLabel(restDaysInList: Int): String =
+    "$restDaysInList · from day list"
 
 // "In band" er tolerancebåndet fra VolumeTolerance, ikke et skøn (UX-11).
 internal fun inBandSummary(count: Int): String {

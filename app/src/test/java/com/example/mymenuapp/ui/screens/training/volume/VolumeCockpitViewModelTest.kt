@@ -265,6 +265,29 @@ class VolumeCockpitViewModelTest {
         assertNull(v.state.value)
     }
 
+    // LOGIC-015: rotationen følger dagslisten (restDaysInList vinder over restDaysPerRotation),
+    // og cockpittet skal kende listens tal for at kunne gøre rest-days-stepperen skrivebeskyttet.
+    @Test
+    fun `state carries the rest days from the day list`() = runTest(testDispatcher) {
+        val inputs = MutableStateFlow(
+            sampleInputs().copy(
+                days = sampleInputs().days + listOf(
+                    DayInput(7, "Hvile A", 7, true),
+                    DayInput(8, "Hvile B", 8, true)
+                ),
+                restDaysPerRotation = 3
+            )
+        )
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(inputs))
+        advanceUntilIdle()
+
+        val state = v.state.value!!
+        assertEquals(2, state.restDaysInList)
+        assertEquals(4, state.rotationDays)   // 2 træningsdage + listens 2, ikke + 3
+    }
+
     @Test
     fun `delta always compares to week 1 of the cycle`() = runTest(testDispatcher) {
         val inputs = MutableStateFlow(sampleInputs())

@@ -64,8 +64,11 @@ class RestDaysStepperTest {
         override fun requestFocusDay(dayId: Long, slotId: Long) {}
     }
 
-    private fun inputs(restDays: Int, trainingDays: Int) = ProgramVolumeInputs(
-        days = (0 until trainingDays).map { DayInput(it.toLong(), "Dag $it", it, false) },
+    private fun inputs(restDays: Int, trainingDays: Int, restInList: Int = 0) = ProgramVolumeInputs(
+        days = (0 until trainingDays).map { DayInput(it.toLong(), "Dag $it", it, false) } +
+            (0 until restInList).map {
+                DayInput((100 + it).toLong(), "Hviledag $it", 100 + it, true)
+            },
         // Tomme dage er ikke træningsdage (R3:LOGIC-010c, ProgramVolumeInputs.withoutEmptyDays);
         // hver dag skal have et slot, ellers resolver Auto til 7 − 1 i stedet for 7 − 4.
         slots = (0 until trainingDays).map { day ->
@@ -80,7 +83,8 @@ class RestDaysStepperTest {
     private fun setContent(
         restDays: Int,
         trainingDays: Int,
-        editorHost: VolumeCockpitEditorHost?
+        editorHost: VolumeCockpitEditorHost?,
+        restInList: Int = 0
     ) {
         val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
         every { targets.getAllTargetsFlow() } returns flowOf(mapOf(MuscleGroup.CHEST to 10))
@@ -90,7 +94,7 @@ class RestDaysStepperTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     VolumeCockpitScreen(
                         onBack = {},
-                        host = FakeHost(MutableStateFlow(inputs(restDays, trainingDays))),
+                        host = FakeHost(MutableStateFlow(inputs(restDays, trainingDays, restInList))),
                         editorHost = editorHost,
                         vm = vm
                     )
@@ -123,7 +127,7 @@ class RestDaysStepperTest {
 
         compose.onNode(
             androidx.compose.ui.test.hasText("2") and
-                androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasContentDescription("Decrease rest days"))
+                androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasContentDescription("Decrease Per rotation"))
         ).assertIsDisplayed()
     }
 
@@ -150,15 +154,27 @@ class RestDaysStepperTest {
 
         compose.onNodeWithText("Auto · 3").assertIsDisplayed()
         compose.onNodeWithText("Edit in Program Builder").assertIsDisplayed()
-        compose.onAllNodesWithContentDescription("Decrease rest days").assertCountEquals(0)
-        compose.onAllNodesWithContentDescription("Increase rest days").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Decrease Per rotation").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Increase Per rotation").assertCountEquals(0)
     }
 
     @Test
     fun `med editorHost findes begge steppere`() {
         setContent(restDays = -1, trainingDays = 4, editorHost = FakeEditorHost())
 
-        compose.onNodeWithContentDescription("Decrease rest days").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Increase rest days").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Decrease Per rotation").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Increase Per rotation").assertIsDisplayed()
+    }
+
+    // LOGIC-015: har dagslisten hviledage, vinder de i RotationCalculator — så må stepperen
+    // ikke kunne skrue på et tal, rotationen alligevel ignorerer.
+    @Test
+    fun `hviledage i dagslisten goer raekken skrivebeskyttet`() {
+        setContent(restDays = 3, trainingDays = 4, editorHost = FakeEditorHost(), restInList = 2)
+
+        compose.onNodeWithText("2 · from day list").assertIsDisplayed()
+        compose.onNodeWithText("Edit in Program Builder").assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Decrease Per rotation").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Increase Per rotation").assertCountEquals(0)
     }
 }
