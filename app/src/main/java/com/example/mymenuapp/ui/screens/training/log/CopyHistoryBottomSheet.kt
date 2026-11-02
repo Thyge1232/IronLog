@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
@@ -137,15 +139,32 @@ internal fun groupSessionsByRecency(
 
 /** Metadata for a session row; unknown values are omitted instead of rendered as zero. */
 internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): String? {
-    val exercises = stats?.exerciseCount?.takeIf { it > 0 }?.let {
-        "$it ${if (it == 1) "exercise" else "exercises"}"
-    }
+    val exercises = exerciseNamesLabel(stats)
     val duration = session.durationMinutes?.takeIf { it > 0 }?.let { formatSessionDuration(it) }
     val volume = stats?.totalVolumeKg?.roundToInt()?.takeIf { it > 0 }?.let {
         "${formatCount(it)} kg"
     }
     return listOfNotNull(exercises, duration, volume).joinToString(" · ").ifBlank { null }
 }
+
+/** Up to three names say which session it was; older rows without names fall back to the count. */
+private const val MAX_NAMED_EXERCISES = 3
+
+private fun exerciseNamesLabel(stats: SessionStats?): String? {
+    val count = stats?.exerciseCount ?: 0
+    val names = stats?.exerciseNames.orEmpty().take(MAX_NAMED_EXERCISES)
+    if (names.isEmpty()) {
+        return count.takeIf { it > 0 }?.let { "$it ${if (it == 1) "exercise" else "exercises"}" }
+    }
+    val hidden = count - names.size
+    val listed = names.joinToString(", ")
+    return if (hidden > 0) "$listed +$hidden" else listed
+}
+
+/** The row has no expandable state, so the state TalkBack needs is what a tap will do. */
+internal fun copyTargetLabel(targetDate: LocalDate?): String = targetDate?.let {
+    "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
+} ?: "Copy this workout"
 
 @Composable
 private fun SessionRow(
@@ -157,6 +176,7 @@ private fun SessionRow(
 ) {
     val haptic = LocalHapticFeedback.current
     val meta = sessionMetaLabel(session, stats)
+    val copyTarget = copyTargetLabel(targetDate)
 
     Surface(
         onClick = {
@@ -165,7 +185,9 @@ private fun SessionRow(
         },
         shape = MaterialTheme.shapes.medium,
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = copyTarget }
     ) {
         Row(
             modifier = Modifier
@@ -205,9 +227,7 @@ private fun SessionRow(
 
             Icon(
                 imageVector = Icons.Default.ContentCopy,
-                contentDescription = targetDate?.let {
-                    "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
-                } ?: "Copy this workout",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )

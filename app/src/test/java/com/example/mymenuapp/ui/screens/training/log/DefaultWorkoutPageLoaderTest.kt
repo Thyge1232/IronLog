@@ -242,6 +242,30 @@ class DefaultWorkoutPageLoaderTest {
     }
 
     @Test
+    fun `a warm-up below 40 percent of the day's heaviest cannot claim a PR`() = runTest(testDispatcher) {
+        givenWorkout(
+            exercises = listOf(
+                PlannedExerciseWithSets(
+                    plannedExercise(),
+                    listOf(
+                        // The 15-rep set is too high-rep for e1RM, but it still sets the day's heaviest
+                        // load that the 70 kg warm-up is measured against.
+                        loggedSet(1L, 1, weight = 200.0, reps = 15),
+                        loggedSet(2L, 2, weight = 70.0, reps = 5)
+                    )
+                )
+            )
+        )
+        coEvery {
+            loggingRepository.getPersonalRecordsForExercises(any(), any())
+        } returns mapOf(templateId to 60.0)
+
+        val loaded = loader.load(day, null)
+
+        assertFalse("70 kg is under 40 % of 200 kg", loaded.exercises.single().isPrInSession)
+    }
+
+    @Test
     fun `a first-ever session is not a PR, however heavy it was`() = runTest(testDispatcher) {
         givenWorkout(
             exercises = listOf(
