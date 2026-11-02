@@ -587,8 +587,8 @@ fun WorkoutCalendarScreen(
                 surveySaveState = surveySaveState,
                 onSurveySaveHandled = viewModel::consumeSurveySaveResult,
                 onDone = { viewModel.dismissSessionSummary() },
-                completedWorkout = pageCache[sessionDate]?.workout,
-                askMetricsFirst = true)
+                completedWorkout = pageCache[sessionDate]?.workout
+            )
         } else {
             if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
                 UnfinishedSetsDialog(

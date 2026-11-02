@@ -185,8 +185,9 @@ class WorkoutFinishFlowTest {
         verify(exactly = 0) { viewModel.finishWorkout(day, null, null, null, null) }
     }
 
+    // UX-012: the report carries the metrics row itself, so Finish goes straight to the reward.
     @Test
-    fun `the last logged set asks for optional metrics, and skip opens the report`() {
+    fun `the last logged set opens the report without a metrics step`() {
         every { viewModel.finishWorkout(day, null, null, null, null) } answers {
             uiMeta.value = uiMeta.value.copy(
                 showSurvey = false,
@@ -207,14 +208,9 @@ class WorkoutFinishFlowTest {
 
         compose.waitForIdle()
         verify(exactly = 1) { viewModel.finishWorkout(day, null, null, null, null) }
-        compose.onNodeWithText("Optional. Your workout is already saved.").assertExists()
-        compose.onAllNodesWithText("Workout complete").assertCountEquals(0)
-
-        compose.onNodeWithText("Skip").performClick()
-        compose.waitForIdle()
-
         compose.onNodeWithText("Workout complete").assertExists()
-        compose.onAllNodesWithText("Sleep quality").assertCountEquals(0)
+        compose.onAllNodesWithText("Optional. Your workout is already saved.").assertCountEquals(0)
+        compose.onAllNodesWithText("Save and continue").assertCountEquals(0)
         verify(exactly = 1) { viewModel.finishWorkout(any(), any(), any(), any(), any()) }
     }
 }
