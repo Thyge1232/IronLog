@@ -7,7 +7,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -53,11 +52,10 @@ class FlowChipGroupTest {
         show(multiSelect = false)
         val selected = compose.onNodeWithText("1").getUnclippedBoundsInRoot()
         val unselected = compose.onNodeWithText("2").getUnclippedBoundsInRoot()
-        assertEquals(
-            "enkeltvalg maa ikke aendre bredden, var ${selected.width} mod ${unselected.width}",
-            unselected.width.value,
-            selected.width.value,
-            1f
+        // Ingen 18 dp fluebensplads; 8 dp taaler at cifret skifter vaegt (650 mod normal).
+        assertTrue(
+            "enkeltvalg maa ikke reservere fluebensplads, var ${selected.width - unselected.width}",
+            selected.width - unselected.width < 8.dp
         )
     }
 }
