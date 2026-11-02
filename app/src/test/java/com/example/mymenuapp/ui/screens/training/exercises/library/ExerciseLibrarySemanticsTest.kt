@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -221,13 +222,15 @@ class ExerciseLibrarySemanticsTest {
         savedExerciseName: String? = null,
         stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null,
         brandPickerGroup: ExerciseListItem.VariantGroup? = null,
-        onEditExerciseClick: (Long) -> Unit = {}
+        onEditExerciseClick: (Long) -> Unit = {},
+        selectionMode: Boolean = false,
+        selectedIds: Set<Long> = emptySet()
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         val uiStateFlow = stateFlow ?: MutableStateFlow(state)
         every { viewModel.uiState } returns uiStateFlow
-        every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
-        every { viewModel.selectionMode } returns MutableStateFlow(false)
+        every { viewModel.selectedIds } returns MutableStateFlow(selectedIds)
+        every { viewModel.selectionMode } returns MutableStateFlow(selectionMode)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
         every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
@@ -420,6 +423,43 @@ class ExerciseLibrarySemanticsTest {
         compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
             .assertCountEquals(1)
         compose.onNodeWithText("No exercises yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a filtered empty result offers no second create button`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = emptyMap(),
+                filterMuscle = MuscleGroup.CHEST
+            )
+        )
+
+        compose.onNodeWithText("No matching exercises").assertExists()
+        compose.onAllNodes(hasText("Create custom exercise")).assertCountEquals(0)
+        compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
+            .assertCountEquals(1)
+    }
+
+    // R9:A11Y-013 — uvalgte rækker skal vise en tom cirkel, ikke intet.
+    @Test
+    fun `an unselected row still shows a selection indicator`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(
+                        ExerciseListItem.Single(meta(1L, "Bench Press")),
+                        ExerciseListItem.Single(meta(2L, "Chest Fly"))
+                    )
+                )
+            ),
+            selectionMode = true,
+            selectedIds = setOf(1L)
+        )
+
+        compose.onAllNodesWithTag(SelectionIndicatorTag, useUnmergedTree = true)
+            .assertCountEquals(2)
     }
 
     @Test

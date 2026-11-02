@@ -5,26 +5,33 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseViewModel
+import com.example.mymenuapp.ui.screens.training.exercises.library.editorChipSlotTag
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +86,14 @@ class EditExerciseScreenshotTest {
     private fun capture(name: String, dark: Boolean, exerciseId: Long = 42L, state: EditExerciseUiState = editState) {
         render(dark = dark, exerciseId = exerciseId, state = state)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    // Dialogen er egen window/root, så onRoot() rammer to rødder; skærmbilledet fanger begge.
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureDialog(name: String, dark: Boolean, state: EditExerciseUiState) {
+        render(dark = dark, state = state)
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
@@ -204,6 +219,67 @@ class EditExerciseScreenshotTest {
         compose.onNodeWithText("Cancel").performClick()
 
         verify { viewModel.dismissDuplicate() }
+    }
+
+    // R9:UX-026
+    @Test
+    fun `the brand change dialog offers update, save as new and cancel`() {
+        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+
+        compose.onNodeWithText("Update existing").assertExists()
+        compose.onNodeWithText("Save as new").assertExists()
+        compose.onNodeWithText("Cancel").assertExists()
+
+        compose.onNodeWithText("Save as new").performClick()
+        verify { viewModel.saveExercise(asNew = true) }
+    }
+
+    @Test
+    fun `cancel in the brand change dialog leaves the exercise unchanged`() {
+        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+
+        compose.onNodeWithText("Cancel").performClick()
+
+        verify { viewModel.dismissBrandChange() }
+        verify(exactly = 0) { viewModel.saveExercise(any(), any()) }
+    }
+
+    @Test
+    fun `brand change dialog light`() = captureDialog(
+        "edit-exercise-brand-change-dialog-light",
+        dark = false,
+        state = editState.copy(showBrandChangeDialog = true)
+    )
+
+    @Test
+    fun `brand change dialog dark`() = captureDialog(
+        "edit-exercise-brand-change-dialog-dark",
+        dark = true,
+        state = editState.copy(showBrandChangeDialog = true)
+    )
+
+    // R9:UI-011 — fluebenet må ikke ændre chippens bredde.
+    @Test
+    fun `an unselected chip reserves the check slot`() {
+        render(dark = false)
+
+        // Machine er valgt i fixturen; de uvalgte chips skal have samme slot, målt i dp.
+        val selectedSlot = compose
+            .onNodeWithTag(editorChipSlotTag("Machine"), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val unselectedSlot = compose
+            .onNodeWithTag(editorChipSlotTag("Dumbbell"), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        assertEquals(selectedSlot.width, unselectedSlot.width)
+    }
+
+    @Test
+    fun `the starting weight hint stays visible after typing`() {
+        render(dark = false, state = editState.copy(startingWeightKg = "20"))
+
+        compose.onNodeWithText("Enter sled or base weight for plate math.").assertExists()
+        compose.onAllNodesWithText("0 kg").assertCountEquals(0)
     }
 
     // R7:LOGIC-012

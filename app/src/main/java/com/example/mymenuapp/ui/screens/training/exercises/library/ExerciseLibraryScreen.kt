@@ -73,7 +73,6 @@ import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogRootHeader
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
@@ -426,32 +425,23 @@ fun ExerciseLibraryScreen(
                         equipment = uiState.filterEquipmentType,
                         favoritesOnly = uiState.filterFavoritesOnly
                     )
-                    Column(
+                    // FAB'en er den ene oprettelsesvej; en ekstra knap her gav to indgange til samme handling (UX-042).
+                    EmptyStateCompact(
+                        title = "No matching exercises",
+                        subtitle = summary?.let { "Filtered by $it" },
+                        icon = Icons.Default.FilterAltOff,
+                        actionLabel = "Clear filters",
+                        onAction = {
+                            viewModel.setMuscleFilter(null)
+                            viewModel.setEquipmentTypeFilter(null)
+                            viewModel.setFavoritesOnlyFilter(false)
+                            viewModel.onSearchQueryChanged("")
+                        },
                         modifier = Modifier
                             .align(Alignment.Center)
                             .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        EmptyStateCompact(
-                            title = "No matching exercises",
-                            subtitle = summary?.let { "Filtered by $it" },
-                            icon = Icons.Default.FilterAltOff,
-                            actionLabel = "Clear filters",
-                            onAction = {
-                                viewModel.setMuscleFilter(null)
-                                viewModel.setEquipmentTypeFilter(null)
-                                viewModel.setFavoritesOnlyFilter(false)
-                                viewModel.onSearchQueryChanged("")
-                            }
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        IronLogSecondaryButton(
-                            text = "Create custom exercise",
-                            icon = Icons.Default.Add,
-                            onClick = onCreateExercise
-                        )
-                    }
+                            .padding(horizontal = ScreenPadding)
+                    )
                 } else {
                     EmptyStateCompact(
                         title = "No exercises yet",

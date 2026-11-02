@@ -122,10 +122,10 @@ class BrandPickerScreenshotTest {
     }
 
     @Test
-    fun `browse mode tells the lifter that a tap opens the exercise`() {
+    fun `browse mode tells the lifter that a tap opens the editor`() {
         render(isSelecting = false)
 
-        compose.onNodeWithText("Machine · tap a brand to open the exercise").assertExists()
+        compose.onNodeWithText("Machine · tap a brand to edit it").assertExists()
     }
 
     @Test
