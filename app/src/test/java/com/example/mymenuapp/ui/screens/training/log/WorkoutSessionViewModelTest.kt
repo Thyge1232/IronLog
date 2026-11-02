@@ -286,7 +286,8 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
-    fun `re-tapping the same field keeps the typed value instead of committing it`() {
+    fun `re-tapping the same field keeps the typed digits instead of resetting them`() {
+        // The digits are not committed by a re-tap, so throwing them away would lose them silently.
         val day = LocalDate.of(2026, 3, 4)
         pageWithOneSet(day)
 
@@ -299,7 +300,7 @@ class WorkoutSessionViewModelTest {
             viewModel.state.value.pageCache[day]!!.exercises.single().sets.single().weight,
             0.001
         )
-        assertEquals("100", viewModel.activeInput.value!!.currentValue)
+        assertEquals("102.5", viewModel.activeInput.value!!.currentValue)
     }
 
     // ── numpad keystrokes ───────────────────────────────────────────
