@@ -6,9 +6,9 @@ Grundlag: domme i `A.md`…`DE.md`, afgørelser `README.md`, `owner_decisions.md
 
 | Område | Status | fil:linje | Kilde |
 |---|---|---|---|
-| Testtal | 2821 tests, 0 fejl, goldens 349/349 | `docs/baseline.md` §1/§3 | port 2026-11-02 efter bølge 3 |
-| Bølge 1–3 | Lukket (113 af 124 fund + 7 kandidater) | `A.md`, `B1.md`, `B2.md`, `C.md`, `DE.md` | merges `2eeebbec`…`e7876eb3` |
-| Bølge 3b | 11 resterende DELVIS-fund + #128 | `kandidater-b3.md`, `owner_decisions.md` #128 | klar til 6 disjunkte spor |
+| Testtal | 2837 tests, 0 fejl, goldens 349/349 | `docs/baseline.md` §1/§3 | port 2026-11-02 efter bølge 3b |
+| Bølge 1–3b | Lukket (123 af 124 fund + 7 kandidater; kun UI-007 `[UMÅLT]`) | `A.md`, `B1.md`, `B2.md`, `C.md`, `DE.md` | merges `2eeebbec`…`c2d8a733` |
+| Bølge 3b | Lukket (8 spor flettet, #128/#129) | `owner_decisions.md` #128/#129 | merges `599809b0`…`c2d8a733` |
 
 ## Bølge 1 — P1 (fire spor, disjunkte filer) [LUKKET 2026-11-02 — merges `2eeebbec` `bd59ff42` `603c93a8` `86632f5f`; 2553 tests 0 fejl; 8 goldens optaget (`golden-manifest-2026-11-02-r9b1.json`)]
 
@@ -27,7 +27,7 @@ Grundlag: domme i `A.md`…`DE.md`, afgørelser `README.md`, `owner_decisions.md
 
 11 spor (`w3-shell`, `w3-calendar`, `w3-gridcard`, `w3-postsession`, `w3-library`, `w3-builder`, `w3-cockpit`, `w3-components`, `w3-progress-ai`, `w3-data`, `w3-tests`) lukket i `A.md`…`DE.md`; KANDIDAT-rester i `kandidater-b3.md`.
 
-## Bølge 3b — afslutning af sidste DELVIS-fund og ejerbeslutninger (#128) (6 spor, disjunkte filer)
+## Bølge 3b — afslutning af sidste DELVIS-fund og ejerbeslutninger (#128/#129) (8 spor, disjunkte filer) [LUKKET 2026-11-02 — merges `599809b0`…`c2d8a733`; 2837 tests 0 fejl; 111 goldens optaget (`golden-manifest-2026-11-02-r9b3b.json`, #28/#71/#128/#129); mutation 5/5 røde]
 
 | Spor | Fund | Skill | Ejede filer (Artefakt) | Accept & Risiko |
 |---|---|---|---|---|

@@ -19,6 +19,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -223,7 +224,7 @@ class WorkoutSessionFinishFailureStreakTest {
 
     private fun finishFor(
         state: MutableStateFlow<WorkoutSessionState>,
-        dispatcher: UnconfinedTestDispatcher
+        dispatcher: TestDispatcher = kotlinx.coroutines.test.UnconfinedTestDispatcher()
     ) = WorkoutSessionFinish(
         state = state,
         scope = CoroutineScope(dispatcher),
