@@ -10,10 +10,12 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.repository.ThemeMode
@@ -96,6 +98,30 @@ class SettingsScreenshotTest {
 
         compose.onNodeWithText("2:00").assertExists()
         compose.onNodeWithText(" · Change").assertExists()
+    }
+
+    @Test
+    fun `the default rest menu offers every shared preset`() {
+        setContent(dark = false)
+
+        compose.onNodeWithText("Default rest").performClick()
+        compose.onNodeWithText("5:00").assertExists()
+    }
+
+    @Test
+    fun `the backup row states one relative age`() {
+        setContent(dark = false)
+
+        compose.onNodeWithText("Backed up 2 days ago").assertExists()
+        compose.onAllNodesWithText("23 Oct 2026").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the music row says what happens`() {
+        setContent(dark = false)
+
+        compose.onNodeWithText("Lower music when rest ends").assertExists()
+        compose.onAllNodesWithText("Duck music when rest ends").assertCountEquals(0)
     }
 
     @Test

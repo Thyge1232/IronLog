@@ -53,6 +53,14 @@ class BackupLabelsTest {
     }
 
     @Test
+    fun `settings summary states the age once`() {
+        assertEquals("Backed up today", backupSummaryLabel(daysAgo(0), now))
+        assertEquals("Backed up 1 day ago", backupSummaryLabel(daysAgo(1), now))
+        assertEquals("Backed up 2 days ago", backupSummaryLabel(daysAgo(2), now))
+        assertEquals("No backup yet", backupSummaryLabel(null, now))
+    }
+
+    @Test
     fun `status follows the shared backup-age thresholds`() {
         assertEquals("OK", backupStatusLabel(daysAgo(13), now))
         assertEquals("Due soon", backupStatusLabel(daysAgo(14), now))
