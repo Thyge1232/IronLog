@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeightInput
