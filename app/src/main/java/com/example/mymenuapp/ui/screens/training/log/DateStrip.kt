@@ -20,8 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,12 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -53,12 +50,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.Check
-import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.data.models.DayLabel
-import com.example.mymenuapp.ui.components.DoneWaveAmplitude
-import com.example.mymenuapp.ui.components.DoneWaveFillAlpha
-import com.example.mymenuapp.ui.components.doneWavePath
+import com.example.mymenuapp.ui.components.setStatusCheckPath
 import com.example.mymenuapp.ui.theme.CelebrationSpring
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.motionEnabled
@@ -307,18 +300,17 @@ internal fun shouldMorphCompletion(
     motionEnabled: Boolean
 ): Boolean = motionEnabled && nowCompleted && !firstSeenCompleted
 
-private const val CheckFadeStart = 0.6f
+private const val CompletedMarkerMinScale = 0.55f
 
 private val CompletedMarkerSize = 14.dp
-private val CompletedMarkerRing = 1.5.dp
-private val CompletedMarkerCheckSize = 8.dp
+private val CompletedMarkerCheckStroke = 1.5.dp
 private val PartialMarkerSize = 10.dp
 private val PartialMarkerStroke = 2.dp
 private val MissedMarkerSize = 6.dp
 private val UpcomingMarkerSize = 8.dp
 private val UpcomingMarkerStroke = 2.dp
 
-/** Færdig dag = tertiary-bølgen fra et færdigt sæt (#125.1; DS-015). */
+/** Færdig dag = `tertiary` cirkel med flueben; PR-mærkets bølge er reserveret til PR (#130). */
 @Composable
 private fun CompletedDayMarker(animate: Boolean) {
     val progress = remember { Animatable(if (animate) 0f else 1f) }
@@ -326,31 +318,27 @@ private fun CompletedDayMarker(animate: Boolean) {
         if (animate) progress.animateTo(1f, CelebrationSpring) else progress.snapTo(1f)
     }
     val scheme = MaterialTheme.colorScheme
-    // CelebrationSpring overskyder 1; morph og alpha må kun se 0..1.
-    val p = progress.value.coerceIn(0f, 1f)
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(CompletedMarkerSize)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val path = doneWavePath(p).asComposePath()
-            val radius = size.minDimension / 2f / (1f + DoneWaveAmplitude)
-            withTransform({
-                translate(center.x, center.y)
-                scale(radius, radius, Offset.Zero)
-            }) {
-                drawPath(path, scheme.tertiary.copy(alpha = DoneWaveFillAlpha))
-                drawPath(
-                    path,
-                    scheme.tertiary,
-                    style = Stroke(width = CompletedMarkerRing.toPx() / radius)
-                )
+    Canvas(
+        Modifier
+            .size(CompletedMarkerSize)
+            .graphicsLayer {
+                // CelebrationSpring overskyder 1; skalering og alpha må kun se 0..1.
+                val p = progress.value.coerceIn(0f, 1f)
+                val scale = CompletedMarkerMinScale + (1f - CompletedMarkerMinScale) * p
+                scaleX = scale
+                scaleY = scale
+                alpha = p
             }
-        }
-        Icon(
-            imageVector = Lucide.Check,
-            contentDescription = null,
-            tint = scheme.tertiary,
-            modifier = Modifier
-                .size(CompletedMarkerCheckSize)
-                .alpha(((p - CheckFadeStart) / (1f - CheckFadeStart)).coerceIn(0f, 1f))
+    ) {
+        drawCircle(scheme.tertiary)
+        drawPath(
+            setStatusCheckPath(size.minDimension),
+            scheme.onTertiary,
+            style = Stroke(
+                width = CompletedMarkerCheckStroke.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
         )
     }
 }
