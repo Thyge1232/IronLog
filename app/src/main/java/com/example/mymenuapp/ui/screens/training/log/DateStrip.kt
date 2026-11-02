@@ -37,18 +37,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.alpha
-import androidx.graphics.shapes.CornerRounding
-import androidx.graphics.shapes.Morph
-import androidx.graphics.shapes.RoundedPolygon
-import androidx.graphics.shapes.circle
-import androidx.graphics.shapes.toPath
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -59,11 +54,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.X
 import com.example.mymenuapp.data.models.DayLabel
+import com.example.mymenuapp.ui.components.DoneWaveAmplitude
+import com.example.mymenuapp.ui.components.DoneWaveFillAlpha
+import com.example.mymenuapp.ui.components.doneWavePath
 import com.example.mymenuapp.ui.theme.CelebrationSpring
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.motionEnabled
+import com.example.mymenuapp.ui.theme.navigationBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.perform
@@ -214,7 +212,7 @@ private fun DayCell(
             Text(
                 text = if (isToday) "Today" else weekday,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (isToday) scheme.primary else scheme.onSurfaceVariant,
+                color = if (isToday) navigationBlue else scheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier.height(
@@ -265,28 +263,28 @@ private fun DayCell(
                             motionEnabled = motion
                         )
                     )
-                    isPartial -> Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(10.dp)
-                            .border(2.dp, scheme.tertiary, CircleShape)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(4.dp)
-                                .background(scheme.tertiary, CircleShape)
+                    isPartial -> Canvas(Modifier.size(PartialMarkerSize)) {
+                        val stroke = PartialMarkerStroke.toPx()
+                        val arcSize = Size(size.width - stroke, size.height - stroke)
+                        drawArc(
+                            color = scheme.outline,
+                            startAngle = 180f,
+                            sweepAngle = 180f,
+                            useCenter = false,
+                            topLeft = Offset(stroke / 2f, stroke / 2f),
+                            size = arcSize,
+                            style = Stroke(width = stroke, cap = StrokeCap.Round)
                         )
                     }
-                    isMissed -> Icon(
-                        imageVector = Lucide.X,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
+                    isMissed -> Box(
+                        modifier = Modifier
+                            .size(MissedMarkerSize)
+                            .background(scheme.outlineVariant, CircleShape)
                     )
                     else -> Box(
                         modifier = Modifier
-                            .size(8.dp)
-                            .border(2.dp, scheme.outline, CircleShape)
+                            .size(UpcomingMarkerSize)
+                            .border(UpcomingMarkerStroke, scheme.outline, CircleShape)
                     )
                 }
             }
@@ -301,25 +299,18 @@ internal fun shouldMorphCompletion(
     motionEnabled: Boolean
 ): Boolean = motionEnabled && nowCompleted && !firstSeenCompleted
 
-private const val CookieSegments = 72
-private const val CookieLobes = 9
-private const val CookieAmplitude = 0.06f
 private const val CheckFadeStart = 0.6f
 
-private val CircleStartPolygon = RoundedPolygon.circle(numVertices = CookieSegments, radius = 1f)
-private val CookiePolygon: RoundedPolygon = run {
-    val points = FloatArray(CookieSegments * 2)
-    for (i in 0 until CookieSegments) {
-        val angle = i.toFloat() / CookieSegments * (2 * PI).toFloat()
-        val radius = 1f + CookieAmplitude * cos(CookieLobes * angle)
-        points[i * 2] = radius * cos(angle)
-        points[i * 2 + 1] = radius * sin(angle)
-    }
-    RoundedPolygon(points, CornerRounding.Unrounded)
-}
-private val CookieMorph = Morph(CircleStartPolygon, CookiePolygon)
+private val CompletedMarkerSize = 14.dp
+private val CompletedMarkerRing = 1.5.dp
+private val CompletedMarkerCheckSize = 8.dp
+private val PartialMarkerSize = 10.dp
+private val PartialMarkerStroke = 2.dp
+private val MissedMarkerSize = 6.dp
+private val UpcomingMarkerSize = 8.dp
+private val UpcomingMarkerStroke = 2.dp
 
-/** Færdigt pas = cookie (DESIGN.md regel 13): primaryContainer-fyld med flueben, morpher fra cirkel. */
+/** Færdig dag = tertiary-bølgen fra et færdigt sæt (#125.1; DS-015). */
 @Composable
 private fun CompletedDayMarker(animate: Boolean) {
     val progress = remember { Animatable(if (animate) 0f else 1f) }
@@ -327,24 +318,30 @@ private fun CompletedDayMarker(animate: Boolean) {
         if (animate) progress.animateTo(1f, CelebrationSpring) else progress.snapTo(1f)
     }
     val scheme = MaterialTheme.colorScheme
-    val fill = scheme.primaryContainer
     // CelebrationSpring overskyder 1; morph og alpha må kun se 0..1.
     val p = progress.value.coerceIn(0f, 1f)
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(14.dp)) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(CompletedMarkerSize)) {
         Canvas(Modifier.fillMaxSize()) {
-            val path = CookieMorph.toPath(p).asComposePath()
-            val radius = size.minDimension / 2f / (1f + CookieAmplitude)
+            val path = doneWavePath(p).asComposePath()
+            val radius = size.minDimension / 2f / (1f + DoneWaveAmplitude)
             withTransform({
                 translate(center.x, center.y)
                 scale(radius, radius, Offset.Zero)
-            }) { drawPath(path, fill) }
+            }) {
+                drawPath(path, scheme.tertiary.copy(alpha = DoneWaveFillAlpha))
+                drawPath(
+                    path,
+                    scheme.tertiary,
+                    style = Stroke(width = CompletedMarkerRing.toPx() / radius)
+                )
+            }
         }
         Icon(
             imageVector = Lucide.Check,
             contentDescription = null,
-            tint = scheme.onPrimaryContainer,
+            tint = scheme.tertiary,
             modifier = Modifier
-                .size(10.dp)
+                .size(CompletedMarkerCheckSize)
                 .alpha(((p - CheckFadeStart) / (1f - CheckFadeStart)).coerceIn(0f, 1f))
         )
     }

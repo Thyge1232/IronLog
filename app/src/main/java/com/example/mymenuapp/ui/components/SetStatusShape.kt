@@ -56,14 +56,16 @@ private const val PlannedSizeRatio = 40f / 56f
 private const val ActiveSizeRatio = 48f / 56f
 private const val ShapeRadiusRatio = 0.4f
 private const val ShapeStrokeRatio = 0.05f
-private const val DoneFillAlpha = 0.16f
 
 private const val ActiveAmplitude = 0.07f
-private const val DoneAmplitude = 0.09f
+internal const val DoneWaveAmplitude = 0.09f
+internal const val DoneWaveFillAlpha = 0.16f
 
 private val PlannedPolygon = RoundedPolygon.circle(numVertices = ShapeSegments, radius = 1f)
 private val ActivePolygon = petalPolygon(lobes = 4, amplitude = ActiveAmplitude, phase = PI.toFloat())
-private val DonePolygon = petalPolygon(lobes = 9, amplitude = DoneAmplitude, phase = 0f)
+
+/** 9-lappet bølge for færdigt sæt; datostriben tegner samme form (DS-015). */
+internal val DoneWavePolygon = petalPolygon(lobes = 9, amplitude = DoneWaveAmplitude, phase = 0f)
 
 private fun SetStatus.sizeRatio(): Float =
     if (this == SetStatus.Active) ActiveSizeRatio else PlannedSizeRatio
@@ -71,7 +73,7 @@ private fun SetStatus.sizeRatio(): Float =
 private fun SetStatus.amplitude(): Float = when (this) {
     SetStatus.Planned -> 0f
     SetStatus.Active -> ActiveAmplitude
-    SetStatus.Done -> DoneAmplitude
+    SetStatus.Done -> DoneWaveAmplitude
 }
 
 // Klipper interaktionen til formen; radius dækker ringens streg og kronblade, så formen ikke beskæres.
@@ -94,8 +96,13 @@ internal fun SetStatus.clipShape(): Shape = object : Shape {
 private fun SetStatus.polygon(): RoundedPolygon = when (this) {
     SetStatus.Planned -> PlannedPolygon
     SetStatus.Active -> ActivePolygon
-    SetStatus.Done -> DonePolygon
+    SetStatus.Done -> DoneWavePolygon
 }
+
+private val DoneWaveMorph = Morph(PlannedPolygon, DoneWavePolygon)
+
+/** Morphen cirkel → færdig-bølge, så sæt og dag deler både form og overgang (DS-015). */
+internal fun doneWavePath(progress: Float) = DoneWaveMorph.toPath(progress)
 
 private fun petalPolygon(lobes: Int, amplitude: Float, phase: Float): RoundedPolygon {
     val points = FloatArray(ShapeSegments * 2)
@@ -197,7 +204,7 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
         SetStatus.Done -> scheme.tertiary
     }
     fun fillColor(status: SetStatus): Color =
-        if (status == SetStatus.Done) scheme.tertiary.copy(alpha = DoneFillAlpha)
+        if (status == SetStatus.Done) scheme.tertiary.copy(alpha = DoneWaveFillAlpha)
         else scheme.tertiary.copy(alpha = 0f)
     fun tickColor(status: SetStatus): Color =
         if (status == SetStatus.Done) scheme.tertiary else scheme.tertiary.copy(alpha = 0f)
