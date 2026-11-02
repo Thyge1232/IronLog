@@ -195,6 +195,9 @@ internal const val DELOAD_NOT_COUNTED = "Deload week — sets under RPE 7 are no
 
 internal const val NO_COUNTED_SETS = "No counted sets this week"
 
+/** #77: planlagte sæt følger blokkens back-offs, ikke volumenfaktoren. */
+internal const val PLANNED_SETS_NOTE = "Planned sets follow back-offs, not the multiplier"
+
 /** Forklaringen bag en uge uden tællede sæt; skjulte muskler forklares af ledgerens tomtilstand. */
 internal fun weekCountNote(block: BlockType, hasTargets: Boolean, countedTargets: Int, hasError: Boolean): String? = when {
     hasError || !hasTargets -> null

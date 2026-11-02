@@ -361,6 +361,12 @@ private fun CycleBlockCard(
             editorHost = editorHost,
             blockSyncSummary = remember(s) { editorHost?.blockSyncSummary() }
         )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = PLANNED_SETS_NOTE,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         val note = weekCountNote(
             block = s.week.block,
             hasTargets = s.hasTargets,

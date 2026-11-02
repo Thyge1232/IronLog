@@ -139,6 +139,15 @@ class VolumeCockpitScreenshotTest {
         compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertDoesNotExist()
     }
 
+    @Test
+    fun `cockpit states that planned sets follow back-offs (LOGIC-005)`() {
+        setContent(dark = false)
+        compose.waitForIdle()
+
+        // #77: multiplikatoren skalerer målet, ikke de planlagte sæt.
+        compose.onNodeWithText("Planned sets follow back-offs, not the multiplier").assertExists()
+    }
+
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
     fun `volume cockpit light large font`() = capture("volume-cockpit-light-large-font", dark = false)
