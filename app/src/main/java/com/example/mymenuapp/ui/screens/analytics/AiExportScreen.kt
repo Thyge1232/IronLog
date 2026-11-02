@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -108,6 +109,8 @@ fun AiExportScreen(
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
+    var showCsvDisclosure by rememberSaveable { mutableStateOf(false) }
+    var csvDisclosureSeen by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshToday()
@@ -181,7 +184,14 @@ fun AiExportScreen(
         onGranularityChange = { viewModel.setGranularity(it) },
         onMetricToggle = { viewModel.toggleMetric(it) },
         onShowFullPrompt = { showFullPrompt = true },
-        onExportCsv = { viewModel.onShareCsvClicked() },
+        onExportCsv = {
+            if (uiState.hasAcceptedPrivacy && !csvDisclosureSeen) {
+                csvDisclosureSeen = true
+                showCsvDisclosure = true
+            } else {
+                viewModel.onShareCsvClicked()
+            }
+        },
         onChatGpt = { viewModel.onOpenInChatGptClicked() },
         onGemini = { viewModel.onOpenInGeminiClicked() },
         onCopyPrompt = { viewModel.onCopyPromptClicked() },
@@ -231,17 +241,58 @@ fun AiExportScreen(
         val isCsv = uiState.pendingAction == AiExportPendingAction.CSV
         IronLogConfirmDialog(
             title = if (isCsv) "Export CSV" else "Export prompt",
-            body = if (isCsv) {
-                "Exports your training data as a CSV file to share with other apps."
-            } else {
-                "Copies your training data, including exercise notes and set notes, to the clipboard."
-            },
+            body = if (isCsv) csvDisclosure() else promptDisclosure(uiState.config),
             confirmLabel = "Continue",
             onConfirm = { viewModel.acceptPrivacy() },
             onDismiss = { viewModel.dismissPrivacyDialog() },
             destructive = false
         )
     }
+    // The CSV leaves the app as a file, so its contents are named the first time it is chosen.
+    if (showCsvDisclosure) {
+        IronLogConfirmDialog(
+            title = "Export CSV",
+            body = csvDisclosure(),
+            confirmLabel = "Continue",
+            onConfirm = {
+                showCsvDisclosure = false
+                viewModel.onShareCsvClicked()
+            },
+            onDismiss = { showCsvDisclosure = false },
+            destructive = false
+        )
+    }
+}
+
+/** The consent names the sections the prompt actually carries, built from the same toggles. */
+internal fun promptDisclosure(config: ExportConfig): String {
+    val parts = buildList {
+        add(granularityDisclosure(config.granularity))
+        MetricType.entries
+            .filter { it in config.includedMetrics }
+            .forEach { add(metricDisclosure(it)) }
+    }
+    return "Copies to the clipboard: ${parts.joinToString(", ")}. " +
+        "Nothing leaves the app before you paste it."
+}
+
+/** The CSV ignores the metric toggles: every logged set and its session context is written. */
+internal fun csvDisclosure(): String =
+    "Exports every logged set to a CSV file: weight, reps, RPE, estimated 1RM and volume, " +
+        "plus sleep, stress, session RPE, duration and the program block."
+
+private fun granularityDisclosure(granularity: Granularity): String = when (granularity) {
+    Granularity.Insight -> "weekly summary"
+    Granularity.Summary -> "working sets per session"
+    Granularity.Raw -> "every logged set"
+}
+
+private fun metricDisclosure(metric: MetricType): String = when (metric) {
+    MetricType.Volume -> "hard-set volume vs targets"
+    MetricType.Strength_Trend -> "e1RM trends"
+    MetricType.Recovery -> "sleep, stress and bodyweight"
+    MetricType.Program_CTX -> "program, block and next session"
+    MetricType.Notes -> "exercise notes"
 }
 
 
