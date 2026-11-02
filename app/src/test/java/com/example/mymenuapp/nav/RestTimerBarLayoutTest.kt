@@ -13,7 +13,9 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -71,6 +73,37 @@ class RestTimerBarLayoutTest {
         showAtFontScale(1f)
         compose.onNodeWithText("1:42", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("Rest", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `efter nul viser baren optaelling og Done`() {
+        var doneClicks = 0
+        compose.setContent {
+            IronLogTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Spacer(Modifier.weight(1f))
+                        RestTimerBar(
+                            secondsRemaining = 0,
+                            selectedDuration = 180,
+                            onPresetSelected = {},
+                            onAdd30 = {},
+                            onSkip = { doneClicks++ },
+                            doneSecondsAgo = 23
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("+0:23").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rest finished 23 seconds ago").assertExists()
+        compose.onNodeWithText("Skip").assertDoesNotExist()
+        compose.onNodeWithText("+30").assertDoesNotExist()
+        compose.onNodeWithText("Done").performClick()
+        assertEquals(1, doneClicks)
     }
 
     @Test

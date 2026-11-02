@@ -4,7 +4,6 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.Pencil
-import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import android.annotation.SuppressLint
@@ -14,19 +13,26 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,19 +48,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +77,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.toRoute
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -81,8 +96,10 @@ import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderVi
 import com.example.mymenuapp.ui.screens.training.log.allSetsLogged
 import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.navigationBlue
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -153,12 +170,20 @@ fun IronLogScaffold(navController: NavHostController) {
     val isOnStandaloneScreen = currentDestination?.hierarchy?.any { destination ->
         bottomNavHiddenScreens.any { destination.hasRoute(it) }
     } == true
+    // UX-005: builderens "tilføj øvelse" er et fokusflow (DESIGN.md regel 10) — bundnav skjules.
+    val isExerciseSelection = currentDestination?.hierarchy?.any {
+        it.hasRoute(Screen.ExerciseLibrary::class)
+    } == true && runCatching {
+        navBackStackEntry?.toRoute<Screen.ExerciseLibrary>()?.isSelectionMode
+    }.getOrNull() == true
     val showBottomBar = bottomNavVisible(
         isOnStandaloneScreen = isOnStandaloneScreen,
         isOnEditExercise = isOnEditExercise,
         isOnBuilderGraph = isOnBuilderGraph,
         builderNavHidden = builderNavHidden,
-        isExerciseCardExpanded = scaffoldState.isExerciseCardExpanded
+        isExerciseCardExpanded = scaffoldState.isExerciseCardExpanded,
+        isExerciseSelection = isExerciseSelection,
+        isSessionFinished = scaffoldState.isSessionFinished
     )
 
     val pageCache by (logViewModel?.pageCacheFlow ?: flowOf(emptyMap<LocalDate, WorkoutPageState>()))
@@ -168,7 +193,11 @@ fun IronLogScaffold(navController: NavHostController) {
     val everySetLogged = currentPage?.allSetsLogged == true
 
     val timerState by timerManager.timerState.collectAsStateWithLifecycle()
-    val timerBarVisible = timerState.isRunning && !scaffoldState.isNumpadOpen
+
+    // UX-004: efter 0:00 bliver baren stående og tæller op, indtil næste sæt, "Done" eller 3 min.
+    var restDoneSecondsAgo by remember { mutableStateOf<Int?>(null) }
+    var restDoneAtLoggedSets by remember { mutableIntStateOf(0) }
+    val latestLoggedSetCount by rememberUpdatedState(loggedSetCount)
 
     // Android 13+ hides the rest-timer notification until the user grants it; ask at first run.
     val permissionContext = LocalContext.current
@@ -192,13 +221,40 @@ fun IronLogScaffold(navController: NavHostController) {
     LaunchedEffect(timerManager) {
         timerManager.onTimerFinished.collect {
             haptic.perform(TouchRole.ALERT)
+            restDoneAtLoggedSets = latestLoggedSetCount
+            restDoneSecondsAgo = 0
         }
+    }
+    LaunchedEffect(restDoneSecondsAgo != null) {
+        while (true) {
+            val elapsed = restDoneSecondsAgo ?: break
+            if (elapsed >= RestDoneWindowSeconds) {
+                restDoneSecondsAgo = null
+                break
+            }
+            delay(1000)
+            restDoneSecondsAgo = elapsed + 1
+        }
+    }
+    LaunchedEffect(timerState.isRunning, loggedSetCount) {
+        if (timerState.isRunning || loggedSetCount > restDoneAtLoggedSets) restDoneSecondsAgo = null
     }
 
     // LX22: Finish står i bund-baren og i top-menuen; begge kræver mindst ét logget sæt.
     val canFinish = loggedSetCount > 0
     val finishBarVisible = logViewModel != null &&
         finishBarVisible(scaffoldState.hasActiveWorkout, loggedSetCount, scaffoldState.isNumpadOpen)
+    val restMode = restBarMode(
+        isRunning = timerState.isRunning,
+        doneSecondsAgo = restDoneSecondsAgo,
+        numpadOpen = scaffoldState.isNumpadOpen,
+        sessionFinished = scaffoldState.isSessionFinished,
+        allSetsLogged = everySetLogged
+    )
+    val bottomSlot = workoutBottomSlotContent(
+        restMode = restMode,
+        finishVisible = finishBarVisible && !scaffoldState.isSessionFinished
+    )
     var showEditConfirm by rememberSaveable { mutableStateOf(false) }
     var showDeleteWorkoutConfirm by rememberSaveable { mutableStateOf(false) }
     val restDurationFlow = remember(logViewModel) {
@@ -268,7 +324,7 @@ fun IronLogScaffold(navController: NavHostController) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            if (logViewModel != null) {
+            if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
                 val periodization = scaffoldState.activeProgramPeriodization
 
                 val topTitle: String
@@ -325,29 +381,35 @@ fun IronLogScaffold(navController: NavHostController) {
 
         bottomBar = {
             Column {
-                AnimatedVisibility(visible = timerBarVisible) {
-                    val effectiveTotalSeconds = timerState.totalSeconds.takeIf { it > 0 } ?: restTimerDuration
-                    RestTimerBar(
-                        secondsRemaining = timerState.secondsRemaining,
-                        selectedDuration = effectiveTotalSeconds,
-                        onPresetSelected = onTimerPreset,
-                        onAdd30 = onTimerAdd30,
-                        onSkip = onTimerSkip,
-                        remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
-                        // The navigation-bar inset belongs to whichever of these bars is LAST,
-                        // and the finish bar now sits below this one.
-                        applyNavigationPadding = !showBottomBar && !finishBarVisible,
-                        totalSeconds = timerState.totalSeconds
-                    )
-                }
-                AnimatedVisibility(visible = finishBarVisible) {
-                    FinishWorkoutBar(
-                        loggedSetCount = loggedSetCount,
-                        allSetsLogged = everySetLogged,
-                        onFinish = onFinishClick,
-                        applyNavigationPadding = !showBottomBar
-                    )
-                }
+                WorkoutBottomSlot(
+                    content = bottomSlot,
+                    restBar = {
+                        val effectiveTotalSeconds = timerState.totalSeconds
+                            .takeIf { it > 0 } ?: restTimerDuration
+                        RestTimerBar(
+                            secondsRemaining = timerState.secondsRemaining,
+                            selectedDuration = effectiveTotalSeconds,
+                            onPresetSelected = onTimerPreset,
+                            onAdd30 = onTimerAdd30,
+                            onSkip = {
+                                restDoneSecondsAgo = null
+                                onTimerSkip()
+                            },
+                            remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
+                            applyNavigationPadding = !showBottomBar,
+                            totalSeconds = timerState.totalSeconds,
+                            doneSecondsAgo = (restMode as? RestBarMode.Finished)?.secondsAgo
+                        )
+                    },
+                    finishBar = {
+                        FinishWorkoutBar(
+                            loggedSetCount = loggedSetCount,
+                            allSetsLogged = everySetLogged,
+                            onFinish = onFinishClick,
+                            applyNavigationPadding = !showBottomBar
+                        )
+                    }
+                )
                 AnimatedVisibility(visible = showBottomBar) {
                     BottomNavBar(
                         selectedTab = selectedTab,
@@ -411,9 +473,14 @@ internal fun bottomNavVisible(
     isOnEditExercise: Boolean,
     isOnBuilderGraph: Boolean,
     builderNavHidden: Boolean,
-    isExerciseCardExpanded: Boolean
+    isExerciseCardExpanded: Boolean,
+    isExerciseSelection: Boolean = false,
+    isSessionFinished: Boolean = false
 ): Boolean = when {
-    isOnStandaloneScreen || isOnEditExercise -> false
+    // UX-005: øvelsesvalget i builderen er et fokusflow (DESIGN.md regel 10).
+    isOnStandaloneScreen || isOnEditExercise || isExerciseSelection -> false
+    // UX-011: post-session-rapporten ejer hele skærmen.
+    isSessionFinished -> false
     isOnBuilderGraph -> !builderNavHidden
     // Owner #35: an expanded exercise card gives the space to the log grid.
     else -> !isExerciseCardExpanded
@@ -435,6 +502,83 @@ internal fun bottomBarContentPadding(
 /** #92e: afslut-baren vises først efter første logget sæt og skjules, mens numpaden er åben. */
 internal fun finishBarVisible(hasActiveWorkout: Boolean, loggedSetCount: Int, numpadOpen: Boolean): Boolean =
     hasActiveWorkout && loggedSetCount > 0 && !numpadOpen
+
+/** UX-011: rapporten ejer hele skærmen; skallen tegner hverken top- eller bundbar. */
+internal fun appChromeVisible(isSessionFinished: Boolean): Boolean = !isSessionFinished
+
+internal enum class WorkoutBottomSlotContent { None, RestTimer, Finish }
+
+/** UX-004: hvilebaren kører, tæller op efter 0:00, eller er skjult. */
+internal sealed interface RestBarMode {
+    data object Hidden : RestBarMode
+    data object Running : RestBarMode
+    data class Finished(val secondsAgo: Int) : RestBarMode
+}
+
+private const val WorkoutBottomSlotCrossfadeMs = 180
+
+internal const val WorkoutBottomSlotTag = "workout-bottom-slot"
+
+internal fun restBarMode(
+    isRunning: Boolean,
+    doneSecondsAgo: Int?,
+    numpadOpen: Boolean,
+    sessionFinished: Boolean,
+    allSetsLogged: Boolean
+): RestBarMode = when {
+    sessionFinished || numpadOpen -> RestBarMode.Hidden
+    isRunning -> RestBarMode.Running
+    // Efter sidste sæt ejer afslut-baren pladsen, ikke optællingen.
+    doneSecondsAgo != null && doneSecondsAgo <= RestDoneWindowSeconds && !allSetsLogged ->
+        RestBarMode.Finished(doneSecondsAgo)
+    else -> RestBarMode.Hidden
+}
+
+/** UX-003: hvad den faste bundplads viser; aldrig to flader på én gang. */
+internal fun workoutBottomSlotContent(restMode: RestBarMode, finishVisible: Boolean): WorkoutBottomSlotContent =
+    when {
+        restMode != RestBarMode.Hidden -> WorkoutBottomSlotContent.RestTimer
+        finishVisible -> WorkoutBottomSlotContent.Finish
+        else -> WorkoutBottomSlotContent.None
+    }
+
+/** UX-003: én fast højde under et aktivt pas, så log-listen ikke skrumper og vokser midt i et sæt. */
+@Composable
+internal fun WorkoutBottomSlot(
+    content: WorkoutBottomSlotContent,
+    restBar: @Composable () -> Unit,
+    finishBar: @Composable () -> Unit
+) {
+    if (content == WorkoutBottomSlotContent.None) return
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(WorkoutBottomSlotHeight)
+            .testTag(WorkoutBottomSlotTag),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Crossfade(
+            targetState = content,
+            animationSpec = if (motionEnabled()) {
+                tween(durationMillis = WorkoutBottomSlotCrossfadeMs)
+            } else {
+                snap()
+            },
+            label = "workoutBottomSlot"
+        ) { slot ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                when (slot) {
+                    WorkoutBottomSlotContent.RestTimer -> restBar()
+                    WorkoutBottomSlotContent.Finish -> finishBar()
+                    WorkoutBottomSlotContent.None -> Unit
+                }
+            }
+        }
+    }
+}
 
 internal fun countLoggedSets(page: WorkoutPageState?): Int =
     page?.exercises?.sumOf { exercise -> exercise.sets.count { it.isCompleted } } ?: 0
@@ -515,10 +659,10 @@ internal fun WorkoutLogTopBar(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Edit targets") },
+                        text = { Text("Weekly muscle targets") },
                         leadingIcon = {
                             Icon(
-                                Lucide.SlidersHorizontal,
+                                Icons.Default.Tune,
                                 null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -585,60 +729,108 @@ internal fun BottomNavBar(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null
 ) {
-    NavigationBar(
-        modifier = if (hazeState != null) {
-            modifier.hazeEffect(
-                state = hazeState,
-                style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
-            )
-        } else {
-            modifier
-        },
-        containerColor = if (hazeState != null) {
-            Color.Transparent
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
-        },
-        tonalElevation = 0.dp
-    ) {
-        bottomNavItems.forEach { destination ->
-            val isSelected = destination == selectedTab
-            NavigationBarItem(
-                selected = isSelected,
-                onClick = { onTabClick(destination) },
-                icon = {
-                    Icon(
-                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
-                    )
-                },
-                label = {
-                    Text(
-                        text = destination.label,
-                        // design-rules:allow GRID-4dp — R8:UI-007 2dp label inset prevents 1.3x edge clipping
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,
+    BoxWithConstraints(modifier = modifier) {
+        val labelStyle = MaterialTheme.typography.labelSmall
+        val labelMeasurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val labelBudgetPx = with(density) {
+            ((maxWidth - NavLabelSlotBudget) / bottomNavItems.size).toPx()
+        }
+        val labelFontSize = remember(labelStyle, labelBudgetPx, density.fontScale) {
+            sharedNavLabelFontSize(
+                labels = bottomNavItems.map { it.label },
+                maxFontSize = labelStyle.fontSize,
+                minFontSize = NavLabelMinFontSize,
+                budgetPx = labelBudgetPx,
+                measureWidthPx = { text, fontSize ->
+                    labelMeasurer.measure(
+                        text = AnnotatedString(text),
+                        style = labelStyle.copy(
+                            fontSize = fontSize,
+                            fontWeight = FontWeight(650),
                             fontFeatureSettings = "tnum"
                         ),
                         maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Visible,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = NavLabelMinFontSize,
-                            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
-                        )
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = navigationBlue,
-                    selectedTextColor = navigationBlue,
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                        softWrap = false
+                    ).size.width.toFloat()
+                }
             )
+        }
+        NavigationBar(
+            modifier = if (hazeState != null) {
+                Modifier.hazeEffect(
+                    state = hazeState,
+                    style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
+                )
+            } else {
+                Modifier
+            },
+            containerColor = if (hazeState != null) {
+                Color.Transparent
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
+            },
+            tonalElevation = 0.dp
+        ) {
+            bottomNavItems.forEach { destination ->
+                val isSelected = destination == selectedTab
+                NavigationBarItem(
+                    selected = isSelected,
+                    onClick = { onTabClick(destination) },
+                    icon = {
+                        Icon(
+                            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = destination.label,
+                            // design-rules:allow GRID-4dp — R8:UI-007 2dp label inset prevents 1.3x edge clipping
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                            style = labelStyle.copy(
+                                fontSize = labelFontSize,
+                                fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = navigationBlue,
+                        selectedTextColor = navigationBlue,
+                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
+            }
         }
     }
 }
+
+/** UI-002: én fælles labelstørrelse — den største, hvor ALLE labels passer, ikke én pr. label. */
+internal fun sharedNavLabelFontSize(
+    labels: List<String>,
+    maxFontSize: TextUnit,
+    minFontSize: TextUnit,
+    budgetPx: Float,
+    measureWidthPx: (String, TextUnit) -> Float
+): TextUnit {
+    if (labels.isEmpty() || budgetPx <= 0f) return minFontSize
+    if (labels.all { measureWidthPx(it, maxFontSize) <= budgetPx }) return maxFontSize
+    var candidate = maxFontSize.value
+    while (candidate > minFontSize.value) {
+        candidate = (candidate - LabelFontStepSp).coerceAtLeast(minFontSize.value)
+        val sized = candidate.sp
+        if (labels.all { measureWidthPx(it, sized) <= budgetPx }) return sized
+    }
+    return minFontSize
+}
+
+/** M3's NavigationBar-kant plus 2dp luft pr. label; budgettet holdes bevidst lavt, så teksten ikke klippes. */
+private val NavLabelSlotBudget = 40.dp
+private const val LabelFontStepSp = 0.5f
