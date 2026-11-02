@@ -114,7 +114,6 @@ fun PostSessionFlashScreen(
     /** Lige efter "Finish" vises målingerne som eget, valgfrit trin før opsummeringen. */
     askMetricsFirst: Boolean = false
 ) {
-    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(weekAdvancedEvents) {
         weekAdvancedEvents.collect { payload ->
@@ -415,6 +414,18 @@ fun PostSessionFlashScreen(
                         }
                     }
                 }
+                // UX-001: på rotationens sidste pas står fremryknings-knappen over NextSessionCard, ikke nederst.
+                if (isToday && isLastSessionInWeek) {
+                    activePeriodization?.let { current ->
+                        PeriodizationCard(
+                            current = current,
+                            isLastSessionInWeek = true,
+                            sessionsDone = effectiveDone,
+                            sessionsTotal = weekSessionsTotal,
+                            onAdvanceClick = { showAdvanceConfirm = true }
+                        )
+                    }
+                }
                 if (nextSessionTargets.isNotEmpty()) {
                     NextSessionCard(targets = nextSessionTargets)
                 }
@@ -451,60 +462,17 @@ fun PostSessionFlashScreen(
                     showMetrics = true
                 })
                 when {
-                    isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        if (isLastSessionInWeek) {
-                            IronLogTertiaryButton(
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    showAdvanceConfirm = true
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                height = PrimaryActionHeight,
-                                border = ControlBorderStroke,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                            ) {
-                                Text(
-                                    text = advanceLabel(activePeriodization),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight(650),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        } else {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Session $effectiveDone of $weekSessionsTotal this week",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            IronLogTertiaryButton(
-                                text = "Advance week early",
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    showAdvanceConfirm = true
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                    // UX-001: sidste pas viser kortet ovenfor; grenen her er tom for det tilfælde.
+                    isToday && activePeriodization != null && isLastSessionInWeek -> Unit
+
+                    isToday && activePeriodization != null -> activePeriodization?.let { current ->
+                        PeriodizationCard(
+                            current = current,
+                            isLastSessionInWeek = false,
+                            sessionsDone = effectiveDone,
+                            sessionsTotal = weekSessionsTotal,
+                            onAdvanceClick = { showAdvanceConfirm = true }
+                        )
                     }
 
                     isToday -> IndustrialSectionCard {
@@ -550,6 +518,79 @@ fun PostSessionFlashScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PeriodizationCard(
+    current: ProgramPeriodization,
+    isLastSessionInWeek: Boolean,
+    sessionsDone: Int,
+    sessionsTotal: Int,
+    onAdvanceClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val advance = {
+        haptic.perform(TouchRole.TICK)
+        onAdvanceClick()
+    }
+    IndustrialSectionCard {
+        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue)
+        Spacer(modifier = Modifier.height(12.dp))
+        if (isLastSessionInWeek) {
+            IronLogTertiaryButton(
+                onClick = advance,
+                modifier = Modifier.fillMaxWidth(),
+                height = PrimaryActionHeight,
+                border = ControlBorderStroke,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text(
+                    text = advanceLabel(current),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight(650),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Session $sessionsDone of $sessionsTotal this week",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            IronLogTertiaryButton(
+                text = "Advance week early",
+                onClick = advance,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
