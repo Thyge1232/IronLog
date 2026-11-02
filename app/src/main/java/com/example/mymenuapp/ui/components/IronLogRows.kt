@@ -138,7 +138,7 @@ internal fun IronLogRow(
                         )
                     } else Modifier
                 )
-                .padding(start = startPadding, end = endPadding),
+                .padding(start = startPadding, end = endPadding, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             leading?.invoke(this)

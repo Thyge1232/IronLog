@@ -47,7 +47,9 @@ internal fun IronLogSettingRow(
                         onClick = onClick
                     )
                 } else Modifier
-            ),
+            )
+            // UI-001: ombrudt tekst skal have luft til kortkanten; trykfladen dækker hele rækken.
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
