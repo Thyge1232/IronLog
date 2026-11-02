@@ -457,7 +457,7 @@ private fun ProgramCard(
                 haptic.perform(TouchRole.TICK)
                 onEdit()
             },
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Pillen må ikke tage bredden fra navnet: ved 1,3x eller mere står den under navnet (R9:A11Y-005).
             val stackStatusPill = LocalDensity.current.fontScale >= 1.3f
@@ -483,7 +483,7 @@ private fun ProgramCard(
                     ProgramStatusPill()
                 }
                 if (active) {
-                    // Aktivt kort har ingen bundrække: menuen står på meta-linjerne (#126.4).
+                    // Aktivt kort har ingen bundrække: menuen står på meta-linjerne.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
