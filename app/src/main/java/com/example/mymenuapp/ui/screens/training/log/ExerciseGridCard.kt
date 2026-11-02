@@ -725,15 +725,15 @@ internal fun deleteExerciseDialogBody(exerciseName: String, loggedSets: Int): St
     return "Removes $exerciseName and its $sets from this workout. Earlier sessions are kept."
 }
 
-/** Én brand-regel for kort og vælger (UI-005): et maskinmærke erstatter ordet "Machine"; andet udstyr står alene. */
+/** Én brand-regel (UI-005): kun en maskine lader mærket erstatte ordet "Machine" (MB-01); andet udstyr beholder begge ("Cable · Life Fitness"). */
 internal fun equipmentLabel(equipment: EquipmentType?, brand: String?): String? {
-    val equipmentName = equipment?.name
-        ?.lowercase(Locale.ENGLISH)
-        ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-    if (equipment == EquipmentType.MACHINE) {
-        brandDisplayName(brand).takeIf { it.isNotBlank() }?.let { return it }
-    }
-    return equipmentName
+    if (equipment == null) return null
+    val brandName = brandDisplayName(brand).takeIf { it.isNotBlank() }
+    if (equipment == EquipmentType.MACHINE && brandName != null) return brandName
+    val equipmentName = equipment.name
+        .lowercase(Locale.ENGLISH)
+        .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+    return listOfNotNull(equipmentName, brandName).joinToString(" · ")
 }
 
 @Composable

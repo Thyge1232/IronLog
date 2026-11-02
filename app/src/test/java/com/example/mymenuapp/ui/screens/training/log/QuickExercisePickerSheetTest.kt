@@ -163,13 +163,12 @@ class QuickExercisePickerSheetTest {
         compose.onNodeWithText("HAMMER_STRENGTH").assertDoesNotExist()
     }
 
-    // UI-005: the card uses the same rule, so a cable's brand is not an identity either.
+    // UI-005: the card and the sheet share one rule, so a cable keeps both word and brand.
     @Test
-    fun `a branded cable keeps the equipment word and drops the brand`() {
+    fun `a branded cable keeps the equipment word and the brand`() {
         show(isSwapMode = true, exercise = cable(brand = "MATRIX"))
 
-        compose.onNode(hasText("Cable Row") and hasText("Cable")).assertExists()
-        compose.onNode(hasText("Cable Row") and hasText("Matrix")).assertDoesNotExist()
+        compose.onNode(hasText("Cable Row") and hasText("Cable · Matrix")).assertExists()
     }
 
     /** SW-01: the only row in the replaced exercise's own group is the row that is hidden. */
