@@ -914,6 +914,19 @@ class WorkoutSessionViewModelTest {
         assertTrue(viewModel.state.value.isEditingCompletedSession)
     }
 
+    /** #128.2: Done editing must recompute the targets the corrected session wrote. */
+    @Test
+    fun `leaving edit mode recalculates the targets of the edited session`() {
+        // Same week as today, so changing the page does not preload a week of pages.
+        val day = LocalDate.of(2026, 10, 27)
+        viewModel.setCurrentPageDate(day)
+        viewModel.setEditCompletedSession(true)
+        viewModel.setEditCompletedSession(false)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.getWorkoutByDate(day) }
+    }
+
     /** PSM-12: the report must not leave Edit Sets/Delete Workout reachable over the session it saved. */
     @Test
     fun `finishing a session does not leave the edit path open`() {

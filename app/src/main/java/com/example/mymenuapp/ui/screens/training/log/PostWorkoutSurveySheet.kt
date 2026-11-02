@@ -178,7 +178,7 @@ fun PostWorkoutSurveyDialog(
     }
 }
 
-/** Felterne deles af arket og af trinnet lige efter et pas ([SessionMetricsStepScreen]). */
+/** De fire valgfrie målingsfelter, som arket samler ind. */
 @Composable
 internal fun SurveyFields(
     sleep: Int?,

@@ -13,6 +13,7 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.SessionStats
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SessionVerdict
@@ -63,6 +64,8 @@ data class NextSessionTargetUi(
     val isRpeMissing: Boolean = false,
     /** What this session earned; the card names it instead of implying the weight moved. */
     val verdict: SessionVerdict = SessionVerdict.HOLD,
+    /** Why a HOLD held, so the card can name it (LOGIC-011); null when the weight moved. */
+    val holdReason: HoldReason? = null,
     /** Short sessions in a row ending with this one; the weight drops from the second. */
     val failureStreak: Int = 0,
     /** Weight the session started at; null when unknown. */
