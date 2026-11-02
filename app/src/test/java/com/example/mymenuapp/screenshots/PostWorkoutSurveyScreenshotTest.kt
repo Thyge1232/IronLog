@@ -11,11 +11,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.composables.icons.lucide.ClipboardX
-import com.composables.icons.lucide.Lucide
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.screens.training.log.PostWorkoutSurveyDialog
 import com.example.mymenuapp.ui.screens.training.log.SurveySaveState
+import com.example.mymenuapp.ui.screens.training.log.UnfinishedSetsDialog
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -53,14 +51,10 @@ class PostWorkoutSurveyScreenshotTest {
                     color = MaterialTheme.colorScheme.background,
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    IronLogConfirmDialog(
-                        title = "3 sets not logged",
-                        body = "Unfinished sets stay in the log but don't count toward this workout's totals.",
-                        confirmLabel = "Finish",
+                    UnfinishedSetsDialog(
+                        incompleteSets = 3,
                         onConfirm = {},
-                        onDismiss = {},
-                        destructive = false,
-                        icon = Lucide.ClipboardX
+                        onDismiss = {}
                     )
                 }
             }
@@ -106,6 +100,16 @@ class PostWorkoutSurveyScreenshotTest {
     fun `finish confirmation with incomplete sets dark`() {
         showFinishConfirm(dark = true)
         capture("post-session-finish-confirm-dark")
+    }
+
+    // UX-018: the golden above must render the screen's own dialog, not a copy of its copy.
+    @Test
+    fun `finish confirmation is the screen's own dialog`() {
+        showFinishConfirm(dark = false)
+
+        compose.onNodeWithText("3 sets not logged").assertExists()
+        compose.onNodeWithText("Finish").assertExists()
+        compose.onNodeWithText("Cancel").assertExists()
     }
 
     /** IL-132: a failed save keeps the sheet and its answers and names the failure. */

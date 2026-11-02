@@ -591,12 +591,8 @@ fun WorkoutCalendarScreen(
                 askMetricsFirst = true)
         } else {
             if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
-                val title =
-                    if (incompleteSets == 1) "1 set not logged" else "$incompleteSets sets not logged"
-                IronLogConfirmDialog(
-                    title = title,
-                    body = "Unfinished sets stay in the log but don't count toward this workout's totals.",
-                    confirmLabel = "Finish",
+                UnfinishedSetsDialog(
+                    incompleteSets = incompleteSets,
                     onConfirm = {
                         viewModel.finishWorkout(
                             date = currentPageDateState.value,
@@ -605,10 +601,7 @@ fun WorkoutCalendarScreen(
                             fatigueRating = null
                         )
                     },
-                    onDismiss = { viewModel.closeSurvey() },
-                    dismissLabel = "Cancel",
-                    destructive = false,
-                    icon = Lucide.ClipboardX
+                    onDismiss = { viewModel.closeSurvey() }
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {
@@ -733,6 +726,25 @@ fun WorkoutCalendarScreen(
             modifier = Modifier.align(Alignment.BottomCenter)
         )
     }
+}
+
+/** UX-018: the one finish confirmation; the screenshot test renders this instead of copying the copy. */
+@Composable
+internal fun UnfinishedSetsDialog(
+    incompleteSets: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    IronLogConfirmDialog(
+        title = if (incompleteSets == 1) "1 set not logged" else "$incompleteSets sets not logged",
+        body = "Unfinished sets stay in the log but don't count toward this workout's totals.",
+        confirmLabel = "Finish",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dismissLabel = "Cancel",
+        destructive = false,
+        icon = Lucide.ClipboardX
+    )
 }
 
 /** The pager's zero point, saved so process death cannot re-centre it on the clock's today. */
