@@ -283,9 +283,9 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 
   | Trin | Token | dp | M3-slot | Må bruges til |
   |---|---|---|---|---|
-  | Input/celle | `InputShape` (`IronLogTextFieldShape`, `SetCellShape`, `IronLogCompactShape`) | 8 | `shapes.small`, `shapes.extraSmall` | sæt-celler, chips og flervalg, mærker, inputfelter, indre led i knapgrupper |
+  | Input/celle | `InputShape` (`ChipCornerRadius`, `IronLogTextFieldShape`, `SetCellShape`, `IronLogCompactShape`) | 8 | `shapes.small`, `shapes.extraSmall` | sæt-celler, chips og flervalg, mærker, inputfelter, indre led i knapgrupper |
   | Handling/knap | `ActionShape` (`PickerRowShape`) | 12 | `shapes.medium` | vælger-rækker, der åbner et ark |
-  | Gruppe/kort | `GroupShape` (`CardShape`, `SheetSectionShape`) | 16 | `shapes.large` | kort, fliser, sektionsrammer, listecontainere |
+  | Gruppe/kort | `GroupShape` (`CardCornerRadius`, `CardShape`, `SheetSectionShape`) | 16 | `shapes.large` | kort, fliser, sektionsrammer, listecontainere |
   | Overlay | `SheetShape`/`DialogShape`/`TimerBarShape` | 28 | — | ark, dialoger og hviletimer |
   | Pill | `PillShape` | 999 | — | alle knapper, stepperknapper, periode-/dagvælger og enkeltvalgschips |
 
