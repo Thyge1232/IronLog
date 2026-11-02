@@ -48,7 +48,6 @@ import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.CoroutineStart
@@ -92,10 +91,8 @@ internal fun IndustrialStepperCard(
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                // P15 residue: this card kicker was missed when the seven screen-level ones
-                // moved to TextBlue, because that sweep searched ui/screens/ and this lives in
-                // ui/components/. Same role, same colour.
-                color = TextBlue,
+                // DS-007: labels bærer ingen blå; handlingens blå er forbeholdt trykflader.
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight(650),
                 maxLines = 1,
                 textAlign = TextAlign.Center,
