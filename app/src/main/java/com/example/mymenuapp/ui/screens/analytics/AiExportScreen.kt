@@ -79,6 +79,7 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -646,6 +647,8 @@ private fun PromptExportBar(
                     text = "Open in…",
                     onClick = { openInMenuExpanded = true },
                     enabled = enabled,
+                    // Same height as the primary: a 48 dp pill beside a 56 dp one reads as a mistake.
+                    height = PrimaryActionHeight,
                     modifier = Modifier.fillMaxWidth()
                 )
                 IronLogOverflowMenu(

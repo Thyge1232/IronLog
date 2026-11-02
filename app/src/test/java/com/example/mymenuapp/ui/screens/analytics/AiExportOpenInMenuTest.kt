@@ -3,10 +3,12 @@ package com.example.mymenuapp.ui.screens.analytics
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
@@ -79,6 +81,18 @@ class AiExportOpenInMenuTest {
         compose.onNodeWithText("Open in…").performClick()
         compose.onNodeWithText("ChatGPT").assertHasClickAction()
         compose.onNodeWithText("Gemini").assertHasClickAction()
+    }
+
+    @Test
+    fun `the two footer actions sit on one row at one height`() {
+        setExportSurface()
+
+        val copy = compose.onNodeWithText("Copy prompt").getUnclippedBoundsInRoot()
+        val openIn = compose.onNodeWithText("Open in…").getUnclippedBoundsInRoot()
+
+        // DS-019: the 188 dp footer became one 56 dp row; a 48 dp pill beside it read as a mistake.
+        assertEquals(copy.top.value, openIn.top.value, 0.5f)
+        assertEquals(copy.height.value, openIn.height.value, 0.5f)
     }
 
     @Test
