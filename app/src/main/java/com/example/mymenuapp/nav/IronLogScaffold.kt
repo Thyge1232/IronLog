@@ -273,8 +273,8 @@ fun IronLogScaffold(navController: NavHostController) {
     // P12: both dialogs are the confirm shape and lived in nav/, outside the P4 sweep.
     if (showEditConfirm) {
         IronLogConfirmDialog(
-            title = "Edit finished session?",
-            body = "You can correct weights, reps and RPE, and un-log or delete sets. Volume and PR history update immediately. Next-session targets are not recalculated.",
+            title = EditFinishedSessionTitle,
+            body = EditFinishedSessionBody,
             confirmLabel = "Edit",
             icon = Lucide.Pencil,
             // Unlocking a finished session for editing is forward-going, not destructive.
@@ -292,14 +292,20 @@ fun IronLogScaffold(navController: NavHostController) {
             scaffoldState.currentPageDayType?.takeIf { it.isNotBlank() },
             scaffoldState.currentPageDate?.format(DELETE_DIALOG_DATE_FORMATTER)
         ).joinToString(" · ")
+        // UX-010: an unfinished day discards the workout; a finished session is deleted.
+        val discard = scaffoldState.hasActiveWorkout && !scaffoldState.isSessionFinished
         IronLogConfirmDialog(
-            title = if (workoutName.isEmpty()) "Delete this workout?" else "Delete $workoutName?",
+            title = when {
+                discard -> "Discard this workout?"
+                workoutName.isEmpty() -> "Delete this workout?"
+                else -> "Delete $workoutName?"
+            },
             body = if (workoutName.isEmpty()) {
                 "This will permanently delete all exercises and logged sets for this date. This action cannot be undone."
             } else {
                 "This will permanently delete all exercises and logged sets for $workoutName. This action cannot be undone."
             },
-            confirmLabel = "Delete",
+            confirmLabel = if (discard) "Discard" else "Delete",
             icon = Lucide.Trash2,
             onConfirm = {
                 showDeleteWorkoutConfirm = false
@@ -573,6 +579,10 @@ internal fun countLoggedSets(page: WorkoutPageState?): Int =
 internal data class LogTopBarHeader(val title: String, val subtitle: String?)
 
 internal const val LogTopBarTitle = "Today"
+internal const val EditFinishedSessionTitle = "Edit finished session?"
+internal const val EditFinishedSessionBody =
+    "You can correct weights, reps and RPE, and un-log or delete sets. " +
+        "Volume, PR history and next-session targets update when you finish editing."
 private const val EditingTopBarTag = "Editing"
 private val TOP_BAR_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
@@ -599,6 +609,19 @@ internal fun logTopBarHeader(
         )
     }
     return LogTopBarHeader(LogTopBarTitle, parts.joinToString(" · ").takeIf { it.isNotEmpty() })
+}
+
+/** UX-010: a finished session is deleted; an unfinished day is discarded. */
+internal enum class WorkoutDestructiveAction { Delete, Discard }
+
+internal val WorkoutDestructiveAction.menuLabel: String
+    get() = if (this == WorkoutDestructiveAction.Discard) "Discard workout" else "Delete workout"
+
+internal fun workoutDestructiveAction(state: ScaffoldUiState): WorkoutDestructiveAction? = when {
+    state.isEditingCompletedSession && state.canDeleteWorkout -> WorkoutDestructiveAction.Delete
+    state.hasActiveWorkout && !state.isSessionFinished -> WorkoutDestructiveAction.Discard
+    state.canDeleteWorkout -> WorkoutDestructiveAction.Delete
+    else -> null
 }
 
 @Composable
@@ -712,12 +735,14 @@ internal fun WorkoutLogTopBar(
                             }
                         )
                     }
-                    // canDeleteWorkout kræver deliberate unlock via Edit sets for at undgå fejlsletning.
-                    if (state.canDeleteWorkout) {
+                    // UX-010: deletion needs a deliberate unlock via Edit sets; an unfinished day
+                    // shares the slot for discarding the session it already logged.
+                    val destructiveAction = workoutDestructiveAction(state)
+                    if (destructiveAction != null) {
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "Delete workout",
+                                    destructiveAction.menuLabel,
                                     color = MaterialTheme.colorScheme.error
                                 )
                             },

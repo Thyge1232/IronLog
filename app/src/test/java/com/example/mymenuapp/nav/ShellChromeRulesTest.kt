@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -257,6 +258,31 @@ class ShellChromeRulesTest {
         listOf(lightColorScheme(), darkColorScheme()).forEach { scheme ->
             assertEquals(scheme.onSurface, timerReadoutColor(scheme))
         }
+    }
+
+    @Test
+    fun `redigeringsdialogen lover ikke laengere uaendrede maalsaetninger`() {
+        assertEquals("Edit finished session?", EditFinishedSessionTitle)
+        assertFalse(EditFinishedSessionBody.contains("not recalculated"))
+        assertTrue(EditFinishedSessionBody.contains("update when you finish editing"))
+    }
+
+    @Test
+    fun `topmenuen tilbyder discard paa en ufaerdig dag`() {
+        assertEquals(
+            "Discard workout",
+            workoutDestructiveAction(ScaffoldUiState(hasActiveWorkout = true))?.menuLabel
+        )
+        assertEquals(
+            "Delete workout",
+            workoutDestructiveAction(ScaffoldUiState(isEditingCompletedSession = true))?.menuLabel
+        )
+        assertNull(workoutDestructiveAction(ScaffoldUiState()))
+        assertNull(
+            workoutDestructiveAction(
+                ScaffoldUiState(hasActiveWorkout = true, isSessionFinished = true)
+            )
+        )
     }
 
     private fun periodization() = ProgramPeriodization(
