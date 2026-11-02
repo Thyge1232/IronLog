@@ -267,14 +267,21 @@ class EditExerciseScreenshotTest {
     fun `selecting a chip widens it with the check`() {
         render(dark = false)
 
+        // Fluebenet findes kun på den valgte chip — ellers er der stadig en reserveret slot.
+        compose.onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true).assertDoesNotExist()
         val before = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
 
         compose.onNodeWithText("Dumbbell").performClick()
         compose.waitForIdle()
 
+        // Text-søgningen rammer chippens merged node (samme node som assertIsSelected), ikke labelen.
         val after = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
-        assertTrue("chip did not grow: $before -> $after", after > before)
-        compose.onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true).assertExists()
+        val check = compose
+            .onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+            .width.value
+        // En fast slot gav kun den fede labels få tiendedele; fluebenet skal give mindst sin egen bredde.
+        assertTrue("chip grew $before -> $after, less than the $check dp check", after - before >= check)
     }
 
     @Test
