@@ -128,8 +128,6 @@ internal const val ProgramCardTestTagPrefix = "program-card-"
 fun TrainingProgramListScreen(
     onNavigateToProgramBuilder: (Long) -> Unit,
     onCreateNewProgram: () -> Unit,
-    // UX-040: intet kort starter et pas herfra; parameteren er beholdt for kalderne.
-    onStartWorkout: (Long) -> Unit,
     onOpenSettings: () -> Unit = {},
     viewModel: TrainingProgramListViewModel = hiltViewModel()
 ) {
@@ -478,11 +476,11 @@ private fun ProgramCard(
                     )
                     if (active && !stackStatusPill) {
                         Spacer(Modifier.width(8.dp))
-                        ProgramStatusPill(active = true)
+                        ProgramStatusPill()
                     }
                 }
                 if (active && stackStatusPill) {
-                    ProgramStatusPill(active = true)
+                    ProgramStatusPill()
                 }
                 Text(
                     text = meta,
@@ -605,31 +603,29 @@ private fun ProgramCard(
 }
 
 @Composable
-private fun ProgramStatusPill(active: Boolean) {
-    if (active) {
-        Surface(
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = RoundedCornerShape(percent = 50)
+private fun ProgramStatusPill() {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = RoundedCornerShape(percent = 50)
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 28.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Lucide.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Active",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
+            Icon(
+                imageVector = Lucide.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = "Active",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
         }
     }
 }
