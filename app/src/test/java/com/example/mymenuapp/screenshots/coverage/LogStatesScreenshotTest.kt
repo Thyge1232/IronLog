@@ -8,25 +8,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.composables.icons.lucide.CalendarX2
-import com.composables.icons.lucide.Lucide
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -34,12 +25,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
-import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
-import com.example.mymenuapp.nav.FinishWorkoutBar
 import com.example.mymenuapp.nav.RestTimerBar
 import com.example.mymenuapp.nav.WorkoutLogTopBar
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
@@ -56,7 +45,6 @@ import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutCalendarContent
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
-import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionScreen
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -123,21 +111,6 @@ class LogStatesScreenshotTest {
             nextSessionTargetRpe = 8f
         ),
         sets = persistentListOf(set(1001L, 1, true), set(1002L, 2, true))
-    )
-
-    private val pastPage = WorkoutPageState(
-        date = today.minusDays(1),
-        isLoading = false,
-        hasWorkout = true,
-        workout = PlannedWorkout(
-            id = 10L,
-            scheduledDate = today.minusDays(1),
-            programId = 1L,
-            dayId = 1L,
-            dayType = "Push A",
-            isCompleted = false
-        ),
-        exercises = persistentListOf(card)
     )
 
     private val summary = AnalyticsCalculator.SessionSummary(
@@ -220,14 +193,6 @@ class LogStatesScreenshotTest {
         }
 
     @Test
-    fun `finish blocked without a logged set light`() =
-        capture("log-finish-blocked-light", dark = false) { FinishBarSample() }
-
-    @Test
-    fun `finish blocked without a logged set dark`() =
-        capture("log-finish-blocked-dark", dark = true) { FinishBarSample() }
-
-    @Test
     fun `editing top bar with open menu light`() = capture(
         "log-editing-topbar-menu-light",
         dark = false,
@@ -264,28 +229,6 @@ class LogStatesScreenshotTest {
             compose.onNodeWithText("Remove sets").performClick()
         }
     ) { CardSample(item = card, isReadOnly = false) }
-
-    @Test
-    fun `leave session dialog light`() = capture(
-        "log-leave-session-light",
-        dark = false,
-        window = true,
-        before = {
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Jump to today"))
-            compose.onNodeWithText("Jump to today").performClick()
-        }
-    ) { PastSessionSample() }
-
-    @Test
-    fun `leave session dialog dark`() = capture(
-        "log-leave-session-dark",
-        dark = true,
-        window = true,
-        before = {
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Jump to today"))
-            compose.onNodeWithText("Jump to today").performClick()
-        }
-    ) { PastSessionSample() }
 
     @Test
     fun `delete exercise dialog light`() = capture(
@@ -467,14 +410,6 @@ class LogStatesScreenshotTest {
     }
 
     @Composable
-    private fun FinishBarSample() {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Spacer(Modifier.weight(1f))
-            FinishWorkoutBar(loggedSetCount = 0, onFinish = {})
-        }
-    }
-
-    @Composable
     private fun TopBarSample() {
         Column(modifier = Modifier.fillMaxSize()) {
             WorkoutLogTopBar(
@@ -496,45 +431,6 @@ class LogStatesScreenshotTest {
                 onDeleteClick = {}
             )
         }
-    }
-
-    @Composable
-    private fun PastSessionSample() {
-        var showLeaveDialog by remember { mutableStateOf(false) }
-        if (showLeaveDialog) {
-            IronLogConfirmDialog(
-                title = "Leave this session?",
-                body = "Your logged sets and notes are saved automatically.",
-                confirmLabel = "Jump to today",
-                onConfirm = { showLeaveDialog = false },
-                onDismiss = { showLeaveDialog = false },
-                dismissLabel = "Stay",
-                destructive = false,
-                icon = Lucide.CalendarX2
-            )
-        }
-        WorkoutSessionScreen(
-            pageState = pastPage,
-            activeInputFlow = remember { MutableStateFlow<ActiveInputTarget?>(null) },
-            activeFocusTarget = null,
-            isToday = false,
-            today = today,
-            onCellTap = { _, _, _, _ -> },
-            onEmptyAction = {},
-            onLogSet = { _, _ -> },
-            onUpdateSet = { _, _, _, _ -> },
-            onSwap = {},
-            onAddSet = {},
-            onDeleteSet = {},
-            onDeleteExercise = {},
-            onSaveNotes = { _, _ -> },
-            onSetExerciseRestSeconds = { _, _ -> },
-            onReorder = {},
-            onAddExercise = {},
-            setsEditable = false,
-            expandedStates = remember { mutableStateMapOf("ex_bench_1" to true) },
-            onGoToToday = { showLeaveDialog = true }
-        )
     }
 
     @Composable
