@@ -675,7 +675,7 @@ class AiReportEngineTest {
     // ── S08A: end-to-end report ─────────────────────────────────────────────
 
     @Test
-    fun `only the newest row is scaled by the block multiplier, older rows keep the baseline`() {
+    fun `a newest row without sessions falls back to the active block, older rows keep the baseline`() {
         val prompt = engine.generatePrompt(
             workouts = emptyList(),
             config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
@@ -690,9 +690,14 @@ class AiReportEngineTest {
             baselineTargets = mapOf(MuscleGroup.BACK to 10)
         ).first
 
+        // Neither window carries a session, so no frozen block week exists and the fallback
+        // decides: only the newest row gets the active multiplier, the older one the baseline.
         assertTrue(prompt, prompt.contains("W31 2026: BACK: 10.0 sets / target 10 (100%)"))
         assertTrue(prompt, prompt.contains("W32 2026: BACK: 10.0 sets / target 13 (77%)"))
-        assertTrue(prompt, prompt.contains("scales only the newest row"))
+        assertTrue(
+            prompt,
+            prompt.contains("The active block scales only a newest row that has no session yet.")
+        )
     }
 
     @Test
@@ -1133,7 +1138,8 @@ class AiReportEngineTest {
     }
 
     @Test
-    fun `weeks across a year boundary use elapsed weeks, not ISO week numbers`() {        val prompt = engine.generatePrompt(
+    fun `weeks across a year boundary use elapsed weeks, not ISO week numbers`() {
+        val prompt = engine.generatePrompt(
             workouts = emptyList(),
             config = ExportConfig(
                 includedMetrics = emptySet(),
