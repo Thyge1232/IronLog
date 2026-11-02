@@ -199,7 +199,7 @@ class AiReportEngine @Inject constructor(
         }
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Volume vs Targets)")
-            builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count the app's weekly heatmap shows and the targets are set against, so the percentages here and in the app agree.")
+            builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count Volume Cockpit shows and the targets are set against, so the percentages here and in the app agree.")
             builder.appendLine("> Secondary work is listed separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage: a target calibrated on primary work cannot be compared against primary plus secondary.")
             builder.appendLine("> Percentages use each row's target: the baseline pro-rated to the row's window. The active block's multiplier scales only the newest row; older rows are held against the unscaled baseline, since their block is unknown. The list below is the unscaled baseline.")
             val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()

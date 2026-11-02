@@ -140,6 +140,24 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("NOT folded into the percentage"))
     }
 
+    @Test
+    fun `the volume header names the surface the app actually has`() {
+        val prompt = promptFor(
+            weekly = mapOf(
+                202632 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.CHEST to 4.0),
+                    avgRpe = null
+                )
+            ),
+            targets = mapOf(MuscleGroup.CHEST to 8)
+        )
+
+        // Named a weekly heatmap no screen has, so the model pointed the lifter at a surface
+        // that does not exist. Volume Cockpit is where the same count is shown.
+        assertTrue(prompt.contains("the same count Volume Cockpit shows"))
+        assertFalse("no heatmap exists in the app", prompt.contains("heatmap", ignoreCase = true))
+    }
+
     // ── a finished session describes, a coming one prescribes ───────────────
 
     @Test

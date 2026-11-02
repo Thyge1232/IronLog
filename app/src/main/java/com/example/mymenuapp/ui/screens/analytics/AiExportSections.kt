@@ -258,13 +258,17 @@ internal fun IncludeMetricsContent(
             }
         }
         Text(
-            text = "Hard set = RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)} (fixed threshold)",
+            text = hardSetRuleText(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp)
         )
     }
 }
+
+/** One definition of the volume rule: an unrated set counts at DEFAULT_RPE, so it is not excluded. */
+internal fun hardSetRuleText(): String =
+    "Hard set = RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)}, or no RPE logged"
 
 
 internal fun metricLabel(metric: MetricType): String = when (metric) {
