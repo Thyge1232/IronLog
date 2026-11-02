@@ -107,9 +107,7 @@ fun PostSessionFlashScreen(
     surveySaveState: SurveySaveState = SurveySaveState.IDLE,
     onSurveySaveHandled: () -> Unit = {},
     /** The finished session as stored, so a reopened sheet shows what was saved (R7:LOGIC-007). */
-    completedWorkout: PlannedWorkout? = null,
-    /** Lige efter "Finish" vises målingerne som eget, valgfrit trin før opsummeringen. */
-    askMetricsFirst: Boolean = false
+    completedWorkout: PlannedWorkout? = null
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(weekAdvancedEvents) {
@@ -132,34 +130,12 @@ fun PostSessionFlashScreen(
     var pendingAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
         mutableStateOf(SurveyAnswers())
     }
-    // Trinnet springes over, hvis passet allerede har målinger (fx efter rotation eller genåbning).
-    var metricsStepPending by rememberSaveable {
-        mutableStateOf(askMetricsFirst && savedAnswers == SurveyAnswers())
-    }
     LaunchedEffect(surveySaveState) {
         if (surveySaveState == SurveySaveState.SAVED) {
             savedAnswers = pendingAnswers
             showMetrics = false
-            metricsStepPending = false
             onSurveySaveHandled()
         }
-    }
-    if (metricsStepPending) {
-        SessionMetricsStepScreen(
-            initial = savedAnswers,
-            saveState = surveySaveState,
-            onSave = { sleep, stress, rpe, bodyweight ->
-                pendingAnswers = SurveyAnswers(
-                    sleep, stress, rpe, bodyweight?.let(::formatWeightInput).orEmpty()
-                )
-                onSaveMetrics(sleep, stress, rpe, bodyweight)
-            },
-            onSkip = {
-                metricsStepPending = false
-                onSurveySaveHandled()
-            }
-        )
-        return
     }
     if (showMetrics) {
         PostWorkoutSurveyDialog(
