@@ -223,7 +223,7 @@ class ProgramBuilderScreenshotTest {
                 }
             }
         }
-        compose.onNodeWithText("Bench Press").performScrollTo().performClick()
+        compose.onNodeWithText("Bench Press", substring = true).performScrollTo().performClick()
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png")
     }
@@ -332,7 +332,7 @@ class ProgramBuilderScreenshotTest {
         assertTrue("kortet er ${card.height.value}dp, grænsen er 96dp", card.height.value <= 96f)
 
         // Kun de to muskler med planlagt volumen tælles; de øvrige ledger-rækker har 0 sæt (#47).
-        compose.onNodeWithText("1 of 2 muscles in band · 1 needs attention", useUnmergedTree = true)
+        compose.onNodeWithText("1 of 2 in band · 1 needs attention", substring = true, useUnmergedTree = true)
             .assertExists()
 
         val summaryLine = compose.onNodeWithText("in band", substring = true, useUnmergedTree = true)
@@ -341,9 +341,8 @@ class ProgramBuilderScreenshotTest {
             "resuméet må ikke klippes: ${summaryBounds.right} > ${card.right}",
             summaryBounds.right.value <= card.right.value + 0.5f
         )
-        assertSingleUnclippedLine(summaryLine, "resuméet")
-        assertSingleUnclippedLine(compose.onNodeWithText("Volume per rotation", useUnmergedTree = true), "titlen")
-        assertSingleUnclippedLine(compose.onNodeWithText("Open cockpit", useUnmergedTree = true), "cockpit-linket")
+        // R9:UX-023: kortet er én linje: "Volume: 1 of 2 in band · 1 needs attention ›".
+        assertSingleUnclippedLine(summaryLine, "volumen-linjen")
 
         val muscleRows = compose.onAllNodesWithText("Quads", useUnmergedTree = true).fetchSemanticsNodes()
         assertEquals("muskelbjælker må ikke optræde i builderen", 0, muscleRows.size)
@@ -361,7 +360,7 @@ class ProgramBuilderScreenshotTest {
     /** Samme billede viser begge båndtilstande, så en golden dækker både "alle" og "nogle" i bånd. */
     private fun captureVolumeCards(name: String, dark: Boolean) {
         setVolumeCards(listOf(mixedSummary, allInBandSummary), dark = dark)
-        compose.onNodeWithText("2 of 2 muscles in band · all in band", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("2 of 2 in band · all in band", substring = true, useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(VolumeCardStackTag).captureRoboImage("src/test/screenshots/$name.png")
     }
 

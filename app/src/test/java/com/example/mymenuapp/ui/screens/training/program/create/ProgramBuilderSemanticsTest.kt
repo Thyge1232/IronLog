@@ -118,7 +118,7 @@ class ProgramBuilderSemanticsTest {
         val headingNodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val count = headingNodes.fetchSemanticsNodes().size
         assertTrue("Der skal findes mindst én node med Heading-semantik (volume-kortet)", count >= 1)
-        compose.onNode(hasText("Volume per rotation") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        compose.onNode(hasText("Volume", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertExists()
     }
 
@@ -163,7 +163,7 @@ class ProgramBuilderSemanticsTest {
             }
         }
 
-        compose.onNodeWithText("Squat").performClick()
+        compose.onNodeWithText("Squat", substring = true).performClick()
 
         compose.onNodeWithText("Notes").assertExists()
     }
