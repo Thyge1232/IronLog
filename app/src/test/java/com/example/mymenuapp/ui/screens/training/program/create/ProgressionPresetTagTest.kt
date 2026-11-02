@@ -96,8 +96,9 @@ class ProgressionPresetTagTest {
     )
 
     @Test
-    fun `both cards draw the preset with the same colour role, each in its own text style`() {
-        var tagTextColor: Color? = null
+    fun `both cards draw the preset, each with its own colour role and text style`() {
+        var builderTagColor: Color? = null
+        var libraryTagColor: Color? = null
         var labelSmallFontSize: TextUnit? = null
         var labelSmallFontWeight: FontWeight? = null
         var bodySmallFontSize: TextUnit? = null
@@ -105,7 +106,8 @@ class ProgressionPresetTagTest {
 
         compose.setContent {
             IronLogTheme {
-                tagTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                builderTagColor = MaterialTheme.colorScheme.onSurface
+                libraryTagColor = MaterialTheme.colorScheme.onSurfaceVariant
                 labelSmallFontSize = MaterialTheme.typography.labelSmall.fontSize
                 labelSmallFontWeight = MaterialTheme.typography.labelSmall.fontWeight
                 bodySmallFontSize = MaterialTheme.typography.bodySmall.fontSize
@@ -152,9 +154,8 @@ class ProgressionPresetTagTest {
         compose.onAllNodesWithText("Block sync", useUnmergedTree = true).assertCountEquals(2)
         val styles = (0 until 2).map { index -> presetTagStyle(index) }
 
-        assertEquals("Builder card must use onSurfaceVariant", tagTextColor, styles[0].color)
-        assertEquals("Library card must use onSurfaceVariant", tagTextColor, styles[1].color)
-        assertEquals(styles[0].color, styles[1].color)
+        assertEquals("Builder card tag must use onSurface (R9:A11Y-011)", builderTagColor, styles[0].color)
+        assertEquals("Library card label must use onSurfaceVariant", libraryTagColor, styles[1].color)
         // Tavlen: 650, som labelSmall selv bærer; mærket må ikke overskrive vægten.
         // §3-B2a: kun builder-kortet har et interaktivt tag. Log-kortet viser preset som ren label
         // i kortets metatekst (bodySmall), samme stil som i det sammenklappede kort.
