@@ -3,9 +3,11 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,5 +57,28 @@ class CopyHistorySheetTest {
 
         compose.onNodeWithText("This week").assertDoesNotExist()
         compose.onNodeWithText("Last week").assertExists()
+    }
+
+    /** UX-035: ét tryk på rækken kopierer; "Replace workout?" i kalderen beskytter mod fejltryk. */
+    @Test
+    fun `one tap on a session hands the date to the copy action`() {
+        val day = LocalDate.of(2026, 10, 18)
+        var copied: LocalDate? = null
+        compose.setContent {
+            IronLogTheme {
+                CopyHistoryBottomSheet(
+                    sessions = listOf(session(day)),
+                    summaries = emptyMap(),
+                    targetDate = LocalDate.of(2026, 10, 20),
+                    today = day,
+                    onSelect = { copied = it },
+                    onDismiss = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Sun, Oct 18 · Push A").performClick()
+
+        assertEquals(day, copied)
     }
 }

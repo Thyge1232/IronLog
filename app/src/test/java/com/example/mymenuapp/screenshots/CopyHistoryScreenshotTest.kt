@@ -2,7 +2,6 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.repository.SessionStats
@@ -70,36 +69,14 @@ class CopyHistoryScreenshotTest {
     fun `copy history light`() {
         show(dark = false)
         compose.onNodeWithText("Pick a completed session to copy into Sat, Oct 24").assertExists()
-        compose.onNodeWithText("Copy to Sat, Oct 24").assertDoesNotExist()
-        compose.onNodeWithText("3 exercises · 47 min · 12,340 kg").assertDoesNotExist()
+        compose.onNodeWithText("3 exercises · 47 min · 12,340 kg").assertExists()
         capture("copy-history-light")
     }
 
     @Test
     fun `copy history dark`() {
         show(dark = true)
+        compose.onNodeWithText("3 exercises · 47 min · 12,340 kg").assertExists()
         capture("copy-history-dark")
-    }
-
-    @Test
-    fun `copy history expanded light`() {
-        show(dark = false)
-        expandAndAwaitCopyButton("Fri, Oct 16 · Push A", "3 exercises · 47 min · 12,340 kg")
-        capture("copy-history-expanded-light")
-    }
-
-    @Test
-    fun `copy history expanded dark`() {
-        show(dark = true)
-        expandAndAwaitCopyButton("Fri, Oct 16 · Push A", "3 exercises · 47 min · 12,340 kg")
-        capture("copy-history-expanded-dark")
-    }
-
-    // AnimatedVisibility expanderer over flere frames; uden clock-advance fanges collapsed-tilstanden.
-    private fun expandAndAwaitCopyButton(row: String, meta: String) {
-        compose.onNodeWithText(row).performClick()
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText(meta).assertExists()
-        compose.onNodeWithText("Copy to Sat, Oct 24").assertExists()
     }
 }

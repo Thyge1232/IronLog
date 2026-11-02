@@ -133,11 +133,6 @@ fun PostWorkoutSurveyDialog(
         },
         footer = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = CardHairline
-                )
-                Spacer(Modifier.height(12.dp))
                 if (saveFailed) {
                     Text(
                         text = "Couldn't save. Your answers are kept — try again.",
@@ -209,7 +204,7 @@ internal fun SurveyFields(
             },
             display = { it.toString() },
             startLabel = "Poor",
-            endLabel = "Good"
+            endLabel = "Good ↑"
         )
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = CardHairline)
@@ -221,8 +216,8 @@ internal fun SurveyFields(
                 onStress(it); haptic.perform(TouchRole.TICK)
             },
             display = { it.toString() },
-            startLabel = "Low",
-            endLabel = "High"
+            startLabel = "Low stress",
+            endLabel = "High stress ↑"
         )
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = CardHairline)
@@ -235,7 +230,7 @@ internal fun SurveyFields(
             },
             display = { formatRpe(it) },
             startLabel = "Light",
-            endLabel = "Maximal"
+            endLabel = "Maximal ↑"
         )
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = CardHairline)
