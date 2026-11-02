@@ -618,8 +618,6 @@ internal fun WorkoutLogTopBar(
     CompactIndustrialTopBar(
         title = title,
         subtitle = subtitle,
-        // DS-001: Today er en rodfane og bærer samme 32 sp-titel som de øvrige faner.
-        titleStyle = MaterialTheme.typography.displaySmall,
         modifier = Modifier.statusBarsPadding(),
         actions = {
             if (timerSecondsRemaining != null) {
