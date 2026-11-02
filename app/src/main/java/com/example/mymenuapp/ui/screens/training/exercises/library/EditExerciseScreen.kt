@@ -661,7 +661,7 @@ private fun BrandSelector(
         }
     }
 
-/** Chippens flueben sidder i en fast slot, så et valg ikke ændrer bredden og ombryder FlowRow (UI-011). */
+/** Uvalgt chip er smal; valgt chip udvider sig med fluebenet (#131). */
 @Composable
 private fun EditorChip(
     selected: Boolean,
@@ -677,32 +677,26 @@ private fun EditorChip(
         enabled = enabled,
         multiSelect = multiSelect,
         showSelectedCheck = false,
-        leadingIcon = { ChipCheckSlot(selected = selected, label = label) },
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .size(EditorChipCheckSize)
+                        .testTag(editorChipCheckTag(label))
+                )
+            }
+        } else null,
         label = { Text(label) }
     )
 }
 
-/** Testhåndtag: slotten findes også på uvalgte chips, så pladsen er reserveret før første tryk. */
-internal fun editorChipSlotTag(label: String): String = "editor-chip-slot-$label"
+/** Testhåndtag: fluebenet findes kun på den valgte chip. */
+internal fun editorChipCheckTag(label: String): String = "editor-chip-check-$label"
 
-private val ChipCheckSlotSize = 18.dp
-
-@Composable
-private fun ChipCheckSlot(selected: Boolean, label: String) {
-    Box(
-        modifier = Modifier
-            .size(ChipCheckSlotSize)
-            .testTag(editorChipSlotTag(label))
-    ) {
-        if (selected) {
-            Icon(
-                Icons.Default.Check,
-                contentDescription = null,
-                modifier = Modifier.size(ChipCheckSlotSize)
-            )
-        }
-    }
-}
+private val EditorChipCheckSize = 18.dp
 
 @Composable
 private fun FormSection(

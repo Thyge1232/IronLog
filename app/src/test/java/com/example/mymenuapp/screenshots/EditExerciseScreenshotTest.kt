@@ -22,7 +22,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseViewModel
-import com.example.mymenuapp.ui.screens.training.exercises.library.editorChipSlotTag
+import com.example.mymenuapp.ui.screens.training.exercises.library.editorChipCheckTag
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -31,7 +31,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,7 +66,11 @@ class EditExerciseScreenshotTest {
         state: EditExerciseUiState = editState
     ): EditExerciseViewModel {
         val viewModel = mockk<EditExerciseViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(state)
+        val uiState = MutableStateFlow(state)
+        every { viewModel.uiState } returns uiState
+        every { viewModel.setEquipment(any()) } answers {
+            uiState.value = uiState.value.copy(equipment = firstArg<EquipmentType>())
+        }
 
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -258,20 +262,19 @@ class EditExerciseScreenshotTest {
         state = editState.copy(showBrandChangeDialog = true)
     )
 
-    // R9:UI-011 — fluebenet må ikke ændre chippens bredde.
+    // #131: uvalgt chip er smal; valgt chip udvider sig med fluebenet.
     @Test
-    fun `an unselected chip reserves the check slot`() {
+    fun `selecting a chip widens it with the check`() {
         render(dark = false)
 
-        // Machine er valgt i fixturen; de uvalgte chips skal have samme slot, målt i dp.
-        val selectedSlot = compose
-            .onNodeWithTag(editorChipSlotTag("Machine"), useUnmergedTree = true)
-            .getUnclippedBoundsInRoot()
-        val unselectedSlot = compose
-            .onNodeWithTag(editorChipSlotTag("Dumbbell"), useUnmergedTree = true)
-            .getUnclippedBoundsInRoot()
+        val before = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
 
-        assertEquals(selectedSlot.width.value, unselectedSlot.width.value, 0.01f)
+        compose.onNodeWithText("Dumbbell").performClick()
+        compose.waitForIdle()
+
+        val after = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
+        assertTrue("chip did not grow: $before -> $after", after > before)
+        compose.onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true).assertExists()
     }
 
     @Test
