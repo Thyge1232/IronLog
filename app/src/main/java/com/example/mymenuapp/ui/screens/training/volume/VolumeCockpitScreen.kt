@@ -4,7 +4,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -54,19 +53,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,6 +79,7 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
+import com.example.mymenuapp.ui.components.VolumeCockpitSkeleton
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
@@ -188,7 +184,7 @@ fun VolumeCockpitScreen(
     ) { pad ->
         val s = state
         if (s == null) {
-            VolumeCockpitSkeleton(pad)
+            VolumeCockpitSkeleton(modifier = Modifier.fillMaxSize().padding(pad))
             return@Scaffold
         }
 
@@ -270,42 +266,6 @@ fun VolumeCockpitScreen(
     if (showCalculationInfo) {
         TargetCalculationInfoDialog(onDismiss = { showCalculationInfo = false })
     }
-}
-
-@Composable
-private fun VolumeCockpitSkeleton(pad: PaddingValues) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(pad)
-            .padding(horizontal = ScreenPadding, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = "Loading volume…",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        )
-        SkeletonBlock(height = 180.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SkeletonBlock(height = 112.dp, modifier = Modifier.weight(1f))
-            SkeletonBlock(height = 112.dp, modifier = Modifier.weight(1f))
-        }
-        repeat(2) { SkeletonBlock(height = 64.dp) }
-    }
-}
-
-/** B7-15: fladerne står stille, så loading ikke ligner indhold, der er ved at loade færdigt. */
-@Composable
-private fun SkeletonBlock(height: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) { }
 }
 
 @Composable
