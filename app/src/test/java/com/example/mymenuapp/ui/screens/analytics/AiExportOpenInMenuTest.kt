@@ -91,8 +91,8 @@ class AiExportOpenInMenuTest {
         val openIn = compose.onNodeWithText("Open in…").getUnclippedBoundsInRoot()
 
         // DS-019: the 188 dp footer became one 56 dp row; a 48 dp pill beside it read as a mistake.
-        assertEquals(copy.top.value, openIn.top.value, 0.5f)
-        assertEquals(copy.height.value, openIn.height.value, 0.5f)
+        assertEquals(copy.top.value.toDouble(), openIn.top.value.toDouble(), 0.5)
+        assertEquals(copy.height.value.toDouble(), openIn.height.value.toDouble(), 0.5)
     }
 
     @Test
