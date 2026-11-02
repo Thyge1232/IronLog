@@ -34,6 +34,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.nav.RestTimerBar
 import com.example.mymenuapp.nav.WorkoutLogTopBar
+import com.example.mymenuapp.nav.logTopBarHeader
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
 import com.example.mymenuapp.ui.screens.backup.BackupViewModel
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
@@ -436,15 +437,25 @@ class LogStatesScreenshotTest {
 
     @Composable
     private fun TopBarSample() {
+        // UX-007: titel og undertitel kommer fra produktionshelperen, så "Today" ikke erstattes
+        // af en frihånds-"Upper/Lower Bench".
+        val editingDate = today.minusDays(4)
+        val header = logTopBarHeader(
+            isToday = false,
+            periodization = null,
+            date = editingDate,
+            dayType = "Push A",
+            isEditingCompletedSession = true
+        )
         Column(modifier = Modifier.fillMaxSize()) {
             WorkoutLogTopBar(
-                title = "Upper/Lower Bench",
-                subtitle = "Intensification · Wk 3 · Editing · Push A",
+                title = header.title,
+                subtitle = header.subtitle,
                 state = ScaffoldUiState(
                     hasActiveWorkout = false,
                     isCurrentPageCompleted = true,
                     isEditingCompletedSession = true,
-                    currentPageDate = today.minusDays(1),
+                    currentPageDate = editingDate,
                     currentPageIsToday = false,
                     currentPageDayType = "Push A"
                 ),

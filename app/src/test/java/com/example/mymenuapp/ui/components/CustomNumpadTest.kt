@@ -41,11 +41,14 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.nav.WorkoutBottomSlotHeight
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
 import com.example.mymenuapp.ui.screens.training.log.AdjustType
 import com.example.mymenuapp.ui.screens.training.log.SwipeAdjustCell
 import com.example.mymenuapp.ui.screens.training.log.UnifiedSetRow
+import com.example.mymenuapp.ui.screens.training.log.WEIGHT_ECHO_WARNING
 import com.example.mymenuapp.ui.screens.training.log.setRowStatus
+import com.example.mymenuapp.ui.screens.training.log.weightEchoWarning
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,10 +156,17 @@ class CustomNumpadTest {
     }
 
     @Test
-    fun `a weight over twice the best warns without hiding the typed value`() {
-        show(defaultConfig().copy(echoWarning = "Over 2× your best — check"))
+    fun `a weight over twice the last session warns without hiding the typed value`() {
+        val weight = ActiveInputTarget(
+            exerciseId = 1L,
+            setId = 1L,
+            type = AdjustType.WEIGHT,
+            currentValue = "102.5",
+            weightEcho = true
+        )
+        show(defaultConfig().copy(echoWarning = weightEchoWarning(weight)))
 
-        compose.onNodeWithText("Over 2× your best — check").assertExists()
+        compose.onNodeWithText(WEIGHT_ECHO_WARNING).assertExists()
         compose.onNodeWithText("102.5", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("1").assertIsDisplayed()
     }
@@ -341,11 +351,12 @@ class CustomNumpadTest {
                 "ellers daekker pad'en listen",
             reserve >= padHeight
         )
-        // 640dp skaerm minus 56dp topbar, 68dp finish-bar og bundnavigationens inset (ScaffoldBars.kt:52-70).
+        // 640dp-skærm minus topbarens 56dp-gulv (IronLogScreenHeader.kt:30), bundslotten
+        // (ScaffoldBars.kt:270) og bundnavigationens inset.
         val freeBand = setRowFreeBand(
             screen = 640.dp,
             topBar = 56.dp,
-            finishBar = 68.dp,
+            finishBar = WorkoutBottomSlotHeight,
             navInset = NavigationBarInset,
             reserve = reserve
         )
@@ -357,7 +368,7 @@ class CustomNumpadTest {
         assertEquals(
             "fit-modellen skal traekke bundnavigationens ${NavigationBarInset.value}dp fra; " +
                 "uden den lover modellen 48dp mere, end skaermen har",
-            640.dp - 56.dp - 68.dp - NavigationBarInset - reserve,
+            640.dp - 56.dp - WorkoutBottomSlotHeight - NavigationBarInset - reserve,
             freeBand
         )
     }
