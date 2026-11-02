@@ -260,8 +260,10 @@ internal class WorkoutSessionInput(
 
     fun setActiveInput(exerciseId: Long, setId: Long, type: AdjustType, initialValue: String) {
         // LOGIC-001: a tapped cell leaves the previous one, so its typed value must land first.
+        // A re-tap on the open cell changes nothing: the digits already typed stay.
         val previous = activeInput.value
-        if (previous != null && (previous.setId != setId || previous.type != type)) {
+        if (previous != null) {
+            if (previous.setId == setId && previous.type == type) return
             commitActiveInput(state.value.currentPageDate)
         }
         val page = state.value.pageCache[state.value.currentPageDate]
