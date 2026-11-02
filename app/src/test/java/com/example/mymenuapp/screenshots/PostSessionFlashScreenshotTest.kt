@@ -216,11 +216,12 @@ class PostSessionFlashScreenshotTest {
             "Intensification · week 3 of 3",
             useUnmergedTree = true
         ).assertExists()
-        compose.onNodeWithText("Session 1 of 5 in this rotation", useUnmergedTree = true)
+        compose.onNodeWithText("Session 1 of 5 this week", useUnmergedTree = true)
             .assertExists()
-        compose.onNodeWithText("Advance rotation early", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Advance week early", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Advances program", useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithText("Export CSV", useUnmergedTree = true).assertCountEquals(0)
+        // UX-011: Export CSV lives in the footer now, not behind a second top-bar menu.
+        compose.onAllNodesWithText("Export CSV", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test

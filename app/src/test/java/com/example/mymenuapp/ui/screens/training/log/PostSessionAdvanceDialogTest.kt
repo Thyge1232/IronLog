@@ -82,9 +82,9 @@ class PostSessionAdvanceDialogTest {
         assertEquals("bekræftelsen skal kalde onAdvanceWeek præcis én gang", 1, advances)
     }
 
-    /** R7:UX-005/R8:A11Y-005: "Advance rotation early" åbner samme bekræftelsesdialog før rotationens sidste pas. */
+    /** R7:UX-005/R8:A11Y-005: "Advance week early" åbner samme bekræftelsesdialog før ugens sidste pas. */
     @Test
-    fun `advance rotation early button opens advance dialog when not last session in rotation`() {
+    fun `advance week early button opens advance dialog when not last session in week`() {
         var advances = 0
         compose.setContent {
             IronLogTheme {
@@ -103,7 +103,10 @@ class PostSessionAdvanceDialogTest {
             }
         }
 
-        compose.onNodeWithText("Advance rotation early").performSemanticsAction(SemanticsActions.OnClick)
+        // UX-016: the block line and the session chip name the same unit, "week".
+        compose.onNodeWithText("Accumulation · week 1 of 4", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Session 1 of 3 this week", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Advance week early").performSemanticsAction(SemanticsActions.OnClick)
 
         compose.onNodeWithText("${advanceLabel(weekOne)}?").assertExists()
         compose.onNodeWithText("Block sync lifts: top set RPE 7 → 7.5", substring = true).assertExists()
