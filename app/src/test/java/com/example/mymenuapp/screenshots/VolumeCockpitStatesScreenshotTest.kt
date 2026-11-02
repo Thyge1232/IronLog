@@ -143,4 +143,25 @@ class VolumeCockpitStatesScreenshotTest {
         compose.onNodeWithText("Deload week — sets under RPE 7 are not counted").assertExists()
         compose.onNodeWithText("No counted sets this week").assertDoesNotExist()
     }
+
+    /** LOGIC-015: dagslisten har egne hviledage — rækken er læsning, ikke en stepper. */
+    private fun inputsWithRestDays() = inputs(allHidden = false).copy(
+        days = inputs(allHidden = false).days + listOf(
+            DayInput(7, "Hviledag", 7, true),
+            DayInput(8, "Hviledag", 8, true)
+        ),
+        restDaysPerRotation = 3
+    )
+
+    @Test
+    fun `rest days from the day list light`() {
+        setContent(dark = false, host = FakeHost(MutableStateFlow(inputsWithRestDays())), allHidden = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-rest-in-list-light.png")
+    }
+
+    @Test
+    fun `rest days from the day list dark`() {
+        setContent(dark = true, host = FakeHost(MutableStateFlow(inputsWithRestDays())), allHidden = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-rest-in-list-dark.png")
+    }
 }

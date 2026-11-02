@@ -3,6 +3,8 @@ package com.example.mymenuapp.ui.screens.training.volume
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -208,6 +210,22 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Dag 0 · 8\u00A0sets").assertIsDisplayed()
         compose.onAllNodesWithText("BAND", substring = true, useUnmergedTree = true)
             .assertCountEquals(0)
+    }
+
+    // A11Y-009: rækken er en knap; uden stateDescription hører TalkBack kun tallene.
+    @Test
+    fun `a ledger row tells whether it is expanded`() {
+        setContent()
+        val collapsed = SemanticsMatcher.expectValue(
+            SemanticsProperties.StateDescription, "Collapsed"
+        )
+        val expanded = SemanticsMatcher.expectValue(
+            SemanticsProperties.StateDescription, "Expanded"
+        )
+
+        compose.onNodeWithText("Quads").assert(collapsed)
+        compose.onNodeWithText("Quads").performClick()
+        compose.onNodeWithText("Quads").assert(expanded)
     }
 
     // ── ZERO VOLUME-gruppen ──────────────────────────────────────────────
