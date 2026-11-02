@@ -21,6 +21,10 @@ internal fun formatWeight(v: Double): String =
 internal fun formatWeightInput(v: Double): String =
     String.format(Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
 
+/** "97.5 kg × 6": den ene stavemåde for et vægt/reps-par (UI-005); mål tilføjer RPE via `formatSetTarget`. */
+internal fun formatSetSummary(weight: Double?, reps: String): String =
+    weight?.takeIf { it > 0.0 }?.let { "${formatWeight(it)} kg × $reps" } ?: "$reps reps"
+
 /** Beregnet kg (e1RM, trend): én decimal — regel 29 forbyder [formatWeight] på beregnede tal. */
 internal fun formatComputedKg(v: Double): String = String.format(Locale.US, "%.1f", v)
 internal fun formatCount(v: Int): String = String.format(Locale.US, "%,d", v)
@@ -49,14 +53,14 @@ internal fun formatRecencyBucket(days: Long): String = when {
 }
 
 /**
- * "Last: 100×5 · 12d ago" — ét sæt (seneste `set_input`), ikke en session. Null = ingen linje.
+ * "Last: 100 kg × 5 · 12d ago" — ét sæt (seneste `set_input`), ikke en session. Null = ingen linje.
  */
 internal fun lastPerformanceLabel(
     meta: ExerciseDao.ExerciseWithMeta,
     today: LocalDate
 ): String? {
     if (!meta.hasLastPerformance) return null
-    val set = "${formatWeight(meta.lastWeight!!)}×${meta.lastReps!!}"
+    val set = formatSetSummary(meta.lastWeight, meta.lastReps!!.toString())
     val performedAt = meta.lastPerformedAt ?: return "Last: $set"
     val performedOn = Instant.ofEpochMilli(performedAt).atZone(ZoneId.systemDefault()).toLocalDate()
     return "Last: $set · ${formatRecencyBucket(ChronoUnit.DAYS.between(performedOn, today))}"
