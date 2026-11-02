@@ -85,7 +85,8 @@ internal fun PersonalRecordsCard(prs: List<PrRow>, span: String, onOpenDetail: (
             // recentPrs har alle øvelser; PR-mærket kun hvor sættet også er all-time rekord (#112).
             SectionHeader(title = "Best this period", caption = "best set · last $span")
             if (prs.isEmpty()) {
-                EmptySectionText("No sets logged in period")
+                // Kun løftede sæt i 1–12 reps tæller: 0 kg og højrep forsvinder ellers uset (LOGIC-022).
+                EmptySectionText("No sets in 1\u201312 reps with load this period")
             } else {
                 prs.forEach { pr -> RecordRow(pr, onClick = { onOpenDetail(pr.exerciseId, pr.exerciseName) }) }
             }
@@ -384,6 +385,15 @@ internal fun EmptySectionText(text: String) {
 internal fun bodyweightSub(weighIns: List<Float>, span: String): String =
     if (weighIns.size >= 2) "${formatDeltaKg(weighIns.last() - weighIns.first())} · $span" else "\u00A0kg"
 
+/** Hvad den relative kolonne kan vise: kun et sæt uden vejning må bede om en vejning (LOGIC-021). */
+internal enum class RelativeRowState { LOADED, MISSING_BODYWEIGHT, NO_SETS }
+
+internal fun relativeRowState(row: KeyLiftRow): RelativeRowState = when {
+    row.relativeTrend.series.isNotEmpty() -> RelativeRowState.LOADED
+    row.trend.series.isNotEmpty() -> RelativeRowState.MISSING_BODYWEIGHT
+    else -> RelativeRowState.NO_SETS
+}
+
 /** Progression may be green; a regression is neutral, never a danger signal (DESIGN.md:206). */
 internal fun deltaSignalRole(delta: Float): SignalRole =
     if (delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
@@ -392,6 +402,17 @@ internal fun deltaSignalRole(delta: Float): SignalRole =
 internal fun formatDeltaKg(delta: Float): String =
     if (formatComputedKg(kotlin.math.abs(delta).toDouble()) == "0.0") "±0\u00A0kg"
     else formatSignedKg(delta.toDouble()).replace(" kg", "\u00A0kg")
+
+/** e1RM-delta i hele kg som værdien selv; en brøkdel ville love en præcision tallet ikke har (UI-012). */
+internal fun formatDeltaE1rmKg(delta: Float): String {
+    val rounded = Math.round(delta)
+    val magnitude = Math.abs(rounded)
+    return when {
+        magnitude == 0 -> "±0\u00A0kg"
+        rounded > 0 -> "+$magnitude\u00A0kg"
+        else -> "\u2212$magnitude\u00A0kg"
+    }
+}
 
 internal fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
 

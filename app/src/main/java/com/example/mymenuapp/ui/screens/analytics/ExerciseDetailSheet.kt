@@ -38,6 +38,8 @@ internal fun ExerciseDetailSheet(
     span: String,
     isRelativeStrength: Boolean = false,
     bodyweightKg: Double? = null,
+    /** Rækkens ×BW pr. dato; uden den ville arket dele med én vejning og love et andet delta (LOGIC-020). */
+    relativeSeries: List<Float>? = null,
     onDismiss: () -> Unit
 ) {
     IronLogBottomSheet(
@@ -76,16 +78,24 @@ internal fun ExerciseDetailSheet(
                     }
                 }
             }
-            val isRel = isRelativeStrength && bodyweightKg != null && bodyweightKg > 0.0
-            val sectionTitle = if (isRel) "Relative strength · last $span" else "e1RM · last $span"
+            val relativePlot = if (isRelativeStrength) {
+                relativeSeriesForSheet(detail.e1rmSeries, relativeSeries, bodyweightKg)
+            } else {
+                null
+            }
+            val isRel = relativePlot != null
+            val sectionTitle = if (isRel) {
+                "Relative strength (no RPE = 8) · last $span"
+            } else {
+                "e1RM (no RPE = 8) · last $span"
+            }
             IronLogSheetSection(title = sectionTitle) {
                 val series = detail.e1rmSeries
                 when {
                     detail.isLoading -> SheetLine("Loading")
                     series.isEmpty() -> SheetLine("No e1RM in this period")
                     else -> {
-                        val bwFloat = bodyweightKg?.toFloat() ?: 1f
-                        val plotSeries = if (isRel) series.map { it / bwFloat } else series
+                        val plotSeries = if (isRel) relativePlot ?: series else series
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -109,18 +119,17 @@ internal fun ExerciseDetailSheet(
                                     maxLines = 1
                                 )
                                 if (plotSeries.size >= 2) {
-                                    val rawDelta = series.last() - series.first()
-                                    val isPositive = rawDelta > 0f
+                                    val plotDelta = plotSeries.last() - plotSeries.first()
                                     val deltaText = if (isRel) {
-                                        String.format(Locale.US, "%+.2f×", plotSeries.last() - plotSeries.first())
+                                        String.format(Locale.US, "%+.2f×BW", plotDelta)
                                     } else {
-                                        formatDeltaKg(rawDelta)
+                                        formatDeltaE1rmKg(plotDelta)
                                     }
                                     Text(
                                         text = deltaText,
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight(650),
-                                        color = if (isPositive) {
+                                        color = if (plotDelta > 0f) {
                                             MaterialTheme.colorScheme.onTertiaryContainer
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -165,6 +174,19 @@ private fun SheetLine(text: String, emphasised: Boolean = false) {
         },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
     )
+}
+
+/** Rækkens ×BW pr. dato, også når vejninger mangler på nogle dage: en anden divisor ville give et andet delta end rækken (LOGIC-020). */
+internal fun relativeSeriesForSheet(
+    e1rmSeries: List<Float>,
+    rowRelativeSeries: List<Float>?,
+    bodyweightKg: Double?
+): List<Float>? = when {
+    rowRelativeSeries?.isNotEmpty() == true -> rowRelativeSeries
+    // Rækken findes, men ingen vejning dækker dens dage: arket må ikke opfinde en relativ serie.
+    rowRelativeSeries != null -> null
+    bodyweightKg != null && bodyweightKg > 0.0 -> e1rmSeries.map { (it / bodyweightKg).toFloat() }
+    else -> null
 }
 
 private val DETAIL_DATE_FORMAT: DateTimeFormatter =

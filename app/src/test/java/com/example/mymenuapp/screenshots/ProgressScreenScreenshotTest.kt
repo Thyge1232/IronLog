@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -298,6 +301,16 @@ class ProgressScreenScreenshotTest {
         }
         compose.onNodeWithText("Log a workout").assertExists()
         compose.onNodeWithText("Log bodyweight").assertExists()
+        // R9:UX-027: uden historik fører coach-knappen til en eksport uden data.
+        compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress with history outside the period still offers the coach`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(emptyState.copy(hasHistory = true)) }
+        }
+        compose.onNodeWithText("Nothing in this period").assertExists()
         compose.onNodeWithText("Ask the coach", substring = true).assertExists()
     }
 
@@ -382,6 +395,143 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("±0\u00A0kg").assertExists()
     }
 
+    // R9:UI-012
+    @Test
+    fun `progress e1RM delta is whole kg`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("+4\u00A0kg").assertExists()
+        compose.onNodeWithText("+4.0\u00A0kg").assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress relative delta carries xBW`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = true) { Content(uiState.copy(isRelativeStrength = true)) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("+0.04×BW").assertExists()
+        compose.onNodeWithText("+0.04×").assertDoesNotExist()
+    }
+
+    // R9:LOGIC-028
+    @Test
+    fun `progress captions name the missing RPE assumption`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNodeWithText("e1RM (no RPE = 8) · change over 12 weeks").assertExists()
+    }
+
+    @Test
+    fun `relative captions name the missing RPE assumption`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(isRelativeStrength = true)) }
+        }
+        compose.onNodeWithText("relative strength (no RPE = 8) · change over 12 weeks").assertExists()
+    }
+
+    @Test
+    fun `the exercise detail sheet names the missing RPE assumption`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ExerciseDetailSheet(detail = detail, span = "12 weeks", onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("e1RM (no RPE = 8) · last 12 weeks").assertExists()
+    }
+
+    @Test
+    fun `progress key lift names the set it shows and the 1-12 rep rule`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        // #14/#47 står: periodens færreste reps er sættet, så etiketten siger det i stedet for "top set".
+        compose.onNodeWithText("best 8-rep set · 100\u00A0kg").assertExists()
+        compose.onNodeWithText("top set", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No 1\u201312 rep set in period").assertExists()
+    }
+
+    @Test
+    fun `progress empty records card names the 1-12 rep rule`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(recentPrs = emptyList())) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Best this period"))
+
+        compose.onNodeWithText("No sets in 1\u201312 reps with load this period").assertExists()
+        compose.onNodeWithText("No sets logged in period").assertDoesNotExist()
+    }
+
+    // R9:A11Y-007
+    @Test
+    fun `kg and xBW are selectable segments with 48 dp targets`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("kg")
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+            .assertIsSelected()
+        compose.onNodeWithText("×BW")
+            .assertHeightIsAtLeast(48.dp)
+            .assertWidthIsAtLeast(48.dp)
+            .assertIsNotSelected()
+    }
+
+    @Test
+    fun `xBW segment reports the selected relative mode`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(isRelativeStrength = true)) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("×BW").assertIsSelected()
+        compose.onNodeWithText("kg").assertIsNotSelected()
+    }
+
+    // R9:LOGIC-021
+    @Test
+    fun `relative row without sets shows a dash instead of asking for a weigh-in`() {
+        val noSets = uiState.copy(
+            isRelativeStrength = true,
+            keyLifts = listOf(
+                KeyLiftRow(exerciseId = 5L, exerciseName = "Overhead Press", topSet = null)
+            )
+        )
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(noSets) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Overhead Press"))
+
+        compose.onNodeWithText("Log bodyweight to see").assertDoesNotExist()
+        compose.onNodeWithContentDescription("No e1RM for Overhead Press").assertExists()
+    }
+
+    @Test
+    fun `relative row with sets but no weigh-in asks for a weigh-in`() {
+        val withoutWeighIn = uiState.copy(
+            isRelativeStrength = true,
+            keyLifts = listOf(
+                uiState.keyLifts.first().copy(relativeTrend = KeyLiftE1rmTrend())
+            )
+        )
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(withoutWeighIn) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("Log bodyweight to see").assertExists()
+        // A11Y-007: linket er en 48 dp-knap, ikke 8×4 dp tekst.
+        compose.onNodeWithText("Log bodyweight to see").assertHeightIsAtLeast(48.dp)
+    }
+
     @Test
     fun `progress records card carries the period caption and a badge only on record rows`() {
         compose.setContent {
@@ -457,6 +607,8 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithContentDescription("Refreshing progress").assertExists()
         compose.onNodeWithText("Key lifts").assertExists()
         compose.onNodeWithText("No progress yet").assertDoesNotExist()
+        // R9:UI-013: linjen under topbaren erstatter "Refreshing"-rækken, der skubbede listen.
+        compose.onNodeWithText("Refreshing").assertDoesNotExist()
     }
 
     @Test
@@ -673,6 +825,33 @@ class ProgressScreenScreenshotTest {
             targetWeight = 102.5
         )
     )
+
+    // R9:LOGIC-020
+    @Test
+    fun `the exercise detail sheet plots the row's xBW days`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ExerciseDetailSheet(
+                    detail = ExerciseDetailState(
+                        exerciseId = 1L,
+                        exerciseName = "Bench Press",
+                        isLoading = false,
+                        e1rmSeries = listOf(121f, 125f)
+                    ),
+                    span = "12 weeks",
+                    isRelativeStrength = true,
+                    bodyweightKg = 82.4,
+                    relativeSeries = listOf(1.40f, 1.60f),
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("1.60×BW").assertExists()
+        compose.onNodeWithText("+0.20×BW").assertExists()
+        compose.onNodeWithText("1.52×BW").assertDoesNotExist()
+    }
 
     @Test
     fun `exercise detail sheet light`() =
