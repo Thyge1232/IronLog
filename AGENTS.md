@@ -41,10 +41,10 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | Rolle | Model i dag | Startes med |
 |---|---|---|
 | Orkestratoren | Claude Opus (interaktiv) | brugeren |
-| Flash | Gemini Flash | `invoke_subagent` med `Model: flash`, eget worktree |
-| Frisk reviewer | Claude Opus, altid ny session | `invoke_subagent` med `Model: inherit` |
+| Flash | DeepSeek via opencode | `opencode run --auto` i eget worktree (`skriv-brief` §Opencode) |
+| Frisk reviewer | DeepSeek via opencode, altid ny session | `opencode run` i grenens worktree (`review-gren`) |
 
-Modelvalget følger `owner_decisions.md` #103 (ophæver modeldelen af #79/#102); højst 20 samtidige spor (#105). Roller omtales aldrig med modelnavn.
+Modelvalget følger `owner_decisions.md` #122 (ophæver modeldelen af #103/#117); højst 20 samtidige spor (#105). Roller omtales aldrig med modelnavn.
 
 ## 4. Regler
 
