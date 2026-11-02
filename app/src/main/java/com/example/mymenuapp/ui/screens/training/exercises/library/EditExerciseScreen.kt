@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavController
 import androidx.navigation.findNavController
 import androidx.compose.ui.text.font.FontWeight
@@ -391,10 +392,10 @@ fun EditExerciseScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 EquipmentType.entries.forEach { equip ->
-                                    IronLogFilterChip(
+                                    EditorChip(
                                         selected = uiState.equipment == equip,
                                         onClick = { viewModel.setEquipment(equip) },
-                                        label = { Text(equip.displayName()) }
+                                        label = equip.displayName()
                                     )
                                 }
                             }
@@ -423,8 +424,15 @@ fun EditExerciseScreen(
                                         value = uiState.startingWeightKg,
                                         onValueChange = viewModel::setStartingWeight,
                                         modifier = Modifier.fillMaxWidth(),
-                                        placeholder = { Text("0 kg (enter sled or base weight for plate math)") },
+                                        placeholder = { Text("0 kg") },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    // Forklaringen stod kun som placeholder og forsvandt ved første tast (UI-011).
+                                    Text(
+                                        text = "Enter sled or base weight for plate math.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -643,6 +651,46 @@ private fun BrandSelector(
         }
     }
 
+/** Chippens flueben sidder i en fast slot, så et valg ikke ændrer bredden og ombryder FlowRow (UI-011). */
+@Composable
+private fun EditorChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    enabled: Boolean = true
+) {
+    IronLogFilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        showSelectedCheck = false,
+        leadingIcon = { ChipCheckSlot(selected = selected, label = label) },
+        label = { Text(label) }
+    )
+}
+
+/** Testhåndtag: slotten findes også på uvalgte chips, så pladsen er reserveret før første tryk. */
+internal fun editorChipSlotTag(label: String): String = "editor-chip-slot-$label"
+
+private val ChipCheckSlotSize = 18.dp
+
+@Composable
+private fun ChipCheckSlot(selected: Boolean, label: String) {
+    Box(
+        modifier = Modifier
+            .size(ChipCheckSlotSize)
+            .testTag(editorChipSlotTag(label))
+    ) {
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                modifier = Modifier.size(ChipCheckSlotSize)
+            )
+        }
+    }
+}
+
 @Composable
 private fun FormSection(
     title: String,
@@ -684,11 +732,11 @@ private fun MuscleRow(
         ) {
             MuscleGroup.entries.forEach { muscle ->
                 val isSelected = muscle in selected
-                IronLogFilterChip(
+                EditorChip(
                     selected = isSelected,
                     onClick = { onToggle(muscle) },
                     enabled = isSelected || !full,
-                    label = { Text(muscle.displayName()) }
+                    label = muscle.displayName()
                 )
             }
         }

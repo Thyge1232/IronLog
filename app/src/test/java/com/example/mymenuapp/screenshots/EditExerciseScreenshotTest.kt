@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -19,6 +20,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseViewModel
+import com.example.mymenuapp.ui.screens.training.exercises.library.editorChipSlotTag
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
@@ -243,6 +245,24 @@ class EditExerciseScreenshotTest {
         dark = true,
         state = editState.copy(showBrandChangeDialog = true)
     )
+
+    // R9:UI-011 — fluebenet må ikke ændre chippens bredde.
+    @Test
+    fun `an unselected chip reserves the check slot`() {
+        render(dark = false)
+
+        // Machine er valgt i fixturen; de uvalgte chips skal have samme slot.
+        compose.onNodeWithTag(editorChipSlotTag("Dumbbell"), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(editorChipSlotTag("Machine"), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the starting weight hint stays visible after typing`() {
+        render(dark = false, state = editState.copy(startingWeightKg = "20"))
+
+        compose.onNodeWithText("Enter sled or base weight for plate math.").assertExists()
+        compose.onAllNodesWithText("0 kg").assertCountEquals(0)
+    }
 
     // R7:LOGIC-012
     @Test
