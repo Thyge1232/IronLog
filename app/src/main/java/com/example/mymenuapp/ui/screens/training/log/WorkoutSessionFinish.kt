@@ -36,6 +36,9 @@ import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "IronLog"
 
+/** UX-035: antallet af pas kopi-arket kan tilbyde; arket skal vise grænsen, listen ikke. */
+internal const val RecentSessionsLimit = 15
+
 internal class WorkoutSessionFinish(
     private val state: MutableStateFlow<WorkoutSessionState>,
     private val scope: CoroutineScope,
@@ -70,7 +73,7 @@ internal class WorkoutSessionFinish(
 
     fun loadRecentCompletedSessions() {
         scope.launch {
-            val sessions = loggingRepository.getRecentCompletedSessions(15)
+            val sessions = loggingRepository.getRecentCompletedSessions(RecentSessionsLimit)
             val stats = loggingRepository.getSessionStats(sessions.map { it.id })
             state.update {
                 it.copy(

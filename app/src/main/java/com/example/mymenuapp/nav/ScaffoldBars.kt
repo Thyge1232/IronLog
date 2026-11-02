@@ -69,6 +69,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
 
+/** DS-014: baren findes kun ved mindst ét logget sæt; der er ingen "log a set first"-tilstand. */
 @Composable
 internal fun FinishWorkoutBar(
     loggedSetCount: Int,
@@ -76,7 +77,7 @@ internal fun FinishWorkoutBar(
     applyNavigationPadding: Boolean = false,
     allSetsLogged: Boolean = false
 ) {
-    val canFinish = loggedSetCount > 0
+    if (loggedSetCount <= 0) return
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier
@@ -84,10 +85,9 @@ internal fun FinishWorkoutBar(
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
         IronLogPrimaryButton(
-            text = finishBarText(canFinish, allSetsLogged),
+            text = finishBarText(allSetsLogged),
             onClick = onFinish,
-            enabled = canFinish,
-            height = 52.dp,
+            height = PrimaryActionHeight,
             colors = finishBarButtonColors(allSetsLogged),
             modifier = Modifier
                 .fillMaxWidth()
@@ -110,11 +110,8 @@ private fun finishBarButtonColors(allSetsLogged: Boolean): ButtonColors {
     return ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
 }
 
-internal fun finishBarText(canFinish: Boolean, allSetsLogged: Boolean): String = when {
-    !canFinish -> "Log a set first"
-    allSetsLogged -> "All sets logged · Finish workout"
-    else -> "Finish workout"
-}
+internal fun finishBarText(allSetsLogged: Boolean): String =
+    if (allSetsLogged) "All sets logged · Finish workout" else "Finish workout"
 
 // Under denne skala kan tiden og handlingerne dele række; derover klipper "Skip" (#86c).
 private const val TimerBarActionStackScale = 1.5f
@@ -248,16 +245,19 @@ internal fun RestTimerBar(
     }
 }
 
-/** Kun tiden; ejeren afviste "Rest"-labelen (#89). */
+/** Kun tiden; ejeren afviste "Rest"-labelen (#89). DS-007: aflæsningen er `onSurface`, ikke en handling. */
 @Composable
 private fun TimerReadout(timeText: String, description: String = "Rest time remaining $timeText") {
     Text(
         text = timeText,
         style = MaterialTheme.typography.displayLarge,
-        color = MaterialTheme.colorScheme.primary,
+        color = timerReadoutColor(MaterialTheme.colorScheme),
         modifier = Modifier.semantics { contentDescription = description }
     )
 }
+
+/** DS-007: primærfarven betyder "tryk her"; aflæsningen er et tal og bærer tekstfarven. */
+internal fun timerReadoutColor(scheme: ColorScheme): Color = scheme.onSurface
 
 // Knapperne (56dp, DESIGN.md:271) sidder 8dp inde i en 72dp-pille; ellers klipper pillens hjørner "Skip".
 private val TimerActionHeight = PrimaryActionHeight

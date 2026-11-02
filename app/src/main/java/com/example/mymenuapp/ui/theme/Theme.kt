@@ -461,13 +461,6 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
     )
 }
 
-fun signalRoleForDelta(delta: Double, higherIsBetter: Boolean = true): SignalRole = when {
-    delta > 0.0 -> if (higherIsBetter) SignalRole.SUCCESS else SignalRole.DANGER
-    delta < 0.0 -> if (higherIsBetter) SignalRole.DANGER else SignalRole.SUCCESS
-    else -> SignalRole.NEUTRAL
-}
-
-
 // ═════════════════════════════════════════════════════════════════
 // MAIN THEME
 // ═════════════════════════════════════════════════════════════════

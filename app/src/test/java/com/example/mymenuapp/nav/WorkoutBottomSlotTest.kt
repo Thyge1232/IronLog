@@ -50,6 +50,34 @@ class WorkoutBottomSlotTest {
     }
 
     @Test
+    fun `den rigtige afslut-bar holder sig inden for bundpladsen`() {
+        compose.setContent {
+            IronLogTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Spacer(Modifier.weight(1f))
+                        WorkoutBottomSlot(
+                            content = WorkoutBottomSlotContent.Finish,
+                            restBar = { TimerBarStandIn(height = 72.dp) },
+                            finishBar = { FinishWorkoutBar(loggedSetCount = 1, onFinish = {}) }
+                        )
+                    }
+                }
+            }
+        }
+        assertSlotHeight()
+        val slot = compose.onNodeWithTag(WorkoutBottomSlotTag).getUnclippedBoundsInRoot()
+        val finish = compose.onNodeWithText("Finish workout").getUnclippedBoundsInRoot()
+        assertTrue(
+            "afslut-baren rager ud under bundpladsen",
+            finish.bottom <= slot.bottom + 0.5.dp
+        )
+    }
+
+    @Test
     fun `bundpladsen vokser ved 2_0, saa hvilebaren ikke klippes`() {
         compose.setContent {
             val density = LocalDensity.current
