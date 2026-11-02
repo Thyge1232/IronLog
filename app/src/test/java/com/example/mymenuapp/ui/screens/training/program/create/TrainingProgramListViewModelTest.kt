@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -124,6 +125,10 @@ class TrainingProgramListViewModelTest {
         assertTrue(vm.uiState.value.loadError)
         assertFalse(vm.uiState.value.isLoading)
         assertTrue(vm.uiState.value.programs.isEmpty())
+        assertNull(
+            "databasens tekst må ikke sendes til UI'et",
+            withTimeoutOrNull(1) { vm.effect.first() }
+        )
     }
 
     @Test
