@@ -360,6 +360,47 @@ class ProgramListScreenshotTest {
     fun `status pills large font dark`() =
         capture("program-list-status-pills-large-font-dark", dark = true, state = populatedState)
 
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.0f)
+    @Test
+    fun `at normal font the active pill sits beside the name`() {
+        render(dark = false, state = populatedState)
+
+        val name = compose
+            .onNodeWithText("Upper/Lower Bench Specialization", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val pill = compose
+            .onAllNodesWithText("Active", useUnmergedTree = true)[0]
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "pillen skal stå ved navnet: navn højre ${name.right}, pille venstre ${pill.left}",
+            name.right <= pill.left + 1f
+        )
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `at 1_3x the active pill stacks below a full width name`() {
+        render(dark = false, state = populatedState)
+
+        val card = compose.onNodeWithTag("${ProgramCardTestTagPrefix}1").getUnclippedBoundsInRoot()
+        val name = compose
+            .onNodeWithText("Upper/Lower Bench Specialization", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val pill = compose
+            .onAllNodesWithText("Active", useUnmergedTree = true)[0]
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(
+            "pillen skal under navnet ved 1,3x: navn bund ${name.bottom}, pille top ${pill.top}",
+            pill.top >= name.bottom - 1f
+        )
+        assertTrue(
+            "navnet skal beholde kortets bredde: ${name.right - name.left} af ${card.right - card.left}",
+            name.right - name.left >= (card.right - card.left) * 0.8f
+        )
+    }
+
     private fun assertStatusPillIsNotClipped(label: String) {
         val results = mutableListOf<TextLayoutResult>()
         compose.onAllNodesWithText(label, useUnmergedTree = true)[0]
