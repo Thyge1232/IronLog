@@ -192,7 +192,8 @@ internal fun ExerciseSlotDraft.withBackoffCount(
     val strategy = effectiveStrategy(json, config) as? ProgressionStrategy.RpeAuto
         ?: return copy(sets = totalSets.toString())
     // Under tærsklen tæller topsættet ikke, så det samlede tal ER back-off-antallet (G2-port).
-    val topCounts = strategy.targetRpe >= HardSetConstants.RPE_THRESHOLD
+    val topCounts =
+        ProgressionEngine.prescribedTopRpe(strategy, strategy.targetRpe) >= HardSetConstants.RPE_THRESHOLD
     val backoffs = (totalSets - if (topCounts) 1 else 0).coerceAtLeast(0)
     return copy(
         progressionPreset = ProgressionPreset.CUSTOM,

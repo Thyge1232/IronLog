@@ -97,6 +97,38 @@ class ProgressionEngineTest {
         assertEquals(HardSetConstants.RPE_THRESHOLD, ProgressionEngine.backoffRpe(5f), 0.0f)
     }
 
+    // R9:LOGIC-017: strategier uden om Custom-arket (fx gemt JSON på 6,5) skal have samme gulv.
+    @Test
+    fun `a strategy with back-offs prescribes a top set on or above the floor`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+
+        assertEquals(7f, ProgressionEngine.prescribedTopRpe(belowFloor, 6.5f), 0.0f)
+        assertEquals(9f, ProgressionEngine.prescribedTopRpe(belowFloor, 9f), 0.0f)
+        assertEquals(6.5f, ProgressionEngine.prescribedTopRpe(straightSets, 6.5f), 0.0f)
+        assertEquals(6.5f, ProgressionEngine.prescribedTopRpe(belowFloor.copy(backoffSetCount = 0), 6.5f), 0.0f)
+    }
+
+    @Test
+    fun `a floored top set never ends up easier than its back-off`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+
+        val top = ProgressionEngine.targetRpeForSet(belowFloor, 6.5f, setNumber = 1)
+        val backoff = ProgressionEngine.targetRpeForSet(belowFloor, 6.5f, setNumber = 2)
+
+        assertEquals(HardSetConstants.RPE_THRESHOLD, top, 0.0f)
+        assertTrue(backoff <= top)
+    }
+
+    @Test
+    fun `the next session target lifts a legacy top set to the floor`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+        val sets = listOf(set(1, weight = 100.0, reps = 8, rpe = 6.5f))
+
+        val target = ProgressionEngine.calculateNextSessionTarget(belowFloor, sets)
+
+        assertEquals(HardSetConstants.RPE_THRESHOLD, target.rpe, 0.0f)
+    }
+
     // ── which sets get a vote ───────────────────────────────────────────────
     // A back-off runs at ~85% and RPE-2, so it is not a verdict on the top set's prescription.
     // A straight set repeats the same prescription, so it is.

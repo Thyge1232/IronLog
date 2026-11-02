@@ -28,9 +28,10 @@ class CustomProgressionRulesTest {
 
     @Test
     fun `only rpes that keep the top set above the floor are offered with back-offs`() {
-        assertFalse(customRpePresets(backoffCount = 1).any { it < HardSetConstants.RPE_THRESHOLD })
-        assertEquals(5, customRpePresets(backoffCount = 2).size)
-        assertEquals(6, customRpePresets(backoffCount = 0).size)
+        // Custom-arket har altid mindst én back-off, så 6,5 udbydes aldrig (R9:LOGIC-017).
+        assertFalse(customRpePresets().any { it < HardSetConstants.RPE_THRESHOLD })
+        assertEquals(5, customRpePresets().size)
+        assertEquals(HardSetConstants.RPE_THRESHOLD, customRpePresets().first(), 0f)
     }
 
     @Test
