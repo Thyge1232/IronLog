@@ -660,9 +660,9 @@ class WorkoutSessionPageTest {
     @Test
     fun `completing a set starts the rest timer`() {
         // The single most-repeated interaction in the app: log a set, get a countdown, without
-        // touching anything else.
+        // touching anything else. A set must remain unlogged, or this is the session's last set.
         observePages()
-        givenPageWithOneOpenSet()
+        givenPageWithTwoOpenSets()
         viewModel.preloadDates(setOf(day))
         settle()
 
@@ -678,7 +678,8 @@ class WorkoutSessionPageTest {
     fun `an exercise's own rest time starts the foreground service without changing the default`() {
         every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(90)
         observePages()
-        givenPageWithOneOpenSet()
+        // A set must remain unlogged: after the session's last set no timer starts (LOGIC-031).
+        givenPageWithTwoOpenSets()
         viewModel.preloadDates(setOf(day))
         settle()
 
@@ -706,7 +707,12 @@ class WorkoutSessionPageTest {
                     ),
                     testExercise(
                         plannedId = 200L, templateId = 20L, name = "Incline Press",
-                        sets = listOf(testSet(id = 2000L, plannedExerciseId = 200L))
+                        sets = listOf(
+                            testSet(id = 2000L, plannedExerciseId = 200L),
+                            // One set stays unlogged, so the second timer is a rest between sets
+                            // and not the session's last set (LOGIC-031).
+                            testSet(id = 2001L, plannedExerciseId = 200L, setNumber = 2)
+                        )
                     )
                 )
             )
