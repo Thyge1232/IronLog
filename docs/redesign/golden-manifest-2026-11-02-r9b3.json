@@ -1,0 +1,1439 @@
+{
+ "date": "2026-11-02",
+ "round": "r9-b3",
+ "approval": "[AUTO-BESLUTTET — kræver ejer-review] (#28/#71)",
+ "review": "før/efter set af Orkestratoren: 155 røde i porten (16 nye, 139 ændrede) + 4 mørke modparter fra captureBoth set efter recordRoborazziDebug; alle 26 klasser svarer til verif-r9 bølge 3",
+ "goldens": [
+  {
+   "class": "com.example.mymenuapp.nav.ShellBarsScreenshotTest",
+   "test": "root top bar dark",
+   "png": "nav-topbar-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.709,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.nav.ShellBarsScreenshotTest",
+   "test": "root top bar light",
+   "png": "nav-topbar-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.725,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.AiCoachStudioScreenshotTest",
+   "test": "ai coach studio exercise picker dark",
+   "png": "ai-coach-studio-picker-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.014,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.AiCoachStudioScreenshotTest",
+   "test": "ai coach studio exercise picker light",
+   "png": "ai-coach-studio-picker-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.014,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.CopyHistoryScreenshotTest",
+   "test": "copy history dark",
+   "png": "copy-history-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.966,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.CopyHistoryScreenshotTest",
+   "test": "copy history light",
+   "png": "copy-history-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 6.156,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "componentBoard_dark",
+   "png": "components-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.164,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "componentBoard_light",
+   "png": "components-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.167,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "numpad_dark",
+   "png": "numpad-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 2.697,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "numpad_light",
+   "png": "numpad-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 2.697,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "numpad_warning_dark",
+   "png": "numpad-warning-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 2.526,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "numpad_warning_light",
+   "png": "numpad-warning-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 2.526,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "stepper_pressed_dark",
+   "png": "stepper-press-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.416,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "stepper_pressed_light",
+   "png": "stepper-press-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.424,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "stepper_resting_dark",
+   "png": "stepper-rest-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.416,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.DesignSystemScreenshotTest",
+   "test": "stepper_resting_light",
+   "png": "stepper-rest-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.424,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.EditExerciseScreenshotTest",
+   "test": "create exercise dark",
+   "png": "create-exercise-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 1.074,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.EditExerciseScreenshotTest",
+   "test": "create exercise light",
+   "png": "create-exercise-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 1.074,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ExerciseLibraryScreenshotTest",
+   "test": "exercise library detail sheet dark",
+   "png": "exercise-library-detail-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ExerciseLibraryScreenshotTest",
+   "test": "exercise library detail sheet light",
+   "png": "exercise-library-detail-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "numpad and three set row at w360 dark",
+   "png": "numpad-fit-640-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.619,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "numpad and three set row at w360 light",
+   "png": "numpad-fit-640-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.641,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "numpad and three set row fit at w393 dark",
+   "png": "numpad-fit-873-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.592,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "numpad and three set row fit at w393 light",
+   "png": "numpad-fit-873-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 6.32,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "today shell at 2x dark",
+   "png": "shell-today-2x-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 17.125,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "today shell at 2x light",
+   "png": "shell-today-2x-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 17.869,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "weight warning does not push the third set under the numpad at w360 dark",
+   "png": "numpad-fit-640-warning-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.061,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "weight warning does not push the third set under the numpad at w360 light",
+   "png": "numpad-fit-640-warning-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.089,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next session dark",
+   "png": "post-session-next-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 26.693,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next session light",
+   "png": "post-session-next-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.353,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time direction dark",
+   "png": "post-session-next-direction-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 25.986,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time direction light",
+   "png": "post-session-next-direction-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 28.723,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time double progression regress dark",
+   "png": "post-session-next-dp-regress-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.716,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time double progression regress light",
+   "png": "post-session-next-dp-regress-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 32.952,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time keeps verdict and weight whole at large font",
+   "png": "post-session-next-large-font-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 30.481,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time keeps verdict and weight whole at large font dark",
+   "png": "post-session-next-large-font-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 27.738,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time regress dark",
+   "png": "post-session-next-regress-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 26.566,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "next time regress light",
+   "png": "post-session-next-regress-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 30.04,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report dark",
+   "png": "post-session-report-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.932,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report first session ever",
+   "png": "post-session-report-first-session.png",
+   "change": "modified",
+   "pixels_changed_pct": 32.836,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report first session ever dark",
+   "png": "post-session-report-first-session-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.204,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report large font dark",
+   "png": "post-session-report-large-font-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.564,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report large font light",
+   "png": "post-session-report-large-font-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 32.176,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report light",
+   "png": "post-session-report-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 33.085,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report when block best is all time best",
+   "png": "post-session-report-block-is-alltime.png",
+   "change": "modified",
+   "pixels_changed_pct": 32.96,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report when block best is all time best dark",
+   "png": "post-session-report-block-is-alltime-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.762,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report with recent backup",
+   "png": "post-session-report-backed-up.png",
+   "change": "modified",
+   "pixels_changed_pct": 33.097,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.PostSessionFlashScreenshotTest",
+   "test": "post session report with recent backup dark",
+   "png": "post-session-report-backed-up-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.944,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgramBuilderScreenshotTest",
+   "test": "program builder dark",
+   "png": "program-builder-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.495,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgramBuilderScreenshotTest",
+   "test": "program builder edit sheet dark",
+   "png": "program-builder-edit-sheet-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.004,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgramBuilderScreenshotTest",
+   "test": "program builder edit sheet light",
+   "png": "program-builder-edit-sheet-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.004,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgramBuilderScreenshotTest",
+   "test": "program builder light",
+   "png": "program-builder-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.499,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgramBuilderScreenshotTest",
+   "test": "volume card dark",
+   "png": "program-builder-volume-card-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.071,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgramBuilderScreenshotTest",
+   "test": "volume card light",
+   "png": "program-builder-volume-card-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.071,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "bodyweight sheet dark",
+   "png": "progress-bodyweight-sheet-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.035,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "bodyweight sheet light",
+   "png": "progress-bodyweight-sheet-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.035,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "bodyweight without weigh-ins dark",
+   "png": "progress-bodyweight-empty-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.029,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "bodyweight without weigh-ins light",
+   "png": "progress-bodyweight-empty-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.032,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "exercise detail sheet dark",
+   "png": "progress-exercise-detail-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.03,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "exercise detail sheet light",
+   "png": "progress-exercise-detail-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.03,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "key lift picker dark",
+   "png": "progress-keylift-picker-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.027,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "key lift picker light",
+   "png": "progress-keylift-picker-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.027,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "nothing in period dark",
+   "png": "progress-nothing-in-period-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "nothing in period light",
+   "png": "progress-nothing-in-period-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress dark",
+   "png": "progress-screen-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.029,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress key lift PR inline dark",
+   "png": "progress-key-lift-pr-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.973,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress key lift PR inline light",
+   "png": "progress-key-lift-pr-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.974,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress key lifts large font dark",
+   "png": "progress-keylifts-large-font-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.188,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress key lifts large font light",
+   "png": "progress-keylifts-large-font-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.191,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress light",
+   "png": "progress-screen-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.032,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress refresh dark",
+   "png": "progress-screen-refresh-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.029,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress refresh light",
+   "png": "progress-screen-refresh-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.032,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress relative strength dark",
+   "png": "progress-screen-relative-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.589,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressScreenScreenshotTest",
+   "test": "progress relative strength light",
+   "png": "progress-screen-relative-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.593,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressionAndPeriodizationSheetScreenshotTest",
+   "test": "double progression pair 360 dark",
+   "png": "progression-pair-360-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.293,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ProgressionAndPeriodizationSheetScreenshotTest",
+   "test": "double progression pair 360 light",
+   "png": "progression-pair-360-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.299,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.SheetCoverageScreenshotTest",
+   "test": "custom-date-range-dark",
+   "png": "custom-date-range-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.045,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.SheetCoverageScreenshotTest",
+   "test": "custom-date-range-light",
+   "png": "custom-date-range-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.045,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.SheetCoverageScreenshotTest",
+   "test": "full-prompt-dark",
+   "png": "full-prompt-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.032,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.SheetCoverageScreenshotTest",
+   "test": "full-prompt-light",
+   "png": "full-prompt-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.032,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "finish bar armed dark",
+   "png": "shell-finish-bar-armed-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "finish bar armed light",
+   "png": "shell-finish-bar-armed-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "finish bar with every set logged dark",
+   "png": "shell-finish-bar-all-sets-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "finish bar with every set logged light",
+   "png": "shell-finish-bar-all-sets-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "rest bar counting up after zero dark",
+   "png": "shell-rest-bar-done-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "rest bar counting up after zero light",
+   "png": "shell-rest-bar-done-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "rest bar running at 2x dark",
+   "png": "shell-rest-bar-running-2x-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "rest bar running at 2x light",
+   "png": "shell-rest-bar-running-2x-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "rest bar running dark",
+   "png": "shell-rest-bar-running-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellBottomBarsScreenshotTest",
+   "test": "rest bar running light",
+   "png": "shell-rest-bar-running-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellInsetScreenshotTest",
+   "test": "progress with bottom bar inset dark",
+   "png": "shell-progress-inset80-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.916,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.ShellInsetScreenshotTest",
+   "test": "progress with bottom bar inset light",
+   "png": "shell-progress-inset80-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.916,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitScreenshotTest",
+   "test": "volume cockpit dark",
+   "png": "volume-cockpit-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.916,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitScreenshotTest",
+   "test": "volume cockpit light",
+   "png": "volume-cockpit-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.103,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitScreenshotTest",
+   "test": "volume cockpit light large font",
+   "png": "volume-cockpit-light-large-font.png",
+   "change": "modified",
+   "pixels_changed_pct": 2.914,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitStatesScreenshotTest",
+   "test": "all hidden dark",
+   "png": "volume-cockpit-all-hidden-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 7.115,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitStatesScreenshotTest",
+   "test": "all hidden light",
+   "png": "volume-cockpit-all-hidden-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 8.177,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitStatesScreenshotTest",
+   "test": "deload dark",
+   "png": "volume-cockpit-deload-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 7.136,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitStatesScreenshotTest",
+   "test": "deload light",
+   "png": "volume-cockpit-deload-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 7.975,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitStatesScreenshotTest",
+   "test": "rest days from the day list dark",
+   "png": "volume-cockpit-rest-in-list-dark.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.VolumeCockpitStatesScreenshotTest",
+   "test": "rest days from the day list light",
+   "png": "volume-cockpit-rest-in-list-light.png",
+   "change": "new",
+   "pixels_changed_pct": null,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar dark",
+   "png": "workout-calendar-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 6.917,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar empty future dark",
+   "png": "workout-calendar-empty-future-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.891,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar empty future light",
+   "png": "workout-calendar-empty-future-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.922,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar empty past dark",
+   "png": "workout-calendar-empty-past-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.292,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar empty past light",
+   "png": "workout-calendar-empty-past-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.342,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar large font dark",
+   "png": "workout-calendar-large-font-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 8.092,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar large font light",
+   "png": "workout-calendar-large-font-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 8.717,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar light",
+   "png": "workout-calendar-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 7.478,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar loading dark",
+   "png": "workout-calendar-loading-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 18.689,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar loading light",
+   "png": "workout-calendar-loading-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 18.691,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar next up dark",
+   "png": "workout-calendar-next-up-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.935,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar next up light",
+   "png": "workout-calendar-next-up-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.978,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar no program dark",
+   "png": "workout-calendar-no-program-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.284,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar no program light",
+   "png": "workout-calendar-no-program-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.323,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar partial day dark",
+   "png": "workout-calendar-partial-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.712,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar partial day light",
+   "png": "workout-calendar-partial-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 5.228,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar week complete dark",
+   "png": "workout-calendar-week-complete-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 7.586,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutCalendarScreenshotTest",
+   "test": "workout calendar week complete light",
+   "png": "workout-calendar-week-complete-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 8.194,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session active dark",
+   "png": "workout-session-active-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.202,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session active light",
+   "png": "workout-session-active-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.207,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session collapsed 2x dark",
+   "png": "workout-session-collapsed-2x-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.114,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session collapsed 2x light",
+   "png": "workout-session-collapsed-2x-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.116,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session collapsed dark",
+   "png": "workout-session-collapsed-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.202,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session collapsed large font dark",
+   "png": "workout-session-collapsed-large-font-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.216,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session collapsed large font light",
+   "png": "workout-session-collapsed-large-font-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.22,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session collapsed light",
+   "png": "workout-session-collapsed-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.207,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session editing dark",
+   "png": "workout-session-editing-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.202,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.WorkoutSessionScreenshotTest",
+   "test": "workout session editing light",
+   "png": "workout-session-editing-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.207,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.DataStatesScreenshotTest",
+   "test": "volume cockpit load error",
+   "png": "volume-cockpit-load-error-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 4.071,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.DataStatesScreenshotTest",
+   "test": "volume cockpit load error (dark counterpart in captureBoth)",
+   "png": "volume-cockpit-load-error-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.464,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "editing top bar with open menu dark",
+   "png": "log-editing-topbar-menu-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 1.217,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "editing top bar with open menu light",
+   "png": "log-editing-topbar-menu-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 1.237,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "post session advance dark",
+   "png": "log-post-session-advance-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 17.106,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "post session advance light",
+   "png": "log-post-session-advance-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 19.903,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "post session advance placement without dialog dark",
+   "png": "log-post-session-advance-closed-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 29.829,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "post session advance placement without dialog light",
+   "png": "log-post-session-advance-closed-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 33.497,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "rest timer preset menu dark",
+   "png": "log-rest-timer-presets-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.266,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "rest timer preset menu light",
+   "png": "log-rest-timer-presets-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.271,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "today without workout dark",
+   "png": "log-today-empty-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.86,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "today without workout light",
+   "png": "log-today-empty-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 3.899,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.ProgramStatesScreenshotTest",
+   "test": "program builder custom progression",
+   "png": "program-builder-custom-progression-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.113,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.ProgramStatesScreenshotTest",
+   "test": "program builder custom progression (dark counterpart in captureBoth)",
+   "png": "program-builder-custom-progression-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.111,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.ProgramStatesScreenshotTest",
+   "test": "program builder custom progression 2x",
+   "png": "program-builder-custom-progression-2x-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.433,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.ProgramStatesScreenshotTest",
+   "test": "program builder custom progression 2x (dark counterpart in captureBoth)",
+   "png": "program-builder-custom-progression-2x-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.427,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.ProgramStatesScreenshotTest",
+   "test": "volume supplier set editor",
+   "png": "volume-supplier-set-editor-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.129,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.ProgramStatesScreenshotTest",
+   "test": "volume supplier set editor (dark counterpart in captureBoth)",
+   "png": "volume-supplier-set-editor-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.128,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.IronLogSheetScreenshotTest",
+   "test": "sheet dark",
+   "png": "sl-sheet-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.022,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.IronLogSheetScreenshotTest",
+   "test": "sheet light",
+   "png": "sl-sheet-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.022,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.ProgressionPresetTagScreenshotTest",
+   "test": "preset tag in cards dark",
+   "png": "progression-preset-tag-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.15,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.ProgressionPresetTagScreenshotTest",
+   "test": "preset tag in cards light",
+   "png": "progression-preset-tag-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.151,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.TrainingBarsScreenshotTest",
+   "test": "date strip dark",
+   "png": "k1-datestrip-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.465,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.TrainingBarsScreenshotTest",
+   "test": "date strip light",
+   "png": "k1-datestrip-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.466,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.TrainingBarsScreenshotTest",
+   "test": "rest timer dark",
+   "png": "k1-resttimer-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.266,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.TrainingBarsScreenshotTest",
+   "test": "rest timer light",
+   "png": "k1-resttimer-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.271,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.screens.training.log.DateStripMarkersScreenshotTest",
+   "test": "date strip markers dark",
+   "png": "date-strip-markers-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.343,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.screens.training.log.DateStripMarkersScreenshotTest",
+   "test": "date strip markers light",
+   "png": "date-strip-markers-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.344,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderSlotEditScreenshotTest",
+   "test": "slot edit next reps dark",
+   "png": "program-builder-slot-edit-next-reps-dark.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.15,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderSlotEditScreenshotTest",
+   "test": "slot edit next reps light",
+   "png": "program-builder-slot-edit-next-reps-light.png",
+   "change": "modified",
+   "pixels_changed_pct": 0.151,
+   "wave": "verif-r9 bølge 3",
+   "merge": "e7876eb3 (11 grene) + orkestrator-rettelser"
+  }
+ ]
+}
