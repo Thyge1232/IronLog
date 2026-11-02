@@ -33,13 +33,13 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.ui.screens.training.volume.ledgerTileShape
 import com.example.mymenuapp.ui.theme.CardBorder
+import com.example.mymenuapp.ui.theme.CardCornerRadius
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
 
-private val CardCornerRadius = 14.dp
 private val SkeletonHeadingRadius = 8.dp
 private val SkeletonLineRadius = 12.dp
 private val SkeletonPillRadius = 14.dp
@@ -292,7 +292,7 @@ fun ProgressSkeleton(
             repeat(4) {
                 SkeletonBox(
                     modifier = Modifier.weight(1f).height(SecondaryActionHeight),
-                    shape = RoundedCornerShape(SkeletonPillRadius)
+                    shape = PillShape
                 )
             }
         }

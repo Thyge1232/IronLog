@@ -104,7 +104,7 @@ private val LightColorScheme = lightColorScheme(
     onBackground = Color(0xFF14171C),
     surface = Color(0xFFF9FAFB),
     onSurface = Color(0xFF14171C),
-    surfaceVariant = Color(0xFFE6E9EE),
+    surfaceVariant = Color(0xFFDEE3EA),
     onSurfaceVariant = Color(0xFF555D6B),
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFF2A2F36),
@@ -144,7 +144,7 @@ private val DarkColorScheme = darkColorScheme(
     onBackground = Color(0xFFE6E8EC),
     surface = Color(0xFF121418),
     onSurface = Color(0xFFE6E8EC),
-    surfaceVariant = Color(0xFF1C2026),
+    surfaceVariant = Color(0xFF262B33),
     onSurfaceVariant = Color(0xFFA3AAB5),
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFFE6E8EC),
@@ -288,9 +288,11 @@ fun ironLogScaleIndependentFloor(floorDp: Float, max: TextUnit): TextUnit {
 }
 
 // Fem radietrin (DS-003): input 8, handling 12, gruppe 16, overlay 28, pill 999.
-val InputShape = RoundedCornerShape(8.dp)
+val ChipCornerRadius = 8.dp
+val CardCornerRadius = 16.dp
+val InputShape = RoundedCornerShape(ChipCornerRadius)
 val ActionShape = RoundedCornerShape(12.dp)
-val GroupShape = RoundedCornerShape(16.dp)
+val GroupShape = RoundedCornerShape(CardCornerRadius)
 val IronLogTextFieldShape = InputShape
 
 private val IronLogShapes = androidx.compose.material3.Shapes(

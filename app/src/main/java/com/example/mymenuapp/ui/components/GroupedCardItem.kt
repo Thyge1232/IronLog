@@ -22,10 +22,9 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardCornerRadius
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.ScreenPadding
-
-private val CardCornerRadius = 14.dp
 
 /** Én række i et grupperet kort: LazyColumn-items med index/count tegner ét sammenhængende kort. */
 @Composable

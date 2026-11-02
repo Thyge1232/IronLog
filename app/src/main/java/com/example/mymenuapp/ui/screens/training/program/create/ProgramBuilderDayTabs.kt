@@ -76,6 +76,7 @@ import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SpatialFastSpring
 import com.example.mymenuapp.ui.theme.motionEnabled
@@ -464,7 +465,7 @@ private fun RenameDayDialog(
             haptic.perform(TouchRole.TICK)
             onDismiss()
         },
-        shape = RoundedCornerShape(20.dp),
+        shape = DialogShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
