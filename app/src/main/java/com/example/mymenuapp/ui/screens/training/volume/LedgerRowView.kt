@@ -34,6 +34,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -151,8 +153,8 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(volumeOvershootRole()).base
-    // Kanten males kun uden for fyldet; primary mod track: 7.80:1 i dark, 3.17:1 i light (R7:A11Y-001).
-    val bandEdge = MaterialTheme.colorScheme.primary
+    // A11Y-012: båndgrænsen er en 2 dp tick i outline, ikke den 30 % zone alene.
+    val bandEdge = MaterialTheme.colorScheme.outline
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnFill = MaterialTheme.colorScheme.onPrimary
 
@@ -200,7 +202,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                 )
             }
             // B7-01: kanten males kun der, hvor fyldet ikke allerede dækker den.
-            val edgeStroke = 1.5.dp.toPx()
+            val edgeStroke = 2.dp.toPx()
             if (volumeBandEdgeVisible(edges.left, fillFraction)) {
                 drawLine(
                     color = bandEdge,
@@ -281,6 +283,8 @@ fun LedgerRowView(
                     haptic.perform(TouchRole.TICK)
                     onToggle()
                 }
+                // A11Y-009: uden tilstanden hører TalkBack kun et tal, ikke om rækken er åben.
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             Row(

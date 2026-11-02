@@ -41,11 +41,14 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.nav.WorkoutBottomSlotHeight
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
 import com.example.mymenuapp.ui.screens.training.log.AdjustType
 import com.example.mymenuapp.ui.screens.training.log.SwipeAdjustCell
 import com.example.mymenuapp.ui.screens.training.log.UnifiedSetRow
+import com.example.mymenuapp.ui.screens.training.log.WEIGHT_ECHO_WARNING
 import com.example.mymenuapp.ui.screens.training.log.setRowStatus
+import com.example.mymenuapp.ui.screens.training.log.weightEchoWarning
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -153,10 +156,17 @@ class CustomNumpadTest {
     }
 
     @Test
-    fun `a weight over twice the best warns without hiding the typed value`() {
-        show(defaultConfig().copy(echoWarning = "Over 2× your best — check"))
+    fun `a weight over twice the last session warns without hiding the typed value`() {
+        val weight = ActiveInputTarget(
+            exerciseId = 1L,
+            setId = 1L,
+            type = AdjustType.WEIGHT,
+            currentValue = "102.5",
+            weightEcho = true
+        )
+        show(defaultConfig().copy(echoWarning = weightEchoWarning(weight)))
 
-        compose.onNodeWithText("Over 2× your best — check").assertExists()
+        compose.onNodeWithText(WEIGHT_ECHO_WARNING).assertExists()
         compose.onNodeWithText("102.5", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("1").assertIsDisplayed()
     }
@@ -200,6 +210,55 @@ class CustomNumpadTest {
         show(defaultConfig().copy(nextLabel = "Next set"))
 
         compose.onNodeWithText("Next set").assertIsDisplayed()
+    }
+
+    @Test
+    fun `trin-tasterne staar i samme kolonne og Done er ikke nabo til dem`() {
+        show(
+            defaultConfig().copy(
+                contextStepAdd = "+2.5",
+                contextStepSub = "−2.5"
+            )
+        )
+
+        val add = compose.onNodeWithText("+2.5").getUnclippedBoundsInRoot()
+        val sub = compose.onNodeWithText("−2.5").getUnclippedBoundsInRoot()
+        val backspace = compose.onNodeWithContentDescription("Backspace").getUnclippedBoundsInRoot()
+        val done = compose.onNodeWithText("Done").getUnclippedBoundsInRoot()
+        val decimal = compose.onNodeWithText(".").getUnclippedBoundsInRoot()
+        val zero = compose.onNodeWithText("0").getUnclippedBoundsInRoot()
+        val three = compose.onNodeWithText("3").getUnclippedBoundsInRoot()
+
+        assertEquals(
+            "«−» og «+» skal stå i samme kolonne",
+            sub.left.value,
+            add.left.value,
+            0.5f
+        )
+        assertTrue("«+» skal stå under «−»", add.top > sub.bottom)
+        assertEquals(
+            "trin-kolonnen skal fortsætte i backspace, ikke i Done",
+            add.left.value,
+            backspace.left.value,
+            0.5f
+        )
+        assertEquals(
+            "Done skal stå i bundrækken",
+            zero.top.value,
+            done.top.value,
+            0.5f
+        )
+        assertTrue(
+            "et skævt tryk på Done må ikke ramme en trinknap (backspace bund ${backspace.bottom}, Done top ${done.top})",
+            done.top >= backspace.bottom
+        )
+        assertEquals(
+            "«.» skal stå i fjerde række, tredje kolonne",
+            three.left.value,
+            decimal.left.value,
+            0.5f
+        )
+        assertEquals("«.» skal dele række med 0", zero.top.value, decimal.top.value, 0.5f)
     }
 
     @Test
@@ -292,11 +351,12 @@ class CustomNumpadTest {
                 "ellers daekker pad'en listen",
             reserve >= padHeight
         )
-        // 640dp skaerm minus 56dp topbar, 68dp finish-bar og bundnavigationens inset (ScaffoldBars.kt:52-70).
+        // 640dp-skærm minus topbarens 56dp-gulv (IronLogScreenHeader.kt:30), bundslotten
+        // (ScaffoldBars.kt:270) og bundnavigationens inset.
         val freeBand = setRowFreeBand(
             screen = 640.dp,
             topBar = 56.dp,
-            finishBar = 68.dp,
+            finishBar = WorkoutBottomSlotHeight,
             navInset = NavigationBarInset,
             reserve = reserve
         )
@@ -308,7 +368,7 @@ class CustomNumpadTest {
         assertEquals(
             "fit-modellen skal traekke bundnavigationens ${NavigationBarInset.value}dp fra; " +
                 "uden den lover modellen 48dp mere, end skaermen har",
-            640.dp - 56.dp - 68.dp - NavigationBarInset - reserve,
+            640.dp - 56.dp - WorkoutBottomSlotHeight - NavigationBarInset - reserve,
             freeBand
         )
     }
@@ -424,7 +484,15 @@ class CustomNumpadTest {
         val digit = probe.colors.getValue(NumpadKeyRole.DIGIT)
         assertEquals(probe.scheme.surfaceContainerHighest, digit.container)
         assertEquals(probe.scheme.onSurface, digit.content)
-        assertNull("taltaster skal ikke have kontrolkant", digit.border)
+        // A11Y-010: fladen er den samme som sæt-cellens, så kanten skal bære, at det er en tast.
+        val border = requireNotNull(digit.border) { "taltasten mangler kontrolkant (A11Y-010)" }
+        val borderColor = (border.brush as SolidColor).value
+        assertEquals(probe.scheme.outline, borderColor)
+        assertNotEquals(probe.scheme.outlineVariant, borderColor)
+        assertTrue(
+            "taltastens kant skal maale mindst 3:1, var ${contrast(borderColor, digit.container)}",
+            contrast(borderColor, digit.container) >= 3.0
+        )
     }
 
     @Test
@@ -434,10 +502,10 @@ class CustomNumpadTest {
     fun `trin- og naestetaster har kontrolkant i moerkt tema`() = assertStepAndNextAreOutlined(dark = true)
 
     @Test
-    fun `taltaster beholder den fyldte flade i lyst tema`() = assertDigitsKeepFilledSurface(dark = false)
+    fun `taltaster har 3 til 1 kant i lyst tema`() = assertDigitsKeepFilledSurface(dark = false)
 
     @Test
-    fun `taltaster beholder den fyldte flade i moerkt tema`() = assertDigitsKeepFilledSurface(dark = true)
+    fun `taltaster har 3 til 1 kant i moerkt tema`() = assertDigitsKeepFilledSurface(dark = true)
 }
 
 @RunWith(AndroidJUnit4::class)

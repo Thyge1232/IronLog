@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -47,7 +48,9 @@ internal fun IronLogSettingRow(
                         onClick = onClick
                     )
                 } else Modifier
-            ),
+            )
+            // UI-001: ombrudt tekst skal have luft til kortkanten; trykfladen dækker hele rækken.
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {

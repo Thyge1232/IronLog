@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,22 +13,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
@@ -39,11 +35,8 @@ import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.PillShape
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
@@ -144,17 +137,34 @@ internal fun groupSessionsByRecency(
     }.entries.map { it.key to it.value }
 }
 
-/** Metadata for the expanded row; unknown values are omitted instead of rendered as zero. */
+/** Metadata for a session row; unknown values are omitted instead of rendered as zero. */
 internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): String? {
-    val exercises = stats?.exerciseCount?.takeIf { it > 0 }?.let {
-        "$it ${if (it == 1) "exercise" else "exercises"}"
-    }
+    val exercises = exerciseNamesLabel(stats)
     val duration = session.durationMinutes?.takeIf { it > 0 }?.let { formatSessionDuration(it) }
     val volume = stats?.totalVolumeKg?.roundToInt()?.takeIf { it > 0 }?.let {
         "${formatCount(it)} kg"
     }
     return listOfNotNull(exercises, duration, volume).joinToString(" · ").ifBlank { null }
 }
+
+/** Up to three names say which session it was; older rows without names fall back to the count. */
+private const val MAX_NAMED_EXERCISES = 3
+
+private fun exerciseNamesLabel(stats: SessionStats?): String? {
+    val count = stats?.exerciseCount ?: 0
+    val names = stats?.exerciseNames.orEmpty().take(MAX_NAMED_EXERCISES)
+    if (names.isEmpty()) {
+        return count.takeIf { it > 0 }?.let { "$it ${if (it == 1) "exercise" else "exercises"}" }
+    }
+    val hidden = count - names.size
+    val listed = names.joinToString(", ")
+    return if (hidden > 0) "$listed +$hidden" else listed
+}
+
+/** The row has no expandable state, so the state TalkBack needs is what a tap will do. */
+internal fun copyTargetLabel(targetDate: LocalDate?): String = targetDate?.let {
+    "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
+} ?: "Copy this workout"
 
 @Composable
 private fun SessionRow(
@@ -165,82 +175,62 @@ private fun SessionRow(
     today: LocalDate
 ) {
     val haptic = LocalHapticFeedback.current
-    var isExpanded by remember { mutableStateOf(false) }
+    val meta = sessionMetaLabel(session, stats)
+    val copyTarget = copyTargetLabel(targetDate)
 
     Surface(
         onClick = {
             haptic.perform(TouchRole.TICK)
-            isExpanded = !isExpanded
+            onClick()
         },
         shape = MaterialTheme.shapes.medium,
-        color = if (isExpanded) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        color = Color.Transparent,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = copyTarget }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = listOfNotNull(
-                            session.scheduledDate.format(
-                                DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-                            ),
-                            session.dayType?.takeIf { it.isNotBlank() }
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight(650),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (session.scheduledDate.year != today.year) {
-                        Text(
-                            text = session.scheduledDate.year.toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                Icon(
-                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = listOfNotNull(
+                        session.scheduledDate.format(
+                            DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+                        ),
+                        session.dayType?.takeIf { it.isNotBlank() }
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight(650),
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            }
-
-            AnimatedVisibility(visible = isExpanded) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp)
-                ) {
-                    sessionMetaLabel(session, stats)?.let { meta ->
-                        Text(
-                            text = meta,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        )
-                    }
-                    IronLogPrimaryButton(
-                        text = targetDate?.let {
-                            "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
-                        } ?: "Copy this workout",
-                        onClick = onClick,
-                        icon = Icons.Default.ContentCopy,
-                        modifier = Modifier.fillMaxWidth(),
-                        height = SecondaryActionHeight,
-                        shape = PillShape
+                if (session.scheduledDate.year != today.year) {
+                    Text(
+                        text = session.scheduledDate.year.toString(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (meta != null) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+
+            Icon(
+                imageVector = Icons.Default.ContentCopy,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

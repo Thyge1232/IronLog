@@ -68,7 +68,7 @@ class ProgramBuilderSlotEditScreenshotTest {
                 }
             }
         }
-        compose.onNodeWithText("Bench Press").performClick()
+        compose.onNodeWithText("Bench Press", substring = true).performClick()
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png")
     }

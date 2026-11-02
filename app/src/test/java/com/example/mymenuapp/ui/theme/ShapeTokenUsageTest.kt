@@ -24,8 +24,39 @@ class ShapeTokenUsageTest {
     }
 
     @Test
+    fun `radius tokens are the five documented steps`() {
+        assertEquals(RoundedCornerShape(8.dp), InputShape)
+        assertEquals(InputShape, IronLogTextFieldShape)
+        assertEquals(InputShape, IronLogCompactShape)
+        assertEquals(RoundedCornerShape(12.dp), ActionShape)
+        assertEquals(RoundedCornerShape(16.dp), GroupShape)
+        assertEquals(RoundedCornerShape(28.dp), DialogShape)
+        assertEquals(RoundedCornerShape(28.dp), TimerBarShape)
+        assertEquals(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), SheetShape)
+        assertEquals(RoundedCornerShape(999.dp), PillShape)
+    }
+
+    @Test
+    fun `theme has no radii outside the five steps`() {
+        val theme = source("$main/ui/theme/Theme.kt")
+        listOf(6, 10, 14, 20, 24, 32).forEach { dp ->
+            assertFalse(
+                "Theme.kt har stadig en rå ${dp}dp-radius",
+                Regex("""RoundedCornerShape\(\s*(?:topStart = )?$dp\.dp""").containsMatchIn(theme)
+            )
+        }
+    }
+
+    @Test
+    fun `chip shape comes from the pill token`() {
+        val chips = source("$main/ui/components/ChipColors.kt")
+        assertFalse("chippen maler en rå 50-procent-radius", chips.contains("RoundedCornerShape(50)"))
+        assertTrue("chippen skal bruge ironLogChipShape", chips.contains("shape = ironLogChipShape(multiSelect)"))
+    }
+
+    @Test
     fun `card and picker row surfaces use their shape tokens`() {
-        assertEquals(RoundedCornerShape(20.dp), CardShape)
+        assertEquals(GroupShape, CardShape)
         assertEquals(ActionShape, PickerRowShape)
 
         val flash = source("$main/ui/screens/training/log/PostSessionFlashScreen.kt")

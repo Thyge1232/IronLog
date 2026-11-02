@@ -188,35 +188,31 @@ fun CustomNumpad(
 
 @Composable
 private fun NumpadKeyGrid(config: NumpadConfig) {
+    // UI-006: the two step keys share the fourth column, so they cannot be hit by mistake for
+    // each other, and the cell above Done is backspace — never a key that silently adds weight.
     Column(verticalArrangement = Arrangement.spacedBy(NumpadKeyGap)) {
         NumpadKeyRow {
             DigitKey("7", config)
             DigitKey("8", config)
             DigitKey("9", config)
+            StepKey(config.contextStepSub) { config.onContextSub?.invoke() }
+        }
+        NumpadKeyRow {
+            DigitKey("4", config)
+            DigitKey("5", config)
+            DigitKey("6", config)
+            StepKey(config.contextStepAdd) { config.onContextAdd?.invoke() }
+        }
+        NumpadKeyRow {
+            DigitKey("1", config)
+            DigitKey("2", config)
+            DigitKey("3", config)
             NumpadButton(
                 modifier = Modifier.weight(1f),
                 role = NumpadKeyRole.BACKSPACE,
                 contentLabel = "Backspace",
                 icon = Lucide.Delete
             ) { config.onBackspace() }
-        }
-        NumpadKeyRow {
-            DigitKey("4", config)
-            DigitKey("5", config)
-            DigitKey("6", config)
-            if (config.decimalSeparatorEnabled) DigitKey(".", config) else NumpadKeySpacer()
-        }
-        NumpadKeyRow {
-            DigitKey("1", config)
-            DigitKey("2", config)
-            DigitKey("3", config)
-            config.contextStepSub?.let { step ->
-                NumpadButton(
-                    text = step,
-                    modifier = Modifier.weight(1f),
-                    role = NumpadKeyRole.STEP
-                ) { config.onContextSub?.invoke() }
-            } ?: NumpadKeySpacer()
         }
         NumpadKeyRow {
             if (config.showNextButton) {
@@ -227,13 +223,7 @@ private fun NumpadKeyGrid(config: NumpadConfig) {
                 ) { config.onNext?.invoke() }
             } else NumpadKeySpacer()
             DigitKey("0", config)
-            config.contextStepAdd?.let { step ->
-                NumpadButton(
-                    text = step,
-                    modifier = Modifier.weight(1f),
-                    role = NumpadKeyRole.STEP
-                ) { config.onContextAdd?.invoke() }
-            } ?: NumpadKeySpacer()
+            if (config.decimalSeparatorEnabled) DigitKey(".", config) else NumpadKeySpacer()
             if (config.showDoneButton) {
                 NumpadButton(
                     text = config.doneLabel,
@@ -242,6 +232,21 @@ private fun NumpadKeyGrid(config: NumpadConfig) {
                 ) { config.onDone?.invoke() }
             } else NumpadKeySpacer()
         }
+    }
+}
+
+/** Trin-tasten beholder sin celle, også når feltet ikke har et trin (REPS/RPE uden spring). */
+@Composable
+private fun RowScope.StepKey(step: String?, onClick: () -> Unit) {
+    if (step == null) {
+        NumpadKeySpacer()
+    } else {
+        NumpadButton(
+            text = step,
+            modifier = Modifier.weight(1f),
+            role = NumpadKeyRole.STEP,
+            onClick = onClick
+        )
     }
 }
 
@@ -310,8 +315,13 @@ internal data class NumpadKeyColors(
 internal fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     val scheme = MaterialTheme.colorScheme
     return when (role) {
+        // A11Y-010: tonen alene skiller ikke tasten fra cellen (1,2:1); samme 3:1-kant som trin/naest.
         NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE ->
-            NumpadKeyColors(scheme.surfaceContainerHighest, scheme.onSurface)
+            NumpadKeyColors(
+                container = scheme.surfaceContainerHighest,
+                content = scheme.onSurface,
+                border = BorderStroke(1.dp, ControlOutline)
+            )
 
         // Samme flade som pad'en; konturen bærer rollen (3,5:1 lys, 4,1:1 mørk) — B3-01.
         NumpadKeyRole.STEP, NumpadKeyRole.NEXT ->

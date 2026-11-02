@@ -84,4 +84,18 @@ class FormattersTest {
         assertEquals("1.40", formatMultiplier(1.4f))
         assertEquals("1.05", formatMultiplier(1.05f))
     }
+
+    @Test
+    fun `a set summary is weight in kg times reps, the one spelling for every surface`() {
+        // UI-005: picker said "100×5", the row said "100 kg × 5 @ 8". One spelling, one unit.
+        assertEquals("97.5 kg × 6", formatSetSummary(97.5, "6"))
+        assertEquals("100 kg × 5", formatSetSummary(100.0, "5"))
+        assertEquals("140 kg × 8–12", formatSetSummary(140.0, "8–12"))
+    }
+
+    @Test
+    fun `a set summary without a weight falls back to the reps alone`() {
+        assertEquals("6 reps", formatSetSummary(null, "6"))
+        assertEquals("6 reps", formatSetSummary(0.0, "6"))
+    }
 }

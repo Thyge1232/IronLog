@@ -892,6 +892,50 @@ class ProgramBuilderViewModelTest {
         assertEquals(2, viewModel.uiState.value.days.single().exercises.size)
     }
 
+    // R9:DS-012 (#125.3): sletningen vises som "<navn> removed" med Undo i builderens snackbar.
+    @Test
+    fun `removing an exercise names it in an undo snackbar`() = runTest(testDispatcher) {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press")
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.single().id
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L))
+        val slotId = viewModel.uiState.value.days.single().exercises.single().id
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+
+        viewModel.removeExerciseFromDay(dayId, slotId)
+        runCurrent()
+
+        val removal = events.single { it.message == "Bench Press removed" }
+        assertTrue(removal.withUndo)
+    }
+
+    @Test
+    fun `removing the preset offers undo and restores the strategy`() = runTest(testDispatcher) {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.NONE)
+        runCurrent()
+
+        val removal = events.single { it.message == "Progression removed" }
+        assertTrue(removal.withUndo)
+        assertEquals(
+            ProgressionPreset.NONE,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+
+        viewModel.undo()
+        assertEquals(
+            ProgressionPreset.BLOCK_DEFAULT,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+    }
+
     @Test
     fun `preset, range and custom strategy edits can each be undone`() {
         val dayId = addBlockDefaultExercise()

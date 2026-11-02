@@ -5,26 +5,33 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseViewModel
+import com.example.mymenuapp.ui.screens.training.exercises.library.editorChipCheckTag
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,7 +66,11 @@ class EditExerciseScreenshotTest {
         state: EditExerciseUiState = editState
     ): EditExerciseViewModel {
         val viewModel = mockk<EditExerciseViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(state)
+        val uiState = MutableStateFlow(state)
+        every { viewModel.uiState } returns uiState
+        every { viewModel.setEquipment(any()) } answers {
+            uiState.value = uiState.value.copy(equipment = firstArg<EquipmentType>())
+        }
 
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -79,6 +90,14 @@ class EditExerciseScreenshotTest {
     private fun capture(name: String, dark: Boolean, exerciseId: Long = 42L, state: EditExerciseUiState = editState) {
         render(dark = dark, exerciseId = exerciseId, state = state)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    // Dialogen er egen window/root, så onRoot() rammer to rødder; skærmbilledet fanger begge.
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureDialog(name: String, dark: Boolean, state: EditExerciseUiState) {
+        render(dark = dark, state = state)
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
@@ -140,7 +159,7 @@ class EditExerciseScreenshotTest {
         compose.onAllNodesWithText("Delete exercise").assertCountEquals(1)
         compose.onNodeWithText("Delete exercise").performClick()
 
-        verify { viewModel.requestDelete() }
+        verify { viewModel.deleteExercise() }
     }
 
     @Test
@@ -204,6 +223,73 @@ class EditExerciseScreenshotTest {
         compose.onNodeWithText("Cancel").performClick()
 
         verify { viewModel.dismissDuplicate() }
+    }
+
+    // R9:UX-026
+    @Test
+    fun `the brand change dialog offers update, save as new and cancel`() {
+        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+
+        compose.onNodeWithText("Update existing").assertExists()
+        compose.onNodeWithText("Save as new").assertExists()
+        compose.onNodeWithText("Cancel").assertExists()
+
+        compose.onNodeWithText("Save as new").performClick()
+        verify { viewModel.saveExercise(asNew = true) }
+    }
+
+    @Test
+    fun `cancel in the brand change dialog leaves the exercise unchanged`() {
+        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+
+        compose.onNodeWithText("Cancel").performClick()
+
+        verify { viewModel.dismissBrandChange() }
+        verify(exactly = 0) { viewModel.saveExercise(any(), any()) }
+    }
+
+    @Test
+    fun `brand change dialog light`() = captureDialog(
+        "edit-exercise-brand-change-dialog-light",
+        dark = false,
+        state = editState.copy(showBrandChangeDialog = true)
+    )
+
+    @Test
+    fun `brand change dialog dark`() = captureDialog(
+        "edit-exercise-brand-change-dialog-dark",
+        dark = true,
+        state = editState.copy(showBrandChangeDialog = true)
+    )
+
+    // #131: uvalgt chip er smal; valgt chip udvider sig med fluebenet.
+    @Test
+    fun `selecting a chip widens it with the check`() {
+        render(dark = false)
+
+        // Fluebenet findes kun på den valgte chip — ellers er der stadig en reserveret slot.
+        compose.onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true).assertDoesNotExist()
+        val before = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
+
+        compose.onNodeWithText("Dumbbell").performClick()
+        compose.waitForIdle()
+
+        // Text-søgningen rammer chippens merged node (samme node som assertIsSelected), ikke labelen.
+        val after = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
+        val check = compose
+            .onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+            .width.value
+        // En fast slot gav kun den fede labels få tiendedele; fluebenet skal give mindst sin egen bredde.
+        assertTrue("chip grew $before -> $after, less than the $check dp check", after - before >= check)
+    }
+
+    @Test
+    fun `the starting weight hint stays visible after typing`() {
+        render(dark = false, state = editState.copy(startingWeightKg = "20"))
+
+        compose.onNodeWithText("Enter sled or base weight for plate math.").assertExists()
+        compose.onAllNodesWithText("0 kg").assertCountEquals(0)
     }
 
     // R7:LOGIC-012

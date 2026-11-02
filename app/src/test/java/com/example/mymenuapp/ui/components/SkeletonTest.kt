@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,5 +60,17 @@ class SkeletonTest {
     fun `program list skeleton announces loading`() {
         render(dark = false)
         compose.onNodeWithContentDescription("Loading programs").assertExists()
+    }
+
+    @Test
+    fun `loading area shows its label as text, not only in semantics (K-B2-2)`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                LoadingArea(label = "Working")
+            }
+        }
+
+        compose.onNodeWithText("Working").assertExists()
+        compose.onNodeWithContentDescription("Working").assertDoesNotExist()
     }
 }

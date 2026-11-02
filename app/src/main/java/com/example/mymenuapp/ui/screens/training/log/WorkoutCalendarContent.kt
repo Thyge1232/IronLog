@@ -58,6 +58,9 @@ import java.util.Locale
 /** Pages the pager composes on each side of the visible one; their dates must be preloaded too. */
 internal const val PAGER_BEYOND_VIEWPORT_COUNT = 2
 
+/** UX-009: alle udgange gemmer undtagen Cancel; knappen hedder derfor Save, ikke Close. */
+internal const val NUMPAD_DONE_LABEL = "Save"
+
 /** Every date the pager currently has composed, centred on the page the lifter is looking at. */
 internal fun visibleDatesAround(page: Int, pageToDate: (Int) -> LocalDate): Set<LocalDate> =
     (-PAGER_BEYOND_VIEWPORT_COUNT..PAGER_BEYOND_VIEWPORT_COUNT)
@@ -99,14 +102,15 @@ fun WorkoutCalendarContent(
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
     onSetExerciseRestSeconds: (Long, Int) -> Unit,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
+    isDeloadWeek: Boolean = false,
+    weekAdvanceLabel: String? = null,
+    onAdvanceWeek: () -> Unit = {},
     hideDateChrome: Boolean = false,
     hasProgram: Boolean = true,
     hasWorkoutHistory: Boolean = true,
     nextUpDayName: String? = null,
     onStartNextUp: (LocalDate) -> Unit = {},
     onCreateProgram: () -> Unit = {},
-    onFinishPartial: (LocalDate) -> Unit = {},
-    onDiscardPartial: (LocalDate) -> Unit = {},
     onEditExercise: (Long) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
@@ -125,13 +129,23 @@ fun WorkoutCalendarContent(
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) in partialDates) {
             val settled = pageToDate(pagerState.settledPage)
+            val settledSets = pageCache[settled]?.exercises.orEmpty().flatMap { it.sets }
             PartialDayBanner(
-                onFinish = { onFinishPartial(settled) },
-                onDiscard = { onDiscardPartial(settled) }
+                loggedSets = settledSets.count { it.isCompleted },
+                totalSets = settledSets.size
             )
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {
-            RotationVolumeBar(muscleVolumes = muscleVolumes)
+            RotationVolumeBar(muscleVolumes = muscleVolumes, isDeloadWeek = isDeloadWeek)
+        }
+        AnimatedVisibility(
+            visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today &&
+                weekAdvanceLabel != null
+        ) {
+            // UX-001: påmindelsen bliver stående, indtil ugen er rykket frem.
+            weekAdvanceLabel?.let { label ->
+                WeekAdvanceReminder(label = label, onClick = onAdvanceWeek)
+            }
         }
         HorizontalPager(
             state = pagerState,
@@ -266,11 +280,6 @@ internal fun NumpadOverlay(
         exit = slideOutVertically(targetOffsetY = { it })
     ) {
         activeInput?.let { input ->
-            val contextStep = when (input.type) {
-                AdjustType.WEIGHT -> formatWeight(input.weightIncrement)
-                AdjustType.REPS -> "1"
-                AdjustType.RPE -> "0.5"
-            }
             val onNextClick = remember(viewModel, currentPageDateState) {
                 {
                     viewModel.onNumpadNext(currentPageDateState.value)
@@ -281,34 +290,13 @@ internal fun NumpadOverlay(
                     viewModel.commitActiveInput(currentPageDateState.value)
                 }
             }
-            // LX25: sættets nummer er rækkens position, ikke database-id'et.
             val echoContext = remember(input.exerciseId, input.setId, exercises) {
-                val owner = exercises.firstOrNull { it.exercise.id == input.exerciseId }
-                val name = owner?.template?.name
-                val setNumber = owner?.sets?.indexOfFirst { it.id == input.setId }?.plus(1) ?: 0
-                when {
-                    name == null -> null
-                    setNumber > 0 -> "$name · Set $setNumber"
-                    else -> name
-                }
+                numpadEchoContext(input, exercises)
             }
             CustomNumpad(
-                config = NumpadConfig(
-                    decimalSeparatorEnabled = input.type != AdjustType.REPS,
-                    contextStepAdd = "+$contextStep",
-                    contextStepSub = "−$contextStep",
-                    echoLabel = when (input.type) {
-                        AdjustType.WEIGHT -> "KG"
-                        AdjustType.REPS -> "REPS"
-                        AdjustType.RPE -> "RPE"
-                    },
-                    echoValue = input.currentValue,
+                config = numpadConfigFor(
+                    input = input,
                     echoContext = echoContext,
-                    echoWarning = weightEchoWarning(input),
-                    nextLabel = numpadNextLabel(input.type),
-                    doneLabel = "Close",
-                    showNextButton = true,
-                    showDoneButton = true,
                     onKeyPress = viewModel::onNumpadKey,
                     onBackspace = viewModel::onNumpadBackspace,
                     onContextAdd = viewModel::onContextAdd,
@@ -320,6 +308,61 @@ internal fun NumpadOverlay(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+/** UX-007: the pad the lifter actually sees, so the fit gate and goldens cannot render a private copy. */
+internal fun numpadConfigFor(
+    input: ActiveInputTarget,
+    echoContext: String?,
+    onKeyPress: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onContextAdd: () -> Unit,
+    onContextSub: () -> Unit,
+    onNext: () -> Unit,
+    onDone: () -> Unit,
+    onCancel: () -> Unit
+): NumpadConfig {
+    val contextStep = when (input.type) {
+        AdjustType.WEIGHT -> formatWeight(input.weightIncrement)
+        AdjustType.REPS -> "1"
+        AdjustType.RPE -> "0.5"
+    }
+    return NumpadConfig(
+        decimalSeparatorEnabled = input.type != AdjustType.REPS,
+        contextStepAdd = "+$contextStep",
+        contextStepSub = "−$contextStep",
+        echoLabel = when (input.type) {
+            AdjustType.WEIGHT -> "KG"
+            AdjustType.REPS -> "REPS"
+            AdjustType.RPE -> "RPE"
+        },
+        echoValue = input.currentValue,
+        echoContext = echoContext,
+        echoWarning = weightEchoWarning(input),
+        nextLabel = numpadNextLabel(input.type),
+        doneLabel = NUMPAD_DONE_LABEL,
+        showNextButton = true,
+        showDoneButton = true,
+        onKeyPress = onKeyPress,
+        onBackspace = onBackspace,
+        onContextAdd = onContextAdd,
+        onContextSub = onContextSub,
+        onNext = onNext,
+        onDone = onDone,
+        onCancel = onCancel
+    )
+}
+
+/** LX25: sættets nummer er rækkens position, ikke database-id'et. */
+internal fun numpadEchoContext(input: ActiveInputTarget, exercises: List<ExerciseWithSets>): String? {
+    val owner = exercises.firstOrNull { it.exercise.id == input.exerciseId }
+    val name = owner?.template?.name
+    val setNumber = owner?.sets?.indexOfFirst { it.id == input.setId }?.plus(1) ?: 0
+    return when {
+        name == null -> null
+        setNumber > 0 -> "$name · Set $setNumber"
+        else -> name
     }
 }
 

@@ -4,8 +4,8 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.MuscleGroup
 import java.time.LocalDate
 
-/** A2: the typed weight is kept, but a jump over twice the best earlier lift is called out. */
-internal const val WEIGHT_ECHO_WARNING = "Over 2× your best — check"
+/** A2/LOGIC-025: the echo compares with the last session's weight, so the copy must not promise an all-time best. */
+internal const val WEIGHT_ECHO_WARNING = "Over 2× last session — check"
 
 internal fun weightEchoWarning(input: ActiveInputTarget): String? =
     WEIGHT_ECHO_WARNING.takeIf { input.type == AdjustType.WEIGHT && input.weightEcho }

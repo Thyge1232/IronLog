@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
 import java.time.LocalDate
 
 // SWP-01/E5/MB-01/SW-01 on the real sheet. Existence, not `assertIsDisplayed`: Robolectric gives the
-// sheet's dialog window no bounds. `lastPerformedAt = null` keeps "Last: 100×5" calendar-independent.
+// sheet's dialog window no bounds. `lastPerformedAt = null` keeps "Last: 100 kg × 5" calendar-independent.
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class QuickExercisePickerSheetTest {
@@ -53,6 +53,19 @@ class QuickExercisePickerSheetTest {
             name = "Chest Press",
             primaryMuscles = listOf(MuscleGroup.CHEST),
             equipment = EquipmentType.MACHINE,
+            brand = brand
+        ),
+        lastWeight = null,
+        lastReps = null,
+        lastPerformedAt = null
+    )
+
+    private fun cable(brand: String?) = ExerciseDao.ExerciseWithMeta(
+        exercise = Exercise(
+            id = 3L,
+            name = "Cable Row",
+            primaryMuscles = listOf(MuscleGroup.CHEST),
+            equipment = EquipmentType.CABLE,
             brand = brand
         ),
         lastWeight = null,
@@ -124,7 +137,7 @@ class QuickExercisePickerSheetTest {
         show(isSwapMode = true)
 
         compose.onNodeWithText("Bench Press").assertExists()
-        compose.onNodeWithText("Last: 100×5").assertExists()
+        compose.onNodeWithText("Last: 100 kg × 5").assertExists()
     }
 
     /**
@@ -135,7 +148,7 @@ class QuickExercisePickerSheetTest {
         show(isSwapMode = false)
 
         compose.onNodeWithText("Bench Press").assertExists()
-        compose.onNodeWithText("Last: 100×5").assertExists()
+        compose.onNodeWithText("Last: 100 kg × 5").assertExists()
     }
 
     // MB-01: the brand replaces "Machine" rather than stacking under it. Matched on the merged row,
@@ -147,6 +160,14 @@ class QuickExercisePickerSheetTest {
         compose.onNode(hasText("Chest Press") and hasText("Hammer Strength")).assertExists()
         compose.onNode(hasText("Chest Press") and hasText("Machine")).assertDoesNotExist()
         compose.onNodeWithText("HAMMER_STRENGTH").assertDoesNotExist()
+    }
+
+    // UI-005: the card and the sheet share one rule, so a cable keeps both word and brand.
+    @Test
+    fun `a branded cable keeps the equipment word and the brand`() {
+        show(isSwapMode = true, exercise = cable(brand = "MATRIX"))
+
+        compose.onNode(hasText("Cable Row") and hasText("Cable · Matrix")).assertExists()
     }
 
     /** SW-01: the only row in the replaced exercise's own group is the row that is hidden. */

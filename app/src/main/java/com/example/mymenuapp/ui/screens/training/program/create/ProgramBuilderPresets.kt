@@ -25,7 +25,9 @@ internal class ProgramBuilderPresets(
     fun applyPreset(dayId: Long, slotId: Long, preset: ProgressionPreset) {
         if (!hasSlot(dayId, slotId)) return
         host.pushUndo()
+        var removedStrategy = false
         host.updateExerciseSlot(dayId, slotId) { slot ->
+            removedStrategy = preset == ProgressionPreset.NONE && slot.progressionStrategyJson != null
             val currentBlock = uiState.value.blockType
             val (newJson, newRpe) = when (preset) {
                 ProgressionPreset.BLOCK_DEFAULT -> {
@@ -70,6 +72,7 @@ internal class ProgramBuilderPresets(
         }
         host.finalizeUndo()   // re-picking the active preset must not leave an empty undo step
         host.triggerAutoSave()
+        if (removedStrategy) host.notify("Progression removed", withUndo = true)
     }
 
     fun setDoubleProgressionRange(dayId: Long, slotId: Long, minReps: Int, maxReps: Int) {
@@ -192,7 +195,8 @@ internal fun ExerciseSlotDraft.withBackoffCount(
     val strategy = effectiveStrategy(json, config) as? ProgressionStrategy.RpeAuto
         ?: return copy(sets = totalSets.toString())
     // Under tærsklen tæller topsættet ikke, så det samlede tal ER back-off-antallet (G2-port).
-    val topCounts = strategy.targetRpe >= HardSetConstants.RPE_THRESHOLD
+    val topCounts =
+        ProgressionEngine.prescribedTopRpe(strategy, strategy.targetRpe) >= HardSetConstants.RPE_THRESHOLD
     val backoffs = (totalSets - if (topCounts) 1 else 0).coerceAtLeast(0)
     return copy(
         progressionPreset = ProgressionPreset.CUSTOM,

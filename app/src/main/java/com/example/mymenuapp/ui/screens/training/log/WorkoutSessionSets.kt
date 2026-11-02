@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.screens.training.log
 import android.util.Log
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.LoggingRepository
-import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import kotlinx.coroutines.withTimeoutOrNull
@@ -374,10 +373,10 @@ internal class WorkoutSessionSets(
                                 .mapIndexed { index, set -> set.copy(setNumber = index + 1) }
                                 .toImmutableList()
 
-                            val sessionBest = updatedSets
-                                .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-                                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
-                            val isPrInSession = PrCalculator.isNewPr(sessionBest, exerciseWithSets.historicalBest1RM)
+                            val isPrInSession = PrCalculator.isNewPr(
+                                sessionBestE1Rm(updatedSets),
+                                exerciseWithSets.historicalBest1RM
+                            )
 
                             exerciseWithSets.copy(sets = updatedSets, isPrInSession = isPrInSession)
                         } else exerciseWithSets

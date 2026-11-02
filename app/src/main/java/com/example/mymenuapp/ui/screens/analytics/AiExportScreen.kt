@@ -30,9 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -67,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -74,11 +74,12 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -108,6 +109,8 @@ fun AiExportScreen(
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
+    var showCsvDisclosure by rememberSaveable { mutableStateOf(false) }
+    var csvDisclosureSeen by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshToday()
@@ -181,7 +184,14 @@ fun AiExportScreen(
         onGranularityChange = { viewModel.setGranularity(it) },
         onMetricToggle = { viewModel.toggleMetric(it) },
         onShowFullPrompt = { showFullPrompt = true },
-        onExportCsv = { viewModel.onShareCsvClicked() },
+        onExportCsv = {
+            if (uiState.hasAcceptedPrivacy && !csvDisclosureSeen) {
+                csvDisclosureSeen = true
+                showCsvDisclosure = true
+            } else {
+                viewModel.onShareCsvClicked()
+            }
+        },
         onChatGpt = { viewModel.onOpenInChatGptClicked() },
         onGemini = { viewModel.onOpenInGeminiClicked() },
         onCopyPrompt = { viewModel.onCopyPromptClicked() },
@@ -231,17 +241,58 @@ fun AiExportScreen(
         val isCsv = uiState.pendingAction == AiExportPendingAction.CSV
         IronLogConfirmDialog(
             title = if (isCsv) "Export CSV" else "Export prompt",
-            body = if (isCsv) {
-                "Exports your training data as a CSV file to share with other apps."
-            } else {
-                "Copies your training data, including exercise notes and set notes, to the clipboard."
-            },
+            body = if (isCsv) csvDisclosure() else promptDisclosure(uiState.config),
             confirmLabel = "Continue",
             onConfirm = { viewModel.acceptPrivacy() },
             onDismiss = { viewModel.dismissPrivacyDialog() },
             destructive = false
         )
     }
+    // The CSV leaves the app as a file, so its contents are named the first time it is chosen.
+    if (showCsvDisclosure) {
+        IronLogConfirmDialog(
+            title = "Export CSV",
+            body = csvDisclosure(),
+            confirmLabel = "Continue",
+            onConfirm = {
+                showCsvDisclosure = false
+                viewModel.onShareCsvClicked()
+            },
+            onDismiss = { showCsvDisclosure = false },
+            destructive = false
+        )
+    }
+}
+
+/** The consent names the sections the prompt actually carries, built from the same toggles. */
+internal fun promptDisclosure(config: ExportConfig): String {
+    val parts = buildList {
+        add(granularityDisclosure(config.granularity))
+        MetricType.entries
+            .filter { it in config.includedMetrics }
+            .forEach { add(metricDisclosure(it)) }
+    }
+    return "Copies to the clipboard: ${parts.joinToString(", ")}. " +
+        "Nothing leaves the app before you paste it."
+}
+
+/** The CSV ignores the metric toggles: every logged set and its session context is written. */
+internal fun csvDisclosure(): String =
+    "Exports every logged set to a CSV file: weight, reps, RPE, estimated 1RM and volume, " +
+        "plus sleep, stress, session RPE, duration and the program block."
+
+private fun granularityDisclosure(granularity: Granularity): String = when (granularity) {
+    Granularity.Insight -> "weekly summary"
+    Granularity.Summary -> "working sets per session"
+    Granularity.Raw -> "every logged set"
+}
+
+private fun metricDisclosure(metric: MetricType): String = when (metric) {
+    MetricType.Volume -> "hard-set volume vs targets"
+    MetricType.Strength_Trend -> "e1RM trends"
+    MetricType.Recovery -> "sleep, stress and bodyweight"
+    MetricType.Program_CTX -> "program, block and next session"
+    MetricType.Notes -> "exercise notes"
 }
 
 
@@ -308,14 +359,8 @@ fun AiExportScreenContent(
         bottomBar = {
             if (selectedStudioTab == 0) {
                 PromptExportBar(
-                    statusLabel = promptStatusLabel(
-                        tokenCount = uiState.tokenCount,
-                        prompt = uiState.generatedPrompt,
-                        isBusy = uiState.isLoading || uiState.isGenerating
-                    ),
                     enabled = !uiState.isLoading && !uiState.isGenerating &&
                         uiState.generatedPrompt.isNotBlank(),
-                    onShowFullPrompt = onShowFullPrompt,
                     onCopyPrompt = {
                         haptic.perform(TouchRole.COMMIT)
                         onCopyPrompt()
@@ -374,6 +419,19 @@ fun AiExportScreenContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item {
+                    PromptStatusRow(
+                        statusLabel = promptStatusLabel(
+                            tokenCount = uiState.tokenCount,
+                            prompt = uiState.generatedPrompt,
+                            isBusy = uiState.isLoading || uiState.isGenerating
+                        ),
+                        enabled = !uiState.isLoading && !uiState.isGenerating &&
+                            uiState.generatedPrompt.isNotBlank(),
+                        onShowFullPrompt = onShowFullPrompt
+                    )
+                }
+
                 item {
                     ExportSection(title = "Period") {
                         PeriodPresetsRow(
@@ -515,11 +573,45 @@ private fun ExportSection(
     }
 }
 
+/** The prompt's length and full-text entry sit with the settings; the footer keeps the two actions. */
 @Composable
-private fun PromptExportBar(
+private fun PromptStatusRow(
     statusLabel: String,
     enabled: Boolean,
-    onShowFullPrompt: () -> Unit,
+    onShowFullPrompt: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = statusLabel,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(
+            onClick = onShowFullPrompt,
+            enabled = enabled,
+            modifier = Modifier.heightIn(min = SecondaryActionHeight),
+            contentPadding = PaddingValues(horizontal = 8.dp)
+        ) {
+            Text("View full prompt", style = MaterialTheme.typography.labelMedium)
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+/** Two actions, one row: a 188 dp footer pushed the export list down to a sliver. */
+@Composable
+private fun PromptExportBar(
+    enabled: Boolean,
     onCopyPrompt: () -> Unit,
     onExportCsv: () -> Unit,
     onGemini: () -> Unit,
@@ -535,109 +627,60 @@ private fun PromptExportBar(
             .fillMaxWidth()
             .footerTopEdge()
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (appBarPadding > 0.dp) Modifier else Modifier.navigationBarsPadding())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = statusLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(
-                    onClick = onShowFullPrompt,
-                    enabled = enabled,
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight),
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                ) {
-                    Text("View full prompt", style = MaterialTheme.typography.labelMedium)
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
             IronLogPrimaryButton(
                 text = "Copy prompt",
                 onClick = onCopyPrompt,
                 enabled = enabled,
                 shape = PillShape,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.weight(1f)
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ExportSegment(
-                    label = "CSV",
-                    shape = segmentShape(0, 2),
+            Box(modifier = Modifier.weight(1f)) {
+                IronLogSecondaryButton(
+                    text = "Open in…",
+                    onClick = { openInMenuExpanded = true },
                     enabled = enabled,
-                    onClick = onExportCsv,
-                    modifier = Modifier.weight(1f)
+                    // Same height as the primary: a 48 dp pill beside a 56 dp one reads as a mistake.
+                    height = PrimaryActionHeight,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Box(modifier = Modifier.weight(1f)) {
-                    ExportSegment(
-                        label = "Open in…",
-                        shape = segmentShape(1, 2),
-                        enabled = enabled,
-                        onClick = { openInMenuExpanded = true },
-                        modifier = Modifier.fillMaxWidth()
+                IronLogOverflowMenu(
+                    expanded = openInMenuExpanded,
+                    onDismissRequest = { openInMenuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("ChatGPT") },
+                        onClick = {
+                            openInMenuExpanded = false
+                            onChatGpt()
+                        }
                     )
-                    IronLogOverflowMenu(
-                        expanded = openInMenuExpanded,
-                        onDismissRequest = { openInMenuExpanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("ChatGPT") },
-                            onClick = {
-                                openInMenuExpanded = false
-                                onChatGpt()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Gemini") },
-                            onClick = {
-                                openInMenuExpanded = false
-                                onGemini()
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("Gemini") },
+                        onClick = {
+                            openInMenuExpanded = false
+                            onGemini()
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Export CSV") },
+                        onClick = {
+                            openInMenuExpanded = false
+                            onExportCsv()
+                        }
+                    )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun ExportSegment(
-    label: String,
-    shape: RoundedCornerShape,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    IronLogTertiaryButton(
-        text = label,
-        onClick = onClick,
-        enabled = enabled,
-        height = SecondaryActionHeight,
-        shape = shape,
-        border = BorderStroke(0.dp, Color.Transparent),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-        ),
-        contentPadding = PaddingValues(horizontal = 8.dp),
-        modifier = modifier
-    )
 }
 
 private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCornerShape(

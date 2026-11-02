@@ -5,15 +5,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -72,6 +75,15 @@ class DateStripGeometryTest {
         compose.onNodeWithText("Done").assertDoesNotExist()
         compose.onNodeWithText("Missed").assertDoesNotExist()
         compose.onNodeWithText("Planned").assertDoesNotExist()
+    }
+
+    // UX-002: 74 dp er stribens budget; cellen må ikke vokse ud over det med en ekstra bundgutter.
+    @Test
+    fun `the strip fits its 74dp height budget`() {
+        show()
+
+        val strip = compose.onNodeWithTag(DateStripTag).getUnclippedBoundsInRoot()
+        assertEquals("stribens højde", 74f, strip.height.value, 1f)
     }
 
     @Test

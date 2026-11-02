@@ -60,7 +60,7 @@ class CoachExportRangeTest {
             }
         }
 
-        compose.onNodeWithText("e1RM · change over 6 months").assertExists()
+        compose.onNodeWithText("e1RM (no RPE = 8) · change over 6 months").assertExists()
         compose.onNodeWithText("26 weeks", substring = true).assertDoesNotExist()
     }
 

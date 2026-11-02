@@ -591,6 +591,25 @@ class ComputeToggleMutationTest {
         assertFalse(result.exercises.single().isPrInSession)
     }
 
+    @Test
+    fun `a warm-up that is the only reliable set does not earn a session PR`() {
+        // 20 kg is below 40 % of the 60 kg AMRAP, so it is a warm-up even though its e1RM is the
+        // only one inside the reliable rep range. Counting it would put a PR badge on a warm-up.
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(
+                    set(10L, 1, weight = 20.0, reps = 5, isCompleted = true, volume = 100.0),
+                    set(11L, 2, weight = 60.0, reps = 15)
+                ),
+                historicalBest1RM = 10.0
+            )
+        )
+
+        val result = toggle(p, setId = 11L, isCompleted = true)
+
+        assertFalse(result.exercises.single().isPrInSession)
+    }
+
     // ── focus advance ───────────────────────────────────────────────
 
     @Test

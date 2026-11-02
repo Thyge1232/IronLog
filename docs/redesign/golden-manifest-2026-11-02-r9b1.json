@@ -1,0 +1,87 @@
+{
+ "date": "2026-11-02",
+ "round": "r9-b1",
+ "approval": "[AUTO-BESLUTTET — kræver ejer-review] (#28/#71)",
+ "goldens": [
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "post session advance dark",
+   "png": "log-post-session-advance-dark.png",
+   "change": "modified",
+   "branch": "agents/p1-advance",
+   "commit": "3be81d71",
+   "finding": "UX-001",
+   "wave": "verif-r9 bølge 1"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "post session advance light",
+   "png": "log-post-session-advance-light.png",
+   "change": "modified",
+   "branch": "agents/p1-advance",
+   "commit": "3be81d71",
+   "finding": "UX-001",
+   "wave": "verif-r9 bølge 1"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "rest timer preset menu light",
+   "png": "log-rest-timer-presets-light.png",
+   "change": "modified",
+   "branch": "agents/p1-timer-contrast",
+   "commit": "3d554d5c",
+   "finding": "A11Y-001",
+   "wave": "verif-r9 bølge 1"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.coverage.LogStatesScreenshotTest",
+   "test": "rest timer preset menu dark",
+   "png": "log-rest-timer-presets-dark.png",
+   "change": "modified",
+   "branch": "agents/p1-timer-contrast",
+   "commit": "3d554d5c",
+   "finding": "A11Y-001",
+   "wave": "verif-r9 bølge 1"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "today shell at 2x light",
+   "png": "shell-today-2x-light.png",
+   "change": "modified",
+   "branch": "agents/p1-timer-contrast",
+   "commit": "3d554d5c",
+   "finding": "A11Y-001",
+   "wave": "verif-r9 bølge 1"
+  },
+  {
+   "class": "com.example.mymenuapp.screenshots.NumpadFitTest",
+   "test": "today shell at 2x dark",
+   "png": "shell-today-2x-dark.png",
+   "change": "modified",
+   "branch": "agents/p1-timer-contrast",
+   "commit": "3d554d5c",
+   "finding": "A11Y-001",
+   "wave": "verif-r9 bølge 1"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.TrainingBarsScreenshotTest",
+   "test": "rest timer dark",
+   "png": "k1-resttimer-dark.png",
+   "change": "modified",
+   "branch": "agents/p1-timer-contrast",
+   "commit": "3d554d5c",
+   "finding": "A11Y-001",
+   "wave": "verif-r9 bølge 1"
+  },
+  {
+   "class": "com.example.mymenuapp.ui.components.TrainingBarsScreenshotTest",
+   "test": "rest timer light",
+   "png": "k1-resttimer-light.png",
+   "change": "modified",
+   "branch": "agents/p1-timer-contrast",
+   "commit": "3d554d5c",
+   "finding": "A11Y-001",
+   "wave": "verif-r9 bølge 1"
+  }
+ ]
+}

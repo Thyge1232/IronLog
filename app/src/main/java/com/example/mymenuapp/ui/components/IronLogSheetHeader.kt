@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,6 +28,10 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
+
+/** DS-007: badge-ikonet er et label, ikke en handling — neutral på `primaryContainer`-cirklen. */
+@Composable
+internal fun sheetHeaderIconTint(): Color = MaterialTheme.colorScheme.onSurfaceVariant
 
 /** Sheet-titelrække med valgfrit ikon og luk-knap; titlen er et slot. */
 @Composable
@@ -53,7 +58,7 @@ internal fun IronLogSheetHeader(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = sheetHeaderIconTint(),
                     modifier = Modifier.size(18.dp)
                 )
             }

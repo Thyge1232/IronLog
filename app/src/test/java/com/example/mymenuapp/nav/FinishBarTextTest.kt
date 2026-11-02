@@ -6,8 +6,8 @@ import org.junit.Test
 class FinishBarTextTest {
     @Test
     fun `text follows logged state`() {
-        assertEquals("Log a set first", finishBarText(canFinish = false, allSetsLogged = false))
-        assertEquals("Finish workout", finishBarText(canFinish = true, allSetsLogged = false))
-        assertEquals("All sets logged · Finish workout", finishBarText(canFinish = true, allSetsLogged = true))
+        // Baren findes ikke ved 0 sæt (DS-014), så teksten har kun de to loggede tilstande.
+        assertEquals("Finish workout", finishBarText(allSetsLogged = false))
+        assertEquals("All sets logged · Finish workout", finishBarText(allSetsLogged = true))
     }
 }

@@ -1,16 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import android.graphics.Matrix
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.example.mymenuapp.ui.theme.CelebrationSpring
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -48,21 +45,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.toPath
+import androidx.graphics.shapes.transformed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.DoneWavePolygon
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.RestTimePresets
@@ -71,7 +81,9 @@ import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatRestTime
+import com.example.mymenuapp.ui.components.formatSetSummary
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
@@ -161,7 +173,7 @@ fun ExerciseGridCard(
         backoffTargetSuffix(item.progressionStrategy)
     }
     val targetRx = remember(item.targetDisplay) { item.targetDisplay?.removePrefix("→ ") }
-    // Same weight as buildTargetDisplay (WorkoutPageBuilders.kt), which the Target line shows.
+    // Target line's own weight, kept for the plate base when no set has been filled in yet.
     val targetWeightKg = remember(item.exercise, item.progressionStrategy) {
         val ex = item.exercise
         val next = ex.nextSessionTargetWeight
@@ -175,25 +187,24 @@ fun ExerciseGridCard(
             null
         }
     }
-    val plateLine = remember(item.template?.equipment, item.template?.startingWeightKg, targetWeightKg) {
-        val baseWeightKg = when (item.template?.equipment) {
-            EquipmentType.BARBELL -> PlateCalculator.BAR_KG
-            EquipmentType.MACHINE -> item.template.startingWeightKg.toDouble().takeIf { it > 0.0 }
-            else -> null
-        }
-        if (baseWeightKg == null || targetWeightKg == null || targetWeightKg <= baseWeightKg) {
-            null
-        } else {
-            val breakdown = PlateCalculator.calculate(targetWeightKg, baseWeightKg)
-            val perSide = breakdown.perSideKg.map { formatWeight(it) } +
-                breakdown.remainderPerSideKg.takeIf { it > 0.0 }
-                    ?.let { listOf(formatWeight(it)) }.orEmpty()
-            perSide.joinToString(" + ") + " kg/side"
-        }
+    val plateBaseKg = remember(item.template?.equipment, item.template?.startingWeightKg) {
+        plateBaseWeightKg(item.template?.equipment, item.template?.startingWeightKg)
     }
-    // B2-02: last completed set from `history`, which holds only the most recent earlier workout.
-    val lastLine = remember(item.history) {
-        item.history.lastOrNull()?.let { "Last ${formatWeight(it.weight)}×${it.reps}" }
+    // The plates follow the set being worked, not the unchanged target (LOGIC-027).
+    val activeSetWeightKg = remember(item.sets, activeSetId) {
+        item.sets.firstOrNull { it.id == activeSetId }?.weight
+    }
+    val plateWeightKg = remember(targetWeightKg, activeSetWeightKg, item.sets) {
+        plateWeightForLine(targetWeightKg, activeSetWeightKg, item.sets)
+    }
+    val plateLine = remember(plateWeightKg, plateBaseKg) { plateLineText(plateWeightKg, plateBaseKg) }
+    // B2-02: last completed workout's top set, so a back-off never reads as the progression (LOGIC-010).
+    val lastLine = remember(item.history, item.progressionStrategy) {
+        lastSessionLine(item.history, item.progressionStrategy)
+    }
+    // Back-off-procenten kvalificeres med det sæt, den følger (LOGIC-024).
+    val topSetWeight = remember(item.sets, item.suggestedWeight) {
+        topSetWeightKg(item.sets, item.suggestedWeight)
     }
     val nextSessionDisplay = remember(
         isReadOnly, item.exercise.nextSessionTargetWeight, item.exercise.nextSessionTargetReps,
@@ -206,11 +217,13 @@ fun ExerciseGridCard(
             sets = item.sets
         )
     }
+    // At 1,5× and up the collapsed target line needs two lines instead of an ellipsis (A11Y-008).
+    val fontScale = LocalDensity.current.fontScale
 
     if (showDeleteExerciseDialog) {
         IronLogConfirmDialog(
             title = "Delete exercise?",
-            body = "The exercise leaves this workout. Your logged history is kept.",
+            body = deleteExerciseDialogBody(exerciseName, item.sets.count { it.isCompleted }),
             confirmLabel = "Delete",
             onConfirm = { onDeleteExercise(); showDeleteExerciseDialog = false },
             onDismiss = { showDeleteExerciseDialog = false },
@@ -264,12 +277,13 @@ fun ExerciseGridCard(
                         role = Role.Button,
                         onClick = { onToggleExpand(!isExpanded) }
                     )
+                    .semantics { stateDescription = if (isExpanded) "Expanded" else "Collapsed" }
                     .then(dragHandleModifier ?: Modifier)
                     .padding(
                         start = CardPadding,
                         end = CardEndPadding,
-                        top = if (isExpanded) 16.dp else 0.dp,
-                        bottom = if (isExpanded) 8.dp else 0.dp
+                        top = if (isExpanded) 16.dp else 8.dp,
+                        bottom = 8.dp
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -334,7 +348,7 @@ fun ExerciseGridCard(
                                             Text(
                                                 text = rx,
                                                 style = rxStyle,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -382,31 +396,15 @@ fun ExerciseGridCard(
                             }
                         }
                     } else {
+                        // Preset only in the expanded header; on a collapsed card it is noise (UX-030).
                         Row {
                             targetRx?.let { rx ->
                                 Text(
                                     text = rx,
                                     style = rxStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
+                                    maxLines = if (fontScale >= 1.5f) 2 else 1,
                                     overflow = TextOverflow.Ellipsis
-                                )
-                                if (presetLabel != null) {
-                                    Text(
-                                        text = " · ",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            presetLabel?.let { tag ->
-                                Text(
-                                    text = tag,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                             }
                         }
@@ -447,7 +445,6 @@ fun ExerciseGridCard(
                             )
 
                             if (!setReadOnly) {
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
                                     text = { Text("Rest time") },
                                     leadingIcon = {
@@ -463,7 +460,6 @@ fun ExerciseGridCard(
                                         showRestMenu = true
                                     }
                                 )
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
                                     text = { Text("Swap exercise") },
                                     leadingIcon = {
@@ -479,7 +475,6 @@ fun ExerciseGridCard(
                                         if (item.sets.any { it.isCompleted }) showSwapDialog = true else onSwap()
                                     }
                                 )
-                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
                                     text = { Text("Remove sets") },
                                     leadingIcon = {
@@ -493,6 +488,7 @@ fun ExerciseGridCard(
                                     enabled = item.sets.isNotEmpty(),
                                     onClick = { showRowMenu = false; isDeleteMode = true }
                                 )
+                                // One line only, so the destructive item stands apart (DS-016).
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
                                     text = {
@@ -593,7 +589,7 @@ fun ExerciseGridCard(
                         Spacer(Modifier.width(SetGridGap))
                         SetGridHeaderLabel("RPE", Modifier.weight(1f))
                         Spacer(Modifier.width(SetGridGap))
-                        SetGridHeaderLabel(if (isDeleteMode) "⊖" else "", Modifier.width(CheckColumnWidth))
+                        Spacer(Modifier.width(CheckColumnWidth))
                     }
 
                     item.sets.forEach { set ->
@@ -629,7 +625,11 @@ fun ExerciseGridCard(
                                         ?: 2.5,
                                     isReadOnly = setReadOnly,
                                     isDeleteMode = isDeleteMode,
-                                    setRole = setRoleLabel(set.setNumber, item.progressionStrategy)
+                                    setRole = setRoleLabel(
+                                        set.setNumber,
+                                        item.progressionStrategy,
+                                        topSetWeight
+                                    )
                                 )
                             }
                         }
@@ -672,14 +672,70 @@ fun ExerciseGridCard(
 private val rxStyle: TextStyle
     @Composable get() = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
 
+/** Top-sættet er forrige pas' tungeste sæt; en back-off må ikke læses som progressionen (LOGIC-010). */
+internal fun lastSessionLine(history: List<SetInput>, strategy: ProgressionStrategy?): String? {
+    val top = history.maxWithOrNull(compareBy<SetInput>({ it.weight }, { it.reps })) ?: return null
+    val line = "Last ${formatSetSummary(top.weight, top.reps.toString())}"
+    val others = history.size - 1
+    if (others <= 0) return line
+    val backoffCount = (strategy as? ProgressionStrategy.RpeAuto)?.backoffSetCount ?: 0
+    val noun = when {
+        backoffCount > 0 && others == 1 -> "back-off"
+        backoffCount > 0 -> "back-offs"
+        others == 1 -> "set"
+        else -> "sets"
+    }
+    return "$line (+$others $noun)"
+}
+
+/** Topsættets vægt: det loggede første sæt, ellers den foreslåede belastning (LOGIC-024). */
+internal fun topSetWeightKg(sets: List<SetInput>, suggestedWeight: Double?): Double? =
+    sets.firstOrNull { it.setNumber == 1 }?.weight?.takeIf { it > 0.0 }
+        ?: suggestedWeight?.takeIf { it > 0.0 }
+
+internal fun plateBaseWeightKg(equipment: EquipmentType?, startingWeightKg: Float?): Double? = when (equipment) {
+    EquipmentType.BARBELL -> PlateCalculator.BAR_KG
+    EquipmentType.MACHINE -> startingWeightKg?.toDouble()?.takeIf { it > 0.0 }
+    else -> null
+}
+
+/** Pladerne hører til vægten på det sæt, der arbejdes med, ellers det tungeste sæt (LOGIC-027). */
+internal fun plateWeightForLine(
+    targetWeightKg: Double?,
+    activeSetWeightKg: Double?,
+    sets: List<SetInput>
+): Double? = activeSetWeightKg?.takeIf { it > 0.0 }
+    ?: sets.maxOfOrNull { it.weight }?.takeIf { it > 0.0 }
+    ?: targetWeightKg
+
+/** "40 kg/side: 2 x 20" — totalen pr. side først, så skiverne med antal (LOGIC-027). */
+internal fun plateLineText(weightKg: Double?, baseWeightKg: Double?): String? {
+    if (weightKg == null || baseWeightKg == null || weightKg <= baseWeightKg) return null
+    val breakdown = PlateCalculator.calculate(weightKg, baseWeightKg)
+    val perSideTotal = formatWeight((weightKg - baseWeightKg) / 2.0)
+    val groups = breakdown.perSideKg.groupBy { it }.map { (plateKg, same) ->
+        if (same.size > 1) "${same.size} x ${formatWeight(plateKg)}" else formatWeight(plateKg)
+    }
+    val remainder = breakdown.remainderPerSideKg.takeIf { it > 0.0 }?.let { formatWeight(it) }
+    val list = (groups + listOfNotNull(remainder)).joinToString(" + ")
+    return if (list.isEmpty()) "$perSideTotal kg/side" else "$perSideTotal kg/side: $list"
+}
+
+/** The dialog names what actually disappears now, so "history kept" is not read as today's sets (UX-032). */
+internal fun deleteExerciseDialogBody(exerciseName: String, loggedSets: Int): String {
+    val sets = if (loggedSets == 1) "1 logged set" else "$loggedSets logged sets"
+    return "Removes $exerciseName and its $sets from this workout. Earlier sessions are kept."
+}
+
+/** Én brand-regel (UI-005): kun en maskine lader mærket erstatte ordet "Machine" (MB-01); andet udstyr beholder begge ("Cable · Life Fitness"). */
 internal fun equipmentLabel(equipment: EquipmentType?, brand: String?): String? {
-    val equipmentName = equipment?.name
-        ?.lowercase(Locale.ENGLISH)
-        ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-    val branded = equipment == EquipmentType.MACHINE || equipment == EquipmentType.CABLE
-    return listOfNotNull(equipmentName, brand?.takeIf { branded && it.isNotBlank() })
-        .joinToString(" · ")
-        .ifBlank { null }
+    if (equipment == null) return null
+    val brandName = brandDisplayName(brand).takeIf { it.isNotBlank() }
+    if (equipment == EquipmentType.MACHINE && brandName != null) return brandName
+    val equipmentName = equipment.name
+        .lowercase(Locale.ENGLISH)
+        .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+    return listOfNotNull(equipmentName, brandName).joinToString(" · ")
 }
 
 @Composable
@@ -747,21 +803,23 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
 internal fun shouldAnimatePrBadge(initiallyPr: Boolean, isPr: Boolean, motionEnabled: Boolean): Boolean =
     motionEnabled && isPr && !initiallyPr
 
-private const val PrBadgeLobes = 12
-private const val PrBadgeAmplitude = 0.1f
 private const val PrBadgeBaseRatio = 17f / 20f
-private const val PrBadgeSegments = 96
 
-private val PrBadgeShape = GenericShape { size, _ ->
-    val baseRadius = size.minDimension / 2f * PrBadgeBaseRatio
-    for (segment in 0 until PrBadgeSegments) {
-        val angle = segment.toFloat() / PrBadgeSegments * (2 * PI).toFloat()
-        val radius = baseRadius * (1f + PrBadgeAmplitude * cos(PrBadgeLobes * angle))
-        val x = size.width / 2f + radius * cos(angle)
-        val y = size.height / 2f + radius * sin(angle)
-        if (segment == 0) moveTo(x, y) else lineTo(x, y)
+/** PR-mærket bærer den delte 9-lappede bølge fra [DoneWavePolygon] (DS-015). */
+private val PrBadgeShape: Shape = object : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        if (size.minDimension <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
+        val radius = size.minDimension / 2f * PrBadgeBaseRatio
+        val matrix = Matrix().apply {
+            setScale(radius, radius)
+            postTranslate(size.width / 2f, size.height / 2f)
+        }
+        return Outline.Generic(DoneWavePolygon.transformed(matrix).toPath().asComposePath())
     }
-    close()
 }
 
 /** Altid komponeret, så første værdi huskes; fylder intet ved false. */

@@ -296,7 +296,7 @@ fun ExerciseNotesSheet(
                                             }
                                             TextButton(
                                                 onClick = {
-                                                    notesText = noteStr
+                                                    notesText = appendHistoryNote(notesText, noteStr)
                                                     selectedTab = 0
                                                 }
                                             ) {
@@ -320,6 +320,17 @@ fun ExerciseNotesSheet(
                 }
             }
         }
+    }
+}
+
+/** UX-036: historiknoten lægges oveni dagens note, så "Copy to note" ikke sletter det, der er skrevet. */
+internal fun appendHistoryNote(current: String, addition: String): String {
+    val base = current.trimEnd()
+    val extra = addition.trim()
+    return when {
+        extra.isEmpty() -> base
+        base.isBlank() -> extra
+        else -> "$base\n$extra"
     }
 }
 

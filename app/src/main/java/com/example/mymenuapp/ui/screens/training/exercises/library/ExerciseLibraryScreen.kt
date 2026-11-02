@@ -60,10 +60,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.FilterAltOff
@@ -73,12 +71,13 @@ import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogRootHeader
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
+import com.example.mymenuapp.ui.screens.analytics.chartPeriodSpanLabel
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
@@ -99,7 +98,6 @@ internal const val ExerciseLibraryListTag = "exercise-library-list"
 @Composable
 fun ExerciseLibraryScreen(
     onBack: () -> Unit,
-    onExerciseClick: (Long) -> Unit,
     onBatchAdd: (List<Long>) -> Unit,
     onAddExerciseClick: () -> Unit,
     onEditExerciseClick: (Long) -> Unit,
@@ -116,8 +114,8 @@ fun ExerciseLibraryScreen(
     val selectionMode by viewModel.selectionMode.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val activeBrandPickerGroup by viewModel.activeBrandPickerGroup.collectAsStateWithLifecycle()
-    val deleteRequest by viewModel.deleteRequest.collectAsStateWithLifecycle()
     val deletedExercise by viewModel.deletedExercise.collectAsStateWithLifecycle()
+    val exerciseDetail by viewModel.exerciseDetail.collectAsStateWithLifecycle()
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -144,6 +142,19 @@ fun ExerciseLibraryScreen(
             if (createdId != null) {
                 viewModel.onCreatedExerciseResult(createdId)
                 handle.remove<Long>("created_exercise_id")
+            }
+        }
+    }
+
+    // Editoren sletter selv og lægger id og navn her, så Undo kan tilbydes efter den er lukket (DS-012).
+    LaunchedEffect(effectiveNavController) {
+        val handle = effectiveNavController?.currentBackStackEntry?.savedStateHandle ?: return@LaunchedEffect
+        handle.getStateFlow<Long?>("deleted_exercise_id", null).collect { deletedId ->
+            if (deletedId != null) {
+                val name = handle.get<String>("deleted_exercise_name").orEmpty()
+                viewModel.onExerciseDeletedFromEditor(deletedId, name)
+                handle.remove<Long>("deleted_exercise_id")
+                handle.remove<String>("deleted_exercise_name")
             }
         }
     }
@@ -214,7 +225,7 @@ fun ExerciseLibraryScreen(
     LaunchedEffect(deletedExercise) {
         val deleted = deletedExercise ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
-            message = "Deleted '${deleted.name}'",
+            message = "${deleted.name} removed",
             actionLabel = "Undo",
             duration = SnackbarDuration.Short
         )
@@ -383,18 +394,7 @@ fun ExerciseLibraryScreen(
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            deleteRequest?.let { request ->
-                IronLogConfirmDialog(
-                    title = "Delete exercise?",
-                    body = deleteDialogBody(request.name, request.programCount),
-                    confirmLabel = "Delete",
-                    icon = Lucide.Trash2,
-                    onConfirm = { viewModel.confirmDelete() },
-                    onDismiss = { viewModel.cancelDelete() },
-                    destructive = true
-                )
-            }
-
+            // Sletning sker straks med Undo i snackbaren; ingen bekræftelsesdialog (#125.3).
             // Skeleton mens debounce(300) løber; ellers blinker tom-tilstanden ved hvert tastetryk.
             if (uiState.isLoading) {
                 ExerciseListSkeleton(modifier = Modifier.padding(top = 8.dp))
@@ -426,32 +426,23 @@ fun ExerciseLibraryScreen(
                         equipment = uiState.filterEquipmentType,
                         favoritesOnly = uiState.filterFavoritesOnly
                     )
-                    Column(
+                    // FAB'en er den ene oprettelsesvej; en ekstra knap her gav to indgange til samme handling (UX-042).
+                    EmptyStateCompact(
+                        title = "No matching exercises",
+                        subtitle = summary?.let { "Filtered by $it" },
+                        icon = Icons.Default.FilterAltOff,
+                        actionLabel = "Clear filters",
+                        onAction = {
+                            viewModel.setMuscleFilter(null)
+                            viewModel.setEquipmentTypeFilter(null)
+                            viewModel.setFavoritesOnlyFilter(false)
+                            viewModel.onSearchQueryChanged("")
+                        },
                         modifier = Modifier
                             .align(Alignment.Center)
                             .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        EmptyStateCompact(
-                            title = "No matching exercises",
-                            subtitle = summary?.let { "Filtered by $it" },
-                            icon = Icons.Default.FilterAltOff,
-                            actionLabel = "Clear filters",
-                            onAction = {
-                                viewModel.setMuscleFilter(null)
-                                viewModel.setEquipmentTypeFilter(null)
-                                viewModel.setFavoritesOnlyFilter(false)
-                                viewModel.onSearchQueryChanged("")
-                            }
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        IronLogSecondaryButton(
-                            text = "Create custom exercise",
-                            icon = Icons.Default.Add,
-                            onClick = onCreateExercise
-                        )
-                    }
+                            .padding(horizontal = ScreenPadding)
+                    )
                 } else {
                     EmptyStateCompact(
                         title = "No exercises yet",
@@ -475,7 +466,7 @@ fun ExerciseLibraryScreen(
                         selectionMode = selectionMode,
                         isBatchAddMode = isBatchAddMode,
                         viewModel = viewModel,
-                        onExerciseClick = onExerciseClick,
+                        onOpenDetail = viewModel::openExerciseDetail,
                         onEditExerciseClick = onEditExerciseClick
                     )
                 }
@@ -558,7 +549,7 @@ fun ExerciseLibraryScreen(
                     viewModel.toggleExerciseSelection(exerciseId)
                 } else {
                     viewModel.closeBrandPicker()
-                    onExerciseClick(exerciseId)
+                    viewModel.openExerciseDetail(exerciseId)
                 }
             },
             onToggleFavorite = { exerciseId ->
@@ -570,9 +561,22 @@ fun ExerciseLibraryScreen(
             },
             onDeleteVariant = { exerciseId ->
                 viewModel.closeBrandPicker()
-                viewModel.requestDelete(exerciseId)
+                viewModel.deleteExercise(exerciseId)
             },
             onDismiss = { viewModel.closeBrandPicker() }
+        )
+    }
+
+    // UX-022: historik og e1RM for én øvelse; editoren nås fra rækkens ⋮ eller arkets footer.
+    exerciseDetail?.let { detail ->
+        ExerciseDetailSheet(
+            detail = detail,
+            span = chartPeriodSpanLabel(LibraryDetailPeriod),
+            onEditExercise = {
+                viewModel.dismissExerciseDetail()
+                onEditExerciseClick(detail.exerciseId)
+            },
+            onDismiss = viewModel::dismissExerciseDetail
         )
     }
 }

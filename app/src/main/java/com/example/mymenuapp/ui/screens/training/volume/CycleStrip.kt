@@ -2,7 +2,6 @@ package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,14 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,9 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.stripCode
-import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -184,6 +181,24 @@ fun CycleStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(top = 4.dp)
+        ) {
+            cycleBlockGroups(cycle).forEach { (block, weeks) ->
+                Text(
+                    text = block.stripCode,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(weeks.toFloat()),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
                 .padding(top = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -203,22 +218,15 @@ fun CycleStrip(
                 )
             }
 
-            Surface(
+            Text(
+                text = cycleStatusLabel(selectedWeek, compact = compactLabel),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f, fill = false).padding(horizontal = 4.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, CardHairline)
-            ) {
-                Text(
-                    text = cycleStatusLabel(selectedWeek, compact = compactLabel),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
-                )
-            }
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
 
             IconButton(
                 onClick = {
@@ -242,6 +250,20 @@ private fun indexForX(x: Float, width: Int, n: Int): Int =
     ((x / width) * n).toInt().coerceIn(0, n - 1)
 
 internal const val LARGE_CYCLE_LABEL_SCALE = 1.3f
+
+/** UX-021: blokgrænserne under søjlerne; hver blok får sin ugebredde. */
+internal fun cycleBlockGroups(cycle: List<CycleWeek>): List<Pair<BlockType, Int>> {
+    val groups = mutableListOf<Pair<BlockType, Int>>()
+    cycle.forEach { week ->
+        val last = groups.lastOrNull()
+        if (last != null && last.first == week.block) {
+            groups[groups.lastIndex] = last.first to last.second + 1
+        } else {
+            groups += week.block to 1
+        }
+    }
+    return groups
+}
 
 /** Ét ugeformat i hele cockpittet: blok og uge i blok. */
 internal fun cycleStatusLabel(

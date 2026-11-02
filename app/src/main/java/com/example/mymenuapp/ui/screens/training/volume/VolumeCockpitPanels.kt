@@ -96,18 +96,17 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                 Text(
                     text = "Target = Baseline × Block\u00A0Multiplier × Rotation\u00A0Factor",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // UX-038: tre linjer — hvad de tre faktorer er, ikke flere navne for det samme.
                     val bullets = listOf(
-                        "Baseline" to "Configured per muscle under Baselines; the stepper edits this baseline.",
-                        "Block multiplier" to "Progression intensity based on current cycle week.",
-                        "Rotation factor" to "Accounts for training vs. rest days in your split.",
-                        "Band" to "In band means the planned sets are within ±20% of the target, with each edge rounded outward; every row names its status: In band, Above band or Under band.",
-                        "Total targets" to "The sum of the per-muscle targets listed in the ledger."
+                        "Baseline" to "Sets per week per muscle, set under Baselines.",
+                        "Block" to "Volume ±% for the selected cycle week.",
+                        "Rotation" to "Scales with the rotation length (days ÷ 7)."
                     )
                     bullets.forEach { (label, desc) ->
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -194,6 +193,9 @@ internal fun SupplierSetEditorSheet(
 internal const val DELOAD_NOT_COUNTED = "Deload week — sets under RPE 7 are not counted"
 
 internal const val NO_COUNTED_SETS = "No counted sets this week"
+
+/** #77: planlagte sæt følger blokkens back-offs, ikke volumenfaktoren. */
+internal const val PLANNED_SETS_NOTE = "Planned sets follow back-offs, not the multiplier"
 
 /** Forklaringen bag en uge uden tællede sæt; skjulte muskler forklares af ledgerens tomtilstand. */
 internal fun weekCountNote(block: BlockType, hasTargets: Boolean, countedTargets: Int, hasError: Boolean): String? = when {

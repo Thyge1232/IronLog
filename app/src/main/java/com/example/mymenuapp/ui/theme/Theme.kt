@@ -104,7 +104,7 @@ private val LightColorScheme = lightColorScheme(
     onBackground = Color(0xFF14171C),
     surface = Color(0xFFF9FAFB),
     onSurface = Color(0xFF14171C),
-    surfaceVariant = Color(0xFFE6E9EE),
+    surfaceVariant = Color(0xFFDEE3EA),
     onSurfaceVariant = Color(0xFF555D6B),
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFF2A2F36),
@@ -125,7 +125,7 @@ private val DarkColorScheme = darkColorScheme(
     // Primær handling = fuld mætning (docs/redesign/owner_decisions.md #37).
     primary = Color(0xFF4C9AFF),
     onPrimary = Color(0xFF04203F),
-    primaryContainer = Color(0xFF0E2A4A),
+    primaryContainer = Color(0xFF1A3F63),
     onPrimaryContainer = Color(0xFFBFDCFF),
     inversePrimary = Color(0xFF1560D0),
     secondary = Color(0xFFB7C3D6),
@@ -144,7 +144,7 @@ private val DarkColorScheme = darkColorScheme(
     onBackground = Color(0xFFE6E8EC),
     surface = Color(0xFF121418),
     onSurface = Color(0xFFE6E8EC),
-    surfaceVariant = Color(0xFF1C2026),
+    surfaceVariant = Color(0xFF262B33),
     onSurfaceVariant = Color(0xFFA3AAB5),
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFFE6E8EC),
@@ -280,13 +280,6 @@ val IronLogAutoSizeFloorCaption: TextUnit
 val IronLogAutoSizeFloorValue: TextUnit
     @Composable get() = ironLogScaleIndependentFloor(floorDp = 14f, max = 28.sp)
 
-// 12sp-stilarter til rækkers status og undertekst.
-val IronLogRowStatusStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Normal)
-
-val IronLogRowSubtitleStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
-
 /** Autosize-gulv på [floorDp] uanset fontScale (et sp-gulv vokser og stopper aldrig krympningen); loft [max]. */
 @Composable
 fun ironLogScaleIndependentFloor(floorDp: Float, max: TextUnit): TextUnit {
@@ -294,11 +287,13 @@ fun ironLogScaleIndependentFloor(floorDp: Float, max: TextUnit): TextUnit {
     return if (floor.value > max.value) max else floor
 }
 
-// Tre funktionelle radietrin: gruppe 16, handling 12, input 8 (DESIGN.md §Spacing & radius).
-val GroupShape = RoundedCornerShape(16.dp)
+// Fem radietrin (DS-003): input 8, handling 12, gruppe 16, overlay 28, pill 999.
+val ChipCornerRadius = 8.dp
+val CardCornerRadius = 16.dp
+val InputShape = RoundedCornerShape(ChipCornerRadius)
 val ActionShape = RoundedCornerShape(12.dp)
-val IronLogTextFieldShape = RoundedCornerShape(10.dp)
-val InputShape = RoundedCornerShape(8.dp)
+val GroupShape = RoundedCornerShape(CardCornerRadius)
+val IronLogTextFieldShape = InputShape
 
 private val IronLogShapes = androidx.compose.material3.Shapes(
     extraSmall = InputShape,
@@ -307,16 +302,17 @@ private val IronLogShapes = androidx.compose.material3.Shapes(
     large = GroupShape
 )
 
-val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-val DialogShape = RoundedCornerShape(28.dp)
+private val OverlayRadius = 28.dp
+val SheetShape = RoundedCornerShape(topStart = OverlayRadius, topEnd = OverlayRadius)
+val DialogShape = RoundedCornerShape(OverlayRadius)
 val PillShape = RoundedCornerShape(999.dp)
 val SheetSectionShape = GroupShape
 val SetCellShape = InputShape
-val TimerBarShape = RoundedCornerShape(32.dp)
+val TimerBarShape = RoundedCornerShape(OverlayRadius)
 val SheetGutter = 20.dp
 
-// Kortflade: fliser 20. Vælger-rækker åbner et ark, ikke et felt.
-val CardShape = RoundedCornerShape(20.dp)
+// Kortflise og vælger-række arver gruppe- og handlingstrinnet; 20 og 6 udgår (DS-003).
+val CardShape = GroupShape
 val PickerRowShape = ActionShape
 
 val SheetContainer: Color
@@ -422,7 +418,7 @@ fun Modifier.footerTopEdge(): Modifier {
 }
 
 
-val IronLogCompactShape = RoundedCornerShape(6.dp)
+val IronLogCompactShape = InputShape
 
 val SignalGreenOnTint: Color
     @Composable get() = MaterialTheme.colorScheme.onTertiaryContainer
@@ -466,13 +462,6 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
         border = ControlBorder
     )
 }
-
-fun signalRoleForDelta(delta: Double, higherIsBetter: Boolean = true): SignalRole = when {
-    delta > 0.0 -> if (higherIsBetter) SignalRole.SUCCESS else SignalRole.DANGER
-    delta < 0.0 -> if (higherIsBetter) SignalRole.DANGER else SignalRole.SUCCESS
-    else -> SignalRole.NEUTRAL
-}
-
 
 // ═════════════════════════════════════════════════════════════════
 // MAIN THEME

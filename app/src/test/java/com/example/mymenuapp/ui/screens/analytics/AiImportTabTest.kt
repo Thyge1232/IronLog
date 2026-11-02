@@ -1,13 +1,16 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -76,12 +79,16 @@ class AiImportTabTest {
     )
 
     @Test
-    fun `an empty prompt keeps analyze disabled and shows the format example`() {
+    fun `an empty prompt keeps analyze disabled and hides the format behind a toggle`() {
         setImport(AiExportUiState(today = today))
 
         compose.onNodeWithText("Analyze").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText("Analyze needs the ironlog-patch JSON block with an actions list.")
+        compose.onNodeWithText("Paste the whole reply from the AI. IronLog finds the changes.")
             .assertIsDisplayed()
+        // A pasted reply is prose, not JSON; the raw example is a developer aid, not an instruction.
+        compose.onAllNodesWithText("Deload bench", substring = true).assertCountEquals(0)
+
+        compose.onNodeWithText("Show format").performClick()
         compose.onNodeWithText("Deload bench", substring = true).assertIsDisplayed()
     }
 

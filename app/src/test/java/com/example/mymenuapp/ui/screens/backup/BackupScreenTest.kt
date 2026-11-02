@@ -182,12 +182,15 @@ class BackupScreenTest {
         compose.onAllNodesWithText("Exported", substring = true).assertCountEquals(0)
     }
 
-    /** B12-04: the Restore card names the danger in words, not only in red. */
+    /** UX-045: the Restore card warns once; the dialog carries the detail. */
     @Test
-    fun `restore card states that it overwrites current data`() {
+    fun `restore card warns once`() {
         show(BackupViewModel.UiState())
 
-        compose.onNodeWithText("Overwrites your current data", substring = true).assertExists()
+        compose.onAllNodesWithText("Replaces all data on this phone", substring = true)
+            .assertCountEquals(1)
+        compose.onAllNodesWithText("Overwrites your current data", substring = true)
+            .assertCountEquals(0)
     }
 
     // R8:LOGIC-023

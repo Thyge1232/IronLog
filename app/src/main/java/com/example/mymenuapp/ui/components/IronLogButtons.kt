@@ -65,6 +65,9 @@ internal fun ironLogSecondaryButtonColors(contentColor: Color = TextBlue): Butto
     )
 
 
+// Tre knaptrin (DS-005): primær 56 dp = fladens ene handling, sekundær 48 dp = primaryContainer-flade,
+// tertiær 48 dp = kant og kun til Cancel/Close. IronLogExtendedFab er den eneste dokumenterede undtagelse.
+
 /** Filled primary action; [height] is a parameter so footer rows can match [IronLogSecondaryButton]. */
 @Composable
 internal fun IronLogPrimaryButton(
@@ -278,7 +281,7 @@ internal fun IronLogSecondaryButton(
             Spacer(Modifier.width(8.dp))
         }
         // labelLarge, not labelMedium: 12sp mono made action labels read as data tags.
-        // One line, shrink not wrap: the timer cluster also routes through here (#86c).
+        // One line, shrink not wrap: a fixed height clips the descenders of long labels.
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,

@@ -18,8 +18,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
@@ -58,8 +60,8 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
-import com.example.mymenuapp.ui.theme.ControlBorderStroke
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
@@ -67,6 +69,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
 
+/** DS-014: baren findes kun ved mindst ét logget sæt; der er ingen "log a set first"-tilstand. */
 @Composable
 internal fun FinishWorkoutBar(
     loggedSetCount: Int,
@@ -74,7 +77,7 @@ internal fun FinishWorkoutBar(
     applyNavigationPadding: Boolean = false,
     allSetsLogged: Boolean = false
 ) {
-    val canFinish = loggedSetCount > 0
+    if (loggedSetCount <= 0) return
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = Modifier
@@ -82,10 +85,10 @@ internal fun FinishWorkoutBar(
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
         IronLogPrimaryButton(
-            text = finishBarText(canFinish, allSetsLogged),
+            text = finishBarText(allSetsLogged),
             onClick = onFinish,
-            enabled = canFinish,
-            height = 52.dp,
+            height = PrimaryActionHeight,
+            colors = finishBarButtonColors(allSetsLogged),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ScreenPadding, vertical = 8.dp)
@@ -93,14 +96,30 @@ internal fun FinishWorkoutBar(
     }
 }
 
-internal fun finishBarText(canFinish: Boolean, allSetsLogged: Boolean): String = when {
-    !canFinish -> "Log a set first"
-    allSetsLogged -> "All sets logged · Finish workout"
-    else -> "Finish workout"
+/** UX-006: tonal indtil alle sæt er logget; først da bærer afslutningen den fulde primærflade. */
+internal fun finishBarColors(allSetsLogged: Boolean, scheme: ColorScheme): Pair<Color, Color> =
+    if (allSetsLogged) {
+        scheme.primary to scheme.onPrimary
+    } else {
+        scheme.secondaryContainer to scheme.onSecondaryContainer
+    }
+
+@Composable
+private fun finishBarButtonColors(allSetsLogged: Boolean): ButtonColors {
+    val (container, content) = finishBarColors(allSetsLogged, MaterialTheme.colorScheme)
+    return ButtonDefaults.buttonColors(containerColor = container, contentColor = content)
 }
+
+internal fun finishBarText(allSetsLogged: Boolean): String =
+    if (allSetsLogged) "All sets logged · Finish workout" else "Finish workout"
 
 // Under denne skala kan tiden og handlingerne dele række; derover klipper "Skip" (#86c).
 private const val TimerBarActionStackScale = 1.5f
+
+/** UX-004: baren bliver stående efter 0:00 og tæller op i dette vindue. */
+internal const val RestDoneWindowSeconds = 180
+
+internal fun formatRestDone(secondsAgo: Int): String = "+" + formatRestTime(secondsAgo)
 
 @Composable
 internal fun RestTimerBar(
@@ -111,8 +130,17 @@ internal fun RestTimerBar(
     onSkip: () -> Unit,
     applyNavigationPadding: Boolean = false,
     remainingMs: (() -> Long)? = null,
-    totalSeconds: Int = 0
+    totalSeconds: Int = 0,
+    doneSecondsAgo: Int? = null
 ) {
+    if (doneSecondsAgo != null) {
+        RestTimerDoneBar(
+            secondsAgo = doneSecondsAgo,
+            onDone = onSkip,
+            applyNavigationPadding = applyNavigationPadding
+        )
+        return
+    }
     val scheme = MaterialTheme.colorScheme
     val effectiveDuration = totalSeconds.takeIf { it > 0 } ?: selectedDuration
     // Added time belongs to this rest; a new rest starts at the selected preset again.
@@ -217,16 +245,19 @@ internal fun RestTimerBar(
     }
 }
 
-/** Kun tiden; ejeren afviste "Rest"-labelen (#89). */
+/** Kun tiden; ejeren afviste "Rest"-labelen (#89). DS-007: aflæsningen er `onSurface`, ikke en handling. */
 @Composable
-private fun TimerReadout(timeText: String) {
+private fun TimerReadout(timeText: String, description: String = "Rest time remaining $timeText") {
     Text(
         text = timeText,
         style = MaterialTheme.typography.displayLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.semantics { contentDescription = "Rest time remaining $timeText" }
+        color = timerReadoutColor(MaterialTheme.colorScheme),
+        modifier = Modifier.semantics { contentDescription = description }
     )
 }
+
+/** DS-007: primærfarven betyder "tryk her"; aflæsningen er et tal og bærer tekstfarven. */
+internal fun timerReadoutColor(scheme: ColorScheme): Color = scheme.onSurface
 
 // Knapperne (56dp, DESIGN.md:271) sidder 8dp inde i en 72dp-pille; ellers klipper pillens hjørner "Skip".
 private val TimerActionHeight = PrimaryActionHeight
@@ -234,6 +265,98 @@ private val TimerBarVerticalPadding = 8.dp
 private val TimerBarMinHeight = TimerActionHeight + TimerBarVerticalPadding * 2
 private val TimerActionEndPadding = 8.dp
 private val TimerProgressInset = 24.dp
+
+/** UX-003: én fast bundplads; hvilebaren, "færdig"-baren og afslut-baren skifter med crossfade i samme højde. */
+internal val WorkoutBottomSlotHeight = TimerBarMinHeight + TimerBarVerticalPadding
+
+/** UX-004: kvittering efter 0:00 — samme flade som hvilebaren, men med ét "Done" i stedet for knapklyngen. */
+@Composable
+private fun RestTimerDoneBar(
+    secondsAgo: Int,
+    onDone: () -> Unit,
+    applyNavigationPadding: Boolean
+) {
+    val scheme = MaterialTheme.colorScheme
+    val stackActions = LocalDensity.current.fontScale >= TimerBarActionStackScale
+    val timeText = formatRestDone(secondsAgo)
+    val description = "Rest finished $secondsAgo seconds ago"
+    Surface(
+        color = scheme.background,
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
+    ) {
+        Surface(
+            color = scheme.surfaceContainerHigh,
+            shape = TimerBarShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (stackActions) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = TimerBarMinHeight)
+                            .padding(
+                                start = 16.dp,
+                                end = TimerActionEndPadding,
+                                top = TimerBarVerticalPadding,
+                                bottom = TimerBarVerticalPadding
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TimerReadout(timeText = timeText, description = description)
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            DoneButton(onDone)
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = TimerBarMinHeight)
+                            .padding(
+                                start = 16.dp,
+                                end = TimerActionEndPadding,
+                                top = TimerBarVerticalPadding,
+                                bottom = TimerBarVerticalPadding
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TimerReadout(timeText = timeText, description = description)
+                        DoneButton(onDone)
+                    }
+                }
+                RestTimerProgress(
+                    progressState = remember { mutableFloatStateOf(1f) },
+                    pulse = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        // design-rules:allow GRID-4dp — samme 2dp luft under stregen som hvilebaren
+                        .padding(horizontal = TimerProgressInset, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DoneButton(onDone: () -> Unit) {
+    RestTimerActionButton(
+        text = "Done",
+        shape = PillShape,
+        horizontalPadding = 16.dp,
+        contentLabel = "Dismiss rest timer",
+        onClick = onDone
+    )
+}
 
 @Composable
 private fun RestTimerActions(
@@ -324,10 +447,10 @@ private fun RestTimerActionButton(
         onClick = onClick,
         height = TimerActionHeight,
         shape = shape,
-        border = ControlBorderStroke,
+        border = null,
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.primary
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ),
         contentPadding = PaddingValues(horizontal = horizontalPadding),
         modifier = Modifier.semantics { contentLabel?.let { this.contentDescription = it } }

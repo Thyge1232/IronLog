@@ -78,6 +78,13 @@ internal fun brandDisplayName(brand: String?): String =
             }
         }
 
+/** Arket vælger eller åbner historikken; teksten må ikke love en handling, rækketrykket ikke gør (UX-043). */
+internal fun brandPickerModeHint(isSingleSelect: Boolean, isSelecting: Boolean): String = when {
+    isSingleSelect -> "tap a brand to choose it"
+    isSelecting -> "tap one or more brands"
+    else -> "tap a brand to see its history"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrandPickerBottomSheet(
@@ -106,11 +113,7 @@ internal fun BrandPickerBottomSheet(
         }
     }
 
-    val modeHint = when {
-        isSingleSelect -> "tap a brand to choose it"
-        isSelecting -> "tap one or more brands"
-        else -> "tap a brand to open the exercise"
-    }
+    val modeHint = brandPickerModeHint(isSingleSelect = isSingleSelect, isSelecting = isSelecting)
     val favorites = variants.filter { it.exercise.id in favoriteIds }
     val others = variants.filterNot { it.exercise.id in favoriteIds }
 

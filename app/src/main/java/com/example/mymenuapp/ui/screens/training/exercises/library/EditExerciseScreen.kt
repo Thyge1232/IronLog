@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,10 +35,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.findNavController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -60,12 +66,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -75,6 +83,8 @@ import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
+import com.example.mymenuapp.ui.theme.DialogContainer
+import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PickerRowShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -138,11 +148,28 @@ fun EditExerciseScreen(
             onSaved(uiState.name.trim().ifBlank { "Exercise" })
         }
     }
-    LaunchedEffect(uiState.isDeleted) {
-        if (!uiState.isDeleted) return@LaunchedEffect
-        // Sletningen er gennemført: tilbage med det samme; biblioteket viser rækken som slettet.
+    LaunchedEffect(uiState.deletedExercise) {
+        val deleted = uiState.deletedExercise ?: return@LaunchedEffect
         haptic.perform(TouchRole.COMMIT)
-        onBack()
+        val libraryEntry = effectiveNavController
+            ?.takeIf { it.previousIsExerciseLibrary() }
+            ?.previousBackStackEntry
+        if (libraryEntry != null) {
+            // Biblioteket bagved bærer Undo-snackbaren efter pop (#125.3).
+            libraryEntry.savedStateHandle["deleted_exercise_id"] = deleted.id
+            libraryEntry.savedStateHandle["deleted_exercise_name"] = deleted.name
+            onBack()
+        } else {
+            // Uden et bibliotek bagved bærer editoren selv Undo, så sletningen ikke står uden fortrydelse.
+            coroutineScope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = "${deleted.name} removed",
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.consumeDeleted()
+            }
+        }
     }
     LaunchedEffect(uiState.errorMessage) {
         val message = uiState.errorMessage ?: return@LaunchedEffect
@@ -175,37 +202,20 @@ fun EditExerciseScreen(
         )
     }
 
-    if (uiState.showDeleteDialog) {
-        IronLogConfirmDialog(
-            title = "Delete exercise?",
-            body = deleteDialogBody(uiState.name, uiState.deleteUsageCount),
-            confirmLabel = "Delete",
-            icon = Lucide.Trash2,
-            onConfirm = { viewModel.confirmDelete() },
-            onDismiss = {
-                haptic.perform(TouchRole.TICK)
-                viewModel.dismissDelete()
-            },
-            destructive = true
-        )
-    }
-
     if (uiState.showBrandChangeDialog) {
         val changeKind = when {
             uiState.equipment != uiState.originalEquipment -> "equipment"
             uiState.brand.trim() != uiState.originalBrand -> "brand"
             else -> "name"
         }
-        IronLogConfirmDialog(
+        // Tre synlige valg: "Save as new" må ikke være den skjulte dismiss (UX-026).
+        BrandChangeDialog(
             title = "Change $changeKind?",
             body = "This exercise has logged sets. Update existing keeps them on this exercise; " +
                 "Save as new leaves them on the old one.",
-            confirmLabel = "Update existing",
-            destructive = false,
-            onConfirm = { viewModel.saveExercise(renameConfirmed = true) },
-            onDismiss = { viewModel.saveExercise(asNew = true) },
-            dismissLabel = "Save as new",
-            onDismissRequest = { viewModel.dismissBrandChange() }
+            onUpdateExisting = { viewModel.saveExercise(renameConfirmed = true) },
+            onSaveAsNew = { viewModel.saveExercise(asNew = true) },
+            onCancel = { viewModel.dismissBrandChange() }
         )
     }
 
@@ -282,7 +292,7 @@ fun EditExerciseScreen(
                                 onClick = {
                                     showDeleteMenu = false
                                     haptic.perform(TouchRole.TICK)
-                                    viewModel.requestDelete()
+                                    viewModel.deleteExercise()
                                 }
                             )
                         }
@@ -388,10 +398,10 @@ fun EditExerciseScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 EquipmentType.entries.forEach { equip ->
-                                    IronLogFilterChip(
+                                    EditorChip(
                                         selected = uiState.equipment == equip,
                                         onClick = { viewModel.setEquipment(equip) },
-                                        label = { Text(equip.displayName()) }
+                                        label = equip.displayName()
                                     )
                                 }
                             }
@@ -420,8 +430,15 @@ fun EditExerciseScreen(
                                         value = uiState.startingWeightKg,
                                         onValueChange = viewModel::setStartingWeight,
                                         modifier = Modifier.fillMaxWidth(),
-                                        placeholder = { Text("0 kg (enter sled or base weight for plate math)") },
+                                        placeholder = { Text("0 kg") },
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    // Forklaringen stod kun som placeholder og forsvandt ved første tast (UI-011).
+                                    Text(
+                                        text = "Enter sled or base weight for plate math.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -477,10 +494,71 @@ fun EditExerciseScreen(
     }
 }
 
+/** Sandt når editoren blev åbnet fra biblioteket, som så kan vise Undo efter pop (DS-012). */
+private fun NavController.previousIsExerciseLibrary(): Boolean =
+    previousBackStackEntry?.destination?.hasRoute(Screen.ExerciseLibrary::class) == true
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    private fun BrandSelector(
+/** Bekræftelse før et navn-/udstyrs-/brandskift på en øvelse med historik; tre valg, ingen skjult handling. */
+@Composable
+private fun BrandChangeDialog(
+    title: String,
+    body: String,
+    onUpdateExisting: () -> Unit,
+    onSaveAsNew: () -> Unit,
+    onCancel: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    AlertDialog(
+        onDismissRequest = onCancel,
+        shape = DialogShape,
+        containerColor = DialogContainer,
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight(650),
+                modifier = Modifier.semantics { heading() }
+            )
+        },
+        text = { Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        confirmButton = {
+            IronLogPrimaryButton(
+                text = "Update existing",
+                onClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    onUpdateExisting()
+                },
+                height = SecondaryActionHeight,
+                shape = PillShape
+            )
+        },
+        dismissButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSaveAsNew()
+                    }
+                ) {
+                    Text("Save as new")
+                }
+                IronLogTertiaryButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onCancel()
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape
+                ) {
+                    Text("Cancel")
+                }
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BrandSelector(
         selectedBrand: String,
         onPick: (String) -> Unit,
         modifier: Modifier = Modifier
@@ -583,6 +661,43 @@ fun EditExerciseScreen(
         }
     }
 
+/** Uvalgt chip er smal; valgt chip udvider sig med fluebenet (#131). */
+@Composable
+private fun EditorChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    enabled: Boolean = true,
+    /** DS-004: pill = enkeltvalg, 8 dp = flervalg; fluebenet vises ved valg i begge (#131). */
+    multiSelect: Boolean = false
+) {
+    IronLogFilterChip(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        multiSelect = multiSelect,
+        showSelectedCheck = false,
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .size(EditorChipCheckSize)
+                        .testTag(editorChipCheckTag(label))
+                )
+            }
+        } else null,
+        label = { Text(label) }
+    )
+}
+
+/** Testhåndtag: fluebenet findes kun på den valgte chip. */
+internal fun editorChipCheckTag(label: String): String = "editor-chip-check-$label"
+
+private val EditorChipCheckSize = 18.dp
+
 @Composable
 private fun FormSection(
     title: String,
@@ -624,11 +739,12 @@ private fun MuscleRow(
         ) {
             MuscleGroup.entries.forEach { muscle ->
                 val isSelected = muscle in selected
-                IronLogFilterChip(
+                EditorChip(
                     selected = isSelected,
                     onClick = { onToggle(muscle) },
                     enabled = isSelected || !full,
-                    label = { Text(muscle.displayName()) }
+                    multiSelect = true,
+                    label = muscle.displayName()
                 )
             }
         }

@@ -7,7 +7,6 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
-import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -153,10 +152,8 @@ class DefaultWorkoutPageLoader @Inject constructor(
             val sets = setsMap[ex.id] ?: emptyList()
             val history = db.histSnapshot[ex.exerciseId] ?: emptyList()
             val historicalBest = db.prSnapshot[ex.exerciseId] ?: 0.0
-            // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
-            val currentBest = sets
-                .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
+            // Shared with the session screens: same reliability and warm-up rule in all four PR sites.
+            val currentBest = sessionBestE1Rm(sets)
 
             val parsedStrategy = parseStrategy(ex.progressionStrategyJson)
 

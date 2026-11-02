@@ -8,7 +8,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -166,7 +169,7 @@ class ExerciseCardTest {
         show(item("Incline Dumbbell Press Wide Grip", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
 
         val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press Wide Grip", useUnmergedTree = true))
-        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Hammer Strength", useUnmergedTree = true))
         assertEquals("Det udfoldede kort maa bruge to linjer paa navnet (UI-03)", 2, name.lineCount)
         assertFalse("Navnet blev klippet paa foerste linje (UI-03)", name.isLineEllipsized(0))
         assertFalse("Navnet blev klippet paa anden linje (UI-03)", name.isLineEllipsized(1))
@@ -178,7 +181,7 @@ class ExerciseCardTest {
         show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
 
         val name = layoutOf(compose.onNodeWithText("Squat", useUnmergedTree = true))
-        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Hammer Strength", useUnmergedTree = true))
         assertEquals(1, name.lineCount)
         assertFalse("Det korte navn blev klippet (UI-03)", name.isLineEllipsized(0))
         assertEquals("Udstyret skal blive paa navnets linje", 1, meta.lineCount)
@@ -190,10 +193,29 @@ class ExerciseCardTest {
         show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
 
         val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true))
-        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Hammer Strength", useUnmergedTree = true))
         assertEquals(1, name.lineCount)
         assertFalse("Navnet blev klippet i det sammenklappede kort (UI-03)", name.isLineEllipsized(0))
         assertTrue("Udstyret skal vige for navnet i det sammenklappede kort (UI-03)", meta.isLineEllipsized(0))
+    }
+
+    // A11Y-009: onClickLabel names the action; the state must say whether the card is open.
+    @Test
+    fun `det sammenklappede kort melder at det er lukket`() {
+        show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
+
+        compose.onNodeWithText("Squat").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")
+        )
+    }
+
+    @Test
+    fun `det udfoldede kort melder at det er aabent`() {
+        show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
+
+        compose.onNodeWithText("Squat").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded")
+        )
     }
 
     @Test
@@ -203,7 +225,7 @@ class ExerciseCardTest {
 
         val name = compose.onNodeWithText("Seated Cable Row Wide Grip", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val meta = compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true)
+        val meta = compose.onNodeWithText("Hammer Strength", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
 
         val nameWidth = name.right - name.left
@@ -213,7 +235,7 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun `Target viser sidste gennemfoerte saet som en linje`() {
+    fun `Target viser top-saettet fra sidste pas som en linje`() {
         show(
             item(
                 "Squat",
@@ -227,7 +249,9 @@ class ExerciseCardTest {
             expanded = true
         )
 
-        val last = layoutOf(compose.onNodeWithText("Last 140×5", useUnmergedTree = true))
+        val last = layoutOf(
+            compose.onNodeWithText("Last 140 kg × 5 (+1 set)", useUnmergedTree = true)
+        )
         assertEquals("Sidste saet maa kun fylde én linje (B2-02)", 1, last.lineCount)
         assertFalse("Sidste saet blev klippet (B2-02)", last.isLineEllipsized(0))
     }
@@ -240,13 +264,13 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun `per-side vaegt skrives som plader plus kg side`() {
+    fun `per-side vaegt skrives som total side plus plader`() {
         show(
             item("Squat", EquipmentType.BARBELL, null, nextWeight = 100.0, nextReps = 5, nextRpe = 8f),
             expanded = true
         )
 
-        compose.onNodeWithText("20 + 20 kg/side", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("40 kg/side: 2 x 20", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
@@ -294,14 +318,28 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun `preset er en ren label i sammenklappet kort`() {
+    fun `preset skjules i sammenklappet kort`() {
         show(item("Squat", EquipmentType.BARBELL, null), expanded = false)
 
-        val label = compose.onNodeWithText("Block sync", useUnmergedTree = true)
-            .getUnclippedBoundsInRoot()
-        assertTrue(
-            "Preset maa ikke staa i en pille (B2a): hoejde ${label.bottom - label.top}",
-            label.bottom - label.top < 24.dp
+        compose.onNodeWithText("Block sync", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    fun `sammenklappet maallinje ombrydes i stedet for at blive klippet`() {
+        show(
+            item("Squat", EquipmentType.BARBELL, null)
+                .copy(targetDisplay = "→ 100 kg × 8 @ 8 · back-off at 85%"),
+            expanded = false
+        )
+
+        val target = layoutOf(
+            compose.onNodeWithText("100 kg × 8 @ 8 · back-off at 85%", useUnmergedTree = true)
+        )
+        assertTrue("Maallinjen skal ombrydes ved 2x (A11Y-008)", target.lineCount >= 2)
+        assertFalse(
+            "Maallinjen blev klippet ved 2x (A11Y-008)",
+            target.isLineEllipsized(target.lineCount - 1)
         )
     }
 
@@ -328,6 +366,18 @@ class ExerciseCardTest {
         compose.onNodeWithText("Done").performClick()
         compose.onNodeWithText("Add set").assertIsDisplayed()
         compose.onNodeWithText("Done").assertDoesNotExist()
+    }
+
+    @Test
+    fun `slette-tilstanden har ingen teksttast i kolonneoverskriften`() {
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true)
+
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
+        compose.onNodeWithText("Remove sets").performClick()
+
+        // DS-016: "⊖" er et teksttegn, ikke fra ikonfamilien; kolonnen har ingen overskrift.
+        compose.onNodeWithText("⊖").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Delete set 1").assertExists()
     }
 
     @Test
@@ -427,7 +477,7 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun `sletning med loggede saet spoerger og siger at historikken bevares`() {
+    fun `sletning med loggede saet spoerger og navngiver dagens saet`() {
         var deleted = 0
         val logged = item(
             "Bench Press", EquipmentType.BARBELL, null,
@@ -437,6 +487,8 @@ class ExerciseCardTest {
 
         compose.runOnIdle { assertEquals(0, deleted) }
         compose.onNodeWithText("Delete exercise?").assertIsDisplayed()
-        compose.onNodeWithText("The exercise leaves this workout. Your logged history is kept.").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Removes Bench Press and its 1 logged set from this workout. Earlier sessions are kept."
+        ).assertIsDisplayed()
     }
 }

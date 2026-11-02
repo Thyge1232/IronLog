@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -219,6 +220,24 @@ class WorkoutDaoTest {
 
         assertEquals(2, stats.exerciseCount)
         assertEquals(1200.0, stats.totalVolumeKg, 0.0)
+    }
+
+    @Test
+    fun `session exercise names follow the session order and skip removed exercises`() = runTest {
+        val workoutId = workout(LocalDate.of(2026, 10, 20))
+        val other = workout(LocalDate.of(2026, 10, 21))
+        db.exerciseDao().insertExercise(Exercise(id = 1L, name = "Bench Press"))
+        db.exerciseDao().insertExercise(Exercise(id = 2L, name = "Cable Row"))
+        db.exerciseDao().insertExercise(Exercise(id = 3L, name = "Removed Curl"))
+        db.exerciseDao().insertExercise(Exercise(id = 4L, name = "Deadlift"))
+        exercise(workoutId, order = 2)
+        exercise(workoutId, order = 1)
+        exercise(workoutId, order = 3, isDeleted = true)
+        exercise(other, order = 4)
+
+        val names = dao.getSessionExerciseNames(listOf(workoutId)).map { it.name }
+
+        assertEquals(listOf("Bench Press", "Cable Row"), names)
     }
 
     @Test

@@ -190,14 +190,25 @@ class PlannedVolumeCalculatorTest {
     }
 
     @Test
-    fun `back-offs still count when the top set is below the threshold`() {
+    fun `a legacy top set below the threshold is floored so the top set still counts`() {
         val strategy = json.encodeToString<ProgressionStrategy>(
             ProgressionStrategy.RpeAuto(targetRpe = 6f, backoffSetCount = 2, backoffPercentage = 0.85f)
         )
         val rows = ledger(
             inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.BICEPS), sets = 1, rpe = "6.0", strategyJson = strategy)))
         )
-        assertEquals(2, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
+        assertEquals(3, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)   // 1 top + 2 back-offs
+    }
+
+    @Test
+    fun `a legacy RPE 6_5 top set with back-offs counts three sets like the engine prescribes`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 6.5f, backoffSetCount = 2, backoffPercentage = 0.85f)
+        )
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "6.5", strategyJson = strategy)))
+        )
+        assertEquals(3, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
     }
 
     // K3:DATA-10
@@ -208,7 +219,7 @@ class PlannedVolumeCalculatorTest {
         val rows = ledger(
             inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.BICEPS), sets = 1, rpe = "6.0", strategyJson = legacy)))
         )
-        assertEquals(2, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
+        assertEquals(3, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)   // floored top + 2 back-offs
     }
 
     // K3:DATA-11
@@ -251,6 +262,20 @@ class PlannedVolumeCalculatorTest {
 
         assertEquals(4, rows.first { it.muscle == MuscleGroup.CHEST }.planned)   // 1 top + 3 back-offs
         assertEquals(3, rows.first { it.muscle == MuscleGroup.QUADS }.planned)   // gemt JSON: 2 back-offs
+    }
+
+    @Test
+    fun `a block-default slot without back-offs keeps its one declared set`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 0, backoffPercentage = 0f)
+        )
+        val blockDefault = slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "7.0", strategyJson = strategy)
+            .copy(followsWeekConfig = true)
+        val intWeek3 = CycleWeek(6, BlockType.INTENSIFICATION, 3, 0.90f, 9.0f)
+
+        val rows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = intWeek3)
+
+        assertEquals(1, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
     }
 
     @Test

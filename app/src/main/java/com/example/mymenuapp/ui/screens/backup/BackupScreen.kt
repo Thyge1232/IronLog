@@ -114,6 +114,17 @@ internal fun backupAgeLabel(lastBackupAt: Long?, nowMillis: Long): String {
     }
 }
 
+/** UX-045: Settings states the age once; the Backup screen carries status and date. */
+internal fun backupSummaryLabel(lastBackupAt: Long?, nowMillis: Long): String {
+    if (lastBackupAt == null) return "No backup yet"
+    val days = backupAgeDays(lastBackupAt, nowMillis)
+    return when (days) {
+        0L -> "Backed up today"
+        1L -> "Backed up 1 day ago"
+        else -> "Backed up $days days ago"
+    }
+}
+
 internal fun backupStatusLabel(lastBackupAt: Long?, nowMillis: Long): String =
     when (backupAge(lastBackupAt, nowMillis)) {
         BackupAge.RECENT -> "OK"
@@ -305,12 +316,6 @@ fun BackupScreen(
                 title = "Restore",
                 subtitle = "Replaces all data on this phone"
             ) {
-                Text(
-                    text = "Overwrites your current data, including settings and muscle targets",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = WarningIndicator
-                )
                 Text(
                     text = "A copy of the current data is saved before anything is replaced.",
                     style = MaterialTheme.typography.bodyMedium,

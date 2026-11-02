@@ -140,6 +140,24 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("NOT folded into the percentage"))
     }
 
+    @Test
+    fun `the volume header names the surface the app actually has`() {
+        val prompt = promptFor(
+            weekly = mapOf(
+                202632 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.CHEST to 4.0),
+                    avgRpe = null
+                )
+            ),
+            targets = mapOf(MuscleGroup.CHEST to 8)
+        )
+
+        // Named a weekly heatmap no screen has, so the model pointed the lifter at a surface
+        // that does not exist. Volume Cockpit is where the same count is shown.
+        assertTrue(prompt.contains("the same count Volume Cockpit shows"))
+        assertFalse("no heatmap exists in the app", prompt.contains("heatmap", ignoreCase = true))
+    }
+
     // ── a finished session describes, a coming one prescribes ───────────────
 
     @Test
@@ -506,6 +524,31 @@ class AiReportEngineTest {
         assertFalse("and not the default it was not judged against", line.contains("2.5%"))
     }
 
+    // R9:LOGIC-019: the whole section read as the model will read it, not one field at a time.
+    @Test
+    fun `the strength trend section reads end to end as first-half against second-half means`() {
+        val prompt = trendPrompt(
+            mapOf(
+                1L to sessions(
+                    "2026-08-01" to 100.0, "2026-08-08" to 100.0,
+                    "2026-08-15" to 110.0, "2026-08-22" to 110.0
+                )
+            )
+        )
+
+        val section = prompt.substringAfter("### STRENGTH TRENDS").trim()
+        assertTrue(
+            section,
+            section.startsWith("(mean of the first half vs the last half of daily top-set e1RM)")
+        )
+        val line = section.lineSequence().first { it.startsWith("- Exercise 1:") }
+        assertEquals(
+            "- Exercise 1: 100.0 → 110.0 kg ↑ PROG (10.0 kg, 10%) " +
+                "[mean of first 2 vs last 2 of 4 sessions]",
+            line
+        )
+    }
+
     // ── plural ──────────────────────────────────────────────────────────────
 
     @Test
@@ -657,7 +700,7 @@ class AiReportEngineTest {
     // ── S08A: end-to-end report ─────────────────────────────────────────────
 
     @Test
-    fun `only the newest row is scaled by the block multiplier, older rows keep the baseline`() {
+    fun `a newest row without sessions falls back to the active block, older rows keep the baseline`() {
         val prompt = engine.generatePrompt(
             workouts = emptyList(),
             config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
@@ -672,9 +715,17 @@ class AiReportEngineTest {
             baselineTargets = mapOf(MuscleGroup.BACK to 10)
         ).first
 
+        // Neither window carries a session, so no frozen block week exists and the fallback
+        // decides: only the newest row gets the active multiplier, the older one the baseline.
         assertTrue(prompt, prompt.contains("W31 2026: BACK: 10.0 sets / target 10 (100%)"))
         assertTrue(prompt, prompt.contains("W32 2026: BACK: 10.0 sets / target 13 (77%)"))
-        assertTrue(prompt, prompt.contains("scales only the newest row"))
+        assertTrue(
+            prompt,
+            prompt.contains(
+                "The active block's multiplier applies only to the newest row and only when " +
+                    "that row has no session yet."
+            )
+        )
     }
 
     @Test
@@ -1064,6 +1115,102 @@ class AiReportEngineTest {
 
         // 10 × 1.25 = 12.5 → 13. A null multiplier printed the unscaled 10 and 100%.
         assertTrue(prompt.contains("BACK: 10.0 sets / target 13 (77%)"))
+    }
+
+    @Test
+    fun `every window is scaled by the block week its own sessions were logged in`() {
+        val deloadStart = LocalDate.of(2026, 8, 3)
+        val accumulationStart = LocalDate.of(2026, 8, 10)
+        fun session(date: LocalDate, block: String, week: Int) = WorkoutWithExercisesAndSetsManual(
+            workout = PlannedWorkout(
+                id = date.toEpochDay(), scheduledDate = date, programId = 1L, dayId = 1L,
+                dayType = "PUSH", isCompleted = true, blockType = block, weekInBlock = week
+            ),
+            exercises = emptyList()
+        )
+
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                session(deloadStart, "DELOAD", 1),            // x0.50
+                session(accumulationStart, "ACCUMULATION", 2) // x1.25
+            ),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = AiReportEngine.ActiveProgramContext(
+                name = "Upper/Lower",
+                blockType = BlockType.ACCUMULATION,
+                week = 2
+            ),
+            weeklyVolume = mapOf(
+                deloadStart.toEpochDay().toInt() to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 10.0),
+                    avgRpe = null,
+                    label = "Rotation 1",
+                    windowDays = 7
+                ),
+                accumulationStart.toEpochDay().toInt() to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 10.0),
+                    avgRpe = null,
+                    label = "Rotation 2",
+                    windowDays = 7
+                )
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 10),
+            baselineTargets = mapOf(MuscleGroup.BACK to 10)
+        ).first
+
+        // 10 x 0.50 = 5 and 10 x 1.25 = 13. Holding the older row at the unscaled 10 printed
+        // 100% for a deload week whose real target was half of that, so the two rows could not
+        // be compared.
+        assertTrue(prompt.contains("Rotation 1: BACK: 10.0 sets / target 5 (200%)"))
+        assertTrue(prompt.contains("Rotation 2: BACK: 10.0 sets / target 13 (77%)"))
+    }
+
+    // R9:LOGIC-032
+    @Test
+    fun `a rotation with two block weeks is scaled by its newest session, not its oldest`() {
+        val rotationStart = LocalDate.of(2026, 8, 10)
+        fun session(date: LocalDate, block: String, week: Int) = WorkoutWithExercisesAndSetsManual(
+            workout = PlannedWorkout(
+                id = date.toEpochDay(), scheduledDate = date, programId = 1L, dayId = 1L,
+                dayType = "PUSH", isCompleted = true, blockType = block, weekInBlock = week
+            ),
+            exercises = emptyList()
+        )
+
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                session(rotationStart, "DELOAD", 1),            // x0.50, oldest in the window
+                session(rotationStart.plusDays(4), "ACCUMULATION", 2) // x1.25, newest
+            ),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = null,
+            weeklyVolume = mapOf(
+                rotationStart.toEpochDay().toInt() to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 10.0),
+                    avgRpe = null,
+                    label = "Rotation",
+                    windowDays = 7
+                )
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 10),
+            baselineTargets = mapOf(MuscleGroup.BACK to 10)
+        ).first
+
+        // 10 x 1.25 = 13. Picking the oldest session printed the deload's 5, so the same
+        // rotation read as half the work it actually was.
+        assertTrue(prompt, prompt.contains("Rotation: BACK: 10.0 sets / target 13 (77%)"))
+        assertFalse(prompt, prompt.contains("Rotation: BACK: 10.0 sets / target 5"))
+    }
+
+    // R9:LOGIC-019
+    @Test
+    fun `the shared trend band calls a move inside it a plateau and one outside it progress`() {
+        val flat = E1rmTrendCalculator.of(listOf(100.0, 101.0))!!
+        assertEquals(E1rmTrendCalculator.Direction.FLAT, flat.direction)
+
+        val progress = E1rmTrendCalculator.of(listOf(100.0, 100.0, 110.0, 110.0))!!
+        assertEquals(E1rmTrendCalculator.Direction.PROGRESS, progress.direction)
+        assertEquals(10.0, progress.delta, 0.001)
     }
 
     @Test

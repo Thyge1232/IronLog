@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,9 +42,12 @@ import com.composables.icons.lucide.TrendingUp
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.formatCount
+import com.example.mymenuapp.ui.components.formatMultiplier
+import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
@@ -60,9 +63,6 @@ import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-private const val SHORT_SESSIONS_NOTE =
-    "Short two sessions in a row, so the weight drops one step"
 
 @Composable
 internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
@@ -111,7 +111,6 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                VerdictLine(target = target)
             }
             Row(
                 modifier = Modifier
@@ -120,35 +119,11 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    when {
-                        weightWasHeld(target) && !target.isRpeMissing -> {
-                            Text(
-                                text = "Weight held",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        target.isRpeMissing -> {
-                            Text(
-                                text = "Held — RPE missing on the working set",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2 -> {
-                            Text(
-                                text = SHORT_SESSIONS_NOTE,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                VerdictLine(target = target)
+                Spacer(modifier = Modifier.weight(1f))
+                // "30 →" sits above the target, not beside it: at 1.3× the verdict and the
+                // old weight together would leave the target clipped (A11Y-004).
+                Column(horizontalAlignment = Alignment.End) {
                     nextWeightStart(target)?.let { start ->
                         Text(
                             text = start,
@@ -169,8 +144,33 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     )
                 }
             }
+            nextTargetNote(target)?.let { note ->
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, top = 4.dp)
+                )
+            }
         }
     }
+}
+
+/** The note under a row; null when the verdict and arrow already say it (UX-033). */
+internal fun nextTargetNote(target: NextSessionTargetUi): String? = when {
+    target.isRpeMissing -> "Held — RPE missing on the working set"
+    target.verdict == SessionVerdict.HOLD -> when (target.holdReason) {
+        HoldReason.SETS_SHORT -> "Held — fewer working sets than planned"
+        HoldReason.REPS_SHORT -> "Held — reps below target"
+        HoldReason.EFFORT_OVER -> "Held — RPE above target"
+        HoldReason.UNDER_PRESCRIBED -> "Held — weight below target"
+        HoldReason.NO_GOVERNING_SET,
+        HoldReason.RPE_MISSING,
+        null -> null
+    }
+    target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2 ->
+        "Short ${target.failureStreak} sessions in a row, so the weight drops one step"
+    else -> null
 }
 
 @Composable
@@ -192,17 +192,20 @@ internal fun RecordsCard(
         val allTimeForHero = remember(summary, hero) {
             summary.liftDeltas.firstOrNull { it.name == hero }
         }
-        val blockBestIsAllTimeBest = allTimeForHero != null &&
+        // Equal deltas mean the block best was already the all-time best, so beating it is both.
+        val isAllTimePr = isNonTestingPhase && delta > 0.0 && allTimeForHero != null &&
             formatSignedKg(delta) == formatSignedKg(allTimeForHero.deltaKg)
         Spacer(modifier = Modifier.height(16.dp))
 
         val selectionReason = when {
+            isAllTimePr -> "New all-time PR"
             delta > 0.0 && isNonTestingPhase -> "New block PR"
             delta > 0.0 -> "Top gain"
             else -> "Closest to best"
         }
 
-        val deltaText = formatSignedKg(delta)
+        // The delta is a computed e1RM, not kilos added to the bar (UX-013).
+        val deltaText = "${formatSignedKg(delta)} e1RM"
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -244,7 +247,17 @@ internal fun RecordsCard(
             )
         }
 
-        if (isNonTestingPhase && allTimeForHero != null && !blockBestIsAllTimeBest) {
+        if (isAllTimePr) {
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(thickness = 1.dp, color = CardHairline)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Also a block PR",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2
+            )
+        } else if (isNonTestingPhase && allTimeForHero != null) {
             Spacer(modifier = Modifier.height(12.dp))
             HorizontalDivider(thickness = 1.dp, color = CardHairline)
             Spacer(modifier = Modifier.height(8.dp))
@@ -255,7 +268,7 @@ internal fun RecordsCard(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "vs all-time best ${formatSignedKg(allTimeForHero.deltaKg)}",
+                text = "vs all-time best ${formatSignedKg(allTimeForHero.deltaKg)} e1RM",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2
@@ -298,7 +311,7 @@ internal fun RecordsCard(
                         modifier = Modifier.weight(1f)
                     )
                     KgDeltaChip(
-                        text = formatSignedKg(lift.deltaKg),
+                        text = "${formatSignedKg(lift.deltaKg)} e1RM",
                         role = SignalRole.SUCCESS
                     )
                 }
@@ -310,6 +323,7 @@ internal fun RecordsCard(
 @Composable
 internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
+    val summary = surveySummary(answers) ?: "Sleep, stress, effort, bodyweight · optional"
     Surface(
         onClick = {
             haptic.perform(TouchRole.TICK)
@@ -327,7 +341,8 @@ internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                contentDescription = "Session metrics, optional"
+                contentDescription = "Session metrics"
+                stateDescription = summary
             }
     ) {
         Row(
@@ -345,7 +360,7 @@ internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
                 maxLines = 1
             )
             Text(
-                text = (surveySummary(answers) ?: "Sleep, stress, effort, bodyweight · optional") + " ›",
+                text = "$summary ›",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
@@ -386,9 +401,6 @@ internal fun nextWeightStart(target: NextSessionTargetUi): String? {
     if (target.direction == WeightDirection.SAME) return null
     return "${formatWeight(old)} →"
 }
-
-internal fun weightWasHeld(target: NextSessionTargetUi): Boolean =
-    hasKnownStartWeight(target) && target.direction == WeightDirection.SAME
 
 private fun hasKnownStartWeight(target: NextSessionTargetUi): Boolean =
     target.oldWeight != null && target.oldWeight > 0.0
@@ -497,7 +509,7 @@ internal fun storedSurveyAnswers(workout: PlannedWorkout?): SurveyAnswers = Surv
 internal fun surveySummary(a: SurveyAnswers): String? = listOfNotNull(
     a.sleep?.let { "Sleep $it" },
     a.stress?.let { "Stress $it" },
-    a.rpe?.let { "RPE ${formatRpe(it)}" },
+    a.rpe?.let { "Effort ${formatRpe(it)}" },
     a.bodyweight.takeIf { it.isNotBlank() }?.let { "$it kg" }
 ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
@@ -510,6 +522,12 @@ internal fun weekAdvancedMessage(payload: WeekAdvanceUndoPayload): String =
     "Now ${payload.newBlockType.displayName} week ${payload.newWeekInBlock}"
 
 internal fun formatTonnage(v: Double): String = formatCount(v.roundToInt())
+
+/** One "plan" in the tile: the label names it, the footnote names the band (UX-033). */
+internal fun rpeOnPlanFootnote(
+    compliancePercent: Int,
+    band: Float = AnalyticsCalculator.RPE_ON_PLAN_BAND
+): String = "${formatPercent(compliancePercent)} within ±${formatMultiplier(band)}"
 
 internal fun durationDeltaText(minutes: Long): String =
     "vs same workout ${if (minutes > 0) "+" else "−"}${abs(minutes)} min"

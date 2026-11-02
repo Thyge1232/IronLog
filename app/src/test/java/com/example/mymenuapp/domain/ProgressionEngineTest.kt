@@ -97,6 +97,54 @@ class ProgressionEngineTest {
         assertEquals(HardSetConstants.RPE_THRESHOLD, ProgressionEngine.backoffRpe(5f), 0.0f)
     }
 
+    // R9:LOGIC-017: strategier uden om Custom-arket (fx gemt JSON på 6,5) skal have samme gulv.
+    @Test
+    fun `a strategy with back-offs prescribes a top set on or above the floor`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+
+        assertEquals(7f, ProgressionEngine.prescribedTopRpe(belowFloor, 6.5f), 0.0f)
+        assertEquals(9f, ProgressionEngine.prescribedTopRpe(belowFloor, 9f), 0.0f)
+        assertEquals(6.5f, ProgressionEngine.prescribedTopRpe(straightSets, 6.5f), 0.0f)
+        assertEquals(6.5f, ProgressionEngine.prescribedTopRpe(belowFloor.copy(backoffSetCount = 0), 6.5f), 0.0f)
+    }
+
+    @Test
+    fun `a floored top set never ends up easier than its back-off`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+
+        val top = ProgressionEngine.targetRpeForSet(belowFloor, 6.5f, setNumber = 1)
+        val backoff = ProgressionEngine.targetRpeForSet(belowFloor, 6.5f, setNumber = 2)
+
+        assertEquals(HardSetConstants.RPE_THRESHOLD, top, 0.0f)
+        assertTrue(backoff <= top)
+    }
+
+    @Test
+    fun `the next session target lifts a legacy top set to the floor`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+        val sets = listOf(set(1, weight = 100.0, reps = 8, rpe = 6.5f))
+
+        val target = ProgressionEngine.calculateNextSessionTarget(belowFloor, sets)
+
+        assertEquals(HardSetConstants.RPE_THRESHOLD, target.rpe, 0.0f)
+    }
+
+    @Test
+    fun `a top set logged at the floor progresses even when the saved prescription was below it`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+        val sets = listOf(set(1, weight = 100.0, reps = 8, rpe = HardSetConstants.RPE_THRESHOLD))
+
+        // Before the floor this was a HOLD for EFFORT_OVER against the saved 6,5 target.
+        assertEquals(SessionVerdict.PROGRESS, ProgressionEngine.evaluateSession(belowFloor, sets))
+        // Without back-offs the saved target still governs, so the floor does not leak into straight sets.
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.EFFORT_OVER),
+            ProgressionEngine.evaluateSessionWithReason(
+                belowFloor.copy(backoffSetCount = 0, backoffPercentage = 0f), sets
+            )
+        )
+    }
+
     // ── which sets get a vote ───────────────────────────────────────────────
     // A back-off runs at ~85% and RPE-2, so it is not a verdict on the top set's prescription.
     // A straight set repeats the same prescription, so it is.
@@ -738,5 +786,111 @@ class ProgressionEngineTest {
         val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
         assertEquals(100.0, target.weight, 1e-9)
         assertEquals(12, target.reps)
+    }
+
+    // ── why a session held (LOGIC-011) ──────────────────────────────────────
+    // One reason per branch, so "Weight held" can be replaced by the fact that caused it.
+
+    private fun reasonOf(
+        sets: List<LoggedSetData>,
+        strategy: ProgressionStrategy.RpeAuto = defaultStrategy,
+        prescribedWeight: Double? = null,
+        targetSets: Int = 0,
+    ) = ProgressionEngine.evaluateSessionWithReason(strategy, sets, prescribedWeight, targetSets)
+
+    @Test
+    fun `a session with nothing logged holds without naming a set`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.NO_GOVERNING_SET),
+            reasonOf(emptyList())
+        )
+    }
+
+    @Test
+    fun `an unmeasured set holds for the missing RPE`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.RPE_MISSING),
+            reasonOf(listOf(set(1, reps = 8, rpe = null)))
+        )
+    }
+
+    @Test
+    fun `stopping before the planned sets holds because the sets are short`() {
+        val sets = listOf(set(1), set(2))
+
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.SETS_SHORT),
+            reasonOf(sets, straightSets, targetSets = 3)
+        )
+    }
+
+    @Test
+    fun `missing reps at target effort holds for the reps`() {
+        // Reps short, effort not over the tolerance: a HOLD that is neither a set-count nor an RPE story.
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.REPS_SHORT),
+            reasonOf(listOf(set(1, reps = 5, rpe = 8.0f)))
+        )
+    }
+
+    @Test
+    fun `hitting the reps but grinding holds for the effort`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.EFFORT_OVER),
+            reasonOf(listOf(set(1, reps = 8, rpe = 9.0f)))
+        )
+    }
+
+    @Test
+    fun `lifting under the prescription holds because of the prescription`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.UNDER_PRESCRIBED),
+            reasonOf(listOf(set(1, weight = 100.0, reps = 8, rpe = 7.0f)), prescribedWeight = 140.0)
+        )
+    }
+
+    @Test
+    fun `a verdict that moves the weight carries no hold reason`() {
+        val progressed = listOf(set(1, reps = 8, rpe = 7.5f))
+        val regressed = listOf(set(1, reps = 5, rpe = 9.5f))
+
+        assertEquals(
+            SessionEvaluation(SessionVerdict.PROGRESS, null),
+            reasonOf(progressed)
+        )
+        assertEquals(
+            SessionEvaluation(SessionVerdict.REGRESS, null),
+            reasonOf(regressed)
+        )
+    }
+
+    @Test
+    fun `every evaluation names a reason whenever it holds`() {
+        val sessions = listOf(
+            emptyList(),
+            listOf(set(1, reps = 8, rpe = null)),
+            listOf(set(1), set(2)),
+            listOf(set(1, reps = 5, rpe = 8.0f)),
+            listOf(set(1, reps = 8, rpe = 9.0f)),
+            listOf(set(1, weight = 100.0, reps = 8, rpe = 7.0f)),
+            listOf(set(1, reps = 5, rpe = 9.5f)),
+            listOf(set(1, reps = 8, rpe = 7.5f)),
+        )
+
+        sessions.forEach { sets ->
+            val evaluation = ProgressionEngine.evaluateSessionWithReason(
+                defaultStrategy, sets, prescribedWeight = null, targetSets = 0
+            )
+            assertEquals(
+                "verdict must not drift from evaluateSession",
+                ProgressionEngine.evaluateSession(defaultStrategy, sets),
+                evaluation.verdict
+            )
+            assertEquals(
+                "a HOLD must say why (${sets.map { it.reps }})",
+                evaluation.verdict == SessionVerdict.HOLD,
+                evaluation.holdReason != null
+            )
+        }
     }
 }

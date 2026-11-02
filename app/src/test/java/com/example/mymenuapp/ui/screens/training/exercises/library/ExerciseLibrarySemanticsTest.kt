@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +32,7 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.nav.exerciseEditorHandler
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -221,17 +223,21 @@ class ExerciseLibrarySemanticsTest {
         savedExerciseName: String? = null,
         stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null,
         brandPickerGroup: ExerciseListItem.VariantGroup? = null,
-        onEditExerciseClick: (Long) -> Unit = {}
+        onEditExerciseClick: (Long) -> Unit = {},
+        selectionMode: Boolean = false,
+        selectedIds: Set<Long> = emptySet(),
+        deleted: LibraryDeleteRequest? = null,
+        exerciseDetail: ExerciseDetailState? = null
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         val uiStateFlow = stateFlow ?: MutableStateFlow(state)
         every { viewModel.uiState } returns uiStateFlow
-        every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
-        every { viewModel.selectionMode } returns MutableStateFlow(false)
+        every { viewModel.selectedIds } returns MutableStateFlow(selectedIds)
+        every { viewModel.selectionMode } returns MutableStateFlow(selectionMode)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
-        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
-        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow(deleted)
+        every { viewModel.exerciseDetail } returns MutableStateFlow(exerciseDetail)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
@@ -239,7 +245,6 @@ class ExerciseLibrarySemanticsTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseLibraryScreen(
                         onBack = {},
-                        onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
                         onEditExerciseClick = onEditExerciseClick,
@@ -275,8 +280,8 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.selectionMode } returns MutableStateFlow(true)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
-        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
         every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.exerciseDetail } returns MutableStateFlow<ExerciseDetailState?>(null)
         every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
@@ -284,7 +289,6 @@ class ExerciseLibrarySemanticsTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseLibraryScreen(
                         onBack = {},
-                        onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
                         onEditExerciseClick = {},
@@ -397,6 +401,89 @@ class ExerciseLibrarySemanticsTest {
         verify(exactly = 0) { viewModel.toggleExerciseSelection(any()) }
     }
 
+    // R9:UX-022 — rækketryk åbner historikken; editoren ligger i ⋮.
+    @Test
+    fun `tapping a row opens the exercise history sheet instead of the editor`() {
+        val viewModel = renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onNodeWithText("Bench Press").performClick()
+
+        verify(exactly = 1) { viewModel.openExerciseDetail(1L) }
+        verify(exactly = 0) { viewModel.deleteExercise(any()) }
+    }
+
+    @Test
+    fun `the detail sheet edit action closes the sheet and opens the editor`() {
+        val editedIds = mutableListOf<Long>()
+        val viewModel = renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            exerciseDetail = ExerciseDetailState(
+                exerciseId = 1L,
+                exerciseName = "Bench Press",
+                isLoading = false
+            ),
+            onEditExerciseClick = { editedIds += it }
+        )
+        compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
+
+        compose.onNodeWithText("Edit exercise").performClick()
+
+        assertEquals(listOf(1L), editedIds)
+        verify(exactly = 1) { viewModel.dismissExerciseDetail() }
+    }
+
+    // R9:LOGIC-019 — arket skriver støjbåndet som plateau, ikke som et tal.
+    @Test
+    fun `a move inside the noise band reads as flat in the detail sheet`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            exerciseDetail = ExerciseDetailState(
+                exerciseId = 1L,
+                exerciseName = "Bench Press",
+                isLoading = false,
+                e1rmSeries = listOf(100f, 100.5f)
+            )
+        )
+        compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
+
+        compose.onNodeWithText("~ flat").assertExists()
+    }
+
+    // R9:DS-012 — sletning melder navnet og tilbyder Undo.
+    @Test
+    fun `a deleted exercise is named in the undo snackbar`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            deleted = LibraryDeleteRequest(1L, "Bench Press")
+        )
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Bench Press removed").assertExists()
+        compose.onNodeWithText("Undo").assertExists()
+    }
+
     @Test
     fun `empty library has exactly one create exercise entry`() {
         renderLibrary(ExerciseLibraryUiState(isLoading = false))
@@ -420,6 +507,43 @@ class ExerciseLibrarySemanticsTest {
         compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
             .assertCountEquals(1)
         compose.onNodeWithText("No exercises yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a filtered empty result offers no second create button`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = emptyMap(),
+                filterMuscle = MuscleGroup.CHEST
+            )
+        )
+
+        compose.onNodeWithText("No matching exercises").assertExists()
+        compose.onAllNodes(hasText("Create custom exercise")).assertCountEquals(0)
+        compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
+            .assertCountEquals(1)
+    }
+
+    // R9:A11Y-013 — uvalgte rækker skal vise en tom cirkel, ikke intet.
+    @Test
+    fun `an unselected row still shows a selection indicator`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(
+                        ExerciseListItem.Single(meta(1L, "Bench Press")),
+                        ExerciseListItem.Single(meta(2L, "Chest Fly"))
+                    )
+                )
+            ),
+            selectionMode = true,
+            selectedIds = setOf(1L)
+        )
+
+        compose.onAllNodesWithTag(SelectionIndicatorTag, useUnmergedTree = true)
+            .assertCountEquals(2)
     }
 
     @Test

@@ -1,8 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -49,8 +53,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.NumpadHeight
+import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -105,7 +113,6 @@ fun WorkoutSessionScreen(
     onEditExercise: (Long) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
-    BackHandler(enabled = !isToday) { onGoToToday() }
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
@@ -348,11 +355,17 @@ fun WorkoutSessionScreen(
                     }
                     if (!isToday) {
                         item(key = "jump_to_today_button", contentType = "action_button") {
-                            ListActionRow(
-                                text = "Jump to today",
-                                icon = Icons.Default.Today,
-                                onClick = onGoToToday
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // UX-031: samme tekstknap med ikon som tom-tilstanden.
+                                EmptyDayTextAction(
+                                    text = "Jump to today",
+                                    icon = Icons.Default.Today,
+                                    onClick = onGoToToday
+                                )
+                            }
                         }
                     }
                 }
@@ -368,18 +381,45 @@ private fun EmptyWorkoutContent(
     onAction: (EmptyWorkoutAction) -> Unit,
     onGoToToday: () -> Unit
 ) {
-    EmptyStateLayout(
-        title = "Workout is empty",
-        subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
-        primaryButtonText = "Add exercise",
-        onPrimaryClick = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
-        links = buildList {
-            add(EmptyStateLink("Copy from history") { onAction(EmptyWorkoutAction.CopyHistory(date)) })
-            add(EmptyStateLink("Import template") { onAction(EmptyWorkoutAction.ImportTemplate(date)) })
-            add(EmptyStateLink("Delete workout") { onAction(EmptyWorkoutAction.DeleteWorkout(date)) })
-            if (!isToday) add(EmptyStateLink("Jump to today", onGoToToday))
+    // DS-009: samme tom-tilstandssystem som en tom dag; indholdet er top-forankret.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = EmptyStatePadding),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        EmptyStateCompact(
+            title = "Workout is empty",
+            subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
+            icon = Lucide.Dumbbell,
+            actionLabel = "Add exercise",
+            onAction = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        EmptyDayTextAction(
+            text = "Copy from history",
+            icon = Icons.Default.ContentCopy,
+            onClick = { onAction(EmptyWorkoutAction.CopyHistory(date)) }
+        )
+        EmptyDayTextAction(
+            text = "Import template",
+            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+            onClick = { onAction(EmptyWorkoutAction.ImportTemplate(date)) }
+        )
+        EmptyDayTextAction(
+            text = "Delete workout",
+            icon = Icons.Default.Delete,
+            contentColor = MaterialTheme.colorScheme.error,
+            onClick = { onAction(EmptyWorkoutAction.DeleteWorkout(date)) }
+        )
+        if (!isToday) {
+            EmptyDayTextAction(
+                text = "Jump to today",
+                icon = Icons.Default.Today,
+                onClick = onGoToToday
+            )
         }
-    )
+    }
 }
 
 @Composable

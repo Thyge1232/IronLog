@@ -155,7 +155,10 @@ class PostSessionFlashScreenshotTest {
         }
         compose.onNodeWithText("57", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("vs same workout +3 min", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("83% of sets on plan", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("83% within ±0.25", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("on plan", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("plan", useUnmergedTree = true, substring = true)
+            .assertCountEquals(1)
         compose.onAllNodesWithText("WORKOUT COMPLETE", useUnmergedTree = true).assertCountEquals(0)
     }
 
@@ -190,9 +193,10 @@ class PostSessionFlashScreenshotTest {
     fun `post session report when block best is all time best dark`() {
         capture("post-session-report-block-is-alltime-dark", dark = true, state = blockBestIsAllTime)
 
-        compose.onAllNodesWithText("+27.1 kg", useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithText("Block best is also the all-time best.", useUnmergedTree = true)
-            .assertCountEquals(0)
+        compose.onAllNodesWithText("+27.1 kg e1RM", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("New all-time PR", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Also a block PR", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("New block PR", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("All-time — same lift", useUnmergedTree = true)
             .assertCountEquals(0)
     }
@@ -201,15 +205,23 @@ class PostSessionFlashScreenshotTest {
     fun `post session report keeps both deltas when they differ`() {
         render(dark = false)
 
-        compose.onAllNodesWithText("+3.9 kg", useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithText("vs all-time best −7.9 kg", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("+3.9 kg e1RM", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("vs all-time best −7.9 kg e1RM", useUnmergedTree = true)
+            .assertCountEquals(1)
         compose.onAllNodesWithText("−7.9 kg", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
             .assertCountEquals(0)
 
-        compose.onNodeWithText("Session 1 of 5 this week", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(
+            "Intensification · week 3 of 3",
+            useUnmergedTree = true
+        ).assertExists()
+        compose.onNodeWithText("Session 1 of 5 this week", useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithText("Advance week early", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Advances program", useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithText("Export CSV", useUnmergedTree = true).assertCountEquals(0)
+        // UX-011: Export CSV lives in the footer now, not behind a second top-bar menu.
+        compose.onAllNodesWithText("Export CSV", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test
@@ -358,7 +370,7 @@ class PostSessionFlashScreenshotTest {
     }
 
     @Test
-    fun `name verdict and weight share one line`() {
+    fun `name gets its own line above the verdict and weight`() {
         render(dark = false, targets = doubleProgressionShortTargets)
 
         val name = compose.onNodeWithText("Triceps Pushdown", useUnmergedTree = true)
@@ -367,15 +379,17 @@ class PostSessionFlashScreenshotTest {
             .getUnclippedBoundsInRoot()
         val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
 
-        val centers = listOf(name, verdict).map { (it.top.value + it.bottom.value) / 2f }
+        assertTrue("the name spans the row", name.right.value >= root.right.value - 40f)
+        assertTrue("the verdict sits on the line below name", verdict.top.value >= name.bottom.value - 1f)
+        val centers = listOf(verdict, weight).map { (it.top.value + it.bottom.value) / 2f }
         val spread = centers.maxOrNull()!! - centers.minOrNull()!!
-        assertTrue("verdict sits on the name's line, spread ${spread}dp", spread <= 1f)
-        assertTrue("weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
+        assertTrue("verdict and weight share the second line, spread ${spread}dp", spread <= 1f)
     }
 
     @Test
-    fun `a long name ellipsizes before the verdict and weight are pushed out`() {
+    fun `a long name keeps the verdict and weight on the next line`() {
         val longName = "Standing Single-Arm Cable Triceps Pushdown"
         render(
             dark = false,
@@ -390,8 +404,8 @@ class PostSessionFlashScreenshotTest {
             .getUnclippedBoundsInRoot()
         val root = compose.onRoot().getUnclippedBoundsInRoot()
 
-        assertTrue("the name ends before the verdict starts", name.right <= verdict.left)
-        assertTrue("the weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
+        assertTrue("the name spans the row", name.right.value >= root.right.value - 40f)
+        assertTrue("the verdict is below the name", verdict.top.value >= name.bottom.value - 1f)
         assertTrue("the weight is not pushed out of the card", weight.right <= root.right)
     }
 
@@ -449,7 +463,7 @@ class PostSessionFlashScreenshotTest {
 
         compose.onNodeWithText("Reps short · 2nd", useUnmergedTree = true).assertExists()
         compose.onNodeWithText(
-            "Short two sessions in a row, so the weight drops one step",
+            "Short 2 sessions in a row, so the weight drops one step",
             useUnmergedTree = true
         ).assertExists()
     }
@@ -460,9 +474,20 @@ class PostSessionFlashScreenshotTest {
 
         compose.onNodeWithText("Reps short · 1st", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText(
-            "Short two sessions in a row, so the weight drops one step",
+            "Short 2 sessions in a row, so the weight drops one step",
             useUnmergedTree = true
         ).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the drop note counts the streak instead of saying two`() {
+        render(dark = false, targets = shortTargets.map { it.copy(failureStreak = 3) })
+
+        compose.onNodeWithText("Reps short · 3rd", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(
+            "Short 3 sessions in a row, so the weight drops one step",
+            useUnmergedTree = true
+        ).assertExists()
     }
 
     @Test
@@ -490,11 +515,16 @@ class PostSessionFlashScreenshotTest {
             .getUnclippedBoundsInRoot()
         val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
+        val start = compose.onNodeWithText("30 →", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
         val name = compose.onNodeWithText(longName, useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
         assertTrue("the verdict stays on one line", verdict.height.value < 24f * 1.3f)
-        assertTrue("the name ends before the verdict", name.right <= verdict.left)
-        assertTrue("the weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
+        assertTrue("the name spans the row", name.right.value >= root.right.value - 40f)
+        assertTrue("the verdict is below the name", verdict.top.value >= name.bottom.value - 1f)
+        assertTrue("the old weight is above the target", start.bottom.value <= weight.top.value + 1f)
+        assertTrue("the target weight is not pushed out of the card", weight.right.value <= root.right.value)
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

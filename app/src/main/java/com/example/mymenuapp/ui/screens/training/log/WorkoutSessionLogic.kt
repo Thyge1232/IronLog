@@ -4,6 +4,7 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.computeEffectiveTarget as computeMuscleGroupTarget
+import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
@@ -24,6 +25,18 @@ internal fun computeEffectiveTarget(
     volumeMultiplier = periodization?.weekConfig?.volumeMultiplier,
     rotationDays = rotationDays
 )
+
+/** Session best e1RM over the working sets: below 40 % of the day's heaviest counts as a warm-up. */
+internal fun sessionBestE1Rm(sets: List<SetInput>): Double {
+    val completed = sets.filter { it.isCompleted }
+    val sessionMaxKg = completed.maxOfOrNull { it.weight } ?: 0.0
+    return completed
+        .filter {
+            !HardSetConstants.isWarmup(it.weight, sessionMaxKg) &&
+                OneRMCalculator.isReliableSet(it.weight, it.reps)
+        }
+        .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
+}
 
 /** LX1: first set still to be logged, as a non-revealing target. Unlike [findNextTarget] it does not
  *  skip earlier sets; auto-generated back-off sets count. */
@@ -119,9 +132,7 @@ internal fun computeToggleMutationFor(
 
     fun refreshMeta(ex: ExerciseWithSets): ExerciseWithSets {
         // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
-        val sessionBest = ex.sets
-            .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-            .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
+        val sessionBest = sessionBestE1Rm(ex.sets)
         return ex.copy(
             isPrInSession = PrCalculator.isNewPr(sessionBest, ex.historicalBest1RM)
         )

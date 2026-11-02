@@ -185,6 +185,8 @@ class VolumeCockpitViewModel @Inject constructor(
         val rows: List<LedgerRow>,
         val inBandCount: Int,
         val restDaysPerRotation: Int,
+        /** LOGIC-015: dagslistens hviledage; > 0 gør rest-days-stepperen skrivebeskyttet. */
+        val restDaysInList: Int,
         val trainingDaysPerRotation: Int,
         val rotationDays: Int,
         val isAuto: Boolean,
@@ -212,6 +214,7 @@ class VolumeCockpitViewModel @Inject constructor(
                     rows = sorted,
                     inBandCount = unsorted.inBandCount(),
                     restDaysPerRotation = inp.restDaysPerRotation,
+                    restDaysInList = inp.restDaysInList,
                     trainingDaysPerRotation = inp.trainingDaysPerRotation,
                     rotationDays = RotationCalculator.rotationLength(
                         trainingDays = inp.trainingDaysPerRotation,

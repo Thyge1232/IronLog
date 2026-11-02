@@ -349,18 +349,43 @@ class AnalyticsCalculatorTest {
     }
 
     @Test
-    fun `top lift falls back to the worst negative delta when nothing improved`() {
+    fun `top lift picks the negative delta closest to zero when nothing improved`() {
         val squat = testExerciseWithSets(
             exerciseId = 1L,
             templateName = "Squat",
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 1, weight = 95.0, rpe = 10f)) // -5
+            sets = listOf(testSet(reps = 1, weight = 95.0, rpe = 10f)) // -5, closest to zero
         )
         val deadlift = testExerciseWithSets(
             exerciseId = 2L,
             templateName = "Deadlift",
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 1, weight = 80.0, rpe = 10f)) // -20, worst
+            sets = listOf(testSet(reps = 1, weight = 80.0, rpe = 10f)) // -20
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(squat, deadlift),
+            startTimeMillis = 0L,
+            nowMillis = System.currentTimeMillis()
+        )
+
+        assertEquals("Squat", summary.topLiftName)
+        assertEquals(-5.0, summary.topLiftDelta!!, 0.001)
+    }
+
+    @Test
+    fun `top lift selects the smallest drop, not the largest, when nothing improved`() {
+        val squat = testExerciseWithSets(
+            exerciseId = 1L,
+            templateName = "Squat",
+            historicalBest1RM = 100.0,
+            sets = listOf(testSet(reps = 1, weight = 90.0, rpe = 10f)) // -10
+        )
+        val deadlift = testExerciseWithSets(
+            exerciseId = 2L,
+            templateName = "Deadlift",
+            historicalBest1RM = 100.0,
+            sets = listOf(testSet(reps = 1, weight = 98.0, rpe = 10f)) // -2, closest to zero
         )
 
         val summary = AnalyticsCalculator.calculateSessionSummary(
@@ -370,7 +395,31 @@ class AnalyticsCalculatorTest {
         )
 
         assertEquals("Deadlift", summary.topLiftName)
-        assertEquals(-20.0, summary.topLiftDelta!!, 0.001)
+        assertEquals(-2.0, summary.topLiftDelta!!, 0.001)
+    }
+
+    @Test
+    fun `top block lift selects the smallest drop, not the largest, when nothing improved`() {
+        val squat = testExerciseWithSets(
+            exerciseId = 1L,
+            templateName = "Squat",
+            sets = listOf(testSet(reps = 1, weight = 90.0, rpe = 10f)) // -10
+        )
+        val deadlift = testExerciseWithSets(
+            exerciseId = 2L,
+            templateName = "Deadlift",
+            sets = listOf(testSet(reps = 1, weight = 98.0, rpe = 10f)) // -2, closest to zero
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(squat, deadlift),
+            startTimeMillis = 0L,
+            nowMillis = System.currentTimeMillis(),
+            blockPRs = mapOf(1L to 100.0, 2L to 100.0)
+        )
+
+        assertEquals("Deadlift", summary.topBlockLiftName)
+        assertEquals(-2.0, summary.topBlockLiftDelta!!, 0.001)
     }
 
     @Test

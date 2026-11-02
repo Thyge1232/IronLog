@@ -8,15 +8,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 
-/**
- * The swap list's secondary line. The numbers were already in the query and were dropped on the
- * floor; these pin what reaches the screen now that they are not.
- *
- * The line says one set, because that is what the query returns — the log screen's "Last: 3 × 100×5"
- * aggregates a whole session and this cannot. An exercise with no history gets no line at all
- * rather than a placeholder; the placeholder was already tried on the program list (P-07) and it
- * only repeated the absence of data down five rows.
- */
+/** The swap list's secondary line: the latest set from the query, and no line at all without history (P-07). */
 class LastPerformanceLabelTest {
 
     private val today: LocalDate = LocalDate.of(2026, 8, 14)
@@ -37,7 +29,7 @@ class LastPerformanceLabelTest {
 
     @Test
     fun `an exercise that has been performed carries both the set and the recency`() {
-        assertEquals("Last: 100×5 · 1w ago", lastPerformanceLabel(meta(), today))
+        assertEquals("Last: 100 kg × 5 · 1w ago", lastPerformanceLabel(meta(), today))
     }
 
     @Test
@@ -47,29 +39,28 @@ class LastPerformanceLabelTest {
 
     @Test
     fun `a missing rep count is not half a line`() {
-        // hasLastPerformance needs both columns; one alone would print "Last: 100×null".
+        // hasLastPerformance needs both columns; one alone would print "Last: 100 kg × null".
         assertNull(lastPerformanceLabel(meta(lastReps = null), today))
     }
 
     @Test
     fun `a set logged today reads as today`() {
-        assertEquals("Last: 100×5 · today", lastPerformanceLabel(meta(lastPerformedAt = atDaysAgo(0)), today))
+        assertEquals("Last: 100 kg × 5 · today", lastPerformanceLabel(meta(lastPerformedAt = atDaysAgo(0)), today))
     }
 
     @Test
     fun `a fractional weight keeps its decimal and a whole one loses it`() {
         // formatWeight's contract, reused rather than restated: 102.5 stays, 100.0 becomes "100".
-        assertEquals("Last: 102.5×3 · 1d ago", lastPerformanceLabel(meta(lastWeight = 102.5, lastReps = 3, lastPerformedAt = atDaysAgo(1)), today))
+        assertEquals("Last: 102.5 kg × 3 · 1d ago", lastPerformanceLabel(meta(lastWeight = 102.5, lastReps = 3, lastPerformedAt = atDaysAgo(1)), today))
     }
 
     @Test
     fun `the separator and order match the log screen`() {
-        // weight×reps with no spaces around the multiplication sign, exactly as
-        // WorkoutSessionComponents writes it. Two conventions for one number, two screens apart,
-        // is what rule 14 exists for.
+        // "100 kg × 5" — the spelling formatSetSummary gives every surface (UI-005). It used to be
+        // "100×5" here, without a unit, two screens away from the same number in kg.
         val label = lastPerformanceLabel(meta(), today)!!
 
         assertEquals("Last: ", label.substringBefore("100"))
-        assertEquals("100×5", label.substringAfter("Last: ").substringBefore(" · "))
+        assertEquals("100 kg × 5", label.substringAfter("Last: ").substringBefore(" · "))
     }
 }

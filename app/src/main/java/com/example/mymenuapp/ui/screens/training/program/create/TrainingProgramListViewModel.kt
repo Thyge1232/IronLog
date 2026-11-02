@@ -23,6 +23,8 @@ data class TrainingProgramListUiState(
     val programs: List<ProgramSummary> = emptyList(),
     // Sand til første emission: listen viser skeleton i stedet for "No programs created" (R4:LOGIC-011a).
     val isLoading: Boolean = true,
+    // Fejlen vises som egen tilstand med Retry; den må ikke ligne en tom liste (R9:LOGIC-018).
+    val loadError: Boolean = false,
     val showDeleteConfirmForId: Long? = null,
     val showActivateConfirmForId: Long? = null,
     // P-13: samme mønster som de to ovenfor — dialogen ejes af state, ikke af
@@ -52,18 +54,23 @@ class TrainingProgramListViewModel @Inject constructor(
     val effect = _effect.receiveAsFlow()
 
     init {
+        loadPrograms()
+    }
+
+    /** Loads on start and on Retry; a failure becomes [TrainingProgramListUiState.loadError], never a raw message. */
+    private fun loadPrograms() {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, loadError = false) }
             repository.getAllProgramsDaySummary()
-                .retry(1) { throwable ->
+                .retry(1) { _ ->
                     delay(500)
                     true
                 }
-                .catch { throwable ->
-                    _uiState.update { it.copy(isLoading = false) }
-                    _effect.send(TrainingProgramListEffect.ShowError(throwable.message ?: "Unknown error"))
+                .catch { _ ->
+                    _uiState.update { it.copy(isLoading = false, loadError = true) }
                 }
                 .collect { data ->
-                    _uiState.update { it.copy(programs = data, isLoading = false) }
+                    _uiState.update { it.copy(programs = data, isLoading = false, loadError = false) }
                 }
         }
     }
@@ -97,6 +104,7 @@ class TrainingProgramListViewModel @Inject constructor(
 
     fun onEvent(event: TrainingProgramListEvent) {
         when (event) {
+            is TrainingProgramListEvent.OnRetryLoad -> loadPrograms()
             is TrainingProgramListEvent.OnActivateProgram -> {
                 // Intet at skifte væk fra: ingen bekræftelse (R6:LOGIC-003b).
                 if (_uiState.value.programs.none { it.program.isActive }) {
@@ -176,6 +184,7 @@ class TrainingProgramListViewModel @Inject constructor(
 }
 
 sealed class TrainingProgramListEvent {
+    object OnRetryLoad : TrainingProgramListEvent()
     data class OnActivateProgram(val programId: Long) : TrainingProgramListEvent()
     data class OnConfirmActivateProgram(val programId: Long) : TrainingProgramListEvent()
     object OnDismissActivateDialog : TrainingProgramListEvent()

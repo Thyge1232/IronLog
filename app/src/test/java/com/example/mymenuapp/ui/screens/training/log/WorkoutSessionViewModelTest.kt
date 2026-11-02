@@ -257,6 +257,52 @@ class WorkoutSessionViewModelTest {
         assertNull(viewModel.activeInput.value)
     }
 
+    // ── committing on cell switch (LOGIC-001) ───────────────────────
+
+    private fun pageWithOneSet(day: LocalDate) {
+        pageLoader.givePage(
+            testPage(day, exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L)))))
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+    }
+
+    @Test
+    fun `switching to another field on the same set commits the typed weight`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageWithOneSet(day)
+
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "")
+        "102.5".forEach { viewModel.onNumpadKeyPress(it.toString()) }
+        viewModel.setActiveInput(100L, 1000L, AdjustType.REPS, "5")
+
+        assertEquals(
+            102.5,
+            viewModel.state.value.pageCache[day]!!.exercises.single().sets.single().weight,
+            0.001
+        )
+        assertEquals(AdjustType.REPS, viewModel.activeInput.value!!.type)
+    }
+
+    @Test
+    fun `re-tapping the same field keeps the typed digits instead of resetting them`() {
+        // The digits are not committed by a re-tap, so throwing them away would lose them silently.
+        val day = LocalDate.of(2026, 3, 4)
+        pageWithOneSet(day)
+
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "")
+        "102.5".forEach { viewModel.onNumpadKeyPress(it.toString()) }
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "100")
+
+        assertEquals(
+            100.0,
+            viewModel.state.value.pageCache[day]!!.exercises.single().sets.single().weight,
+            0.001
+        )
+        assertEquals("102.5", viewModel.activeInput.value!!.currentValue)
+    }
+
     // ── numpad keystrokes ───────────────────────────────────────────
 
     @Test
@@ -433,6 +479,8 @@ class WorkoutSessionViewModelTest {
         viewModel.onContextSub()
         assertEquals("1000", viewModel.activeInput.value!!.currentValue)
 
+        // A re-tap on the open cell keeps its digits, so the cell is closed before the next value.
+        viewModel.clearActiveInput()
         activateWeightInput("1000.5")
         viewModel.onContextAdd()
         assertEquals("1003", viewModel.activeInput.value!!.currentValue)
@@ -496,6 +544,35 @@ class WorkoutSessionViewModelTest {
             viewModel.state.value.pageCache[previous]!!.exercises.single().sets.single().weight,
             0.001
         )
+    }
+
+    // LOGIC-026: the process can be killed while stopped, so ON_STOP commits what was typed.
+    @Test
+    fun `stopping the screen commits the typed value so process death cannot lose it`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, weight = 100.0)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "120")
+
+        viewModel.onScreenStopped()
+        settle()
+
+        assertNull(viewModel.activeInput.value)
+        assertEquals(
+            120.0,
+            viewModel.state.value.pageCache[day]!!.exercises.single().sets.single().weight,
+            0.001
+        )
+        coVerify { loggingRepository.updateSetAtomically(1000L, 120.0, any(), any()) }
     }
 
     @Test
@@ -835,6 +912,19 @@ class WorkoutSessionViewModelTest {
         viewModel.setEditCompletedSession(true)
 
         assertTrue(viewModel.state.value.isEditingCompletedSession)
+    }
+
+    /** #128.2: Done editing must recompute the targets the corrected session wrote. */
+    @Test
+    fun `leaving edit mode recalculates the targets of the edited session`() {
+        // Same week as today, so changing the page does not preload a week of pages.
+        val day = LocalDate.of(2026, 10, 27)
+        viewModel.setCurrentPageDate(day)
+        viewModel.setEditCompletedSession(true)
+        viewModel.setEditCompletedSession(false)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.getWorkoutByDate(day) }
     }
 
     /** PSM-12: the report must not leave Edit Sets/Delete Workout reachable over the session it saved. */

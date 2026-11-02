@@ -19,6 +19,7 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -29,8 +30,13 @@ import javax.inject.Named
 import javax.inject.Singleton
 
 
-/** A completed session's exercises (non-deleted planned ones) and the volume of its completed sets. */
-data class SessionStats(val exerciseCount: Int, val totalVolumeKg: Double)
+/** A completed session's exercises (non-deleted planned ones), the volume of its completed sets
+ *  and the lift names the copy sheet lists, in the session's own order. */
+data class SessionStats(
+    val exerciseCount: Int,
+    val totalVolumeKg: Double,
+    val exerciseNames: List<String> = emptyList()
+)
 
 
 @Singleton
@@ -578,7 +584,55 @@ class LoggingRepository @Inject constructor(
 
     suspend fun deleteWorkoutCascade(workoutId: Long) {
         withContext(ioDispatcher) {
-            workoutDao.deleteWorkoutCascade(workoutId)
+            // #128.1: a deleted latest session must not keep its progression on the slot.
+            // The read is a Flow, so it stays outside the transaction (no read on the writer).
+            val deleted = workoutDao.getAllCompletedWorkouts().first()
+                .firstOrNull { it.id == workoutId }
+            val dayId = deleted?.dayId?.takeIf { it > 0L }
+            db.withTransaction {
+                val day = dayId ?: run {
+                    workoutDao.deleteWorkoutCascade(workoutId)
+                    return@withTransaction
+                }
+                val isLatestForDay =
+                    workoutDao.getLastCompletedWorkoutByDayId(day)?.id == workoutId
+                // Only the rows this session actually advanced carry a next-session target;
+                // a slot without one keeps the weight the program (or the user) gave it.
+                val advancedRows = if (isLatestForDay) {
+                    workoutDao.getExercisesForWorkoutDirect(workoutId)
+                        .filter { it.nextSessionTargetWeight != null || it.nextSessionTargetReps != null }
+                } else {
+                    emptyList()
+                }
+                workoutDao.deleteWorkoutCascade(workoutId)
+                if (!isLatestForDay) return@withTransaction
+                val prev = workoutDao.getLastCompletedWorkoutByDayId(day)
+                val prevExercises = prev
+                    ?.let { workoutDao.getExercisesForWorkoutDirect(it.id) }
+                    .orEmpty()
+                val occurrenceCounters = mutableMapOf<Long, Int>()
+                programDao.getSlotsForDay(day).sortedBy { it.orderIndex }.forEach { slot ->
+                    val idx = occurrenceCounters.getOrDefault(slot.exerciseId, 0)
+                    occurrenceCounters[slot.exerciseId] = idx + 1
+                    val advancedRow = advancedRows
+                        .filter { it.exerciseId == slot.exerciseId }
+                        .sortedBy { it.id }
+                        .getOrNull(idx)
+                        ?: return@forEach
+                    val matchedPrev = prevExercises
+                        .filter { it.exerciseId == slot.exerciseId }
+                        .sortedBy { it.id }
+                        .getOrNull(idx)
+                    programDao.updateSlotWeightDirect(
+                        slot.id,
+                        matchedPrev?.nextSessionTargetWeight?.takeIf { it > 0.0 }
+                    )
+                    val restoredReps = matchedPrev?.nextSessionTargetReps
+                    if (restoredReps != null && restoredReps > 0) {
+                        programDao.updateSlotRepsDirect(slot.id, restoredReps)
+                    }
+                }
+            }
         }
     }
 
@@ -633,8 +687,15 @@ class LoggingRepository @Inject constructor(
     suspend fun getSessionStats(workoutIds: List<Long>): Map<Long, SessionStats> =
         withContext(ioDispatcher) {
             if (workoutIds.isEmpty()) return@withContext emptyMap()
+            val names = workoutDao.getSessionExerciseNames(workoutIds)
+                .groupBy({ it.workoutId }, { it.name })
             workoutDao.getSessionStats(workoutIds).associate {
-                it.workoutId to SessionStats(it.exerciseCount, it.totalVolumeKg)
+                it.workoutId to SessionStats(
+                    exerciseCount = it.exerciseCount,
+                    totalVolumeKg = it.totalVolumeKg,
+                    // Same lift twice in one session still names it once.
+                    exerciseNames = names[it.workoutId].orEmpty().distinct()
+                )
             }
         }
 

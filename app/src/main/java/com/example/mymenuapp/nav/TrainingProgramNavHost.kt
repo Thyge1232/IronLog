@@ -29,7 +29,7 @@ import java.time.LocalDate
 import com.example.mymenuapp.ui.screens.settings.SettingsScreen
 import com.example.mymenuapp.BuildConfig
 
-// #38: brand-vælgerens Edit og øvelsesrækken åbner samme editor; testen bruger samme handler.
+// #38: brand-vælgerens Edit åbner editoren; øvelsesrækken åbner historikken (UX-022).
 internal fun exerciseEditorHandler(navigate: (Screen.EditExercise) -> Unit): (Long) -> Unit =
     { exerciseId -> navigate(Screen.EditExercise(exerciseId = exerciseId)) }
 
@@ -98,15 +98,6 @@ fun TrainingProgramNavHost(
                 },
                 onCreateNewProgram = {
                     navController.navigate(Screen.ProgramOverview(programId = -1L))
-                },
-                onStartWorkout = { _ ->
-                    navController.navigate(Screen.WorkoutUnified) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
                 }
             )
         }
@@ -207,11 +198,6 @@ fun TrainingProgramNavHost(
                 hasPendingSavedResult = { backStackEntry.savedStateHandle.contains("saved_exercise_name") },
                 onOpenSettings = { navController.navigate(Screen.Settings) },
                 onBack = { navController.popBackStack() },
-                onExerciseClick = { exerciseId ->
-                    if (!route.isSelectionMode) {
-                        openExerciseEditor(exerciseId)
-                    }
-                },
                 onEditExerciseClick = openExerciseEditor,
                 onBatchAdd = { selectedIds ->
                     if (route.isSelectionMode) {

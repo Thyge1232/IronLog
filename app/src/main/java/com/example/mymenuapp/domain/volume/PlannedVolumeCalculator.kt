@@ -2,7 +2,6 @@ package com.example.mymenuapp.domain.volume
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
-import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -53,8 +52,6 @@ object PlannedVolumeCalculator {
                             ProgressionEngine.topSetCount(strategy, slot.declaredSets)
                         ProgressionEngine.producesBackoffs(rawStrategy) ->
                             ProgressionEngine.generatedSetCount(rawStrategy, slot.declaredSets)
-                        slot.declaredSets == 1 ->
-                            1 + BlockType.ACCUMULATION.weekConfig(1).backoffSets
                         else -> slot.declaredSets
                     }
                     slot.copy(declaredSets = effectiveDeclared)
@@ -113,10 +110,11 @@ object PlannedVolumeCalculator {
 
     private object Gate2Port {
         fun countedSets(slot: SlotInput, strategy: ProgressionStrategy?): Int {
-            // Strategien er autoritet på target-RPE hvor én findes, matcher AiReportEngine;
-            // slot.rpe er plain-slot-tilfældet. En uparsebar RPE tæller, som en manglende
-            // gør på et logget sæt: fravær af et tal er ikke bevis på let arbejde.
+            // Strategien er autoritet på target-RPE hvor én findes; slot.rpe er plain-slot-
+            // tilfældet, og en uparsebar RPE tæller som en manglende på et logget sæt.
+            // Legacy-top-sæt under tærsklen gulves som i ProgressionEngine (#127.1).
             val topRpe = ProgressionStrategyParser.targetRpe(strategy)
+                ?.let { ProgressionEngine.prescribedTopRpe(strategy, it) }
                 ?: slot.rpe.toFloatOrNull()
                 ?: HardSetConstants.RPE_THRESHOLD
             val topCounts = topRpe >= HardSetConstants.RPE_THRESHOLD

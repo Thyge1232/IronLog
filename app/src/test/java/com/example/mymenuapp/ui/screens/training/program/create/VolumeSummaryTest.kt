@@ -269,8 +269,8 @@ class VolumeSummaryTest {
 
     @Test
     fun `back-offs still count when the top set is planned below the threshold`() {
-        // ProgressionEngine floors back-off RPE at the threshold regardless of how light the top
-        // set is, so a top set at RPE 6 drops out while its two back-offs remain real work.
+    // LOGIC-017 (#127.1): prescribedTopRpe floors the top set at RPE 7 when back-offs exist.
+
         val summary = buildVolumeSummary(
             days = listOf(
                 day("A", backoffSlot(sets = 1, MuscleGroup.BICEPS, targetRpe = 6.0f, backoffSetCount = 2))
@@ -281,7 +281,7 @@ class VolumeSummaryTest {
             week = week(1.0f)
         )
 
-        assertEquals(2, summary.rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
+        assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,9 +14,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronLeft
@@ -23,24 +26,31 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Settings
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
-/** Fælles skærmhoved: titel, luft og tilbage-knap; handlinger leveres af skærmen. */
+/** Højden er fælles for rod og underskærm; kun titelstørrelsen skifter (DS-001). */
+private val HeaderMinHeight = 56.dp
+private val HeaderBackStartPadding = 8.dp
+private val HeaderIconSize = 22.dp
+
+/** Det ene skærmhoved: [compact] er underskærmens 18 sp-titel, ellers fanerodens 32 sp. */
 @Composable
 fun IronLogScreenHeader(
     title: String,
     modifier: Modifier = Modifier,
-    titleStyle: TextStyle = MaterialTheme.typography.displaySmall,
+    compact: Boolean = false,
+    subtitle: String? = null,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    titleStyle: TextStyle =
+        if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = HeaderMinHeight)
             .padding(
-                start = if (onBack == null) ScreenPadding else 8.dp,
-                top = if (onBack == null) 16.dp else 8.dp,
-                end = 8.dp,
-                bottom = 8.dp
+                start = if (onBack == null) ScreenPadding else HeaderBackStartPadding,
+                end = 8.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -49,17 +59,30 @@ fun IronLogScreenHeader(
                 Icon(
                     Lucide.ChevronLeft,
                     contentDescription = "Back",
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(HeaderIconSize)
                 )
             }
         }
-        Text(
-            text = title,
-            style = titleStyle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { heading() }
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = titleStyle,
+                // Kun 500/650/800 findes i Roboto Flex; SemiBold (600) blev afrundet til 650 i stilhed.
+                fontWeight = FontWeight(650),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() }
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         actions()
     }
 }
@@ -93,7 +116,7 @@ internal fun SettingsTopBarAction(onClick: () -> Unit) {
             Lucide.Settings,
             contentDescription = "Settings",
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(HeaderIconSize)
         )
     }
 }

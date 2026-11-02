@@ -1,0 +1,779 @@
+[
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "components-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "components-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "edit-exercise-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "EditExerciseScreenshotTest",
+    "png": "edit-exercise-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DataStatesScreenshotTest",
+    "png": "exercise-library-batch-selection-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DataStatesScreenshotTest",
+    "png": "exercise-library-batch-selection-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ExerciseLibraryScreenshotTest",
+    "png": "exercise-library-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ExerciseLibraryScreenshotTest",
+    "png": "exercise-library-detail-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ExerciseLibraryScreenshotTest",
+    "png": "exercise-library-detail-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ExerciseLibraryScreenshotTest",
+    "png": "exercise-library-large-font-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ExerciseLibraryScreenshotTest",
+    "png": "exercise-library-large-font-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ExerciseLibraryScreenshotTest",
+    "png": "exercise-library-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-card-delete-menu-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-card-delete-menu-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-completed-readonly-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-completed-readonly-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-delete-exercise-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-delete-exercise-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-editing-topbar-menu-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-editing-topbar-menu-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-notes-history-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "LogStatesScreenshotTest",
+    "png": "log-notes-history-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "numpad-fit-640-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "numpad-fit-640-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "numpad-fit-640-warning-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "numpad-fit-640-warning-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "numpad-fit-873-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "numpad-fit-873-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "numpad-warning-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "numpad-warning-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "QuickExercisePickerScreenshotTest",
+    "png": "picker-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "QuickExercisePickerScreenshotTest",
+    "png": "picker-only-replaced-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-backed-up-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-backed-up.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-block-is-alltime-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-block-is-alltime.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-first-session-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-first-session.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "PostSessionFlashScreenshotTest",
+    "png": "post-session-report-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-builder-custom-progression-2x-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-builder-custom-progression-2x-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-builder-custom-progression-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-builder-custom-progression-discard-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-builder-custom-progression-discard-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-builder-custom-progression-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-edit-sheet-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-empty-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-empty-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-header-large-font-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-header-large-font-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-new-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderScreenshotTest",
+    "png": "program-builder-new-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderSlotEditScreenshotTest",
+    "png": "program-builder-slot-edit-next-reps-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramBuilderSlotEditScreenshotTest",
+    "png": "program-builder-slot-edit-next-reps-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-list-delete-confirm-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-list-delete-confirm-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-loading-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-loading-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-populated-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-populated-large-font-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-populated-large-font-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-populated-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-list-row-menu-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-list-row-menu-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-status-pills-large-font-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramListScreenshotTest",
+    "png": "program-list-status-pills-large-font-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-list-switch-active-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "program-list-switch-active-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgressScreenScreenshotTest",
+    "png": "progress-screen-loading-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgressScreenScreenshotTest",
+    "png": "progress-screen-loading-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+    "png": "progression-pair-360-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+    "png": "progression-pair-360-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgressionPresetTagScreenshotTest",
+    "png": "progression-preset-tag-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgressionPresetTagScreenshotTest",
+    "png": "progression-preset-tag-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+    "png": "redesign-progression-sheet-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "shell-today-2x-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "NumpadFitTest",
+    "png": "shell-today-2x-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "SkeletonTest",
+    "png": "skeleton-program-list-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "SkeletonTest",
+    "png": "skeleton-program-list-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "IronLogSheetScreenshotTest",
+    "png": "sl-sheet-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "IronLogSheetScreenshotTest",
+    "png": "sl-sheet-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "stepper-press-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "stepper-press-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "stepper-rest-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "stepper-rest-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "tokens-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DesignSystemScreenshotTest",
+    "png": "tokens-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitStatesScreenshotTest",
+    "png": "volume-cockpit-all-hidden-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitStatesScreenshotTest",
+    "png": "volume-cockpit-all-hidden-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitScreenshotTest",
+    "png": "volume-cockpit-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitStatesScreenshotTest",
+    "png": "volume-cockpit-deload-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitStatesScreenshotTest",
+    "png": "volume-cockpit-deload-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitScreenshotTest",
+    "png": "volume-cockpit-light-large-font.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitScreenshotTest",
+    "png": "volume-cockpit-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DataStatesScreenshotTest",
+    "png": "volume-cockpit-load-error-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "DataStatesScreenshotTest",
+    "png": "volume-cockpit-load-error-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitStatesScreenshotTest",
+    "png": "volume-cockpit-loading-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "VolumeCockpitStatesScreenshotTest",
+    "png": "volume-cockpit-loading-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "volume-supplier-set-editor-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "ProgramStatesScreenshotTest",
+    "png": "volume-supplier-set-editor-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutCalendarScreenshotTest",
+    "png": "workout-calendar-partial-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutCalendarScreenshotTest",
+    "png": "workout-calendar-partial-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutSessionScreenshotTest",
+    "png": "workout-session-active-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutSessionScreenshotTest",
+    "png": "workout-session-active-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutSessionScreenshotTest",
+    "png": "workout-session-editing-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutSessionScreenshotTest",
+    "png": "workout-session-editing-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutSessionScreenshotTest",
+    "png": "workout-session-per-side-dark.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  },
+  {
+    "class": "WorkoutSessionScreenshotTest",
+    "png": "workout-session-per-side-light.png",
+    "type": "modified",
+    "wave": "verif-r9-b3b",
+    "baseCommit": "484fe4dc"
+  }
+]

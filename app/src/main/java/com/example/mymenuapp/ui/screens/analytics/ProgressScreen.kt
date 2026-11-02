@@ -1,9 +1,15 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +29,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -39,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -158,10 +166,28 @@ internal fun ProgressContent(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
         topBar = {
-            IronLogRootHeader(
-                title = "Progress",
-                onOpenSettings = onOpenSettings
-            )
+            Column {
+                IronLogRootHeader(
+                    title = "Progress",
+                    onOpenSettings = onOpenSettings
+                )
+                // En linje under topbaren skubber ikke listen som den gamle "Refreshing"-række (UI-013).
+                AnimatedVisibility(
+                    visible = uiState.isLoading,
+                    enter = fadeIn(animationSpec = tween(150)),
+                    exit = fadeOut(animationSpec = tween(150))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "Refreshing progress"
+                            }
+                    ) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
         }
     ) { innerPadding ->
         when {
@@ -221,15 +247,18 @@ internal fun ProgressContent(
                             .fillMaxWidth()
                             .weight(1f)
                     )
-                    CoachCta(
-                        period = uiState.selectedPeriod,
-                        today = uiState.today,
-                        exerciseIds = emptyList(),
-                        onNavigateToAiExport = onNavigateToAiExport,
-                        modifier = Modifier
-                            .padding(horizontal = ScreenPadding)
-                            .padding(bottom = 8.dp)
-                    )
+                    // Uden historik har coachen ingen data at læse: kun de to rigtige handlinger (UX-027).
+                    if (uiState.hasHistory) {
+                        CoachCta(
+                            period = uiState.selectedPeriod,
+                            today = uiState.today,
+                            exerciseIds = emptyList(),
+                            onNavigateToAiExport = onNavigateToAiExport,
+                            modifier = Modifier
+                                .padding(horizontal = ScreenPadding)
+                                .padding(bottom = 8.dp)
+                        )
+                    }
                     // A weigh-in is progress too, and the KPI tile is not on screen while empty.
                     IronLogTertiaryButton(
                         text = "Log bodyweight",
@@ -262,27 +291,6 @@ internal fun ProgressContent(
                         onSelect = onSelectPeriod,
                         label = { it.label }
                     )
-                }
-                if (uiState.isLoading) {
-                    item(key = "refreshing_indicator") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .semantics { contentDescription = "Refreshing progress" },
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
-                            )
-                            Text(
-                                text = "Refreshing",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
                 }
                 item(key = "key_lifts") {
                     KeyLiftsCard(
@@ -336,6 +344,7 @@ internal fun ProgressContent(
                 span = periodSpan,
                 isRelativeStrength = uiState.isRelativeStrength,
                 bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
+                relativeSeries = detail.relativeSeries,
                 onDismiss = onDismissExerciseDetail
             )
         }
@@ -413,7 +422,7 @@ private fun SectionCaption(caption: String, modifier: Modifier = Modifier) {
         text = caption,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 2,
+        maxLines = 3,
         modifier = modifier
     )
 }
@@ -438,59 +447,21 @@ private fun KeyLiftsCard(
                 Column(modifier = Modifier.weight(1f)) {
                     SectionTitle(title = "Key lifts")
                     SectionCaption(
-                        caption = if (isRelativeStrength) "relative strength · change over $span" else "e1RM · change over $span",
+                        // e1RM uden RPE antager RPE 8 (OneRMCalculator:18); sig det på fladen (LOGIC-028).
+                        caption = if (isRelativeStrength) {
+                            "relative strength (no RPE = 8) · change over $span"
+                        } else {
+                            "e1RM (no RPE = 8) · change over $span"
+                        },
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
                 if (bodyweightKg != null && bodyweightKg > 0.0) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                shape = PillShape
-                            )
-                            // design-rules:allow GRID-4dp — segmented pill inner track inset (2dp)
-                            .padding(2.dp),
-                        // design-rules:allow GRID-4dp — segmented pill inner option gap (2dp)
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = if (!isRelativeStrength) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                                    shape = PillShape
-                                )
-                                .clickable { onToggleRelativeStrength(false) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "kg",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (!isRelativeStrength) FontWeight(650) else FontWeight(500),
-                                color = if (!isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    color = if (isRelativeStrength) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                                    shape = PillShape
-                                )
-                                .clickable { onToggleRelativeStrength(true) }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "×BW",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isRelativeStrength) FontWeight(650) else FontWeight(500),
-                                color = if (isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    KeyLiftUnitToggle(
+                        isRelativeStrength = isRelativeStrength,
+                        onToggle = onToggleRelativeStrength
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 IronLogTertiaryButton(
@@ -525,6 +496,61 @@ private fun KeyLiftsCard(
                 }
             }
         }
+    }
+}
+
+/** kg/×BW som én segmenteret kontrol: valgt-tilstand og 48 dp trykflade pr. halvdel (A11Y-007). */
+@Composable
+private fun KeyLiftUnitToggle(
+    isRelativeStrength: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = PillShape
+            )
+            // design-rules:allow GRID-4dp — segmented pill inner track inset (2dp)
+            .padding(2.dp)
+            .selectableGroup(),
+        // design-rules:allow GRID-4dp — segmented pill inner option gap (2dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        UnitToggleSegment(
+            label = "kg",
+            selected = !isRelativeStrength,
+            onClick = { onToggle(false) }
+        )
+        UnitToggleSegment(
+            label = "×BW",
+            selected = isRelativeStrength,
+            onClick = { onToggle(true) }
+        )
+    }
+}
+
+@Composable
+private fun UnitToggleSegment(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            // Semantik uden på 48 dp-fladen, så både trykflade og TalkBack ser hele målet (A11Y-007).
+            .clip(PillShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .background(
+                color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+            )
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (selected) FontWeight(650) else FontWeight(500),
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -564,16 +590,18 @@ private fun KeyLiftRowItem(
                 if (row.isPr) RecordBadge()
             }
             Text(
-                text = row.topSet?.let { "top set ${formatWeight(it.weightKg)}\u00A0kg × ${it.reps}" }
-                    ?: "No top set in period",
+                // #14/#47: sættet er periodens færreste reps, ikke den viste e1RM; navngiv det (LOGIC-006).
+                text = row.topSet?.let { "best ${it.reps}-rep set · ${formatWeight(it.weightKg)}\u00A0kg" }
+                    ?: "No 1\u201312 rep set in period",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                // Two lines: at 1.3× and up the weight wraps instead of being clipped off.
+                maxLines = 2
             )
         }
         if (isRelativeStrength) {
             val relTrend = row.relativeTrend
-            if (relTrend.series.isNotEmpty()) {
+            if (relativeRowState(row) == RelativeRowState.LOADED) {
                 E1rmSparkline(
                     series = relTrend.series,
                     isRelativeStrength = true,
@@ -602,10 +630,10 @@ private fun KeyLiftRowItem(
                     )
                     relTrend.delta?.let { delta ->
                         Text(
-                            text = String.format(Locale.US, "%+.2f×", delta),
+                            text = formatTrendDeltaXbw(delta, relTrend.isFlat),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
-                            color = if (delta > 0f) {
+                            color = if (deltaSignalRole(delta, relTrend.isFlat) == SignalRole.SUCCESS) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -614,7 +642,7 @@ private fun KeyLiftRowItem(
                         )
                     }
                 }
-            } else {
+            } else if (relativeRowState(row) == RelativeRowState.MISSING_BODYWEIGHT) {
                 Text(
                     text = "Log bodyweight to see",
                     style = MaterialTheme.typography.labelSmall,
@@ -623,9 +651,17 @@ private fun KeyLiftRowItem(
                     maxLines = 2,
                     textAlign = TextAlign.End,
                     modifier = Modifier
-                        .clickable(onClick = onOpenBodyweightSheet)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "Log bodyweight",
+                            onClick = onOpenBodyweightSheet
+                        )
+                        .minimumInteractiveComponentSize()
                         .padding(4.dp)
                 )
+            } else {
+                // Ingen sæt i perioden: samme "—" som kg-kolonnen, ikke en opfordring til vejning (LOGIC-021).
+                EmptyTrendValue(row.exerciseName)
             }
         } else {
             val trend = row.trend
@@ -667,10 +703,10 @@ private fun KeyLiftRowItem(
                     }
                     trend.delta?.let { delta ->
                         Text(
-                            text = formatDeltaKg(delta),
+                            text = formatTrendDeltaKg(delta, trend.isFlat),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
-                            color = if (deltaSignalRole(delta) == SignalRole.SUCCESS) {
+                            color = if (deltaSignalRole(delta, trend.isFlat) == SignalRole.SUCCESS) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -680,22 +716,28 @@ private fun KeyLiftRowItem(
                     }
                 }
             } else {
-                Column(
-                    modifier = Modifier.widthIn(min = 72.dp),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text(
-                        text = "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight(650),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.semantics {
-                            contentDescription = "No e1RM for ${row.exerciseName}"
-                        }
-                    )
-                }
+                EmptyTrendValue(row.exerciseName)
             }
         }
+    }
+}
+
+/** Tom trendkolonne: en tankestreg, aldrig et nul (R7:LOGIC-007). */
+@Composable
+private fun EmptyTrendValue(exerciseName: String) {
+    Column(
+        modifier = Modifier.widthIn(min = 72.dp),
+        horizontalAlignment = Alignment.End
+    ) {
+        Text(
+            text = "—",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight(650),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.semantics {
+                contentDescription = "No e1RM for $exerciseName"
+            }
+        )
     }
 }

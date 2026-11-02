@@ -35,6 +35,38 @@ class CopyHistoryDurationTest {
     }
 
     @Test
+    fun `three names say which session it was`() {
+        assertEquals(
+            "Bench Press, Incline Press, Cable Row · 47 min · 12,340 kg",
+            sessionMetaLabel(
+                session(47),
+                SessionStats(
+                    exerciseCount = 3,
+                    totalVolumeKg = 12_340.0,
+                    exerciseNames = listOf("Bench Press", "Incline Press", "Cable Row")
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `exercises beyond the three named ones are counted`() {
+        assertEquals(
+            "Bench Press, Incline Press, Cable Row +2 · 40 min",
+            sessionMetaLabel(
+                session(40),
+                SessionStats(
+                    exerciseCount = 5,
+                    totalVolumeKg = 0.0,
+                    exerciseNames = listOf(
+                        "Bench Press", "Incline Press", "Cable Row", "Deadlift", "Squat"
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
     fun `volume rounds to whole kg`() {
         assertEquals(
             "12,341 kg",

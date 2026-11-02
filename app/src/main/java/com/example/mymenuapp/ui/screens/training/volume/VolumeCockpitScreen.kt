@@ -1,10 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,12 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
@@ -29,7 +25,6 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,22 +49,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.WeekConfig
@@ -80,21 +70,22 @@ import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IndustrialStepperButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
-import com.example.mymenuapp.ui.components.RepeatablePressBox
-import com.example.mymenuapp.ui.components.formatMultiplier
+import com.example.mymenuapp.ui.components.VolumeCockpitSkeleton
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
-import com.example.mymenuapp.ui.screens.training.program.create.backoffLabel
 import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -183,28 +174,13 @@ fun VolumeCockpitScreen(
                             )
                         }
                     }
-                    if (editorHost != null) {
-                        TextButton(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                showTargetEditor = true
-                            },
-                            modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                        ) {
-                            Text(
-                                text = "Edit baselines",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight(650)
-                            )
-                        }
-                    }
                 }
             )
         }
     ) { pad ->
         val s = state
         if (s == null) {
-            VolumeCockpitSkeleton(pad)
+            VolumeCockpitSkeleton(modifier = Modifier.fillMaxSize().padding(pad))
             return@Scaffold
         }
 
@@ -237,7 +213,6 @@ fun VolumeCockpitScreen(
                         editingSupplier = sup
                     } else null,
                     onInfo = { showCalculationInfo = true },
-                    onEditMuscles = { showTargetEditor = true },
                     onRetry = { vm.retryLoad(); vm.retryBaselines() }
                 )
             }
@@ -290,42 +265,6 @@ fun VolumeCockpitScreen(
 }
 
 @Composable
-private fun VolumeCockpitSkeleton(pad: PaddingValues) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(pad)
-            .padding(horizontal = ScreenPadding, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = "Loading volume…",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-        )
-        SkeletonBlock(height = 180.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SkeletonBlock(height = 112.dp, modifier = Modifier.weight(1f))
-            SkeletonBlock(height = 112.dp, modifier = Modifier.weight(1f))
-        }
-        repeat(2) { SkeletonBlock(height = 64.dp) }
-    }
-}
-
-/** B7-15: fladerne står stille, så loading ikke ligner indhold, der er ved at loade færdigt. */
-@Composable
-private fun SkeletonBlock(height: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-    ) { }
-}
-
-@Composable
 private fun CycleBlockCard(
     s: VolumeCockpitViewModel.CockpitState,
     selectedWeek: Int,
@@ -348,11 +287,6 @@ private fun CycleBlockCard(
                 value = "${s.trainingDaysPerRotation}",
                 modifier = Modifier.weight(1f)
             )
-            StatColumn(
-                label = "Volume ×",
-                value = formatMultiplier(s.week.multiplier),
-                modifier = Modifier.weight(1f)
-            )
         }
         Spacer(Modifier.height(12.dp))
         CycleStrip(
@@ -366,6 +300,12 @@ private fun CycleBlockCard(
             currentIndex = s.currentIndex,
             editorHost = editorHost,
             blockSyncSummary = remember(s) { editorHost?.blockSyncSummary() }
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = PLANNED_SETS_NOTE,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         val note = weekCountNote(
             block = s.week.block,
@@ -407,7 +347,7 @@ internal fun CycleWeekLine(
                 text = cycleWeekLineText(week.block.weekConfig(week.weekInBlock)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
@@ -437,11 +377,25 @@ internal fun CycleWeekLine(
     }
 }
 
-/** Deload har ingen back-offs; da udelades delen frem for at vise "—". */
+/** UX-021: én linje med volumenændringen som procent, RPE og back-offs. */
 internal fun cycleWeekLineText(config: WeekConfig): String {
-    val base = "×${formatMultiplier(config.volumeMultiplier)} · RPE ${formatRpe(config.baseRpe)}"
-    val backoff = backoffLabel(config)
-    return if (backoff.isBlank() || backoff == "—") base else "$base · $backoff"
+    val base = "Volume ${volumeShiftLabel(config.volumeMultiplier)} · RPE ${formatRpe(config.baseRpe)}"
+    val backoff = if (config.backoffSets > 0) {
+        "${config.backoffSets} back-offs at ${formatPercent(config.backoffPercent * 100)}"
+    } else {
+        null
+    }
+    return if (backoff == null) base else "$base · $backoff"
+}
+
+/** Volumenfaktoren er intern aritmetik; brugeren ser ændringen mod 1,0. */
+internal fun volumeShiftLabel(multiplier: Float): String {
+    val percent = ((multiplier - 1f) * 100f).roundToInt()
+    return when {
+        percent > 0 -> "+$percent%"
+        percent < 0 -> "−${abs(percent)}%"
+        else -> "0%"
+    }
 }
 
 internal fun followsBlockText(summary: BlockSyncSummary): String {
@@ -452,8 +406,7 @@ internal fun followsBlockText(summary: BlockSyncSummary): String {
         else -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName} " +
             "(${names.joinToString(", ")})"
     }
-    return "Only Block sync exercises change: $scope. HIT, Straight sets, Manual, Custom and " +
-        "Double progression keep their own scheme."
+    return "Only Block sync exercises change: $scope. Other exercises keep their own plan."
 }
 
 @Composable
@@ -486,7 +439,6 @@ private fun VolumeLedger(
     onToggle: (MuscleGroup) -> Unit,
     onSupplier: ((Supplier) -> Unit)?,
     onInfo: () -> Unit,
-    onEditMuscles: () -> Unit,
     onRetry: () -> Unit = {}
 ) {
     var zeroGroupOpen by rememberSaveable { mutableStateOf(false) }
@@ -527,13 +479,15 @@ private fun VolumeLedger(
             }
 
             // Fejlen ejer fladen; båndstatus oveni ville være en dom uden mål (#35).
-            if (!s.hasError) InBandLine(s = s)
+            // UX-041: en tom liste har ingen båndstatus at vise.
+            if (!s.hasError && s.rows.isNotEmpty()) InBandLine(s = s)
 
             val totalMuscles = MuscleGroup.entries.size
             val hiddenCount = totalMuscles - s.rows.size
             if (s.rows.isNotEmpty() && hiddenCount > 0) {
                 Text(
-                    text = "Showing ${s.rows.size} of $totalMuscles muscles · $hiddenCount hidden in Program Builder",
+                    text = "Showing ${s.rows.size} of $totalMuscles muscles · " +
+                        "$hiddenCount hidden from the volume bar",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2
@@ -558,8 +512,6 @@ private fun VolumeLedger(
                 title = "No muscles visible",
                 subtitle = "Unhide muscles to see your volume ledger",
                 icon = Icons.Default.FitnessCenter,
-                actionLabel = if (onSupplier != null) "Edit baselines" else null,
-                onAction = onEditMuscles,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
             )
         } else {
@@ -687,11 +639,16 @@ private fun RestDaysCard(
         val trainingDays = s.trainingDaysPerRotation
         val resolvedAuto = if (trainingDays in 1..7) 7 - trainingDays else 0
 
-        val canDecrease = if (editorHost == null) false
+        // LOGIC-015: dagslistens hviledage vinder i RotationCalculator, så stepperen må ikke
+        // kunne love en rotation den ikke får. Uden editorHost er rækken ren læsning.
+        val fromDayList = s.restDaysInList > 0
+        val editable = editorHost != null && !fromDayList
+
+        val canDecrease = if (!editable) false
         else if (currentRestDays == -1) (resolvedAuto > 0)
         else true
 
-        val canIncrease = if (editorHost == null) false
+        val canIncrease = if (!editable) false
         else if (currentRestDays == -1) (resolvedAuto < 7)
         else currentRestDays < 7
 
@@ -721,71 +678,50 @@ private fun RestDaysCard(
             label = "Rest days",
             onClick = null
         ) {
-            if (editorHost != null) {
+            if (editable) {
+                // DS-011: samme stepperknap som resten af appen — egen sammensætning må ikke opstå.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            RoundedCornerShape(50)
-                        )
-                        .padding(horizontal = 4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    RepeatablePressBox(
-                        onStep = onDecreaseRestDays,
+                    IndustrialStepperButton(
+                        icon = Lucide.Minus,
+                        onClick = onDecreaseRestDays,
                         enabled = canDecrease,
-                        pressedShape = CircleShape,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Decrease rest days"
-                            }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Remove,
-                            contentDescription = null,
-                            tint = if (canDecrease) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                        repeatable = true,
+                        label = "Decrease rest days",
+                        shape = PillShape
+                    )
                     Text(
-                        text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
+                        text = restDaysValueLabel(currentRestDays, trainingDays),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 6.dp)
-                    )
-                    RepeatablePressBox(
-                        onStep = onIncreaseRestDays,
-                        enabled = canIncrease,
-                        pressedShape = CircleShape,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
-                            .size(48.dp)
-                            .semantics {
-                                role = Role.Button
-                                contentDescription = "Increase rest days"
-                            }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            tint = if (canIncrease) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                            .widthIn(min = 56.dp)
+                            .padding(horizontal = 4.dp)
+                    )
+                    IndustrialStepperButton(
+                        icon = Lucide.Plus,
+                        onClick = onIncreaseRestDays,
+                        enabled = canIncrease,
+                        repeatable = true,
+                        label = "Increase rest days",
+                        shape = PillShape
+                    )
                 }
             } else {
                 Text(
-                    text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
+                    text = if (fromDayList) restDaysFromDayListLabel(s.restDaysInList)
+                    else restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
-        if (editorHost == null) {
+        if (!editable) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "Edit in Program Builder",
@@ -804,11 +740,13 @@ private fun RestDaysCard(
                 onClick = if (editorHost != null) onEditBaselines else null
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "${s.rows.size} of ${MuscleGroup.entries.size} muscles",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    if (!s.hasError) {
+                        Text(
+                            text = "${s.rows.size} visible",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     if (editorHost != null) {
                         Spacer(Modifier.width(4.dp))
                         Icon(
@@ -829,6 +767,10 @@ private fun RestDaysCard(
         }
     }
 }
+
+/** LOGIC-015: har dagslisten egne hviledage, viser rækken listens tal — ikke stepperens. */
+internal fun restDaysFromDayListLabel(restDaysInList: Int): String =
+    "$restDaysInList · from day list"
 
 // "In band" er tolerancebåndet fra VolumeTolerance, ikke et skøn (UX-11).
 internal fun inBandSummary(count: Int): String {

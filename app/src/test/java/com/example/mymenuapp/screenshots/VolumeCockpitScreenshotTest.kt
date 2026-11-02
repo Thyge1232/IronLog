@@ -134,9 +134,18 @@ class VolumeCockpitScreenshotTest {
         compose.waitForIdle()
 
         // #116: den valgte uges tal på én linje; panelets "Now: …"-række er væk.
-        compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Volume +40% · RPE 7.5 · 3 back-offs at 85%", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Now: ", substring = true, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `cockpit states that planned sets follow back-offs (LOGIC-005)`() {
+        setContent(dark = false)
+        compose.waitForIdle()
+
+        // #77: multiplikatoren skalerer målet, ikke de planlagte sæt.
+        compose.onNodeWithText("Planned sets follow back-offs, not the multiplier").assertExists()
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
@@ -152,6 +161,22 @@ class VolumeCockpitScreenshotTest {
         }
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `target calculation dialog names the three factors only (UX-038)`() {
+        compose.setContent {
+            IronLogTheme {
+                TargetCalculationInfoDialog(onDismiss = {})
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Total targets", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Progression intensity", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("the stepper edits this baseline", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Block: Volume ±% for the selected cycle week.", substring = true).assertExists()
+        compose.onNodeWithText("Rotation: Scales with the rotation length (days ÷ 7).", substring = true).assertExists()
     }
 
     @Test

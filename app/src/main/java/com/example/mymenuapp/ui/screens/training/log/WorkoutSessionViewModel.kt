@@ -260,7 +260,14 @@ class WorkoutSessionViewModel @Inject constructor(
 
 
     fun setEditCompletedSession(enabled: Boolean) {
+        val wasEditing = _state.value.isEditingCompletedSession
         _state.update { it.copy(isEditingCompletedSession = enabled) }
+        // #128.2: leaving edit mode recomputes what the corrected session earned, then reloads
+        // the page so the rows show the new target instead of the pre-edit one.
+        if (!enabled && wasEditing) {
+            val date = _state.value.currentPageDate
+            finish.recalculateTargetsForCompletedWorkout(date) { pages.invalidateCache(date) }
+        }
     }
 
     fun startExerciseRestTimer(seconds: Int) = startRestTimerService(seconds)
@@ -290,12 +297,8 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    fun startRestTimer(seconds: Int, persistAsDefault: Boolean = true) {
-        if (persistAsDefault) {
-            _state.update { it.copy(restTimerDuration = seconds) }
-            // The bar's preset sets the persisted default (AC3/AC4); an exercise's own length must not.
-            viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
-        }
+    /** Starter ét nedtælling; den gemte standardhvile bliver i Settings (LOGIC-007). */
+    fun startRestTimer(seconds: Int) {
         startRestTimerService(seconds)
     }
 
@@ -381,7 +384,7 @@ class WorkoutSessionViewModel @Inject constructor(
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
         invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
-        sets = sets, startRestTimer = { seconds -> startRestTimer(seconds, persistAsDefault = false) },
+        sets = sets, startRestTimer = { seconds -> startRestTimer(seconds) },
         startExerciseRestTimer = ::startExerciseRestTimer, timeSource = timeSource,
     )
 
@@ -494,6 +497,9 @@ class WorkoutSessionViewModel @Inject constructor(
     fun onNumpadKey(key: String) = input.onNumpadKey(key)
 
     fun commitActiveInput(date: LocalDate) = input.commitActiveInput(date)
+
+    /** LOGIC-026: ON_STOP is the last callback before the process can be killed, so the typed value lands there. */
+    fun onScreenStopped() = input.commitActiveInput(_state.value.currentPageDate)
 
     internal fun firstIncompleteTarget(page: WorkoutPageState): FocusTarget? =
         firstIncompleteTargetOf(page)

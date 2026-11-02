@@ -15,6 +15,11 @@ data class LoggedSetData(
 /** What a finished session says should happen to the weight next time. */
 enum class SessionVerdict { PROGRESS, HOLD, REGRESS }
 
+/** Why a session held; null when the verdict moved the weight. First applicable wins. */
+enum class HoldReason { NO_GOVERNING_SET, RPE_MISSING, SETS_SHORT, REPS_SHORT, EFFORT_OVER, UNDER_PRESCRIBED }
+
+data class SessionEvaluation(val verdict: SessionVerdict, val holdReason: HoldReason?)
+
 data class NextSessionTarget(
     val weight: Double,
     val reps: Int,
@@ -47,14 +52,20 @@ object ProgressionEngine {
     fun backoffRpe(topRpe: Float): Float =
         (topRpe - 2.0f).coerceAtLeast(HardSetConstants.RPE_THRESHOLD)
 
+    /** Top-set RPE as the engine prescribes it: a strategy with back-offs is floored at the hard-set
+     *  threshold, so the top set is never easier than its back-offs nor counted out of volume (R9:LOGIC-017). */
+    fun prescribedTopRpe(strategy: ProgressionStrategy?, topRpe: Float): Float =
+        if (producesBackoffs(strategy)) topRpe.coerceAtLeast(HardSetConstants.RPE_THRESHOLD) else topRpe
+
     /** What THIS set was programmed to feel like — the top set's target, or the back-off's. */
     fun targetRpeForSet(
         strategy: ProgressionStrategy?,
         topSetTargetRpe: Float,
         setNumber: Int
-    ): Float =
-        if (producesBackoffs(strategy) && setNumber > 1) backoffRpe(topSetTargetRpe)
-        else topSetTargetRpe
+    ): Float {
+        val topRpe = prescribedTopRpe(strategy, topSetTargetRpe)
+        return if (producesBackoffs(strategy) && setNumber > 1) backoffRpe(topRpe) else topRpe
+    }
 
     fun isMainLift(preset: ProgressionPreset?, strategy: ProgressionStrategy?): Boolean =
         when (preset) {
@@ -88,27 +99,47 @@ object ProgressionEngine {
         sets: List<LoggedSetData>,
         prescribedWeight: Double? = null,
         targetSets: Int = 0,
-    ): SessionVerdict {
+    ): SessionVerdict = evaluateSessionWithReason(strategy, sets, prescribedWeight, targetSets).verdict
+
+    /** [evaluateSession] plus the reason a HOLD held, so the report can name it (LOGIC-011). */
+    fun evaluateSessionWithReason(
+        strategy: ProgressionStrategy.RpeAuto,
+        sets: List<LoggedSetData>,
+        prescribedWeight: Double? = null,
+        targetSets: Int = 0,
+    ): SessionEvaluation {
         val governing = governingSets(strategy, sets)
-        if (governing.isEmpty()) return SessionVerdict.HOLD
-        if (governing.any { it.rpe == null }) return SessionVerdict.HOLD
+        if (governing.isEmpty()) return SessionEvaluation(SessionVerdict.HOLD, HoldReason.NO_GOVERNING_SET)
+        if (governing.any { it.rpe == null }) {
+            return SessionEvaluation(SessionVerdict.HOLD, HoldReason.RPE_MISSING)
+        }
         // Straight sets: stopping after fewer sets than planned is not a clean session.
         val enoughSets = producesBackoffs(strategy) || governing.size >= targetSets
 
         val metReps = governing.all { it.reps >= strategy.targetReps }
-        val withinEffort = governing.all { it.rpe!! <= strategy.targetRpe }
+        val topRpe = prescribedTopRpe(strategy, strategy.targetRpe)
+        val withinEffort = governing.all { it.rpe!! <= topRpe }
         val missedReps = governing.all { it.reps < strategy.targetReps }
-        val overEffort = governing.all { isOverTargetEffort(it.rpe!!, strategy.targetRpe) }
+        val overEffort = governing.all { isOverTargetEffort(it.rpe!!, topRpe) }
 
         val underPrescribed = prescribedWeight != null &&
                 prescribedWeight > 0.0 &&
                 governing.any { it.weight < prescribedWeight }
 
-        return when {
+        val verdict = when {
             metReps && withinEffort && !underPrescribed && enoughSets -> SessionVerdict.PROGRESS
             missedReps && overEffort -> SessionVerdict.REGRESS
             else -> SessionVerdict.HOLD
         }
+        val reason = when {
+            verdict != SessionVerdict.HOLD -> null
+            !enoughSets -> HoldReason.SETS_SHORT
+            !metReps -> HoldReason.REPS_SHORT
+            governing.any { it.rpe!! > topRpe } -> HoldReason.EFFORT_OVER
+            underPrescribed -> HoldReason.UNDER_PRESCRIBED
+            else -> null
+        }
+        return SessionEvaluation(verdict, reason)
     }
 
     fun calculateNextSessionTarget(
@@ -120,7 +151,11 @@ object ProgressionEngine {
     ): NextSessionTarget {
         val targetWeight =
             calculateTargetWeight(strategy, sets, failureStreak, prescribedWeight, targetSets)
-        return NextSessionTarget(weight = targetWeight, reps = strategy.targetReps, rpe = strategy.targetRpe)
+        return NextSessionTarget(
+            weight = targetWeight,
+            reps = strategy.targetReps,
+            rpe = prescribedTopRpe(strategy, strategy.targetRpe)
+        )
     }
 
     fun calculateDoubleProgressionTarget(
@@ -188,8 +223,8 @@ object ProgressionEngine {
         // There used to be a separate branch here for custom strategies, and a computeBackoffCount helper f...
         val adjustedCount = strategy.backoffSetCount.coerceIn(1, maxTotalSets - 1)
         val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
-        // Floored at the hard-set threshold, not at a literal 7.
-        val backoffRpe = backoffRpe(topRpe)
+        // Floored at the hard-set threshold, not at a literal 7; the top set gets the same floor.
+        val backoffRpe = backoffRpe(prescribedTopRpe(strategy, topRpe))
         return (0 until adjustedCount).map {
             BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
         }

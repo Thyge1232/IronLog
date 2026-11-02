@@ -1,9 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -23,13 +23,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -74,6 +70,7 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
@@ -110,11 +107,8 @@ fun PostSessionFlashScreen(
     surveySaveState: SurveySaveState = SurveySaveState.IDLE,
     onSurveySaveHandled: () -> Unit = {},
     /** The finished session as stored, so a reopened sheet shows what was saved (R7:LOGIC-007). */
-    completedWorkout: PlannedWorkout? = null,
-    /** Lige efter "Finish" vises målingerne som eget, valgfrit trin før opsummeringen. */
-    askMetricsFirst: Boolean = false
+    completedWorkout: PlannedWorkout? = null
 ) {
-    val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(weekAdvancedEvents) {
         weekAdvancedEvents.collect { payload ->
@@ -128,7 +122,6 @@ fun PostSessionFlashScreen(
     }
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
     var showMetrics by rememberSaveable { mutableStateOf(false) }
-    var showOverflow by remember { mutableStateOf(false) }
     // Svarene huskes her, så arket åbner forudfyldt og intet går tabt, hvis gemningen fejler.
     var savedAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
         mutableStateOf(storedSurveyAnswers(completedWorkout))
@@ -137,34 +130,12 @@ fun PostSessionFlashScreen(
     var pendingAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
         mutableStateOf(SurveyAnswers())
     }
-    // Trinnet springes over, hvis passet allerede har målinger (fx efter rotation eller genåbning).
-    var metricsStepPending by rememberSaveable {
-        mutableStateOf(askMetricsFirst && savedAnswers == SurveyAnswers())
-    }
     LaunchedEffect(surveySaveState) {
         if (surveySaveState == SurveySaveState.SAVED) {
             savedAnswers = pendingAnswers
             showMetrics = false
-            metricsStepPending = false
             onSurveySaveHandled()
         }
-    }
-    if (metricsStepPending) {
-        SessionMetricsStepScreen(
-            initial = savedAnswers,
-            saveState = surveySaveState,
-            onSave = { sleep, stress, rpe, bodyweight ->
-                pendingAnswers = SurveyAnswers(
-                    sleep, stress, rpe, bodyweight?.let(::formatWeightInput).orEmpty()
-                )
-                onSaveMetrics(sleep, stress, rpe, bodyweight)
-            },
-            onSkip = {
-                metricsStepPending = false
-                onSurveySaveHandled()
-            }
-        )
-        return
     }
     if (showMetrics) {
         PostWorkoutSurveyDialog(
@@ -198,30 +169,13 @@ fun PostSessionFlashScreen(
             )
         }
     }
+    // Back on the report finishes it instead of dropping the app to the background (UX-037).
+    if (!showAdvanceConfirm && !showMetrics) {
+        BackHandler(onBack = onDone)
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
-        topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                IconButton(onClick = { showOverflow = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
-                }
-                DropdownMenu(expanded = showOverflow, onDismissRequest = { showOverflow = false }) {
-                    DropdownMenuItem(
-                        text = { Text("Export CSV") },
-                        onClick = {
-                            showOverflow = false
-                            onExport()
-                        }
-                    )
-                }
-            }
-        },
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -239,6 +193,13 @@ fun PostSessionFlashScreen(
                         onBackup = onNavigateToBackup,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
+                    IronLogTertiaryButton(
+                        text = "Export CSV",
+                        onClick = onExport,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = SecondaryActionHeight
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     IronLogPrimaryButton(
                         text = "Done",
                         onClick = onDone,
@@ -290,19 +251,13 @@ fun PostSessionFlashScreen(
             }
         }
         val rpeDeviation = summary.avgSignedRpeDeviation
-        val rpeStatus = when {
-            !summary.hasRpeData || rpeDeviation == null -> null
-            abs(rpeDeviation) < AnalyticsCalculator.RPE_ON_PLAN_BAND -> "on plan"
-            rpeDeviation > 0f -> "over"
-            else -> "under"
-        }
         val rpeText = when {
             rpeDeviation == null -> "—"
             abs(rpeDeviation) < 0.001f -> "±0.0"
             else -> formatSignedRpeDev(rpeDeviation)
         }
         val rpeFootnote = if (summary.hasRpeData) {
-            "${formatPercent(summary.rpeCompliancePercent)} of sets on plan"
+            rpeOnPlanFootnote(summary.rpeCompliancePercent)
         } else {
             "no RPE logged"
         }
@@ -382,7 +337,6 @@ fun PostSessionFlashScreen(
                         StatTile(
                             label = "RPE vs plan",
                             value = rpeText,
-                            unit = rpeStatus,
                             footnote = rpeFootnote,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
@@ -392,10 +346,7 @@ fun PostSessionFlashScreen(
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
-                    if (
-                        activePeriodization?.blockType?.expectsLowerVolume == true &&
-                        (summary.volumeDeltaKg ?: 0.0) < 0.0
-                    ) {
+                    if (expectsLowerVolumeNote(activePeriodization, summary)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
@@ -408,11 +359,24 @@ fun PostSessionFlashScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Lower volume expected in ${activePeriodization.blockType.displayName}",
+                                text = "Lower volume expected in " +
+                                    (activePeriodization?.blockType?.displayName ?: "this block"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                    }
+                }
+                // UX-001: på rotationens sidste pas står fremryknings-knappen over NextSessionCard, ikke nederst.
+                if (isToday && isLastSessionInWeek) {
+                    activePeriodization?.let { current ->
+                        PeriodizationCard(
+                            current = current,
+                            isLastSessionInWeek = true,
+                            sessionsDone = effectiveDone,
+                            sessionsTotal = weekSessionsTotal,
+                            onAdvanceClick = { showAdvanceConfirm = true }
+                        )
                     }
                 }
                 if (nextSessionTargets.isNotEmpty()) {
@@ -451,60 +415,17 @@ fun PostSessionFlashScreen(
                     showMetrics = true
                 })
                 when {
-                    isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        if (isLastSessionInWeek) {
-                            IronLogTertiaryButton(
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    showAdvanceConfirm = true
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                height = PrimaryActionHeight,
-                                border = ControlBorderStroke,
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                            ) {
-                                Text(
-                                    text = advanceLabel(activePeriodization),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight(650),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        } else {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Session $effectiveDone of $weekSessionsTotal this week",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            IronLogTertiaryButton(
-                                text = "Advance week early",
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    showAdvanceConfirm = true
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
+                    // UX-001: sidste pas viser kortet ovenfor; grenen her er tom for det tilfælde.
+                    isToday && activePeriodization != null && isLastSessionInWeek -> Unit
+
+                    isToday && activePeriodization != null -> activePeriodization?.let { current ->
+                        PeriodizationCard(
+                            current = current,
+                            isLastSessionInWeek = false,
+                            sessionsDone = effectiveDone,
+                            sessionsTotal = weekSessionsTotal,
+                            onAdvanceClick = { showAdvanceConfirm = true }
+                        )
                     }
 
                     isToday -> IndustrialSectionCard {
@@ -550,6 +471,85 @@ fun PostSessionFlashScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PeriodizationCard(
+    current: ProgramPeriodization,
+    isLastSessionInWeek: Boolean,
+    sessionsDone: Int,
+    sessionsTotal: Int,
+    onAdvanceClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val advance = {
+        haptic.perform(TouchRole.TICK)
+        onAdvanceClick()
+    }
+    IndustrialSectionCard {
+        Text(
+            text = "${current.blockType.displayName} · week " +
+                "${current.weekInBlock.coerceAtMost(current.blockType.maxWeeks)} of ${current.blockType.maxWeeks}",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextBlue,
+            maxLines = 1
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        if (isLastSessionInWeek) {
+            IronLogTertiaryButton(
+                onClick = advance,
+                modifier = Modifier.fillMaxWidth(),
+                height = PrimaryActionHeight,
+                border = ControlBorderStroke,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text(
+                    text = advanceLabel(current),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight(650),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        } else {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Session $sessionsDone of $sessionsTotal this week",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            IronLogTertiaryButton(
+                text = "Advance week early",
+                onClick = advance,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -613,4 +613,31 @@ internal fun StatTile(
             }
         }
     }
+}
+
+private const val EXPLAINED_VOLUME_DROP = 0.05
+
+/** Only an expected, material drop in the block's own multiplier earns the note (LOGIC-029). */
+internal fun expectsLowerVolumeNote(
+    periodization: ProgramPeriodization?,
+    summary: AnalyticsCalculator.SessionSummary
+): Boolean {
+    val current = periodization ?: return false
+    val block = current.blockType
+    if (!block.expectsLowerVolume) return false
+    val delta = summary.volumeDeltaKg ?: return false
+    if (delta >= 0.0) return false
+    val previous = summary.previousSessionTonnage?.takeIf { it > 0.0 } ?: return false
+    // Same cutoff as the volume footnote: an interrupted session is already explained as shorter.
+    if (summary.totalTonnage / previous < PARTIAL_SESSION_VOLUME_RATIO) return false
+    if (abs(delta) / previous < EXPLAINED_VOLUME_DROP) return false
+    val currentMultiplier = block.weekConfig(current.weekInBlock).volumeMultiplier
+    return currentMultiplier < previousWeekMultiplier(block, current.weekInBlock) - 1e-6f
+}
+
+/** The multiplier the comparison session was prescribed at: last week, or the block before this one. */
+private fun previousWeekMultiplier(block: BlockType, weekInBlock: Int): Float {
+    if (weekInBlock > 1) return block.weekConfig(weekInBlock - 1).volumeMultiplier
+    val previousBlock = BlockType.entries.firstOrNull { it.nextBlock() == block } ?: block
+    return previousBlock.weekConfig(previousBlock.maxWeeks).volumeMultiplier
 }

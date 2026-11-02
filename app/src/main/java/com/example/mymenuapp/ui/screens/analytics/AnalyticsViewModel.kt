@@ -21,6 +21,7 @@ import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
+import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,8 +72,15 @@ internal fun fetchWeeksForWindow(startDate: LocalDate, today: LocalDate): Int =
 /** One e1RM point per training day in the selected period, oldest first. */
 data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
     val latest: Float? get() = series.lastOrNull()
-    /** Null until two measurements exist: a single point has no change to report. */
-    val delta: Float? get() = if (series.size >= 2) series.last() - series.first() else null
+
+    /** Half against half, the AI report's own comparison (LOGIC-019); null below two points. */
+    val delta: Float? get() = trend?.delta?.toFloat()
+
+    /** A move inside the noise band is a plateau, never a gain the row can print as a number. */
+    val isFlat: Boolean get() = trend?.direction == E1rmTrendCalculator.Direction.FLAT
+
+    private val trend: E1rmTrendCalculator.Result?
+        get() = E1rmTrendCalculator.of(series.map { it.toDouble() })
 }
 
 /** A pinned lift, with or without sets in the selected period: an empty row is still a row. */
@@ -715,8 +723,14 @@ class AnalyticsViewModel @Inject constructor(
                     val days = trainingProgramRepository.getDaysWithSlotsForProgram(it.id).first()
                     nextRotationSlot(days, loggingRepository.getNextScheduledDayId(), exerciseId)
                 }
+                val since = windowStart(_selectedPeriod.value)
+                // Per-date weigh-ins, so a lift outside Key lifts gets the row's own xBW resolution (#119).
+                val weighIns = analyticsRepository.getBodyweightInRange(
+                    since.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
+                    today()
+                ).first().filter { it.kg > 0f }.sortedBy { it.date }
                 buildExerciseDetail(
-                    exerciseId, exerciseName, sets, windowStart(_selectedPeriod.value), slot
+                    exerciseId, exerciseName, sets, since, slot, weighIns
                 )
             } catch (e: CancellationException) {
                 throw e

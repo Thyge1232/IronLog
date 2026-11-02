@@ -10,6 +10,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatSetSummary
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -49,7 +50,7 @@ internal fun buildNextSessionDisplay(
 
 /** "102.5 kg × 5 @ 7": the one spelling for a target or plan; [reps] is a count or a range. */
 internal fun formatSetTarget(weight: Double?, reps: String, rpe: Float?): String {
-    val base = weight?.takeIf { it > 0.0 }?.let { "${formatWeight(it)} kg × $reps" } ?: "$reps reps"
+    val base = formatSetSummary(weight, reps)
     return if (rpe == null) base else "$base @ ${formatRpe(rpe)}"
 }
 
@@ -97,16 +98,20 @@ internal fun buildTargetDisplay(
 
 data class SetRoleLabel(val title: String, val subtitle: String)
 
-internal fun setRoleLabel(setNumber: Int, strategy: ProgressionStrategy?): SetRoleLabel? {
+/** "Back-off" / "set 2 · 85% of 100 kg": the percentage is qualified with the top set it follows (LOGIC-024). */
+internal fun setRoleLabel(
+    setNumber: Int,
+    strategy: ProgressionStrategy?,
+    topWeightKg: Double? = null
+): SetRoleLabel? {
     val backoff = strategy as? ProgressionStrategy.RpeAuto ?: return null
     if (backoff.backoffSetCount <= 0) return null
     return if (setNumber <= 1) {
         SetRoleLabel(title = "Top set", subtitle = "set $setNumber")
     } else {
-        SetRoleLabel(
-            title = "Back-off",
-            subtitle = "set $setNumber · ${formatPercent(backoff.backoffPercentage * 100)}"
-        )
+        val percent = formatPercent(backoff.backoffPercentage * 100)
+        val ofTopSet = topWeightKg?.takeIf { it > 0.0 }?.let { " of ${formatWeight(it)} kg" }.orEmpty()
+        SetRoleLabel(title = "Back-off", subtitle = "set $setNumber · $percent$ofTopSet")
     }
 }
 

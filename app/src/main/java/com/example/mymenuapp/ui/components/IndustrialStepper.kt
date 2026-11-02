@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,10 +42,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.CoroutineStart
@@ -62,6 +61,7 @@ import kotlinx.coroutines.launch
 private val StepperValueMinWidth = 40.dp
 private const val StepperValueGrowFontScale = 2.0f
 
+/** Den ene stepper (DS-011): pill-knapper med 48 dp trykareal på en 16 dp-kortflade; skærme bygger ikke egen. */
 @Composable
 internal fun IndustrialStepperCard(
     label: String,
@@ -91,10 +91,8 @@ internal fun IndustrialStepperCard(
             Text(
                 label,
                 style = MaterialTheme.typography.labelSmall,
-                // P15 residue: this card kicker was missed when the seven screen-level ones
-                // moved to TextBlue, because that sweep searched ui/screens/ and this lives in
-                // ui/components/. Same role, same colour.
-                color = TextBlue,
+                // DS-007: labels bærer ingen blå; handlingens blå er forbeholdt trykflader.
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight(650),
                 maxLines = 1,
                 textAlign = TextAlign.Center,
@@ -106,7 +104,7 @@ internal fun IndustrialStepperCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 IndustrialStepperButton(
-                    Icons.Default.Remove, onDecrease,
+                    Lucide.Minus, onDecrease,
                     Modifier, decreaseEnabled, repeatable,
                     label = "Decrease $label"
                 )
@@ -124,7 +122,7 @@ internal fun IndustrialStepperCard(
                         .widthIn(min = valueMinWidth)
                 )
                 IndustrialStepperButton(
-                    Icons.Default.Add, onIncrease,
+                    Lucide.Plus, onIncrease,
                     Modifier, increaseEnabled, repeatable,
                     label = "Increase $label"
                 )
