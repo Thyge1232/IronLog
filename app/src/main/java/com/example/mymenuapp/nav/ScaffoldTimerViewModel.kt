@@ -35,10 +35,8 @@ class ScaffoldTimerViewModel @Inject constructor(
         }
     }
 
+    /** Starter ét nedtælling; den gemte standardhvile bliver i Settings (LOGIC-007). */
     fun selectRestPreset(seconds: Int) {
-        viewModelScope.launch {
-            userPrefsRepository.setRestTimerSeconds(seconds)
-        }
         timerManager.startTimer(seconds)
         runCatching {
             val intent = Intent(context, WorkoutTimerService::class.java).apply {
