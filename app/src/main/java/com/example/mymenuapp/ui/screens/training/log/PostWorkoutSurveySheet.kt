@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -304,6 +305,7 @@ fun <T> SegmentedGridRow(
             options.forEachIndexed { index, option ->
                 SegmentedGridCell(
                     text = display(option),
+                    label = label,
                     isSelected = selectedValue == option,
                     shape = when {
                         index == 0 -> RoundedCornerShape(
@@ -356,6 +358,7 @@ internal fun segmentCellBorder(isSelected: Boolean): BorderStroke =
 @Composable
 private fun SegmentedGridCell(
     text: String,
+    label: String,
     isSelected: Boolean,
     shape: Shape,
     onClick: () -> Unit,
@@ -370,6 +373,7 @@ private fun SegmentedGridCell(
             .clip(shape)
             .background(bgColor)
             .border(segmentCellBorder(isSelected), shape)
+            .semantics { stateDescription = label }
             .selectable(
                 selected = isSelected,
                 role = Role.RadioButton,

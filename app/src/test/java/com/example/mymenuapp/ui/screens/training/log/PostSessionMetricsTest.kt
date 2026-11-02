@@ -22,6 +22,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +87,12 @@ class PostSessionMetricsTest {
 
         compose.onNodeWithText("Session metrics")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    "Sleep, stress, effort, bodyweight · optional"
+                )
+            )
             .performClick()
 
         compose.onNodeWithText("Optional recovery and exertion metrics.").assertExists()
@@ -234,7 +241,7 @@ class PostSessionMetricsTest {
         compose.onNodeWithText("10").performClick()
         compose.onNodeWithText("Save").performClick()
 
-        compose.onNodeWithText("RPE 10 ›", substring = true).assertExists()
+        compose.onNodeWithText("Effort 10 ›", substring = true).assertExists()
         compose.onNodeWithText("Session metrics").performClick()
         compose.onNodeWithText("10").assertIsSelected()
     }
@@ -243,8 +250,12 @@ class PostSessionMetricsTest {
     fun `the survey summary lists only what was answered`() {
         assertEquals(null, surveySummary(SurveyAnswers()))
         assertEquals(
-            "Sleep 4 · RPE 8.5 · 82.5 kg",
+            "Sleep 4 · Effort 8.5 · 82.5 kg",
             surveySummary(SurveyAnswers(sleep = 4, rpe = 8.5f, bodyweight = "82.5"))
+        )
+        assertFalse(
+            "the sheet calls it Effort, so the summary must not switch back to RPE",
+            surveySummary(SurveyAnswers(rpe = 8.5f))!!.contains("RPE")
         )
     }
 
@@ -301,8 +312,14 @@ class PostSessionMetricsTest {
             }
         }
 
-        compose.onNodeWithText("Sleep 4 · Stress 2 · RPE 8.5 · 82.5 kg", substring = true)
+        compose.onNodeWithText("Sleep 4 · Stress 2 · Effort 8.5 · 82.5 kg", substring = true)
             .assertExists()
+        compose.onNodeWithContentDescription("Session metrics").assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "Sleep 4 · Stress 2 · Effort 8.5 · 82.5 kg"
+            )
+        )
         compose.onNodeWithText("Session metrics").performClick()
         // Sleep and life stress share the 1-5 scale, so "4" is two cells; only sleep's is selected.
         compose.onAllNodesWithText("4").assertAny(

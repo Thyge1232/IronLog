@@ -77,6 +77,13 @@ class SegmentedGridRowTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         compose.onNodeWithText("4")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+        // A11Y-009: the radio carries the scale name so "1, radio button" never stands alone.
+        compose.onNodeWithText("3").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sleep quality")
+        )
+        compose.onNodeWithText("4").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sleep quality")
+        )
         // The scale label is a heading so a screen reader can jump between the three scales
         // instead of swiping through fourteen cells to reach the next one.
         compose.onNodeWithText("Sleep quality")

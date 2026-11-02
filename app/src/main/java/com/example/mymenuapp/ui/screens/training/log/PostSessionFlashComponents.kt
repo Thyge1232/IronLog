@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -312,6 +313,7 @@ internal fun RecordsCard(
 @Composable
 internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
+    val summary = surveySummary(answers) ?: "Sleep, stress, effort, bodyweight · optional"
     Surface(
         onClick = {
             haptic.perform(TouchRole.TICK)
@@ -329,7 +331,8 @@ internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                contentDescription = "Session metrics, optional"
+                contentDescription = "Session metrics"
+                stateDescription = summary
             }
     ) {
         Row(
@@ -347,7 +350,7 @@ internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
                 maxLines = 1
             )
             Text(
-                text = (surveySummary(answers) ?: "Sleep, stress, effort, bodyweight · optional") + " ›",
+                text = "$summary ›",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
@@ -496,7 +499,7 @@ internal fun storedSurveyAnswers(workout: PlannedWorkout?): SurveyAnswers = Surv
 internal fun surveySummary(a: SurveyAnswers): String? = listOfNotNull(
     a.sleep?.let { "Sleep $it" },
     a.stress?.let { "Stress $it" },
-    a.rpe?.let { "RPE ${formatRpe(it)}" },
+    a.rpe?.let { "Effort ${formatRpe(it)}" },
     a.bodyweight.takeIf { it.isNotBlank() }?.let { "$it kg" }
 ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
