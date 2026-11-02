@@ -203,6 +203,55 @@ class CustomNumpadTest {
     }
 
     @Test
+    fun `trin-tasterne staar i samme kolonne og Done er ikke nabo til dem`() {
+        show(
+            defaultConfig().copy(
+                contextStepAdd = "+2.5",
+                contextStepSub = "−2.5"
+            )
+        )
+
+        val add = compose.onNodeWithText("+2.5").getUnclippedBoundsInRoot()
+        val sub = compose.onNodeWithText("−2.5").getUnclippedBoundsInRoot()
+        val backspace = compose.onNodeWithContentDescription("Backspace").getUnclippedBoundsInRoot()
+        val done = compose.onNodeWithText("Done").getUnclippedBoundsInRoot()
+        val decimal = compose.onNodeWithText(".").getUnclippedBoundsInRoot()
+        val zero = compose.onNodeWithText("0").getUnclippedBoundsInRoot()
+        val three = compose.onNodeWithText("3").getUnclippedBoundsInRoot()
+
+        assertEquals(
+            "«−» og «+» skal stå i samme kolonne",
+            sub.left.value,
+            add.left.value,
+            0.5f
+        )
+        assertTrue("«+» skal stå under «−»", add.top > sub.bottom)
+        assertEquals(
+            "trin-kolonnen skal fortsætte i backspace, ikke i Done",
+            add.left.value,
+            backspace.left.value,
+            0.5f
+        )
+        assertEquals(
+            "Done skal stå i bundrækken",
+            zero.top.value,
+            done.top.value,
+            0.5f
+        )
+        assertTrue(
+            "et skævt tryk på Done må ikke ramme en trinknap (backspace bund ${backspace.bottom}, Done top ${done.top})",
+            done.top >= backspace.bottom
+        )
+        assertEquals(
+            "«.» skal stå i fjerde række, tredje kolonne",
+            three.left.value,
+            decimal.left.value,
+            0.5f
+        )
+        assertEquals("«.» skal dele række med 0", zero.top.value, decimal.top.value, 0.5f)
+    }
+
+    @Test
     fun `fire tasteraekker paa 288dp med alle taster synlige`() {
         show(
             defaultConfig().copy(

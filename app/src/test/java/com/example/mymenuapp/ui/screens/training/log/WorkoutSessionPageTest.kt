@@ -725,6 +725,26 @@ class WorkoutSessionPageTest {
         assertEquals(180, viewModel.state.value.restTimerDuration)
     }
 
+    // LOGIC-007: the preset menu changes this rest; the persisted default belongs to Settings.
+    @Test
+    fun `a rest preset starts that countdown without touching the saved default`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.startRestTimer(240)
+        settle()
+
+        verify { timerManager.startTimer(240) }
+        coVerify(exactly = 0) { userPrefsRepository.setRestTimerSeconds(any()) }
+        assertEquals(
+            "regningen må ikke ændre standardhvile",
+            180,
+            viewModel.state.value.restTimerDuration
+        )
+    }
+
     @Test
     fun `un-completing a set does not start a rest timer`() {
         observePages()
@@ -840,6 +860,96 @@ class WorkoutSessionPageTest {
 
         val set = sets().single { it.id == 1000L }
         assertEquals(8.0f, set.rpe)
+    }
+
+    // UX-008: the pad's echo must show the value the row shows, not an empty strip that looks unpressed.
+    @Test
+    fun `Next from weight pre-fills the reps field with the logged value`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8f)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.WEIGHT, initialValue = "100")
+        viewModel.onNextInputRequested(day)
+        settle()
+
+        val next = requireNotNull(viewModel.activeInput.value)
+        assertEquals(AdjustType.REPS, next.type)
+        assertEquals("5", next.currentValue)
+        assertTrue("the pre-filled value is replaced by the first digit", next.isFirstKeystroke)
+    }
+
+    @Test
+    fun `Next from reps pre-fills the RPE field with the logged value`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8.5f)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.REPS, initialValue = "5")
+        viewModel.onNextInputRequested(day)
+        settle()
+
+        val next = requireNotNull(viewModel.activeInput.value)
+        assertEquals(AdjustType.RPE, next.type)
+        assertEquals("8.5", next.currentValue)
+        assertTrue(next.isFirstKeystroke)
+    }
+
+    @Test
+    fun `Next from RPE pre-fills the next set's weight so the pad echoes the row`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, setNumber = 1, weight = 100.0, reps = 5, rpe = 8f),
+                            testSet(id = 1001L, plannedExerciseId = 100L, setNumber = 2, weight = 110.0, reps = 5)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "8")
+        viewModel.onNextInputRequested(day)
+        settle()
+
+        val next = requireNotNull(viewModel.activeInput.value)
+        assertEquals(1001L, next.setId)
+        assertEquals(AdjustType.WEIGHT, next.type)
+        assertEquals("110", next.currentValue)
+        assertTrue(next.isFirstKeystroke)
     }
 
     // S01B: "12" er ikke 1,2 på 0,5-trin; rækken beholder sin værdi. Guarden sidder i skrivestien, før DB-kaldet.
