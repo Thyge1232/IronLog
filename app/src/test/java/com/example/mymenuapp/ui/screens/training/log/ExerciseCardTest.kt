@@ -347,6 +347,18 @@ class ExerciseCardTest {
     }
 
     @Test
+    fun `slette-tilstanden har ingen teksttast i kolonneoverskriften`() {
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true)
+
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
+        compose.onNodeWithText("Remove sets").performClick()
+
+        // DS-016: "⊖" er et teksttegn, ikke fra ikonfamilien; kolonnen har ingen overskrift.
+        compose.onNodeWithText("⊖").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Delete set 1").assertExists()
+    }
+
+    @Test
     fun `Remove sets er slukket paa et kort uden saet`() {
         show(
             item("Squat", EquipmentType.BARBELL, null, sets = persistentListOf()),
