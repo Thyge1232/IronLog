@@ -72,7 +72,7 @@ class PostWorkoutSurveySheetTest {
 
         compose.onNodeWithText("10").performClick()
         compose.onAllNodesWithText("Max effort").assertCountEquals(0)
-        compose.onNodeWithText("Maximal").assertExists()
+        compose.onNodeWithText("Maximal ↑").assertExists()
         val selected = compose.onNodeWithText("Bodyweight (kg)").getUnclippedBoundsInRoot()
 
         compose.onNodeWithText("10").performClick()
@@ -173,6 +173,19 @@ class PostWorkoutSurveySheetTest {
         assertEquals(1.dp, stroke.width)
         assertEquals(primary, brush.value)
         assertNotEquals(container, brush.value)
+    }
+
+    /** UX-034: skalaerne viser samme retning (↑ mod højre), og stress siger selv, at højt er meget stress. */
+    @Test
+    fun `every scale marks its direction at the high end`() {
+        show()
+
+        compose.onNodeWithText("Poor").assertExists()
+        compose.onNodeWithText("Good ↑").assertExists()
+        compose.onNodeWithText("Low stress").assertExists()
+        compose.onNodeWithText("High stress ↑").assertExists()
+        compose.onNodeWithText("Light").assertExists()
+        compose.onNodeWithText("Maximal ↑").assertExists()
     }
 
     /** R8:UX-006: Save er disabled indtil der er mindst ét svar valgt. */
