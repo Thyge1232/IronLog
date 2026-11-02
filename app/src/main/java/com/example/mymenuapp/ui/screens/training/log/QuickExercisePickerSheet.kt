@@ -62,7 +62,6 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -75,10 +74,6 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
-
-/** One spelling of an equipment name for chip and row: "Machine", not "MACHINE". */
-private fun EquipmentType.displayLabel(): String =
-    name.replace("_", " ").lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -298,7 +293,7 @@ fun QuickExercisePickerSheet(
                                         selectedEquipment =
                                             if (selectedEquipment == equip) null else equip
                                     },
-                                    label = { Text(equip.displayLabel()) }
+                                    label = { Text(equipmentLabel(equip, null) ?: equip.name) }
                                 )
                             }
                         }
@@ -425,13 +420,9 @@ private fun ExercisePickerRow(
     lastPerformanceLabel: String? = null,
     onClick: () -> Unit
 ) {
-    // MB-01: brand erstatter "Machine" kun på MACHINE; et stangmærke er en præference, ikke identitet.
-    val shownEquipment = exercise.equipment?.takeUnless { equip ->
-        equip == EquipmentType.MACHINE && !exercise.brand.isNullOrBlank()
-    }
+    // MB-01/UI-005: én brand-regel, så vælger og kort viser samme udstyrstekst.
     val supporting = listOfNotNull(
-        shownEquipment?.displayLabel(),
-        brandDisplayName(exercise.brand).takeIf { it.isNotBlank() },
+        equipmentLabel(exercise.equipment, exercise.brand),
         lastPerformanceLabel
     ).joinToString("\n").ifEmpty { null }
     IronLogSelectableRow(

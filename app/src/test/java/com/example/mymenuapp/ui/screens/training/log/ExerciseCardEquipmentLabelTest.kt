@@ -7,14 +7,20 @@ import org.junit.Test
 
 class ExerciseCardEquipmentLabelTest {
 
+    // UI-005: én brand-regel for kort og vælger — mærket erstatter ordet "Machine" og intet andet.
     @Test
-    fun `machine keeps its brand`() {
-        assertEquals("Machine · Hammer Strength", equipmentLabel(EquipmentType.MACHINE, "Hammer Strength"))
+    fun `a branded machine names the brand alone`() {
+        assertEquals("Hammer Strength", equipmentLabel(EquipmentType.MACHINE, "HAMMER_STRENGTH"))
     }
 
     @Test
-    fun `cable keeps its brand`() {
-        assertEquals("Cable · Matrix", equipmentLabel(EquipmentType.CABLE, "Matrix"))
+    fun `an unbranded machine keeps its name`() {
+        assertEquals("Machine", equipmentLabel(EquipmentType.MACHINE, " "))
+    }
+
+    @Test
+    fun `cable drops the brand`() {
+        assertEquals("Cable", equipmentLabel(EquipmentType.CABLE, "Matrix"))
     }
 
     @Test

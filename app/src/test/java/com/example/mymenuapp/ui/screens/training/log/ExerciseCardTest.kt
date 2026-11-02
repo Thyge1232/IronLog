@@ -8,7 +8,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -166,7 +169,7 @@ class ExerciseCardTest {
         show(item("Incline Dumbbell Press Wide Grip", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
 
         val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press Wide Grip", useUnmergedTree = true))
-        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Hammer Strength", useUnmergedTree = true))
         assertEquals("Det udfoldede kort maa bruge to linjer paa navnet (UI-03)", 2, name.lineCount)
         assertFalse("Navnet blev klippet paa foerste linje (UI-03)", name.isLineEllipsized(0))
         assertFalse("Navnet blev klippet paa anden linje (UI-03)", name.isLineEllipsized(1))
@@ -178,7 +181,7 @@ class ExerciseCardTest {
         show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
 
         val name = layoutOf(compose.onNodeWithText("Squat", useUnmergedTree = true))
-        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Hammer Strength", useUnmergedTree = true))
         assertEquals(1, name.lineCount)
         assertFalse("Det korte navn blev klippet (UI-03)", name.isLineEllipsized(0))
         assertEquals("Udstyret skal blive paa navnets linje", 1, meta.lineCount)
@@ -190,10 +193,29 @@ class ExerciseCardTest {
         show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
 
         val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true))
-        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Hammer Strength", useUnmergedTree = true))
         assertEquals(1, name.lineCount)
         assertFalse("Navnet blev klippet i det sammenklappede kort (UI-03)", name.isLineEllipsized(0))
         assertTrue("Udstyret skal vige for navnet i det sammenklappede kort (UI-03)", meta.isLineEllipsized(0))
+    }
+
+    // A11Y-009: onClickLabel names the action; the state must say whether the card is open.
+    @Test
+    fun `det sammenklappede kort melder at det er lukket`() {
+        show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
+
+        compose.onNodeWithText("Squat").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Collapsed")
+        )
+    }
+
+    @Test
+    fun `det udfoldede kort melder at det er aabent`() {
+        show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
+
+        compose.onNodeWithText("Squat").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Expanded")
+        )
     }
 
     @Test
@@ -203,7 +225,7 @@ class ExerciseCardTest {
 
         val name = compose.onNodeWithText("Seated Cable Row Wide Grip", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val meta = compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true)
+        val meta = compose.onNodeWithText("Hammer Strength", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
 
         val nameWidth = name.right - name.left
@@ -228,7 +250,7 @@ class ExerciseCardTest {
         )
 
         val last = layoutOf(
-            compose.onNodeWithText("Last 140×5 (+1 set)", useUnmergedTree = true)
+            compose.onNodeWithText("Last 140 kg × 5 (+1 set)", useUnmergedTree = true)
         )
         assertEquals("Sidste saet maa kun fylde én linje (B2-02)", 1, last.lineCount)
         assertFalse("Sidste saet blev klippet (B2-02)", last.isLineEllipsized(0))

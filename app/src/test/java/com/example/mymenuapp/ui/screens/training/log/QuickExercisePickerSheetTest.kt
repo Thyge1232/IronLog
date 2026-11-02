@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,6 +54,19 @@ class QuickExercisePickerSheetTest {
             name = "Chest Press",
             primaryMuscles = listOf(MuscleGroup.CHEST),
             equipment = EquipmentType.MACHINE,
+            brand = brand
+        ),
+        lastWeight = null,
+        lastReps = null,
+        lastPerformedAt = null
+    )
+
+    private fun cable(brand: String?) = ExerciseDao.ExerciseWithMeta(
+        exercise = Exercise(
+            id = 3L,
+            name = "Cable Row",
+            primaryMuscles = listOf(MuscleGroup.CHEST),
+            equipment = EquipmentType.CABLE,
             brand = brand
         ),
         lastWeight = null,
@@ -147,6 +161,15 @@ class QuickExercisePickerSheetTest {
         compose.onNode(hasText("Chest Press") and hasText("Hammer Strength")).assertExists()
         compose.onNode(hasText("Chest Press") and hasText("Machine")).assertDoesNotExist()
         compose.onNodeWithText("HAMMER_STRENGTH").assertDoesNotExist()
+    }
+
+    // UI-005: the card uses the same rule, so a cable's brand is not an identity either.
+    @Test
+    fun `a branded cable keeps the equipment word and drops the brand`() {
+        show(isSwapMode = true, exercise = cable(brand = "MATRIX"))
+
+        compose.onNode(hasText("Cable Row") and hasText("Cable")).assertExists()
+        compose.onNode(hasText("Cable Row") and hasText("Matrix")).assertDoesNotExist()
     }
 
     /** SW-01: the only row in the replaced exercise's own group is the row that is hidden. */
