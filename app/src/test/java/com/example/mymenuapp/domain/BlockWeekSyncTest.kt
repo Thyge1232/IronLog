@@ -81,6 +81,20 @@ class BlockWeekSyncTest {
     }
 
     @Test
+    fun `one declared set without back-offs stays one set in Peak week 1`() {
+        val targets = BlockWeekSync.targetsFor(
+            currentSets = 1,
+            currentStrategyJson = rpeAuto(8.0f, 0, 0f),
+            targetReps = 8,
+            config = BlockType.PEAK.weekConfig(1),
+            json = json
+        )
+
+        assertEquals(1, targets.targetSets)
+        assertEquals(0, parsed(targets).backoffSetCount)
+    }
+
+    @Test
     fun `reapplying the same week changes nothing`() {
         val accWeek1 = BlockType.ACCUMULATION.weekConfig(1)
         val first = BlockWeekSync.targetsFor(

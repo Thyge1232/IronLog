@@ -265,6 +265,20 @@ class PlannedVolumeCalculatorTest {
     }
 
     @Test
+    fun `a block-default slot without back-offs keeps its one declared set`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 0, backoffPercentage = 0f)
+        )
+        val blockDefault = slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "7.0", strategyJson = strategy)
+            .copy(followsWeekConfig = true)
+        val intWeek3 = CycleWeek(6, BlockType.INTENSIFICATION, 3, 0.90f, 9.0f)
+
+        val rows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = intWeek3)
+
+        assertEquals(1, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
+    @Test
     fun `a double progression slot counts its declared sets`() {
         val strategyJson = json.encodeToString<ProgressionStrategy>(
             ProgressionStrategy.DoubleProgression(
