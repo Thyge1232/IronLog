@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -157,7 +158,7 @@ fun NoWorkoutContent(
         if (hasWorkoutHistory) {
             EmptyDayTextAction(
                 text = "Copy from history",
-                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                icon = Icons.Default.ContentCopy,
                 onClick = onCopyFromHistory
             )
         }
