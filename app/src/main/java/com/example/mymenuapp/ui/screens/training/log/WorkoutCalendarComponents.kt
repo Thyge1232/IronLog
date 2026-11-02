@@ -105,9 +105,9 @@ fun NoWorkoutContent(
             when {
                 !hasProgram -> EmptyStateCompact(
                     title = "No workout yet",
-                    subtitle = "Create a program to plan your days, or log a workout by hand.",
+                    subtitle = "Pick a program to plan your days, or log a workout by hand.",
                     icon = Lucide.CalendarPlus,
-                    actionLabel = "Create a program",
+                    actionLabel = "Pick a program",
                     onAction = onCreateProgram,
                     modifier = Modifier.fillMaxWidth()
                 )

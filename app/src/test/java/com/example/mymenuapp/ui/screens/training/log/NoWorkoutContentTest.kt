@@ -83,8 +83,9 @@ class NoWorkoutContentTest {
 
         compose.onNodeWithText("No workout yet").assertIsDisplayed()
         compose.onNodeWithText("Import template").assertDoesNotExist()
-        compose.onNodeWithText("Create a program").assertIsDisplayed().performClick()
-        assertTrue("the CTA goes to the program builder", created)
+        // UX-025: syv seedede programmer ligger klar; "Create" lovede en blindgyde.
+        compose.onNodeWithText("Pick a program").assertIsDisplayed().performClick()
+        assertTrue("the CTA goes to the program picker", created)
     }
 
     // R7:UX-010
