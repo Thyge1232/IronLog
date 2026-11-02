@@ -1,10 +1,13 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -17,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** DS-001: ét skærmhoved i to størrelser — samme højde, indryk og tilbage-knap overalt. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -64,5 +68,52 @@ class IronLogScreenHeaderTest {
 
         val left = compose.onNodeWithText("Program").getUnclippedBoundsInRoot().left
         assertEquals(16f, left.value, 0.5f)
+    }
+
+    @Test
+    fun `root and compact headers share the 56dp height`() {
+        compose.setContent {
+            IronLogTheme {
+                Column {
+                    IronLogScreenHeader(title = "Program", modifier = Modifier.testTag("root"))
+                    CompactIndustrialTopBar(title = "Backup", modifier = Modifier.testTag("compact"))
+                }
+            }
+        }
+
+        listOf("root", "compact").forEach { tag ->
+            val height = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().height
+            assertEquals("$tag-højden skal være 56dp", 56f, height.value, 0.5f)
+        }
+    }
+
+    @Test
+    fun `compact header puts the back chevron on the same start padding as the root header`() {
+        compose.setContent {
+            IronLogTheme {
+                CompactIndustrialTopBar(title = "Backup", onBack = {})
+            }
+        }
+
+        val back = compose.onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
+        assertEquals(48f, back.width.value, 0.5f)
+        assertEquals(48f, back.height.value, 0.5f)
+        assertEquals(56f, compose.onNodeWithText("Backup").getUnclippedBoundsInRoot().left.value, 0.5f)
+    }
+
+    @Test
+    fun `compact header shows the subtitle under the title`() {
+        compose.setContent {
+            IronLogTheme {
+                CompactIndustrialTopBar(
+                    title = "Today",
+                    subtitle = "Upper Lower · Block 2",
+                    onBack = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Today").assertIsDisplayed()
+        compose.onNodeWithText("Upper Lower · Block 2").assertIsDisplayed()
     }
 }
