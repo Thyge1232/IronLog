@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsEqualTo
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,7 +39,6 @@ import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.IronLogTheme
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.collections.immutable.persistentListOf
@@ -168,9 +166,11 @@ class ShellBarsScreenshotTest {
             }
         }
         // UX-002: samme 56 dp-handling som hvilebarens knapper i den faste 80 dp-bundplads.
-        compose.onNodeWithText("Finish workout")
-            .assertIsEnabled()
-            .assertHeightIsAtLeast(PrimaryActionHeight)
+        // Den målte node er knappens ydre boks: 56 dp + 2 × 8 dp luft = 72 dp. En 52 dp-knap
+        // giver 68 dp og slap gennem en løs "mindst 56"-tærskel, så højden måles eksakt.
+        compose.onNodeWithText("Finish workout").assertIsEnabled()
+        val bar = compose.onNodeWithText("Finish workout").getUnclippedBoundsInRoot()
+        assertEquals(72f, bar.height.value, 0.5f)
     }
 
     @Test

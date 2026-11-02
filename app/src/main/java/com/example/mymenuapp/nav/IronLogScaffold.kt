@@ -618,6 +618,8 @@ internal fun WorkoutLogTopBar(
     CompactIndustrialTopBar(
         title = title,
         subtitle = subtitle,
+        // DS-001/DESIGN.md:324: Today er en rodfane og bærer derfor 32 sp-titlen, ikke underskærmens 18 sp.
+        titleStyle = MaterialTheme.typography.displaySmall,
         modifier = Modifier.statusBarsPadding(),
         actions = {
             if (timerSecondsRemaining != null) {
