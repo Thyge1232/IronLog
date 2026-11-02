@@ -43,7 +43,6 @@ import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.InputShape
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.signalPalette
@@ -241,7 +240,7 @@ private fun ComponentBoard() {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IronLogPrimaryButton(text = "Start", onClick = {}, height = SecondaryActionHeight)
+                        IronLogPrimaryButton(text = "Start", onClick = {})
                         IronLogSecondaryButton(text = "Edit", onClick = {})
                         IronLogTertiaryButton(text = "Cancel", onClick = {})
                     }

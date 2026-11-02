@@ -67,7 +67,8 @@ fun IronLogScreenHeader(
             Text(
                 text = title,
                 style = titleStyle,
-                fontWeight = FontWeight.SemiBold,
+                // Kun 500/650/800 findes i Roboto Flex; SemiBold (600) blev afrundet til 650 i stilhed.
+                fontWeight = FontWeight(650),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { heading() }

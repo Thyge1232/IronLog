@@ -279,7 +279,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 
 ## Spacing & radius
 - **4dp-gitter:** afstand kun `4 · 8 · 12 · 16 · 24 · 32 · 48`; `ScreenPadding = 16.dp` horisontalt på primære skærme.
-- **Radieskala — fem trin, 8 / 12 / 16 / 28 / pill** (`Theme.kt` og front-matter `rounded:`); 6, 10, 14, 20, 24 og 32 er slettet (DS-003):
+- **Radieskala — fem trin, 8 / 12 / 16 / 28 / pill** (`Theme.kt` og front-matter `rounded:`); `Theme.kt` bruger ikke længere 6, 10, 14, 20, 24 eller 32 (DS-003):
 
   | Trin | Token | dp | M3-slot | Må bruges til |
   |---|---|---|---|---|
