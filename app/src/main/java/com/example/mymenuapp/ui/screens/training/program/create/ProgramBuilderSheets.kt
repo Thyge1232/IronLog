@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +56,7 @@ import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -157,6 +160,7 @@ internal fun ProgressionStrategySheet(
                 currentPreset = currentPreset,
                 minReps = minReps,
                 maxReps = maxReps,
+                incrementKg = incrementKg,
                 onRangeChange = onDoubleProgressionRange,
                 onPick = selectOrConfirm,
                 onOpenCustom = onOpenCustom
@@ -228,16 +232,34 @@ private fun SelectionRing(selected: Boolean) {
     }
 }
 
+/** Én valgt-stil for alle rækker: `secondaryContainer` + 1dp `SelectedOutline` (DESIGN.md §Grundregler 8, R9:UI-009). */
+@Composable
+private fun selectedRowColor(selected: Boolean): Color =
+    if (selected) MaterialTheme.colorScheme.secondaryContainer
+    else MaterialTheme.colorScheme.surfaceContainerHighest
+
+@Composable
+private fun selectedRowBorder(selected: Boolean): BorderStroke? =
+    if (selected) BorderStroke(1.dp, SelectedOutline) else null
+
+@Composable
+private fun selectedRowTitleColor(selected: Boolean): Color =
+    if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+
+@Composable
+private fun selectedRowBodyColor(selected: Boolean): Color =
+    if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+
 @Composable
 private fun BlockDefaultCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = SheetSectionShape,
-        color = if (selected) colors.secondaryContainer else colors.surfaceContainerHighest,
+        color = selectedRowColor(selected),
+        border = selectedRowBorder(selected),
         shadowElevation = CardShadowElevation
     ) {
         Row(
@@ -256,12 +278,13 @@ private fun BlockDefaultCard(
             ) {
                 Text(
                     text = ProgressionPreset.BLOCK_DEFAULT.tagLabel(),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = selectedRowTitleColor(selected)
                 )
                 Text(
                     text = "RPE and back-offs change with the week. Weight goes up when the top set hits reps and RPE. With 1 set you get only the top set, no back-offs.",
                     style = IronLogSheetSubtitle,
-                    color = colors.onSurfaceVariant
+                    color = selectedRowBodyColor(selected)
                 )
             }
         }
@@ -355,7 +378,8 @@ private fun FixedSchemeGroup(
     maxReps: Int,
     onRangeChange: (Int, Int) -> Unit,
     onPick: (ProgressionPreset) -> Unit,
-    onOpenCustom: () -> Unit
+    onOpenCustom: () -> Unit,
+    incrementKg: Float? = null
 ) {
     val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -364,7 +388,7 @@ private fun FixedSchemeGroup(
             .forEach { preset ->
                 FixedSchemeRow(
                     title = preset.pickerRowTitle(),
-                    description = preset.pickerRowDescription(),
+                    description = preset.pickerRowDescription(incrementKg),
                     selected = currentPreset.pickerChoice() == preset,
                     onClick = if (preset == ProgressionPreset.CUSTOM) {
                         onOpenCustom
@@ -423,9 +447,11 @@ private fun ProgressionPreset.pickerRowTitle(): String = when (this) {
     ProgressionPreset.DOUBLE_PROGRESSION -> tagLabel()
 }
 
-private fun ProgressionPreset.pickerRowDescription(): String = when (this) {
-    ProgressionPreset.STRAIGHT_SETS -> "Same weight on every set · no back-offs"
-    ProgressionPreset.NONE -> "Fixed weight and reps · no automatic change"
+internal fun ProgressionPreset.pickerRowDescription(incrementKg: Float? = null): String = when (this) {
+    ProgressionPreset.STRAIGHT_SETS ->
+        "Same weight on every set · +${fmtInc(incrementKg?.takeIf { it > 0f } ?: 2.5f)} kg " +
+            "when every set hits reps and RPE"
+    ProgressionPreset.NONE -> "Fixed weight and reps · no weight progression"
     ProgressionPreset.CUSTOM -> "Your own RPE, reps and back-offs"
     ProgressionPreset.BLOCK_DEFAULT,
     ProgressionPreset.HIT_STANDARD,
@@ -444,7 +470,8 @@ private fun FixedSchemeRow(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = SheetSectionShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = selectedRowColor(selected),
+        border = selectedRowBorder(selected),
         shadowElevation = CardShadowElevation
     ) {
         Column {
@@ -464,12 +491,13 @@ private fun FixedSchemeRow(
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = selectedRowTitleColor(selected)
                     )
                     Text(
                         text = description,
                         style = IronLogSheetSubtitle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = selectedRowBodyColor(selected)
                     )
                 }
                 if (showChevron) {

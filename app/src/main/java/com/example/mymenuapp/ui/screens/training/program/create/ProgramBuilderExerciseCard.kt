@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -188,7 +187,15 @@ internal fun ExerciseSlotCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = slot.exerciseName,
+                    text = buildAnnotatedString {
+                        append(slot.exerciseName)
+                        equipmentText(slot)?.let { equipment ->
+                            withStyle(SpanStyle(color = mutedColor)) {
+                                append(" · ")
+                                append(equipment)
+                            }
+                        }
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -196,19 +203,10 @@ internal fun ExerciseSlotCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = buildAnnotatedString {
-                        equipmentText(slot)?.let { equipment ->
-                            withStyle(SpanStyle(color = mutedColor)) {
-                                append(equipment)
-                                append(" · ")
-                            }
-                        }
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                            append(prescriptionText(slot, backoffCount))
-                        }
-                    },
+                    text = prescriptionText(slot, backoffCount),
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -463,7 +461,7 @@ private fun ExerciseSlotEditSheet(
                 }
                 SheetFieldCell(
                     label = "Reps",
-                    value = slot.reps,
+                    value = repsCellText(slot, nextSessionReps),
                     shape = fieldCellShape(if (setsLocked) 0 else 1, fieldCount),
                     onClick = { onCellTap(SlotField.REPS) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) },
@@ -609,17 +607,16 @@ internal fun lockedSetsText(slot: ExerciseSlotDraft, backoffCount: Int?): String
 /** Loggen starter med næste pas' RPE, når den findes, ellers slottets (som LoggingRepository, #76). */
 internal fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: String, nextRpe: Float? = null): String =
     buildString {
-        append("1 × $reps")
+        append("1 × $reps · ${formatWeight(topWeight)} kg")
         val rpe = nextRpe?.takeIf { it > 0f }?.let { formatRpeTarget(it) } ?: formatRpeText(slot.rpe)
         if (rpe.isNotBlank()) append(" $rpe")
-        append(" · ${formatWeight(topWeight)} kg")
     }
 
 /** Shared by both previews: computed kg on the 0,1 kg step with no bare ".0", as the board shows "85 kg". */
 internal fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
-    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${trimmedKg(backoff.weight)} kg"
+    "$count × ${backoff.reps} · ${trimmedKg(backoff.weight)} kg ${formatRpeTarget(backoff.rpe)}"
 
-/** Procentresultatet før trinnet: 85% af 102.5 = 87.1; ", rounded down" kun når trinnet ændrer vægten. */
+/** Hele regnestykket ét sted (R9:UX-039): "85% of 102.5 kg = 87.1 → 85 kg"; pilen vises kun, når trinnet ændrer kg. */
 internal fun backoffPercentLine(
     topWeight: Double,
     percentage: Float,
@@ -627,8 +624,15 @@ internal fun backoffPercentLine(
 ): String {
     val raw = topWeight * percentage
     val floored = ProgressionEngine.floorToIncrement(raw, smallestIncrementKg)
-    val rounded = raw - floored > 0.0005
-    return "${formatPercent(percentage * 100)} → ${trimmedKg(floored)}" + if (rounded) ", rounded down" else ""
+    val percent = formatPercent(percentage * 100)
+    val top = trimmedKg(topWeight)
+    val rawShown = trimmedKg(raw)
+    val flooredShown = trimmedKg(floored)
+    return if (rawShown != flooredShown) {
+        "$percent of $top kg = $rawShown → $flooredShown kg"
+    } else {
+        "$percent of $top kg = $flooredShown kg"
+    }
 }
 
 private fun trimmedKg(kg: Double): String = formatComputedKg(kg).trimEnd('0').trimEnd('.')
@@ -638,7 +642,8 @@ internal fun updatedByWorkoutLine(previousKg: Double?, currentKg: Double?): Stri
     previousKg?.takeIf { currentKg != null && kotlin.math.abs(it - currentKg) > 1e-9 }
         ?.let { "Updated by workout · was ${trimmedKg(it)} kg" }
 
-/** Sets-forklaringen under felterne; "the block" nævnes kun ved BLOCK_DEFAULT (#93.3). */
+/** Sets-forklaringen under felterne; "the block" nævnes kun ved BLOCK_DEFAULT (#93.3).
+ *  Back-off-antal redigeres i Custom, ikke i Manual, som også fjerner vægtprogressionen (R9:UX-019). */
 internal fun setsFollowText(preset: ProgressionPreset, blockLabel: String?, backoffCount: Int): String {
     val follow = if (preset == ProgressionPreset.BLOCK_DEFAULT) {
         "Sets follow the block" + blockLabel?.let { " ($it)" }.orEmpty()
@@ -646,15 +651,22 @@ internal fun setsFollowText(preset: ProgressionPreset, blockLabel: String?, back
         "Sets follow the progression"
     }
     val backoffs = if (backoffCount == 1) "1 back-off" else "$backoffCount back-offs"
-    return "$follow: $backoffs. Change Progression to Manual to set them yourself."
+    return "$follow: $backoffs. Change Progression to Custom to set them yourself."
 }
+
+/** Reps-feltet bærer overleveringen fra sidste pas, så felt, top-sæt og back-off ikke giver tre tal (R9:UX-039). */
+internal fun repsCellText(slot: ExerciseSlotDraft, nextSessionReps: Int?): String =
+    nextSessionReps
+        ?.takeIf { it.toString() != slot.reps.trim() }
+        ?.let { "${slot.reps}→$it" }
+        ?: slot.reps
 
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
     val sets = if (backoffCount != null) backoffSetsText(slot.reps, backoffCount)
     else "${slot.sets} × ${slot.reps}"
-    val rpe = slot.rpe.takeIf { it.isNotBlank() }?.let { " ${formatRpeText(it)}" }.orEmpty()
     val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it kg" }
-    return listOfNotNull("$sets$rpe", load).joinToString(" · ")
+    val rpe = slot.rpe.takeIf { it.isNotBlank() }?.let { " ${formatRpeText(it)}" }.orEmpty()
+    return listOfNotNull(sets, load).joinToString(" · ") + rpe
 }
 
 internal fun equipmentText(slot: ExerciseSlotDraft): String? {

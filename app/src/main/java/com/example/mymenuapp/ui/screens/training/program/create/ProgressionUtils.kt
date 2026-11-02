@@ -55,9 +55,10 @@ fun createDoubleProgressionJson(
     return json.encodeToString(ProgressionStrategy.serializer(), strategy)
 }
 
+/** #97: navnet lover ikke længere ét sæt til failure; strategien er et top-sæt ved RPE 9 med back-offs (R9:UX-020). */
 internal fun ProgressionPreset.tagLabel(): String = when (this) {
     ProgressionPreset.BLOCK_DEFAULT -> "Block sync"
-    ProgressionPreset.HIT_STANDARD -> "HIT"
+    ProgressionPreset.HIT_STANDARD -> "Heavy top set"
     ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
     ProgressionPreset.NONE -> "Manual"
     ProgressionPreset.CUSTOM -> "Custom"
