@@ -317,13 +317,13 @@ private fun CompletedDayMarker(animate: Boolean) {
     LaunchedEffect(animate) {
         if (animate) progress.animateTo(1f, CelebrationSpring) else progress.snapTo(1f)
     }
-    // CelebrationSpring overskyder 1; skalering og alpha må kun se 0..1.
-    val p = progress.value.coerceIn(0f, 1f)
     val scheme = MaterialTheme.colorScheme
     Canvas(
         Modifier
             .size(CompletedMarkerSize)
             .graphicsLayer {
+                // CelebrationSpring overskyder 1; skalering og alpha må kun se 0..1.
+                val p = progress.value.coerceIn(0f, 1f)
                 val scale = CompletedMarkerMinScale + (1f - CompletedMarkerMinScale) * p
                 scaleX = scale
                 scaleY = scale
