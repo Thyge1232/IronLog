@@ -60,14 +60,14 @@ object AnalyticsCalculator {
         var anyComparableName: String? = null
         var bestPositiveDelta = Double.NEGATIVE_INFINITY
         var bestPositiveName: String? = null
-        var worstNegativeDelta = Double.POSITIVE_INFINITY
-        var worstNegativeName: String? = null
+        var closestNegativeDelta = Double.NEGATIVE_INFINITY
+        var closestNegativeName: String? = null
         var blockPrCount = 0
         val blockLiftDeltasAcc = mutableListOf<LiftDelta>()
         var bestBlockDelta = Double.NEGATIVE_INFINITY
         var bestBlockName: String? = null
-        var worstBlockDelta = Double.POSITIVE_INFINITY
-        var worstBlockName: String? = null
+        var closestBlockDelta = Double.NEGATIVE_INFINITY
+        var closestBlockName: String? = null
         var anyBlockComparable = false
 
         exercises.forEach { item ->
@@ -122,8 +122,8 @@ object AnalyticsCalculator {
                 if (delta >= 0.0 && delta > bestPositiveDelta) {
                     bestPositiveDelta = delta; bestPositiveName = name
                 }
-                if (delta < 0.0 && delta < worstNegativeDelta) {
-                    worstNegativeDelta = delta; worstNegativeName = name
+                if (delta < 0.0 && delta > closestNegativeDelta) {
+                    closestNegativeDelta = delta; closestNegativeName = name
                 }
                 liftDeltasAcc.add(LiftDelta(name ?: "Exercise", delta))
             }
@@ -138,8 +138,8 @@ object AnalyticsCalculator {
                 if (delta >= 0.0 && delta > bestBlockDelta) {
                     bestBlockDelta = delta; bestBlockName = name
                 }
-                if (delta < 0.0 && delta < worstBlockDelta) {
-                    worstBlockDelta = delta; worstBlockName = name
+                if (delta < 0.0 && delta > closestBlockDelta) {
+                    closestBlockDelta = delta; closestBlockName = name
                 }
                 blockLiftDeltasAcc.add(LiftDelta(name, delta))
             }
@@ -181,7 +181,7 @@ object AnalyticsCalculator {
         when {
             !hasComparable -> { topLiftName = null; topLiftDelta = null }
             bestPositiveDelta >= 0.0 -> { topLiftName = bestPositiveName; topLiftDelta = bestPositiveDelta }
-            worstNegativeDelta < 0.0 -> { topLiftName = worstNegativeName; topLiftDelta = worstNegativeDelta }
+            closestNegativeDelta < 0.0 -> { topLiftName = closestNegativeName; topLiftDelta = closestNegativeDelta }
             else -> { topLiftName = anyComparableName; topLiftDelta = 0.0 }
         }
 
@@ -190,7 +190,7 @@ object AnalyticsCalculator {
         when {
             !anyBlockComparable -> { topBlockLiftName = null; topBlockLiftDelta = null }
             bestBlockDelta >= 0.0 -> { topBlockLiftName = bestBlockName; topBlockLiftDelta = bestBlockDelta }
-            worstBlockDelta < 0.0 -> { topBlockLiftName = worstBlockName; topBlockLiftDelta = worstBlockDelta }
+            closestBlockDelta < 0.0 -> { topBlockLiftName = closestBlockName; topBlockLiftDelta = closestBlockDelta }
             else -> { topBlockLiftName = blockLiftDeltasAcc.firstOrNull()?.name; topBlockLiftDelta = 0.0 }
         }
 
