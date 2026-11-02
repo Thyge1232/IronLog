@@ -78,7 +78,9 @@ class ExerciseCardRulesTest {
 
     @Test
     fun `plate line reads total per side before the plates`() {
-        assertEquals("40 kg/side: 20 + 20", plateLineText(100.0, 20.0))
+        assertEquals("40 kg/side: 2 x 20", plateLineText(100.0, 20.0))
+        assertEquals("60 kg/side: 3 x 20", plateLineText(140.0, 20.0))
+        assertEquals("20 kg/side: 20", plateLineText(60.0, 20.0))
     }
 
     @Test
@@ -86,7 +88,7 @@ class ExerciseCardRulesTest {
         val sets = listOf(set(1, 100.0, 6), set(2, 105.0, 5))
 
         assertEquals(105.0, plateWeightForLine(100.0, 105.0, sets)!!, 0.0)
-        assertEquals("42.5 kg/side: 20 + 20 + 2.5", plateLineText(105.0, 20.0))
+        assertEquals("42.5 kg/side: 2 x 20 + 2.5", plateLineText(105.0, 20.0))
     }
 
     @Test

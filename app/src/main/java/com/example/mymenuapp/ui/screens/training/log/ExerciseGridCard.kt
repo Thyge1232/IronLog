@@ -708,14 +708,16 @@ internal fun plateWeightForLine(
     ?: sets.maxOfOrNull { it.weight }?.takeIf { it > 0.0 }
     ?: targetWeightKg
 
-/** "40 kg/side: 20 + 20" — totalen pr. side først, så pladerne (LOGIC-027). */
+/** "40 kg/side: 2 x 20" — totalen pr. side først, så skiverne med antal (LOGIC-027). */
 internal fun plateLineText(weightKg: Double?, baseWeightKg: Double?): String? {
     if (weightKg == null || baseWeightKg == null || weightKg <= baseWeightKg) return null
     val breakdown = PlateCalculator.calculate(weightKg, baseWeightKg)
     val perSideTotal = formatWeight((weightKg - baseWeightKg) / 2.0)
-    val plates = breakdown.perSideKg.map { formatWeight(it) } +
-        breakdown.remainderPerSideKg.takeIf { it > 0.0 }?.let { listOf(formatWeight(it)) }.orEmpty()
-    val list = plates.joinToString(" + ")
+    val groups = breakdown.perSideKg.groupBy { it }.map { (plateKg, same) ->
+        if (same.size > 1) "${same.size} x ${formatWeight(plateKg)}" else formatWeight(plateKg)
+    }
+    val remainder = breakdown.remainderPerSideKg.takeIf { it > 0.0 }?.let { formatWeight(it) }
+    val list = (groups + listOfNotNull(remainder)).joinToString(" + ")
     return if (list.isEmpty()) "$perSideTotal kg/side" else "$perSideTotal kg/side: $list"
 }
 
