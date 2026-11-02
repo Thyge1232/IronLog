@@ -34,16 +34,14 @@ import com.example.mymenuapp.nav.FinishWorkoutBar
 import com.example.mymenuapp.nav.RestTimerBar
 import com.example.mymenuapp.nav.WorkoutLogTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
-import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
-import com.example.mymenuapp.ui.screens.training.log.AdjustType
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
-import com.example.mymenuapp.ui.screens.training.log.WEIGHT_ECHO_WARNING
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionScreen
-import com.example.mymenuapp.ui.screens.training.log.numpadNextLabel
+import com.example.mymenuapp.ui.screens.training.log.numpadConfigFor
+import com.example.mymenuapp.ui.screens.training.log.numpadEchoContext
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -220,17 +218,11 @@ class NumpadFitTest {
                             )
                             input?.let { active ->
                                 CustomNumpad(
-                                    config = NumpadConfig(
-                                        decimalSeparatorEnabled = true,
-                                        contextStepAdd = "+2.5",
-                                        // Appen skriver U+2212, ikke ASCII-bindestreg.
-                                        contextStepSub = "−2.5",
-                                        echoLabel = "KG",
-                                        echoValue = active.currentValue,
-                                        echoContext = "Squat · Set 3",
-                                        echoWarning = if (warning) WEIGHT_ECHO_WARNING else null,
-                                        nextLabel = numpadNextLabel(AdjustType.WEIGHT),
-                                        doneLabel = "Close",
+                                    // UX-007: samme config som produktionsskallen, så "Save"/"Next" og
+                                    // advarslen ikke kan divergere fra den pad brugeren ser.
+                                    config = numpadConfigFor(
+                                        input = active,
+                                        echoContext = numpadEchoContext(active, pageState.exercises),
                                         onKeyPress = {},
                                         onBackspace = {},
                                         onContextAdd = {},

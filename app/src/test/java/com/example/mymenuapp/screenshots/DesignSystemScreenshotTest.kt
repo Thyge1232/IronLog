@@ -38,6 +38,7 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.PeriodChips
 import com.example.mymenuapp.ui.components.RowTitle
+import com.example.mymenuapp.ui.screens.training.log.WEIGHT_ECHO_WARNING
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.IronLogCellValue
@@ -307,7 +308,7 @@ private fun NumpadWarningSample() = CustomNumpad(
         echoLabel = "KG",
         echoValue = "250",
         echoContext = "Bench Press · Set 2",
-        echoWarning = "Over 2× your best — check",
+        echoWarning = WEIGHT_ECHO_WARNING,
         contextStepAdd = "+2.5",
         contextStepSub = "-2.5",
         decimalSeparatorEnabled = true,
