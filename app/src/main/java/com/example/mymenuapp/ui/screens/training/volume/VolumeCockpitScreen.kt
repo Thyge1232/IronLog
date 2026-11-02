@@ -182,21 +182,6 @@ fun VolumeCockpitScreen(
                             )
                         }
                     }
-                    if (editorHost != null) {
-                        TextButton(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                showTargetEditor = true
-                            },
-                            modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                        ) {
-                            Text(
-                                text = "Edit baselines",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight(650)
-                            )
-                        }
-                    }
                 }
             )
         }
@@ -236,7 +221,6 @@ fun VolumeCockpitScreen(
                         editingSupplier = sup
                     } else null,
                     onInfo = { showCalculationInfo = true },
-                    onEditMuscles = { showTargetEditor = true },
                     onRetry = { vm.retryLoad(); vm.retryBaselines() }
                 )
             }
@@ -499,7 +483,6 @@ private fun VolumeLedger(
     onToggle: (MuscleGroup) -> Unit,
     onSupplier: ((Supplier) -> Unit)?,
     onInfo: () -> Unit,
-    onEditMuscles: () -> Unit,
     onRetry: () -> Unit = {}
 ) {
     var zeroGroupOpen by rememberSaveable { mutableStateOf(false) }
@@ -540,13 +523,15 @@ private fun VolumeLedger(
             }
 
             // Fejlen ejer fladen; båndstatus oveni ville være en dom uden mål (#35).
-            if (!s.hasError) InBandLine(s = s)
+            // UX-041: en tom liste har ingen båndstatus at vise.
+            if (!s.hasError && s.rows.isNotEmpty()) InBandLine(s = s)
 
             val totalMuscles = MuscleGroup.entries.size
             val hiddenCount = totalMuscles - s.rows.size
             if (s.rows.isNotEmpty() && hiddenCount > 0) {
                 Text(
-                    text = "Showing ${s.rows.size} of $totalMuscles muscles · $hiddenCount hidden in Program Builder",
+                    text = "Showing ${s.rows.size} of $totalMuscles muscles · " +
+                        "$hiddenCount hidden from the volume bar",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2
@@ -571,8 +556,6 @@ private fun VolumeLedger(
                 title = "No muscles visible",
                 subtitle = "Unhide muscles to see your volume ledger",
                 icon = Icons.Default.FitnessCenter,
-                actionLabel = if (onSupplier != null) "Edit baselines" else null,
-                onAction = onEditMuscles,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
             )
         } else {
@@ -817,11 +800,13 @@ private fun RestDaysCard(
                 onClick = if (editorHost != null) onEditBaselines else null
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "${s.rows.size} of ${MuscleGroup.entries.size} muscles",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+                    if (!s.hasError) {
+                        Text(
+                            text = "${s.rows.size} visible",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     if (editorHost != null) {
                         Spacer(Modifier.width(4.dp))
                         Icon(

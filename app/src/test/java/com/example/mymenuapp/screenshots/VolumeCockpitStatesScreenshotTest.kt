@@ -120,7 +120,7 @@ class VolumeCockpitStatesScreenshotTest {
 
         compose.onNodeWithText("No muscles visible").assertExists()
         compose.onNodeWithText("Unhide muscles to see your volume ledger").assertExists()
-        compose.onNodeWithText("0 of ${MuscleGroup.entries.size} muscles").assertExists()
+        compose.onNodeWithText("0 visible").assertExists()
         compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
     }
 
