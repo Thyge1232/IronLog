@@ -29,6 +29,54 @@ import javax.inject.Named
 import javax.inject.Singleton
 import kotlin.math.roundToInt
 
+/** Half-against-half e1RM trend and its noise band, shared by the prompt and Progress (LOGIC-019). */
+internal object E1rmTrendCalculator {
+    /** Sessions required at each end before a direction is declared. */
+    const val MIN_ENDPOINT_SESSIONS = 2
+
+    /** Below this relative move is a plateau; one rep is ~3% of e1RM. */
+    const val NOISE_BAND_PERCENT = 2.5
+
+    /** Sessions per side at which [NOISE_BAND_PERCENT] is the band; below it the band widens. */
+    const val FULL_CONFIDENCE_EDGE = 4
+
+    enum class Direction { PROGRESS, REGRESS, FLAT }
+
+    data class Result(
+        val edge: Int,
+        val firstMean: Double,
+        val lastMean: Double,
+        val delta: Double,
+        val percent: Double,
+        val bandPercent: Double
+    ) {
+        val direction: Direction
+            get() = when {
+                percent >= bandPercent -> Direction.PROGRESS
+                percent <= -bandPercent -> Direction.REGRESS
+                else -> Direction.FLAT
+            }
+    }
+
+    /** Widened by 1/sqrt(n) for few sessions per side; floored at [NOISE_BAND_PERCENT]. */
+    fun bandPercent(edge: Int): Double {
+        if (edge <= 0) return NOISE_BAND_PERCENT
+        val scaled = NOISE_BAND_PERCENT * kotlin.math.sqrt(FULL_CONFIDENCE_EDGE.toDouble() / edge)
+        return maxOf(NOISE_BAND_PERCENT, scaled)
+    }
+
+    /** Null below two measurements: one point has nothing to compare against. */
+    fun of(series: List<Double>): Result? {
+        if (series.size < 2) return null
+        val edge = (series.size / 2).coerceAtLeast(1)
+        val firstMean = series.take(edge).average()
+        val lastMean = series.takeLast(edge).average()
+        val delta = lastMean - firstMean
+        val percent = if (firstMean > 0.0) (delta / firstMean) * 100.0 else 0.0
+        return Result(edge, firstMean, lastMean, delta, percent, bandPercent(edge))
+    }
+}
+
 @Singleton
 class AiReportEngine @Inject constructor(
     @Named("ironlog_json") private val jsonParser: Json,
@@ -86,12 +134,8 @@ class AiReportEngine @Inject constructor(
         setNumber = setNumber
     )
 
-    /** Widened by 1/sqrt(n) for few sessions per side; floored at [NOISE_BAND_PERCENT]. */
-    fun noiseBandPercent(edge: Int): Double {
-        if (edge <= 0) return NOISE_BAND_PERCENT
-        val scaled = NOISE_BAND_PERCENT * kotlin.math.sqrt(FULL_CONFIDENCE_EDGE.toDouble() / edge)
-        return maxOf(NOISE_BAND_PERCENT, scaled)
-    }
+    /** Widened by 1/sqrt(n) for few sessions per side; floored at [E1rmTrendCalculator.NOISE_BAND_PERCENT]. */
+    fun noiseBandPercent(edge: Int): Double = E1rmTrendCalculator.bandPercent(edge)
 
     /** "1 session" rather than "1 sessions". */
     internal fun plural(count: Int, singular: String, plural: String = "${singular}s"): String =
@@ -130,20 +174,11 @@ class AiReportEngine @Inject constructor(
         RpeAdherenceCalculator.compute(samples)
 
     private companion object {
-        /** Sessions required at each end before a direction is declared. */
-        const val MIN_ENDPOINT_SESSIONS = 2
-
         /** Shared strength heading; names the comparison window, not just the input. */
         const val STRENGTH_TRENDS_HEADING =
-            "### STRENGTH TRENDS (mean of daily top-set e1RM, start vs end of this window)\n" +
-                "> The app's Analytics screen compares the first vs last training day in the window, so " +
-                "its figure answers a different question and will differ."
-
-        /** Below this relative move is a plateau; one rep is ~3% of e1RM. */
-        const val NOISE_BAND_PERCENT = 2.5
-
-        /** Sessions per side at which [NOISE_BAND_PERCENT] is the band; below it the band widens. */
-        const val FULL_CONFIDENCE_EDGE = 4
+            "### STRENGTH TRENDS (mean of the first half vs the last half of daily top-set e1RM)\n" +
+                "> The Progress screen in the app uses the same half-against-half comparison and noise band, " +
+                "so its arrow matches this section."
 
         /** An exercise untrained this long drops out of the trend section. */
         const val TREND_RECENCY_DAYS = 21L
@@ -665,14 +700,15 @@ class AiReportEngine @Inject constructor(
                 .entries.sortedBy { it.key }
 
             if (daily.size >= 2) {
-                // Half against half over the export's own window; same estimator as Analytics.
-                val edge = (daily.size / 2).coerceAtLeast(1)
+                // Half against half over the export's own window; the same verdict Progress shows.
+                val trend = E1rmTrendCalculator.of(daily.map { it.value })!!
+                val edge = trend.edge
                 val firstWindow = daily.take(edge)
                 val lastWindow = daily.takeLast(edge)
-                val firstVal = firstWindow.map { it.value }.average()
-                val lastVal = lastWindow.map { it.value }.average()
-                val diff = lastVal - firstVal
-                val pct = if (firstVal > 0) (diff / firstVal) * 100.0 else 0.0
+                val firstVal = trend.firstMean
+                val lastVal = trend.lastMean
+                val diff = trend.delta
+                val pct = trend.percent
 
                 // An e1RM with RPE at one endpoint and without it at the other is not a like-for-like move.
                 val isFirstLogged = firstWindow.any {
@@ -689,22 +725,22 @@ class AiReportEngine @Inject constructor(
                 }
 
                 // Under four sessions the window collapses to first-vs-last; emit no verdict.
-                if (edge < MIN_ENDPOINT_SESSIONS) {
+                if (edge < E1rmTrendCalculator.MIN_ENDPOINT_SESSIONS) {
                     builder.appendLine(
                         "- $name: ${formatComputedKg(firstVal)} → ${formatComputedKg(lastVal)} kg " +
                                 "(${plural(daily.size, "session")} — too few to call a trend; " +
-                                "needs ${MIN_ENDPOINT_SESSIONS * 2}+)" +
+                                "needs ${E1rmTrendCalculator.MIN_ENDPOINT_SESSIONS * 2}+)" +
                                 consistencyFlag
                     )
                     return@forEach
                 }
 
                 // Relative band, widened per side and printed exactly as applied.
-                val band = noiseBandPercent(edge)
-                val arrow = when {
-                    pct >= band -> "↑ PROG"
-                    pct <= -band -> "↓ REGRESS"
-                    else -> "→ PLATEAU (within ±${formatPercent(band)} noise)"
+                val band = trend.bandPercent
+                val arrow = when (trend.direction) {
+                    E1rmTrendCalculator.Direction.PROGRESS -> "↑ PROG"
+                    E1rmTrendCalculator.Direction.REGRESS -> "↓ REGRESS"
+                    E1rmTrendCalculator.Direction.FLAT -> "→ PLATEAU (within ±${formatPercent(band)} noise)"
                 }
 
                 builder.appendLine(

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -314,6 +315,22 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("Ask the coach", substring = true).assertExists()
     }
 
+    // R9:DS-005: denne tilstand er det eneste sted, coach-knappen vises, så dens trin
+    // (sekundær flade) kan kun måles på et billede.
+    @Test
+    fun `nothing in period light`() = capture(
+        "progress-nothing-in-period-light",
+        dark = false,
+        state = emptyState.copy(hasHistory = true)
+    )
+
+    @Test
+    fun `nothing in period dark`() = capture(
+        "progress-nothing-in-period-dark",
+        dark = true,
+        state = emptyState.copy(hasHistory = true)
+    )
+
     // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
     @Test
     fun `progress root tab exposes the shared Settings action`() {
@@ -395,25 +412,50 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("±0\u00A0kg").assertExists()
     }
 
-    // R9:UI-012
+    // R9:LOGIC-019
     @Test
-    fun `progress e1RM delta is whole kg`() {
+    fun `progress trend inside the noise band reads flat instead of a number`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
-        compose.onNodeWithText("+4\u00A0kg").assertExists()
-        compose.onNodeWithText("+4.0\u00A0kg").assertDoesNotExist()
+        // Bench Press and Back Squat both move less than the band at their session counts.
+        compose.onAllNodesWithText("~ flat").assertCountEquals(2)
+        compose.onNodeWithText("+4\u00A0kg").assertDoesNotExist()
+    }
+
+    // R9:UI-012
+    @Test
+    fun `progress e1RM delta outside the band is whole kg`() {
+        val state = uiState.copy(
+            keyLifts = listOf(
+                uiState.keyLifts.first().copy(trend = KeyLiftE1rmTrend(listOf(100f, 101f, 110f, 120f)))
+            )
+        )
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(state) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("+15\u00A0kg").assertExists()
+        compose.onNodeWithText("+14.5\u00A0kg").assertDoesNotExist()
     }
 
     @Test
-    fun `progress relative delta carries xBW`() {
+    fun `progress relative delta outside the band carries xBW`() {
+        val state = uiState.copy(
+            isRelativeStrength = true,
+            keyLifts = listOf(
+                uiState.keyLifts.first().copy(
+                    relativeTrend = KeyLiftE1rmTrend(listOf(1.40f, 1.41f, 1.50f, 1.55f))
+                )
+            )
+        )
         compose.setContent {
-            IronLogTheme(darkTheme = true) { Content(uiState.copy(isRelativeStrength = true)) }
+            IronLogTheme(darkTheme = true) { Content(state) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
-        compose.onNodeWithText("+0.04×BW").assertExists()
-        compose.onNodeWithText("+0.04×").assertDoesNotExist()
+        compose.onNodeWithText("+0.12×BW").assertExists()
+        compose.onNodeWithText("+0.12×").assertDoesNotExist()
     }
 
     // R9:LOGIC-028
