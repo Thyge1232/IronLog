@@ -282,11 +282,6 @@ internal fun NumpadOverlay(
         exit = slideOutVertically(targetOffsetY = { it })
     ) {
         activeInput?.let { input ->
-            val contextStep = when (input.type) {
-                AdjustType.WEIGHT -> formatWeight(input.weightIncrement)
-                AdjustType.REPS -> "1"
-                AdjustType.RPE -> "0.5"
-            }
             val onNextClick = remember(viewModel, currentPageDateState) {
                 {
                     viewModel.onNumpadNext(currentPageDateState.value)
@@ -297,34 +292,13 @@ internal fun NumpadOverlay(
                     viewModel.commitActiveInput(currentPageDateState.value)
                 }
             }
-            // LX25: sættets nummer er rækkens position, ikke database-id'et.
             val echoContext = remember(input.exerciseId, input.setId, exercises) {
-                val owner = exercises.firstOrNull { it.exercise.id == input.exerciseId }
-                val name = owner?.template?.name
-                val setNumber = owner?.sets?.indexOfFirst { it.id == input.setId }?.plus(1) ?: 0
-                when {
-                    name == null -> null
-                    setNumber > 0 -> "$name · Set $setNumber"
-                    else -> name
-                }
+                numpadEchoContext(input, exercises)
             }
             CustomNumpad(
-                config = NumpadConfig(
-                    decimalSeparatorEnabled = input.type != AdjustType.REPS,
-                    contextStepAdd = "+$contextStep",
-                    contextStepSub = "−$contextStep",
-                    echoLabel = when (input.type) {
-                        AdjustType.WEIGHT -> "KG"
-                        AdjustType.REPS -> "REPS"
-                        AdjustType.RPE -> "RPE"
-                    },
-                    echoValue = input.currentValue,
+                config = numpadConfigFor(
+                    input = input,
                     echoContext = echoContext,
-                    echoWarning = weightEchoWarning(input),
-                    nextLabel = numpadNextLabel(input.type),
-                    doneLabel = NUMPAD_DONE_LABEL,
-                    showNextButton = true,
-                    showDoneButton = true,
                     onKeyPress = viewModel::onNumpadKey,
                     onBackspace = viewModel::onNumpadBackspace,
                     onContextAdd = viewModel::onContextAdd,
@@ -336,6 +310,61 @@ internal fun NumpadOverlay(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+/** UX-007: the pad the lifter actually sees, so the fit gate and goldens cannot render a private copy. */
+internal fun numpadConfigFor(
+    input: ActiveInputTarget,
+    echoContext: String?,
+    onKeyPress: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onContextAdd: () -> Unit,
+    onContextSub: () -> Unit,
+    onNext: () -> Unit,
+    onDone: () -> Unit,
+    onCancel: () -> Unit
+): NumpadConfig {
+    val contextStep = when (input.type) {
+        AdjustType.WEIGHT -> formatWeight(input.weightIncrement)
+        AdjustType.REPS -> "1"
+        AdjustType.RPE -> "0.5"
+    }
+    return NumpadConfig(
+        decimalSeparatorEnabled = input.type != AdjustType.REPS,
+        contextStepAdd = "+$contextStep",
+        contextStepSub = "−$contextStep",
+        echoLabel = when (input.type) {
+            AdjustType.WEIGHT -> "KG"
+            AdjustType.REPS -> "REPS"
+            AdjustType.RPE -> "RPE"
+        },
+        echoValue = input.currentValue,
+        echoContext = echoContext,
+        echoWarning = weightEchoWarning(input),
+        nextLabel = numpadNextLabel(input.type),
+        doneLabel = NUMPAD_DONE_LABEL,
+        showNextButton = true,
+        showDoneButton = true,
+        onKeyPress = onKeyPress,
+        onBackspace = onBackspace,
+        onContextAdd = onContextAdd,
+        onContextSub = onContextSub,
+        onNext = onNext,
+        onDone = onDone,
+        onCancel = onCancel
+    )
+}
+
+/** LX25: sættets nummer er rækkens position, ikke database-id'et. */
+internal fun numpadEchoContext(input: ActiveInputTarget, exercises: List<ExerciseWithSets>): String? {
+    val owner = exercises.firstOrNull { it.exercise.id == input.exerciseId }
+    val name = owner?.template?.name
+    val setNumber = owner?.sets?.indexOfFirst { it.id == input.setId }?.plus(1) ?: 0
+    return when {
+        name == null -> null
+        setNumber > 0 -> "$name · Set $setNumber"
+        else -> name
     }
 }
 
