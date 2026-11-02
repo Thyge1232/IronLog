@@ -403,6 +403,17 @@ internal fun formatDeltaKg(delta: Float): String =
     if (formatComputedKg(kotlin.math.abs(delta).toDouble()) == "0.0") "±0\u00A0kg"
     else formatSignedKg(delta.toDouble()).replace(" kg", "\u00A0kg")
 
+/** e1RM-delta i hele kg som værdien selv; en brøkdel ville love en præcision tallet ikke har (UI-012). */
+internal fun formatDeltaE1rmKg(delta: Float): String {
+    val rounded = Math.round(delta)
+    val magnitude = Math.abs(rounded)
+    return when {
+        magnitude == 0 -> "±0\u00A0kg"
+        rounded > 0 -> "+$magnitude\u00A0kg"
+        else -> "\u2212$magnitude\u00A0kg"
+    }
+}
+
 internal fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
 
 /** Egen skala pr. løft (#68): 0 = seriens min, 1 = seriens max; en flad serie ligger på midterlinjen. */

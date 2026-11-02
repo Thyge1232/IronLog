@@ -77,7 +77,11 @@ internal fun ExerciseDetailSheet(
                 }
             }
             val isRel = isRelativeStrength && bodyweightKg != null && bodyweightKg > 0.0
-            val sectionTitle = if (isRel) "Relative strength · last $span" else "e1RM · last $span"
+            val sectionTitle = if (isRel) {
+                "Relative strength (no RPE = 8) · last $span"
+            } else {
+                "e1RM (no RPE = 8) · last $span"
+            }
             IronLogSheetSection(title = sectionTitle) {
                 val series = detail.e1rmSeries
                 when {
@@ -112,9 +116,9 @@ internal fun ExerciseDetailSheet(
                                     val rawDelta = series.last() - series.first()
                                     val isPositive = rawDelta > 0f
                                     val deltaText = if (isRel) {
-                                        String.format(Locale.US, "%+.2f×", plotSeries.last() - plotSeries.first())
+                                        String.format(Locale.US, "%+.2f×BW", plotSeries.last() - plotSeries.first())
                                     } else {
-                                        formatDeltaKg(rawDelta)
+                                        formatDeltaE1rmKg(rawDelta)
                                     }
                                     Text(
                                         text = deltaText,

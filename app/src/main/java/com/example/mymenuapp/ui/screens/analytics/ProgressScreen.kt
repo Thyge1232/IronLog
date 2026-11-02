@@ -417,7 +417,7 @@ private fun SectionCaption(caption: String, modifier: Modifier = Modifier) {
         text = caption,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 2,
+        maxLines = 3,
         modifier = modifier
     )
 }
@@ -442,7 +442,12 @@ private fun KeyLiftsCard(
                 Column(modifier = Modifier.weight(1f)) {
                     SectionTitle(title = "Key lifts")
                     SectionCaption(
-                        caption = if (isRelativeStrength) "relative strength · change over $span" else "e1RM · change over $span",
+                        // e1RM uden RPE antager RPE 8 (OneRMCalculator:18); sig det på fladen (LOGIC-028).
+                        caption = if (isRelativeStrength) {
+                            "relative strength (no RPE = 8) · change over $span"
+                        } else {
+                            "e1RM (no RPE = 8) · change over $span"
+                        },
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -619,7 +624,7 @@ private fun KeyLiftRowItem(
                     )
                     relTrend.delta?.let { delta ->
                         Text(
-                            text = String.format(Locale.US, "%+.2f×", delta),
+                            text = String.format(Locale.US, "%+.2f×BW", delta),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
                             color = if (delta > 0f) {
@@ -692,7 +697,7 @@ private fun KeyLiftRowItem(
                     }
                     trend.delta?.let { delta ->
                         Text(
-                            text = formatDeltaKg(delta),
+                            text = formatDeltaE1rmKg(delta),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
                             color = if (deltaSignalRole(delta) == SignalRole.SUCCESS) {

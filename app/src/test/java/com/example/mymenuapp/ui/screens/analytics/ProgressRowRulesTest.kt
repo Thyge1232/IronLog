@@ -37,4 +37,21 @@ class ProgressRowRulesTest {
             relativeRowState(row(e1rm = listOf(120f), relative = listOf(1.5f)))
         )
     }
+
+    @Test
+    fun `e1rm-delta skrives i hele kg`() {
+        assertEquals("+4\u00A0kg", formatDeltaE1rmKg(4.0f))
+        assertEquals("\u22124\u00A0kg", formatDeltaE1rmKg(-4.0f))
+    }
+
+    @Test
+    fun `en aendring under en halv kg skrives som nul`() {
+        assertEquals("±0\u00A0kg", formatDeltaE1rmKg(0.4f))
+        assertEquals("±0\u00A0kg", formatDeltaE1rmKg(-0.4f))
+    }
+
+    @Test
+    fun `e1rm vises som heltal`() {
+        assertEquals("125", formatE1rm(125.4f))
+    }
 }

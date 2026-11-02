@@ -385,6 +385,54 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("±0\u00A0kg").assertExists()
     }
 
+    // R9:UI-012
+    @Test
+    fun `progress e1RM delta is whole kg`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("+4\u00A0kg").assertExists()
+        compose.onNodeWithText("+4.0\u00A0kg").assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress relative delta carries xBW`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = true) { Content(uiState.copy(isRelativeStrength = true)) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("+0.04×BW").assertExists()
+        compose.onNodeWithText("+0.04×").assertDoesNotExist()
+    }
+
+    // R9:LOGIC-028
+    @Test
+    fun `progress captions name the missing RPE assumption`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNodeWithText("e1RM (no RPE = 8) · change over 12 weeks").assertExists()
+    }
+
+    @Test
+    fun `relative captions name the missing RPE assumption`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(isRelativeStrength = true)) }
+        }
+        compose.onNodeWithText("relative strength (no RPE = 8) · change over 12 weeks").assertExists()
+    }
+
+    @Test
+    fun `the exercise detail sheet names the missing RPE assumption`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ExerciseDetailSheet(detail = detail, span = "12 weeks", onDismiss = {})
+            }
+        }
+        compose.onNodeWithText("e1RM (no RPE = 8) · last 12 weeks").assertExists()
+    }
+
     @Test
     fun `progress key lift names the set it shows and the 1-12 rep rule`() {
         compose.setContent {
