@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
@@ -159,6 +161,11 @@ private fun exerciseNamesLabel(stats: SessionStats?): String? {
     return if (hidden > 0) "$listed +$hidden" else listed
 }
 
+/** The row has no expandable state, so the state TalkBack needs is what a tap will do. */
+internal fun copyTargetLabel(targetDate: LocalDate?): String = targetDate?.let {
+    "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
+} ?: "Copy this workout"
+
 @Composable
 private fun SessionRow(
     session: PlannedWorkout,
@@ -169,6 +176,7 @@ private fun SessionRow(
 ) {
     val haptic = LocalHapticFeedback.current
     val meta = sessionMetaLabel(session, stats)
+    val copyTarget = copyTargetLabel(targetDate)
 
     Surface(
         onClick = {
@@ -177,7 +185,9 @@ private fun SessionRow(
         },
         shape = MaterialTheme.shapes.medium,
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { stateDescription = copyTarget }
     ) {
         Row(
             modifier = Modifier
@@ -217,9 +227,7 @@ private fun SessionRow(
 
             Icon(
                 imageVector = Icons.Default.ContentCopy,
-                contentDescription = targetDate?.let {
-                    "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
-                } ?: "Copy this workout",
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(20.dp)
             )
