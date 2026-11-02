@@ -64,6 +64,7 @@ import com.example.mymenuapp.ui.components.clipShape
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
+import com.example.mymenuapp.ui.theme.CardBorder
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -75,6 +76,7 @@ import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.util.Locale
 
 internal val SetLabelColumnWidth = 72.dp
 internal val SetGridGap = 8.dp
@@ -82,11 +84,19 @@ internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
 private val NextSetMarkerSize = 6.dp
 
-/** Over 1,0× ombrydes rollen i de 72dp; markøren har egen 8dp-kolonne til venstre for teksten. */
+/** Over 1,0× forkortes rollen i de 72dp; markøren har egen 8dp-kolonne til venstre for teksten. */
 private const val SetLabelWrapFontScale = 1.0f
 
 /** Markøren er en prik uden synlig tekst; denne label er dens eneste semantik (læses også af tests). */
 internal const val NextSetMarkerDescription = "Next set"
+
+/** Over 1,0× forkortes rollen ("B/O"), så ordet ikke knækker midt i en bindestreg (A11Y-003). */
+internal fun abbreviateSetRole(title: String): String =
+    title.split('-', ' ').filter { it.isNotBlank() }
+        .joinToString("/") { part -> part.take(1).uppercase(Locale.ENGLISH) }
+
+/** Undertitlen bærer kun procentsatsen; sætnummeret står ikke i 72dp-kolonnen (A11Y-003). */
+internal fun setRoleSubtitle(subtitle: String): String = subtitle.substringAfterLast(" · ")
 
 /** Tom værdi vises som metadata, ikke som et nul eller en kort bindestreg (§3-B2b). */
 internal const val EmptyCellValue = "—"
@@ -223,12 +233,18 @@ fun UnifiedSetRow(
                 ) {
                     val titleMax = MaterialTheme.typography.bodySmall.fontSize
                     Text(
-                        text = setRole.title,
+                        text = if (wrapSetLabel) abbreviateSetRole(setRole.title) else setRole.title,
+                        // Forkortelsen læses ikke som "B/O": semantikken bærer den fulde rolle (A11Y-003).
+                        modifier = if (wrapSetLabel) {
+                            Modifier.semantics { contentDescription = setRole.title }
+                        } else {
+                            Modifier
+                        },
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.SemiBold,
                         color = labelColor,
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = if (wrapSetLabel) 2 else 1,
+                        maxLines = 1,
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = ironLogScaleIndependentFloor(floorDp = 9f, max = titleMax),
                             maxFontSize = titleMax
@@ -236,11 +252,11 @@ fun UnifiedSetRow(
                     )
                     val subtitleMax = MaterialTheme.typography.labelSmall.fontSize
                     Text(
-                        text = setRole.subtitle,
+                        text = setRoleSubtitle(setRole.subtitle),
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = if (wrapSetLabel) 2 else 1,
+                        maxLines = 1,
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = ironLogScaleIndependentFloor(floorDp = 9f, max = subtitleMax),
                             maxFontSize = subtitleMax
@@ -500,8 +516,13 @@ fun SwipeAdjustCell(
     val cellModifier = Modifier
         .background(visual.container, cellShape)
         .then(
-            if (isActive) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, cellShape)
-            else Modifier
+            when {
+                isActive -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, cellShape)
+                // Open cells get a 1 dp edge, so weight and reps read as editable in glare (A11Y-010).
+                !isCompleted && !isReadOnly && !isActiveRow ->
+                    Modifier.border(1.dp, CardBorder, cellShape)
+                else -> Modifier
+            }
         )
 
     Box(
