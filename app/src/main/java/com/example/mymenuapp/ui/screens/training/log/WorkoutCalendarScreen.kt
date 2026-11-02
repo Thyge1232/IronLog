@@ -154,7 +154,11 @@ fun WorkoutCalendarScreen(
                     viewModel.loadRecentCompletedSessions()
                 }
                 Lifecycle.Event.ON_START -> viewModel.timerManager.setActivityVisible(true)
-                Lifecycle.Event.ON_STOP -> viewModel.timerManager.setActivityVisible(false)
+                Lifecycle.Event.ON_STOP -> {
+                    // LOGIC-026: the process may die while stopped; the typed value is committed first.
+                    viewModel.onScreenStopped()
+                    viewModel.timerManager.setActivityVisible(false)
+                }
                 else -> Unit
             }
         }

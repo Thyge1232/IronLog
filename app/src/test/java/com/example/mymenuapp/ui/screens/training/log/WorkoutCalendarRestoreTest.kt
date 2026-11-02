@@ -3,8 +3,10 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -14,6 +16,7 @@ import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -34,7 +37,7 @@ import java.time.LocalDate
 class WorkoutCalendarRestoreTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val viewedDay = LocalDate.of(2026, 10, 20)
     private val today = LocalDate.of(2026, 10, 29)
@@ -106,5 +109,23 @@ class WorkoutCalendarRestoreTest {
         assertEquals(listOf(viewedDay), settledDates.distinct())
         assertEquals(listOf(viewedDay), reportedDates.distinct())
         assertFalse("dagens dato må ikke overskrive den gendannede", today in settledDates)
+    }
+
+    // LOGIC-026: ON_STOP is the last callback before the process can be killed; the pad is committed there.
+    @Test
+    fun `stopping the screen commits the open numpad`() {
+        every { viewModel.activeInput } returns MutableStateFlow<ActiveInputTarget?>(
+            ActiveInputTarget(
+                exerciseId = 1L,
+                setId = 10L,
+                type = AdjustType.WEIGHT,
+                currentValue = "120"
+            )
+        )
+        showScreen()
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+
+        verify { viewModel.onScreenStopped() }
     }
 }

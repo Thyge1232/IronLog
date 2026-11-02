@@ -491,6 +491,9 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun commitActiveInput(date: LocalDate) = input.commitActiveInput(date)
 
+    /** LOGIC-026: ON_STOP is the last callback before the process can be killed, so the typed value lands there. */
+    fun onScreenStopped() = input.commitActiveInput(_state.value.currentPageDate)
+
     internal fun firstIncompleteTarget(page: WorkoutPageState): FocusTarget? =
         firstIncompleteTargetOf(page)
 
