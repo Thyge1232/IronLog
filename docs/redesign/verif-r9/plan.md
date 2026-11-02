@@ -23,7 +23,7 @@ Risiko: `p1-log-input` — en ekstra commit ved cellskift må ikke skrive, når 
 
 [AUTO-BESLUTTET — kræver ejer-review] LOGIC-003: etiketten "Closest to best" beholdes; efter rettelsen er den sand (mindste fald).
 
-## Bølge 2 — P2/P3 pr. filgruppe (17 spor, disjunkte filer; briefs genereret ens, filliste = ejerskab) [LUKKET 2026-11-02 — merges `ccaee1dc`…`a2dedd9a`; 2735 tests 0 fejl; 280 goldens (#126, `golden-manifest-2026-11-02-r9b2.json`); 66 ID lukket, 47 DELVIS → bølge 3; Orkestratoren rettede 6 compilefejl, 3 gitterbrud, 8 røde tests, 2 klippede tekster og genskabte Discard (rul af `90b7d24b`)]
+## Bølge 2 — P2/P3 pr. filgruppe (17 spor, disjunkte filer; briefs genereret ens, filliste = ejerskab) [LUKKET 2026-11-02 — merges `ccaee1dc`…`a2dedd9a`; 2735 tests 0 fejl; 280 goldens (#126, `golden-manifest-2026-11-02-r9b2.json`); 66 ID lukket, 47 DELVIS → bølge 3; mutation 3/5 røde (2 regler uden test → bølge 3); Orkestratoren rettede 6 compilefejl, 3 gitterbrud, 8 røde tests, 2 klippede tekster og genskabte Discard (rul af `90b7d24b`)]
 
 | Spor | Fund | Skill | Ejer |
 |---|---|---|---|
@@ -47,7 +47,7 @@ Risiko: `p1-log-input` — en ekstra commit ved cellskift må ikke skrive, når 
 
 Accept pr. spor: hvert ID rettet eller meldt `KANDIDAT` med manglende fil; hver ændret regel har en test, der er rød uden rettelsen (mutation efter fletning); `detect_antipatterns` 0; goldens ændres kun på spor-skærmene. Reviewere fordeles efter målt diff (≤ ~800 linjer).
 
-Bølge 3 (fil-overlap eller tværgående): DS-012 fortryd overalt (#125.3), A11Y-009, LOGIC-019, UX-002, UX-022, LOGIC-026, UX-046, samt de 47 `[DELVIS]`-rækker fra bølge 2 (KANDIDAT i `w2-briefs/out-rev-*.md`). Nye kandidater fra landingen: Discard i topmenuen for ufærdig dag (UX-010-rest, #126.2); mørke goldens godtages med op til 15 % ændrede pixels (sammenligningens tolerance); `copy-history-expanded-*` uden test (forældreløs siden `0c90ce07`); nav-labels ved 2,0× og datostribens prikker telefonmåles. UI-007 og dialoger kant til kant: telefonmåling.
+Bølge 3 (fil-overlap eller tværgående): DS-012 fortryd overalt (#125.3), A11Y-009, LOGIC-019, UX-002, UX-022, LOGIC-026, UX-046, samt de 47 `[DELVIS]`-rækker fra bølge 2 (KANDIDAT i `w2-briefs/out-rev-*.md`). Nye kandidater fra landingen: Discard i topmenuen for ufærdig dag (UX-010-rest, #126.2); mørke goldens godtages med op til 15 % ændrede pixels (sammenligningens tolerance); `copy-history-expanded-*` uden test (forældreløs siden `0c90ce07`); nav-labels ved 2,0× og datostribens prikker telefonmåles. Mutation efter landing (5 regler): 3 røde; uden vogtende test: LOGIC-032 nyeste pas i vinduet (`AiReportEngine.kt` `frozenVolumeMultiplier`) og UX-008 Next starter på rækkens tal (`WorkoutSessionInput.kt` WEIGHT→REPS). UI-007 og dialoger kant til kant: telefonmåling.
 
 ## Bølge 2+ (oprindelig note)
 
