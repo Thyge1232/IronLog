@@ -6,8 +6,8 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Orkestratoren = den 
 
 - **Stand:** `redesign` @ docs-commit efter `a29c2167` (`a29c2167` er pushet til `origin` = IronLog_REDESIGN). Runde R7+R8+K3 lukket 2026-10-31 (arkiv `docs/arkiv/2026-10-31/README.md`); runde K4 (`review-kode-4.md`, 81 rækker) lukket 2026-11-01 (`docs/redesign/verif-k4/`). Åbne træer `agents/{period,spark,timer}` er flettet (0 commits foran) og kan slettes.
 - **Testtal:** `docs/baseline.md` §1 (2545 / 244, 2026-11-01). Room `version = 45`.
-- **Ejer-review:** #104 godkendt 2026-11-02. Stadig `[AUTO-BESLUTTET]`: #101, #118, #119 (`docs/redesign/owner_decisions.md`).
-- **Næste handling:** fletning til `main` (`docs/redesign/implementation_log.md:10`). `main` ligger kun i det oprindelige repo `github.com/Thyge1232/IronLog` (`258cda3a`, 2026-10-26; app-id `com.example.ironlog`, Room 41); 92 commits kun på `main` (docs/skills spejlet + 2 app-filer), 54 filkonflikter i prøvefletning. Ejeren skal afgøre konfliktstrategi og app-id før fletning.
+- **Ejer-review:** #104 og #121 (telefon-test, golden-sweep, fletning til `main`) godkendt 2026-11-02. Stadig `[AUTO-BESLUTTET]`: #101, #118, #119.
+- **`main`:** ligger i `github.com/Thyge1232/IronLog` (git-remote `ironlog`); flettes fra `redesign` med `redesign`s træ; eneste forskel er `applicationId = com.example.ironlog` (#121). **Før første installation af `main` på telefonen: tag backup af den rigtige database** (Room 41→45).
 
 ## Nye fælder (ældre)
 

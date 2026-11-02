@@ -4,10 +4,10 @@ Alle lukkede runder, planer, reviews og lukkede kandidater er arkiveret i `docs/
 
 ## 1. Åbne punkter — Telefon & Ejer-godkendelse
 
-- [ÅBEN — afventer ejerens telefon-godkendelse] **Golden-sweep og `[AUTO-BESLUTTET]`-poster fra R7+R8+K3 + dagens telefontilpasninger (#28/#71/#106/#107):** 327 goldens (165 tilstande) i `app/src/test/screenshots/` (manifest `docs/redesign/golden-manifest-2026-10-31-r78.json`) samt beslutninger i `docs/redesign/owner_decisions.md`.
+- [LUKKET 2026-11-02 — ejer godkendt, #121] **Golden-sweep og `[AUTO-BESLUTTET]`-poster fra R7+R8+K3 + dagens telefontilpasninger (#28/#71/#106/#107):** 327 goldens (165 tilstande) i `app/src/test/screenshots/` (manifest `docs/redesign/golden-manifest-2026-10-31-r78.json`) samt beslutninger i `docs/redesign/owner_decisions.md`.
 - [ÅBEN — telefon-verifikation, #92d] **Hviletimer-notifikationens intent-extras (`Go:`-linjen):** `WorkoutSessionViewModel.kt:313-333` sender øvelse, sætnummer, vægt, reps og RPE til `WorkoutTimerService`; verificeres visuelt på fysisk telefon ved udløb af hviletimer.
 - [LUKKET 2026-10-31 — falsk præmis: kortet talte kun all-time rekorder; nu "Best this period" med PR-mærke kun på rekorder, #112] **Progress 6M `PersonalRecordsCard` vs. e1RM-delta:** 6M viste `"No PRs recorded in period"` mens en øvelse havde positiv e1RM-delta (`PrCalculator.periodBests`).
-- [ÅBEN — afventer ejerens ord (#36/#75/#83)] **Endelig fletning `redesign` → `main`:** udføres først når ejeren godkender telefon-testen og beder om fletning til `main`.
+- [LUKKET 2026-11-02 — #121; `redesign` flettet til `main` i `Thyge1232/IronLog`, `main` med `applicationId = com.example.ironlog`] **Endelig fletning `redesign` → `main`:** udføres først når ejeren godkender telefon-testen og beder om fletning til `main`.
 
 ## 2. Åbne kode-kandidater (lav prioritet / fremtidige forbedringer)
 
