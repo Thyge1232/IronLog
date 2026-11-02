@@ -64,9 +64,9 @@ class NumpadNextLabelTest {
 
         assertFalse(reps.decimalSeparatorEnabled)
         assertEquals("REPS", reps.echoLabel)
-        assertEquals("1", reps.contextStepAdd)
+        assertEquals("+1", reps.contextStepAdd)
         assertEquals("Log set", rpe.nextLabel)
         assertEquals("RPE", rpe.echoLabel)
-        assertEquals("0.5", rpe.contextStepSub)
+        assertEquals("−0.5", rpe.contextStepSub)
     }
 }
