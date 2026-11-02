@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,7 +104,6 @@ fun WorkoutSessionScreen(
     onEditExercise: (Long) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
-    BackHandler(enabled = !isToday) { onGoToToday() }
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }

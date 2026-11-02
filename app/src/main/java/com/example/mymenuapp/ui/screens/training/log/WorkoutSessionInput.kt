@@ -216,6 +216,11 @@ internal class WorkoutSessionInput(
     }
 
     fun setActiveInput(exerciseId: Long, setId: Long, type: AdjustType, initialValue: String) {
+        // LOGIC-001: a tapped cell leaves the previous one, so its typed value must land first.
+        val previous = activeInput.value
+        if (previous != null && (previous.setId != setId || previous.type != type)) {
+            commitActiveInput(state.value.currentPageDate)
+        }
         val page = state.value.pageCache[state.value.currentPageDate]
         val templateId =
             page?.exercises?.find { it.exercise.id == exerciseId }?.exercise?.exerciseId

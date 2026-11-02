@@ -257,6 +257,51 @@ class WorkoutSessionViewModelTest {
         assertNull(viewModel.activeInput.value)
     }
 
+    // ── committing on cell switch (LOGIC-001) ───────────────────────
+
+    private fun pageWithOneSet(day: LocalDate) {
+        pageLoader.givePage(
+            testPage(day, exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L)))))
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+    }
+
+    @Test
+    fun `switching to another field on the same set commits the typed weight`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageWithOneSet(day)
+
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "")
+        "102.5".forEach { viewModel.onNumpadKeyPress(it.toString()) }
+        viewModel.setActiveInput(100L, 1000L, AdjustType.REPS, "5")
+
+        assertEquals(
+            102.5,
+            viewModel.state.value.pageCache[day]!!.exercises.single().sets.single().weight,
+            0.001
+        )
+        assertEquals(AdjustType.REPS, viewModel.activeInput.value!!.type)
+    }
+
+    @Test
+    fun `re-tapping the same field keeps the typed value instead of committing it`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageWithOneSet(day)
+
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "")
+        "102.5".forEach { viewModel.onNumpadKeyPress(it.toString()) }
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "100")
+
+        assertEquals(
+            100.0,
+            viewModel.state.value.pageCache[day]!!.exercises.single().sets.single().weight,
+            0.001
+        )
+        assertEquals("100", viewModel.activeInput.value!!.currentValue)
+    }
+
     // ── numpad keystrokes ───────────────────────────────────────────
 
     @Test
