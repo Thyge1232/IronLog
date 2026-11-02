@@ -1744,8 +1744,8 @@ class WorkoutSessionPageTest {
 
         val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
         assertEquals(SessionVerdict.REGRESS, target.verdict)
-        assertEquals(1, target.failureStreak)
-        assertEquals("Reps short · 1st", verdictLabel(target))
+        assertEquals("double progression counts no streak", 0, target.failureStreak)
+        assertEquals("Reps short", verdictLabel(target))
     }
 
     @Test
