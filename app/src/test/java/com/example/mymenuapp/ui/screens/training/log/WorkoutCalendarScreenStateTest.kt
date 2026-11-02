@@ -129,6 +129,36 @@ class WorkoutCalendarScreenStateTest {
         assertEquals(expected, preloaded.last())
     }
 
+    // LOGIC-026: ON_STOP is the last callback before the process can be killed; commit there.
+    @Test
+    fun `stopping the screen commits the open numpad`() {
+        val owner = FakeLifecycleOwner()
+        activeInput.value = ActiveInputTarget(
+            exerciseId = 1L,
+            setId = 10L,
+            type = AdjustType.WEIGHT,
+            currentValue = "120"
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                IronLogTheme {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        WorkoutCalendarScreen(viewModel = viewModel)
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.runOnIdle { owner.moveTo(Lifecycle.State.RESUMED) }
+        compose.waitForIdle()
+        verify(exactly = 0) { viewModel.onScreenStopped() }
+
+        compose.runOnIdle { owner.moveTo(Lifecycle.State.CREATED) }
+        compose.waitForIdle()
+        verify { viewModel.onScreenStopped() }
+    }
+
     // K3:PERF-05
     @Test
     fun `the first resume does not reload pages`() {
