@@ -21,7 +21,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.ironlog.redesign"
+        applicationId = "com.example.ironlog"
         minSdk = 28
         targetSdk = 35
         versionCode = 1
