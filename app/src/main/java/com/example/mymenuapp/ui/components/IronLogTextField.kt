@@ -38,6 +38,8 @@ internal fun IronLogTextField(
     modifier: Modifier = Modifier,
     placeholder: @Composable (() -> Unit)? = null,
     label: @Composable (() -> Unit)? = null,
+    /** Forklaring under feltet; står fast, hvor en placeholder ville forsvinde ved første tast (UI-011). */
+    supportingText: @Composable (() -> Unit)? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     isError: Boolean = false,
@@ -58,6 +60,7 @@ internal fun IronLogTextField(
         modifier = modifier,
         placeholder = placeholder,
         label = label,
+        supportingText = supportingText,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         isError = isError,
@@ -82,6 +85,8 @@ internal fun IronLogTextField(
     modifier: Modifier = Modifier,
     placeholder: @Composable (() -> Unit)? = null,
     label: @Composable (() -> Unit)? = null,
+    /** Forklaring under feltet; står fast, hvor en placeholder ville forsvinde ved første tast (UI-011). */
+    supportingText: @Composable (() -> Unit)? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     isError: Boolean = false,
@@ -101,6 +106,7 @@ internal fun IronLogTextField(
         modifier = modifier,
         placeholder = placeholder,
         label = label,
+        supportingText = supportingText,
         leadingIcon = leadingIcon,
         trailingIcon = trailingIcon,
         isError = isError,

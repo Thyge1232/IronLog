@@ -23,6 +23,8 @@ internal fun <T> FlowChipGroup(
     selected: Set<T>,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    /** DS-004: flervalg = 8 dp + flueben, enkeltvalg = pill uden (docs/redesign/owner_decisions.md #126.4). */
+    multiSelect: Boolean = false,
     maxVisibleRows: Int = Int.MAX_VALUE,
     label: (T) -> String = { it.toString().replace("_", " ").lowercase(Locale.ENGLISH).replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) } }
 ) {
@@ -41,7 +43,8 @@ internal fun <T> FlowChipGroup(
             IronLogFilterChip(
                 selected = isSelected,
                 onClick = { onSelect(item) },
-                label = { Text(label(item)) }
+                label = { Text(label(item)) },
+                multiSelect = multiSelect
             )
         }
         if (maxVisibleRows < Int.MAX_VALUE) {
