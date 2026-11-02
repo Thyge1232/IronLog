@@ -240,7 +240,8 @@ class WorkoutCalendarScreenshotTest {
         volumes = persistentListOf()
     )
 
-    private val partialYesterday = fixedDate.minusDays(1)    private val partialCache = mapOf(
+    private val partialYesterday = fixedDate.minusDays(1)
+    private val partialCache = mapOf(
         partialYesterday to testPage(
             partialYesterday,
             exercises = listOf(testExercise(sets = listOf(testSet(id = 1L, isCompleted = true))))

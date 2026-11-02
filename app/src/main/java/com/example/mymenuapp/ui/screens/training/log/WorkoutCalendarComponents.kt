@@ -261,9 +261,17 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, isDeloadWeek: 
 internal fun rotationVolumeNote(isDeloadWeek: Boolean): String? =
     if (isDeloadWeek) DELOAD_NOT_COUNTED else null
 
-/** UX-001: påmindelsen står kun, mens ugen ikke er rykket frem; fremrykningen nulstiller tælleren. */
+/** UX-001: påmindelsen vises, mens ugen er fuldført; den skjules når programmets ugetæller er rykket videre. */
 internal fun shouldOfferWeekAdvance(sessionsDone: Int, sessionsTotal: Int): Boolean =
     sessionsTotal > 0 && sessionsDone >= sessionsTotal
+
+// UX-001: weekWhenCompleted fanges ved fuldførelsen; når programmets ugetæller stiger ved en
+// fremrykning, skjules påmindelsen i stedet for at gentages i den nye uge.
+internal fun weekAdvanceReminderVisible(
+    weekComplete: Boolean,
+    programWeek: Int?,
+    weekWhenCompleted: Int?
+): Boolean = weekComplete && (weekWhenCompleted == null || weekWhenCompleted == programWeek)
 
 @Composable
 fun WeekAdvanceReminder(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

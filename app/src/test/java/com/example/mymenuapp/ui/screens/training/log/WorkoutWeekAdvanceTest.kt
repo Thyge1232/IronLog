@@ -23,7 +23,40 @@ class WorkoutWeekAdvanceTest {
     }
 
     @Test
-    fun `after the advance the new week starts at zero and the reminder is gone`() {
+    fun `a week with sessions left does not offer an advance`() {
         assertFalse(shouldOfferWeekAdvance(sessionsDone = 0, sessionsTotal = 3))
+    }
+
+    @Test
+    fun `the reminder stays while the program week has not moved`() {
+        assertTrue(
+            weekAdvanceReminderVisible(
+                weekComplete = true,
+                programWeek = 4,
+                weekWhenCompleted = 4
+            )
+        )
+    }
+
+    @Test
+    fun `advancing the program week removes the reminder`() {
+        assertFalse(
+            weekAdvanceReminderVisible(
+                weekComplete = true,
+                programWeek = 5,
+                weekWhenCompleted = 4
+            )
+        )
+    }
+
+    @Test
+    fun `an incomplete week never shows the reminder`() {
+        assertFalse(
+            weekAdvanceReminderVisible(
+                weekComplete = false,
+                programWeek = 4,
+                weekWhenCompleted = 4
+            )
+        )
     }
 }

@@ -328,8 +328,16 @@ fun WorkoutCalendarScreen(
     }
     var discardPartialDate by rememberSaveable { mutableStateOf<Long?>(null) }
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
-    val weekAdvanceLabel = uiMeta.activeProgramPeriodization
-        ?.takeIf { shouldOfferWeekAdvance(uiMeta.weekSessionsDone, uiMeta.weekSessionsTotal) }
+    val periodization = uiMeta.activeProgramPeriodization
+    val weekComplete = shouldOfferWeekAdvance(uiMeta.weekSessionsDone, uiMeta.weekSessionsTotal)
+    // UX-001: husk hvilken programuge der blev fuldført, så fremrykningen fjerner påmindelsen.
+    var weekWhenCompleted by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(weekComplete, periodization?.currentWeek) {
+        if (!weekComplete) weekWhenCompleted = null
+        else if (weekWhenCompleted == null) weekWhenCompleted = periodization?.currentWeek
+    }
+    val weekAdvanceLabel = periodization
+        ?.takeIf { weekAdvanceReminderVisible(weekComplete, it.currentWeek, weekWhenCompleted) }
         ?.let { advanceLabel(it) }
 
     var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
