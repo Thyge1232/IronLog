@@ -5,9 +5,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -72,6 +74,15 @@ class DateStripGeometryTest {
         compose.onNodeWithText("Done").assertDoesNotExist()
         compose.onNodeWithText("Missed").assertDoesNotExist()
         compose.onNodeWithText("Planned").assertDoesNotExist()
+    }
+
+    // UX-002: 74 dp er stribens budget; cellen må ikke vokse ud over det med en ekstra bundgutter.
+    @Test
+    fun `the strip fits its 74dp height budget`() {
+        show()
+
+        val strip = compose.onNodeWithTag(DateStripTag).getUnclippedBoundsInRoot()
+        assertEquals(74.dp, strip.height)
     }
 
     @Test
