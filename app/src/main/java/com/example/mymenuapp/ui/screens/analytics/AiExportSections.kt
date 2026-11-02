@@ -41,7 +41,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -406,6 +410,7 @@ internal fun AiImportSection(
     val isBusy = uiState.isAnalyzing || uiState.isImporting
     // A parsed patch is the answer; the pasted text is no longer the thing being read.
     val collapsed = uiState.parsedPatch != null
+    var showFormat by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -436,22 +441,34 @@ internal fun AiImportSection(
 
                 if (!canAnalyze) {
                     Text(
-                        text = "Analyze needs the ironlog-patch JSON block with an actions list.",
+                        text = "Paste the whole reply from the AI. IronLog finds the changes.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.fillMaxWidth()
+                    TextButton(
+                        onClick = { showFormat = !showFormat },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
                         Text(
-                            text = ImportExample,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(8.dp)
+                            text = if (showFormat) "Hide format" else "Show format",
+                            style = MaterialTheme.typography.labelMedium
                         )
+                    }
+                    if (showFormat) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = ImportExample,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
                     }
                 }
 
