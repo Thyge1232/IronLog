@@ -129,6 +129,22 @@ class ProgressionEngineTest {
         assertEquals(HardSetConstants.RPE_THRESHOLD, target.rpe, 0.0f)
     }
 
+    @Test
+    fun `a top set logged at the floor progresses even when the saved prescription was below it`() {
+        val belowFloor = defaultStrategy.copy(targetRpe = 6.5f)
+        val sets = listOf(set(1, weight = 100.0, reps = 8, rpe = HardSetConstants.RPE_THRESHOLD))
+
+        // Before the floor this was a HOLD for EFFORT_OVER against the saved 6,5 target.
+        assertEquals(SessionVerdict.PROGRESS, ProgressionEngine.evaluateSession(belowFloor, sets))
+        // Without back-offs the saved target still governs, so the floor does not leak into straight sets.
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.EFFORT_OVER),
+            ProgressionEngine.evaluateSessionWithReason(
+                belowFloor.copy(backoffSetCount = 0, backoffPercentage = 0f), sets
+            )
+        )
+    }
+
     // ── which sets get a vote ───────────────────────────────────────────────
     // A back-off runs at ~85% and RPE-2, so it is not a verdict on the top set's prescription.
     // A straight set repeats the same prescription, so it is.
