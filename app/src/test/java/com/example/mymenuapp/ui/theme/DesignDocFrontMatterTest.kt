@@ -54,18 +54,19 @@ class DesignDocFrontMatterTest {
         role.replace(Regex("([A-Z])")) { "-" + it.value.lowercase(Locale.US) }
 
     @Test
-    fun `front-matter matcher begge schemes`() {
+    fun `front-matter matcher det lyse scheme`() = assertFrontMatter(dark = false)
+
+    @Test
+    fun `front-matter matcher det moerke scheme`() = assertFrontMatter(dark = true)
+
+    private fun assertFrontMatter(dark: Boolean) {
         val doc = frontMatter(designDoc())
-        listOf(
-            false to scheme(dark = false),
-            true to scheme(dark = true)
-        ).forEach { (dark, s) ->
-            val prefix = if (dark) "dark-" else "light-"
-            roles.forEach { (role, value) ->
-                val key = prefix + kebab(role)
-                val expected = String.format(Locale.US, "%06X", value(s).toArgb() and 0xFFFFFF)
-                assertEquals("DESIGN.md $key afviger fra Theme.kt", expected, doc[key])
-            }
+        val s = scheme(dark = dark)
+        val prefix = if (dark) "dark-" else "light-"
+        roles.forEach { (role, value) ->
+            val key = prefix + kebab(role)
+            val expected = String.format(Locale.US, "%06X", value(s).toArgb() and 0xFFFFFF)
+            assertEquals("DESIGN.md $key afviger fra Theme.kt", expected, doc[key])
         }
     }
 
