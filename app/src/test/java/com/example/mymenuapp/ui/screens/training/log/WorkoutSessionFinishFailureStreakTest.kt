@@ -203,6 +203,24 @@ class WorkoutSessionFinishFailureStreakTest {
         assertEquals("a first failure holds the weight", 100.0, update.weight, 0.001)
     }
 
+    /** The write marks the workout complete, so a recalculation must refuse an unfinished day. */
+    @Test
+    fun `an unfinished workout is never marked complete by a recalculation`() {
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns
+            testWorkout(id = 42L, date = day, isCompleted = false)
+        val testDispatcher = UnconfinedTestDispatcher()
+
+        finishFor(MutableStateFlow(WorkoutSessionState()), testDispatcher)
+            .recalculateTargetsForCompletedWorkout(day)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 0) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+    }
+
     private fun finishFor(
         state: MutableStateFlow<WorkoutSessionState>,
         dispatcher: UnconfinedTestDispatcher

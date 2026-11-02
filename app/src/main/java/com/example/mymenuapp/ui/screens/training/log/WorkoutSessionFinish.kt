@@ -506,15 +506,20 @@ internal class WorkoutSessionFinish(
     }
 
     // A re-locked session's own failure is already in the streak, so it is discounted (#128.2).
-    fun recalculateTargetsForCompletedWorkout(date: LocalDate) {
+    fun recalculateTargetsForCompletedWorkout(date: LocalDate, onApplied: () -> Unit = {}) {
         scope.launch {
             try {
+                // The edit's own set toggles may still be queued; reading before they land would
+                // recompute from the sets the lifter just corrected.
+                toggle.drainToggleDbChannel()
                 val stored = withContext(ioDispatcher) {
                     loggingRepository.getWorkoutByDate(date)?.let { workout ->
                         workout to loggingRepository.getExercisesWithSetsSync(workout.id)
                     }
                 } ?: return@launch
                 val (workout, exercises) = stored
+                // The write below marks the workout complete, so an unfinished day must not reach it.
+                if (!workout.isCompleted) return@launch
                 val periodization = state.value.activeProgramPeriodization
                 val progress = withContext(ioDispatcher) {
                     computeProgressUpdates(
@@ -543,6 +548,7 @@ internal class WorkoutSessionFinish(
                     weekInBlock = workout.weekInBlock,
                     sessionStartedAt = workout.sessionStartedAt
                 )
+                onApplied()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

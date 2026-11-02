@@ -260,7 +260,14 @@ class WorkoutSessionViewModel @Inject constructor(
 
 
     fun setEditCompletedSession(enabled: Boolean) {
+        val wasEditing = _state.value.isEditingCompletedSession
         _state.update { it.copy(isEditingCompletedSession = enabled) }
+        // #128.2: leaving edit mode recomputes what the corrected session earned, then reloads
+        // the page so the rows show the new target instead of the pre-edit one.
+        if (!enabled && wasEditing) {
+            val date = _state.value.currentPageDate
+            finish.recalculateTargetsForCompletedWorkout(date) { pages.invalidateCache(date) }
+        }
     }
 
     fun startExerciseRestTimer(seconds: Int) = startRestTimerService(seconds)
