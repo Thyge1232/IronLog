@@ -3,8 +3,10 @@ package com.example.mymenuapp.ui.screens.analytics
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.ui.components.formatComputedKg
 import java.time.LocalDate
 
@@ -22,6 +24,8 @@ data class ExerciseDetailState(
     val lastSets: List<ExerciseDetailSet> = emptyList(),
     /** One e1RM point per training day since the window start, oldest first. */
     val e1rmSeries: List<Float> = emptyList(),
+    /** The same days as xBW, resolved per date; null when no weigh-in covers them (LOGIC-020). */
+    val relativeSeries: List<Float>? = null,
     val nextTarget: ExerciseNextTarget? = null
 )
 
@@ -31,21 +35,26 @@ internal fun buildExerciseDetail(
     exerciseName: String,
     sets: List<RawPrSet>,
     since: LocalDate,
-    slot: ExerciseSlot?
+    slot: ExerciseSlot?,
+    weighIns: List<BodyweightReading> = emptyList()
 ): ExerciseDetailState {
     val mine = sets.filter { it.exerciseId == exerciseId }
     val lastDate = mine.maxOfOrNull { it.date }
-    val series = mine
+    val dailyWithDates = mine
         .filter { !it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
         .groupBy { it.date }
         .toSortedMap()
-        .values
-        .mapNotNull { day ->
+        .mapNotNull { (date, day) ->
             val dayMax = day.maxOfOrNull { it.weight } ?: 0.0
-            day.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
-                .map { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat() }
-                .maxOrNull()
+            val e1rm = day.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat() }
+                ?: return@mapNotNull null
+            date to e1rm
         }
+    // One resolved bodyweight per training day, so the sheet never divides a window by a single weigh-in.
+    val relativeSeries = if (weighIns.isEmpty()) null else dailyWithDates.mapNotNull { (date, e1rm) ->
+        PrCalculator.resolveBodyweightOn(date, weighIns)?.toFloat()?.takeIf { it > 0f }?.let { bw -> e1rm / bw }
+    }
     return ExerciseDetailState(
         exerciseId = exerciseId,
         exerciseName = exerciseName,
@@ -54,7 +63,8 @@ internal fun buildExerciseDetail(
         lastSets = mine.filter { it.date == lastDate }
             .sortedBy { it.setNumber }
             .map { ExerciseDetailSet(it.weight, it.reps, it.rpe) },
-        e1rmSeries = series,
+        e1rmSeries = dailyWithDates.map { it.second },
+        relativeSeries = relativeSeries,
         nextTarget = slot?.let {
             ExerciseNextTarget(it.targetWeight?.takeIf { w -> w > 0.0 }, it.targetReps, it.targetRpe)
         }

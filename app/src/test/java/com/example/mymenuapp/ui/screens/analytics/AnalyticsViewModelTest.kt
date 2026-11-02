@@ -351,7 +351,7 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `key lift e1RM trend reports last minus first inside the period`() {
+    fun `key lift e1RM trend reports the half-against-half change inside the period`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
             RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = today.minusWeeks(2)),
@@ -366,6 +366,40 @@ class AnalyticsViewModelTest {
         assertEquals(listOf(121f, 125f), trend.series)
         assertEquals(125f, trend.latest ?: 0f, 0.001f)
         assertEquals(4.0f, trend.delta ?: 0f, 0.001f)
+    }
+
+    // R9:LOGIC-019
+    @Test
+    fun `key lift e1RM trend compares half against half, not last against first`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 100.0, reps = 1, rpe = 10f, date = today.minusWeeks(4)),
+            RawPrSet(1L, "Bench Press", weight = 140.0, reps = 1, rpe = 10f, date = today.minusWeeks(3)),
+            RawPrSet(1L, "Bench Press", weight = 100.0, reps = 1, rpe = 10f, date = today.minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 104.0, reps = 1, rpe = 10f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val trend = vm.uiState.value.keyLifts.single().trend
+        // First half 120 vs last half 102; last minus first would have claimed +4.
+        assertEquals(-18.0f, trend.delta ?: 0f, 0.001f)
+        assertFalse(trend.isFlat)
+    }
+
+    @Test
+    fun `a move inside the noise band is flat`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = today.minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 124.0, reps = 1, rpe = 10f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.keyLifts.single().trend.isFlat)
     }
 
     @Test

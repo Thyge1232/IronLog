@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Ren logik bag key-lift-rækken: relativ kolonne og tal (R9:LOGIC-021, R9:UI-012). */
@@ -53,5 +55,27 @@ class ProgressRowRulesTest {
     @Test
     fun `e1rm vises som heltal`() {
         assertEquals("125", formatE1rm(125.4f))
+    }
+
+    // R9:LOGIC-019
+    @Test
+    fun `en aendring inden for stoejbaandet skrives som flat, ikke som et tal`() {
+        val trend = KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f))
+        assertTrue(trend.isFlat)
+        assertEquals("~ flat", formatTrendDeltaKg(trend.delta!!, trend.isFlat))
+        assertEquals("~ flat", formatTrendDeltaXbw(0.04f, true))
+    }
+
+    @Test
+    fun `en aendring uden for baandet beholder hele kg`() {
+        val trend = KeyLiftE1rmTrend(listOf(100f, 101f, 110f, 120f))
+        assertFalse(trend.isFlat)
+        assertEquals("+15\u00A0kg", formatTrendDeltaKg(trend.delta!!, trend.isFlat))
+    }
+
+    @Test
+    fun `et nuldelta beholder tavlens plus minus nul`() {
+        val trend = KeyLiftE1rmTrend(listOf(185f, 185f))
+        assertEquals("\u00B10\u00A0kg", formatTrendDeltaKg(trend.delta!!, trend.isFlat))
     }
 }

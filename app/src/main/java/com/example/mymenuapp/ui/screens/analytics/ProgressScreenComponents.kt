@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,7 +57,7 @@ import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
@@ -350,26 +349,16 @@ internal fun CoachCta(
     onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    IronLogPrimaryButton(
+    IronLogSecondaryButton(
+        text = coachCtaLabel(period),
         onClick = {
             val (fromDate, toDate) = chartPeriodRange(period, today)
             onNavigateToAiExport(fromDate, toDate, exerciseIds)
         },
         modifier = modifier.fillMaxWidth(),
         height = SecondaryActionHeight,
-        shape = PillShape,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-        )
-    ) {
-        Text(
-            text = coachCtaLabel(period),
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
+        shape = PillShape
+    )
 }
 
 @Composable
@@ -394,9 +383,9 @@ internal fun relativeRowState(row: KeyLiftRow): RelativeRowState = when {
     else -> RelativeRowState.NO_SETS
 }
 
-/** Progression may be green; a regression is neutral, never a danger signal (DESIGN.md:206). */
-internal fun deltaSignalRole(delta: Float): SignalRole =
-    if (delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
+/** Progression may be green; a regression or a plateau is neutral, never a danger signal (DESIGN.md:206). */
+internal fun deltaSignalRole(delta: Float, isFlat: Boolean = false): SignalRole =
+    if (!isFlat && delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
 
 /** Delta i kg: "±0\u00A0kg" ved nul som på tavlen, ellers fortegn med ægte minus (B10-P2-6). */
 internal fun formatDeltaKg(delta: Float): String =
@@ -413,6 +402,15 @@ internal fun formatDeltaE1rmKg(delta: Float): String {
         else -> "\u2212$magnitude\u00A0kg"
     }
 }
+
+/** A move inside the noise band is a plateau; printing its number would overstate it (LOGIC-019). */
+internal fun formatTrendDeltaKg(delta: Float, isFlat: Boolean): String =
+    if (isFlat && Math.round(delta) != 0) "~ flat" else formatDeltaE1rmKg(delta)
+
+/** Same rule for the xBW column; a true zero keeps the table's own "±0" writing. */
+internal fun formatTrendDeltaXbw(delta: Float, isFlat: Boolean): String =
+    if (isFlat && kotlin.math.abs(delta) >= 0.005f) "~ flat"
+    else String.format(Locale.US, "%+.2f\u00D7BW", delta)
 
 internal fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
 

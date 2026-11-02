@@ -344,10 +344,7 @@ internal fun ProgressContent(
                 span = periodSpan,
                 isRelativeStrength = uiState.isRelativeStrength,
                 bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
-                relativeSeries = uiState.keyLifts
-                    .firstOrNull { it.exerciseId == detail.exerciseId }
-                    ?.relativeTrend
-                    ?.series,
+                relativeSeries = detail.relativeSeries,
                 onDismiss = onDismissExerciseDetail
             )
         }
@@ -633,10 +630,10 @@ private fun KeyLiftRowItem(
                     )
                     relTrend.delta?.let { delta ->
                         Text(
-                            text = String.format(Locale.US, "%+.2f×BW", delta),
+                            text = formatTrendDeltaXbw(delta, relTrend.isFlat),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
-                            color = if (delta > 0f) {
+                            color = if (deltaSignalRole(delta, relTrend.isFlat) == SignalRole.SUCCESS) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -706,10 +703,10 @@ private fun KeyLiftRowItem(
                     }
                     trend.delta?.let { delta ->
                         Text(
-                            text = formatDeltaE1rmKg(delta),
+                            text = formatTrendDeltaKg(delta, trend.isFlat),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
-                            color = if (deltaSignalRole(delta) == SignalRole.SUCCESS) {
+                            color = if (deltaSignalRole(delta, trend.isFlat) == SignalRole.SUCCESS) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant

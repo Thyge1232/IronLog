@@ -4,6 +4,7 @@ import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.domain.BodyweightReading
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -87,6 +88,59 @@ class ExerciseDetailTest {
 
         assertEquals(2, detail.e1rmSeries.size)
         assertTrue(detail.e1rmSeries[0] < detail.e1rmSeries[1])
+    }
+
+    @Test
+    fun `relative series resolves bodyweight per training day, not one latest weigh-in`() {
+        val detail = buildExerciseDetail(
+            exerciseId = 1L,
+            exerciseName = "Bench Press",
+            sets = listOf(
+                set(today.minusDays(14), 100.0, 5),
+                set(today.minusDays(2), 120.0, 5)
+            ),
+            since = today.minusWeeks(4),
+            slot = null,
+            weighIns = listOf(
+                BodyweightReading(today.minusDays(14), 80f),
+                BodyweightReading(today.minusDays(2), 90f)
+            )
+        )
+
+        assertEquals(detail.e1rmSeries[0] / 80f, detail.relativeSeries!![0], 0.0001f)
+        assertEquals(detail.e1rmSeries[1] / 90f, detail.relativeSeries!![1], 0.0001f)
+        // Dividing the whole window by the newest weigh-in gives a different first point.
+        assertTrue(detail.relativeSeries != detail.e1rmSeries.map { it / 90f })
+    }
+
+    @Test
+    fun `a day outside the carry-forward window gets no relative point`() {
+        val detail = buildExerciseDetail(
+            exerciseId = 1L,
+            exerciseName = "Bench Press",
+            sets = listOf(
+                set(today.minusDays(14), 100.0, 5),
+                set(today.minusDays(2), 120.0, 5)
+            ),
+            since = today.minusWeeks(4),
+            slot = null,
+            weighIns = listOf(BodyweightReading(today.minusDays(14), 80f))
+        )
+
+        assertEquals(1, detail.relativeSeries!!.size)
+    }
+
+    @Test
+    fun `without weigh-ins the sheet gets no relative series instead of one divisor`() {
+        val detail = buildExerciseDetail(
+            exerciseId = 1L,
+            exerciseName = "Bench Press",
+            sets = listOf(set(today.minusDays(2), 120.0, 5)),
+            since = today.minusWeeks(4),
+            slot = null
+        )
+
+        assertNull(detail.relativeSeries)
     }
 
     @Test
