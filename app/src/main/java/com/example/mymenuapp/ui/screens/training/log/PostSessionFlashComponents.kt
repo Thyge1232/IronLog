@@ -119,24 +119,28 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
             ) {
                 VerdictLine(target = target)
                 Spacer(modifier = Modifier.weight(1f))
-                nextWeightStart(target)?.let { start ->
+                // "30 →" sits above the target, not beside it: at 1.3× the verdict and the
+                // old weight together would leave the target clipped (A11Y-004).
+                Column(horizontalAlignment = Alignment.End) {
+                    nextWeightStart(target)?.let { start ->
+                        Text(
+                            text = start,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                     Text(
-                        text = start,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = nextWeightLabel(target),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
-                        softWrap = false
+                        softWrap = false,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.widthIn(min = 64.dp)
                     )
                 }
-                Text(
-                    text = nextWeightLabel(target),
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = 64.dp)
-                )
             }
             nextTargetNote(target)?.let { note ->
                 Text(

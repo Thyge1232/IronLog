@@ -514,15 +514,16 @@ class PostSessionFlashScreenshotTest {
             .getUnclippedBoundsInRoot()
         val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
+        val start = compose.onNodeWithText("30 →", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
         val name = compose.onNodeWithText(longName, useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         assertTrue("the verdict stays on one line", verdict.height.value < 24f * 1.3f)
         assertTrue("the name spans the row", name.right.value >= root.right.value - 40f)
         assertTrue("the verdict is below the name", verdict.top.value >= name.bottom.value - 1f)
-        val centers = listOf(verdict, weight).map { (it.top.value + it.bottom.value) / 2f }
-        val spread = centers.maxOrNull()!! - centers.minOrNull()!!
-        assertTrue("verdict and weight share the second line, spread ${spread}dp", spread <= 1f)
+        assertTrue("the old weight is above the target", start.bottom.value <= weight.top.value + 1f)
+        assertTrue("the target weight is not pushed out of the card", weight.right.value <= root.right.value)
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
