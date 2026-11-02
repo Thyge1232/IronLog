@@ -4,7 +4,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -52,10 +52,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.WeekConfig
@@ -66,7 +70,7 @@ import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IndustrialStepperButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
@@ -74,6 +78,7 @@ import com.example.mymenuapp.ui.components.VolumeCockpitSkeleton
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -674,16 +679,39 @@ private fun RestDaysCard(
             onClick = null
         ) {
             if (editable) {
-                // DS-011: samme stepper som resten af appen — egen sammensætning må ikke opstå.
-                IndustrialStepperCard(
-                    label = "Per rotation",
-                    value = restDaysValueLabel(currentRestDays, trainingDays),
-                    onDecrease = onDecreaseRestDays,
-                    onIncrease = onIncreaseRestDays,
-                    modifier = Modifier.width(IntrinsicSize.Min),
-                    decreaseEnabled = canDecrease,
-                    increaseEnabled = canIncrease
-                )
+                // DS-011: samme stepperknap som resten af appen — egen sammensætning må ikke opstå.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IndustrialStepperButton(
+                        icon = Lucide.Minus,
+                        onClick = onDecreaseRestDays,
+                        enabled = canDecrease,
+                        repeatable = true,
+                        label = "Decrease rest days",
+                        shape = PillShape
+                    )
+                    Text(
+                        text = restDaysValueLabel(currentRestDays, trainingDays),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .widthIn(min = 56.dp)
+                            .padding(horizontal = 4.dp)
+                    )
+                    IndustrialStepperButton(
+                        icon = Lucide.Plus,
+                        onClick = onIncreaseRestDays,
+                        enabled = canIncrease,
+                        repeatable = true,
+                        label = "Increase rest days",
+                        shape = PillShape
+                    )
+                }
             } else {
                 Text(
                     text = if (fromDayList) restDaysFromDayListLabel(s.restDaysInList)
