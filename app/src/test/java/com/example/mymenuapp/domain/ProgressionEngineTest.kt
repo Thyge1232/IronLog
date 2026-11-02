@@ -739,4 +739,111 @@ class ProgressionEngineTest {
         assertEquals(100.0, target.weight, 1e-9)
         assertEquals(12, target.reps)
     }
+
+    // ── why a session held (LOGIC-011) ──────────────────────────────────────
+    // One reason per branch, so "Weight held" can be replaced by the fact that caused it.
+
+    private fun reasonOf(
+        sets: List<LoggedSetData>,
+        strategy: ProgressionStrategy.RpeAuto = defaultStrategy,
+        prescribedWeight: Double? = null,
+        targetSets: Int = 0,
+    ) = ProgressionEngine.evaluateSessionWithReason(strategy, sets, prescribedWeight, targetSets)
+
+    @Test
+    fun `a session with nothing logged holds without naming a set`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.NO_GOVERNING_SET),
+            reasonOf(emptyList())
+        )
+    }
+
+    @Test
+    fun `an unmeasured set holds for the missing RPE`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.RPE_MISSING),
+            reasonOf(listOf(set(1, reps = 8, rpe = null)))
+        )
+    }
+
+    @Test
+    fun `stopping before the planned sets holds because the sets are short`() {
+        val sets = listOf(set(1), set(2))
+
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.SETS_SHORT),
+            reasonOf(sets, straightSets, targetSets = 3)
+        )
+    }
+
+    @Test
+    fun `missing reps at target effort holds for the reps`() {
+        // Reps short, effort not over the tolerance: a HOLD that is neither a set-count nor an RPE story.
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.REPS_SHORT),
+            reasonOf(listOf(set(1, reps = 5, rpe = 8.0f)))
+        )
+    }
+
+    @Test
+    fun `hitting the reps but grinding holds for the effort`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.EFFORT_OVER),
+            reasonOf(listOf(set(1, reps = 8, rpe = 9.0f)))
+        )
+    }
+
+    @Test
+    fun `lifting under the prescription holds because of the prescription`() {
+        assertEquals(
+            SessionEvaluation(SessionVerdict.HOLD, HoldReason.UNDER_PRESCRIBED),
+            reasonOf(listOf(set(1, weight = 100.0, reps = 8, rpe = 7.0f)), prescribedWeight = 140.0)
+        )
+    }
+
+    @Test
+    fun `a verdict that moves the weight carries no hold reason`() {
+        val progressed = listOf(set(1, reps = 8, rpe = 7.5f))
+        val regressed = listOf(set(1, reps = 5, rpe = 9.5f))
+
+        assertEquals(
+            SessionEvaluation(SessionVerdict.PROGRESS, null),
+            reasonOf(progressed)
+        )
+        assertEquals(
+            SessionEvaluation(SessionVerdict.REGRESS, null),
+            reasonOf(regressed)
+        )
+    }
+
+    @Test
+    fun `every evaluation names a reason whenever it holds`() {
+        val sessions = listOf(
+            emptyList(),
+            listOf(set(1, reps = 8, rpe = null)),
+            listOf(set(1), set(2)),
+            listOf(set(1, reps = 5, rpe = 8.0f)),
+            listOf(set(1, reps = 8, rpe = 9.0f)),
+            listOf(set(1, weight = 100.0, reps = 8, rpe = 7.0f)),
+            listOf(set(1, reps = 5, rpe = 9.5f)),
+            listOf(set(1, reps = 8, rpe = 7.5f)),
+        )
+
+        sessions.forEach { sets ->
+            val evaluation = ProgressionEngine.evaluateSessionWithReason(
+                defaultStrategy, sets, prescribedWeight = null, targetSets = 0
+            )
+            assertEquals(
+                "verdict must not drift from evaluateSession",
+                ProgressionEngine.evaluateSession(defaultStrategy, sets),
+                evaluation.verdict
+            )
+            assertEquals(
+                "a HOLD must say why (${sets.map { it.reps }})",
+                evaluation.verdict == SessionVerdict.HOLD,
+                evaluation.holdReason != null
+            )
+        }
+    }
+}
 }
