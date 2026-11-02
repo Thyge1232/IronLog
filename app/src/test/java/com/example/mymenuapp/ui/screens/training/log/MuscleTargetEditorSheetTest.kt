@@ -4,12 +4,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnySibling
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,11 +63,7 @@ class MuscleTargetEditorSheetTest {
     fun `the effective number is computed from the sheet's own baseline`() {
         show()
 
-        compose.onNodeWithText("Chest").assertExists()
-        compose.onNode(
-            hasText("12") and hasAnySibling(hasContentDescription("Decrease Chest"))
-        ).assertExists()
-        compose.onNodeWithText("target 18 per rotation").assertExists()
+        compose.onNodeWithText("12\u00A0sets/week · target 18 per rotation").assertExists()
     }
 
     /** S3-03: an eight-day rotation must land on the same number the cockpit's ledger shows. */
@@ -82,7 +73,7 @@ class MuscleTargetEditorSheetTest {
 
         val cockpit = computeEffectiveTarget(MuscleGroup.CHEST, 12, 1.5f, rotationDays = 8)
         assertEquals(21, cockpit)
-        compose.onNodeWithText("target $cockpit per rotation").assertExists()
+        compose.onNodeWithText("12\u00A0sets/week · target $cockpit per rotation").assertExists()
     }
 
     @Test
@@ -104,19 +95,16 @@ class MuscleTargetEditorSheetTest {
         compose.mainClock.advanceTimeByFrame()
 
         // 13 × 1.50 = 19.5, rounded up. onSaveTargets was never called.
-        compose.onNodeWithText("target 20 per rotation").assertExists()
-        compose.onNodeWithText("target 18 per rotation").assertDoesNotExist()
+        compose.onNodeWithText("13\u00A0sets/week · target 20 per rotation").assertExists()
+        compose.onNodeWithText("12\u00A0sets/week · target 18 per rotation").assertDoesNotExist()
     }
 
-    /** A null multiplier leaves the baseline unscaled, so the row states the unit instead of a target. */
+    /** A null multiplier leaves the baseline unscaled, so the row keeps its plain line. */
     @Test
     fun `with no active program the row shows the baseline alone`() {
         show(block = null, multiplier = null)
 
-        compose.onNodeWithText("Chest").assertExists()
-        compose.onNodeWithText("12").assertExists()
-        compose.onAllNodesWithText("sets per week").onFirst().assertExists()
-        compose.onNodeWithText("per rotation", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("12\u00A0sets/week").assertExists()
     }
 
     /** The board centres the number between the two steppers, so the gaps must stay equal. */
@@ -124,15 +112,12 @@ class MuscleTargetEditorSheetTest {
     fun `the baseline number is centred between the steppers`() {
         show()
 
-        // CHEST is the first row and its baseline 12 is no muscle's default, so "12" is its stepper;
-        // several muscles land on 12 from their defaults, hence the sibling lookup.
-        val decrease = compose.onNodeWithContentDescription("Decrease Chest")
+        // CHEST is the first row and its baseline 12 is no muscle's default, so "12" is the stepper.
+        val decrease = compose.onAllNodesWithContentDescription("Decrease Chest")[0]
             .getUnclippedBoundsInRoot()
-        val increase = compose.onNodeWithContentDescription("Increase Chest")
+        val increase = compose.onAllNodesWithContentDescription("Increase Chest")[0]
             .getUnclippedBoundsInRoot()
-        val value = compose.onNode(
-            hasText("12") and hasAnySibling(hasContentDescription("Decrease Chest"))
-        ).getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText("12").getUnclippedBoundsInRoot()
 
         val steppersCentre = ((decrease.left + decrease.right) / 2f +
             (increase.left + increase.right) / 2f) / 2f

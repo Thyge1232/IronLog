@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
@@ -28,14 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -43,11 +51,11 @@ import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
-import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IndustrialStepperButton
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
@@ -246,6 +254,9 @@ fun MuscleTargetEditorSheet(
                 val isVisible = visibleState[muscle] ?: (muscle !in hiddenMuscles)
                 val muscleName =
                     muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                val fontScale = LocalDensity.current.fontScale
+                val decreaseEnabled = baseline > 2
+                val increaseEnabled = baseline < 36
 
                 TargetRowTile(
                     shape = ledgerTileShape(
@@ -253,48 +264,165 @@ fun MuscleTargetEditorSheet(
                         isLast = index == MuscleGroup.entries.lastIndex
                     )
                 ) {
-                    // DS-011: rækken er den fælles stepper; muskelens navn er dens label, så
-                    // TalkBack stadig siger "Increase Chest". Undertitlen bærer kun target.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(
-                            checked = isVisible,
-                            onCheckedChange = {
-                                haptic.perform(if (isVisible) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
-                                visibleState[muscle] = !isVisible
-                            },
-                            modifier = Modifier.semantics {
-                                contentDescription = if (isVisible) {
-                                    "Hide $muscleName on volume bar"
-                                } else {
-                                    "Show $muscleName on volume bar"
+                    if (fontScale >= 1.3f) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .padding(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Switch(
+                                    checked = isVisible,
+                                    onCheckedChange = {
+                                        haptic.perform(if (isVisible) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                                        visibleState[muscle] = !isVisible
+                                    },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = if (isVisible) {
+                                            "Hide $muscleName on volume bar"
+                                        } else {
+                                            "Show $muscleName on volume bar"
+                                        }
+                                    }
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        muscle.displayName(),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (activeBlock != null) {
+                                            "$baseline\u00A0sets/week · target $effective per rotation"
+                                        } else {
+                                            "$baseline\u00A0sets/week"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            BaselineStepper(
-                                label = muscle.displayName(),
-                                baseline = baseline,
-                                onBaselineChange = { targetsState[muscle] = it },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = if (activeBlock != null) {
-                                    "target $effective per rotation"
-                                } else {
-                                    "sets per week"
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IndustrialStepperButton(
+                                    icon = Icons.Default.Remove,
+                                    onClick = {
+                                        targetsState[muscle] =
+                                            ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
+                                    },
+                                    enabled = decreaseEnabled,
+                                    repeatable = true,
+                                    label = "Decrease ${muscle.displayName()}",
+                                    shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                                )
+                                Text(
+                                    baseline.toString(),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.widthIn(min = 32.dp)
+                                )
+                                IndustrialStepperButton(
+                                    icon = Icons.Default.Add,
+                                    onClick = {
+                                        targetsState[muscle] =
+                                            ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
+                                    },
+                                    enabled = increaseEnabled,
+                                    repeatable = true,
+                                    label = "Increase ${muscle.displayName()}",
+                                    shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Switch(
+                                checked = isVisible,
+                                onCheckedChange = {
+                                    haptic.perform(if (isVisible) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                                    visibleState[muscle] = !isVisible
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier
+                                    .semantics {
+                                        contentDescription = if (isVisible) {
+                                            "Hide $muscleName on volume bar"
+                                        } else {
+                                            "Show $muscleName on volume bar"
+                                        }
+                                    }
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    muscle.displayName(),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (activeBlock != null) {
+                                        "$baseline sets/week · target $effective per rotation"
+                                    } else {
+                                        "$baseline sets/week"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            IndustrialStepperButton(
+                                icon = Icons.Default.Remove,
+                                onClick = {
+                                    targetsState[muscle] =
+                                        ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
+                                },
+                                enabled = decreaseEnabled,
+                                repeatable = true,
+                                label = "Decrease ${muscle.displayName()}",
+                                shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                            )
+                            Text(
+                                baseline.toString(),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.widthIn(min = 32.dp)
+                            )
+                            IndustrialStepperButton(
+                                icon = Icons.Default.Add,
+                                onClick = {
+                                    targetsState[muscle] =
+                                        ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
+                                },
+                                enabled = increaseEnabled,
+                                repeatable = true,
+                                label = "Increase ${muscle.displayName()}",
+                                shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
                             )
                         }
                     }
@@ -331,23 +459,4 @@ private fun TargetRowTile(
     ) {
         content()
     }
-}
-
-/** DS-011: muskelrækkens stepper er den fælles; grænsen 2..36 er musklens, ikke stepperens. */
-@Composable
-private fun BaselineStepper(
-    label: String,
-    baseline: Int,
-    onBaselineChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    IndustrialStepperCard(
-        label = label,
-        value = baseline.toString(),
-        onDecrease = { onBaselineChange((baseline - 1).coerceAtLeast(2)) },
-        onIncrease = { onBaselineChange((baseline + 1).coerceAtMost(36)) },
-        modifier = modifier,
-        decreaseEnabled = baseline > 2,
-        increaseEnabled = baseline < 36
-    )
 }
