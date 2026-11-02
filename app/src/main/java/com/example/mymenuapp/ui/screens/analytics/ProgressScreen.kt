@@ -340,6 +340,10 @@ internal fun ProgressContent(
                 span = periodSpan,
                 isRelativeStrength = uiState.isRelativeStrength,
                 bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
+                relativeSeries = uiState.keyLifts
+                    .firstOrNull { it.exerciseId == detail.exerciseId }
+                    ?.relativeTrend
+                    ?.series,
                 onDismiss = onDismissExerciseDetail
             )
         }

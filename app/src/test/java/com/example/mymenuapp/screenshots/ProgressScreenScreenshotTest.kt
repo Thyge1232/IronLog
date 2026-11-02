@@ -814,6 +814,33 @@ class ProgressScreenScreenshotTest {
         )
     )
 
+    // R9:LOGIC-020
+    @Test
+    fun `the exercise detail sheet plots the row's xBW days`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ExerciseDetailSheet(
+                    detail = ExerciseDetailState(
+                        exerciseId = 1L,
+                        exerciseName = "Bench Press",
+                        isLoading = false,
+                        e1rmSeries = listOf(121f, 125f)
+                    ),
+                    span = "12 weeks",
+                    isRelativeStrength = true,
+                    bodyweightKg = 82.4,
+                    relativeSeries = listOf(1.40f, 1.60f),
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("1.60×BW").assertExists()
+        compose.onNodeWithText("+0.20×BW").assertExists()
+        compose.onNodeWithText("1.52×BW").assertDoesNotExist()
+    }
+
     @Test
     fun `exercise detail sheet light`() =
         captureSheet("progress-exercise-detail-light", dark = false) {
