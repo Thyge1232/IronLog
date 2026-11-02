@@ -38,6 +38,30 @@ private fun referenceWeightMax(page: WorkoutPageState, plannedExerciseId: Long):
     page.exercises.firstOrNull { it.exercise.id == plannedExerciseId }
         ?.history?.maxOfOrNull { it.weight } ?: 0.0
 
+/** The number the row shows in the cell: the set's own value, else the suggestion, else the plan. */
+internal fun displayedNumber(
+    exercise: ExerciseWithSets?,
+    set: SetInput?,
+    type: AdjustType
+): Double? = when (type) {
+    AdjustType.WEIGHT -> set?.weight?.takeIf { it > 0.0 } ?: exercise?.suggestedWeight
+        ?: exercise?.exercise?.targetWeight
+
+    AdjustType.REPS -> set?.reps?.toDouble()?.takeIf { it > 0.0 }
+        ?: exercise?.exercise?.targetReps?.toDouble()
+
+    AdjustType.RPE -> set?.rpe?.toDouble()?.takeIf { it > 0.0 }
+        ?: exercise?.exercise?.targetRpe?.toDouble()
+}
+
+/** The same number as editable text; "" when nothing is known, so an empty field keeps the row's value. */
+internal fun displayedText(number: Double?, type: AdjustType): String = when {
+    number == null -> ""
+    type == AdjustType.WEIGHT -> formatWeightInput(number)
+    type == AdjustType.REPS -> number.toInt().toString()
+    else -> formatRpe(number.toFloat())
+}
+
 internal class WorkoutSessionInput(
     private val state: MutableStateFlow<WorkoutSessionState>,
     private val activeInput: MutableStateFlow<ActiveInputTarget?>,
@@ -164,12 +188,28 @@ internal class WorkoutSessionInput(
             )
         }
         var nextInput: ActiveInputTarget? = null
+        val currentExercise =
+            pageState.exercises.firstOrNull { it.exercise.id == current.exerciseId }
         when (current.type) {
-            AdjustType.WEIGHT -> nextInput =
-                current.copy(type = AdjustType.REPS, currentValue = "", isFirstKeystroke = true)
+            // UX-008: the next field starts on the value the row shows, so the pad's echo
+            // never reads "—" next to a row with a number in it. First keystroke still replaces it.
+            AdjustType.WEIGHT -> nextInput = current.copy(
+                type = AdjustType.REPS,
+                currentValue = displayedText(
+                    displayedNumber(currentExercise, currentSet, AdjustType.REPS),
+                    AdjustType.REPS
+                ),
+                isFirstKeystroke = true
+            )
 
-            AdjustType.REPS -> nextInput =
-                current.copy(type = AdjustType.RPE, currentValue = "", isFirstKeystroke = true)
+            AdjustType.REPS -> nextInput = current.copy(
+                type = AdjustType.RPE,
+                currentValue = displayedText(
+                    displayedNumber(currentExercise, currentSet, AdjustType.RPE),
+                    AdjustType.RPE
+                ),
+                isFirstKeystroke = true
+            )
 
             AdjustType.RPE -> {
                 val freshExercises = state.value.pageCache[date]?.exercises ?: run {
@@ -195,7 +235,10 @@ internal class WorkoutSessionInput(
                                     exerciseId = ex.exercise.id,
                                     setId = s.id,
                                     type = AdjustType.WEIGHT,
-                                    currentValue = "",
+                                    currentValue = displayedText(
+                                        displayedNumber(ex, s, AdjustType.WEIGHT),
+                                        AdjustType.WEIGHT
+                                    ),
                                     isFirstKeystroke = true,
                                     weightIncrement = increment
                                 )
@@ -242,26 +285,15 @@ internal class WorkoutSessionInput(
             val exWithSets = page?.exercises?.find { it.exercise.id == input.exerciseId }
             val set = exWithSets?.sets?.find { it.id == input.setId }
             val baseValue = if (input.currentValue.isEmpty()) {
-                when (input.type) {
-                    // Same chain as the row placeholder (ExerciseGridCard) and the logged weight.
-                    AdjustType.WEIGHT -> set?.weight?.takeIf { it > 0.0 }
-                        ?: exWithSets?.suggestedWeight
-                        ?: exWithSets?.exercise?.targetWeight ?: 0.0
-
-                    AdjustType.REPS -> set?.reps?.toDouble()?.takeIf { it > 0.0 }
-                        ?: exWithSets?.exercise?.targetReps?.toDouble() ?: 0.0
-
-                    AdjustType.RPE -> set?.rpe?.toDouble()?.takeIf { it > 0.0 }
-                        ?: exWithSets?.exercise?.targetRpe?.toDouble() ?: 0.0
-                }
+                displayedNumber(exWithSets, set, input.type) ?: 0.0
             } else input.currentValue.toDoubleOrNull() ?: return@update input
             val newValue = (baseValue + step).coerceAtLeast(0.0)
-            val formatted = when (input.type) {
-                AdjustType.WEIGHT -> formatWeightInput(newValue)
-                AdjustType.REPS -> newValue.toInt().toString()
-                AdjustType.RPE -> formatRpe(newValue.toFloat())
-            }
-            withEcho(input.copy(currentValue = formatted, isFirstKeystroke = false))
+            withEcho(
+                input.copy(
+                    currentValue = displayedText(newValue, input.type),
+                    isFirstKeystroke = false
+                )
+            )
         }
     }
 }
