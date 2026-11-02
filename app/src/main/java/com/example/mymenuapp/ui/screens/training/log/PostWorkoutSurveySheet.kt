@@ -133,11 +133,6 @@ fun PostWorkoutSurveyDialog(
         },
         footer = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = CardHairline
-                )
-                Spacer(Modifier.height(12.dp))
                 if (saveFailed) {
                     Text(
                         text = "Couldn't save. Your answers are kept — try again.",
