@@ -297,7 +297,7 @@ class AiReportEngineTest {
         )
 
         assertTrue(prompt, prompt.contains("2x 140 kg × 5 @8"))
-        assertFalse("a warm-up is not a working set", prompt.contains("40 kg"))
+        assertFalse("a warm-up is not a working set", prompt.contains(" 40 kg × 5") || prompt.contains("50 kg × 5"))
         assertTrue(prompt, prompt.contains("Sets logged: 2"))
         assertTrue(prompt, prompt.contains("Sets with RPE: 2/2 (100%)"))
     }
@@ -1437,6 +1437,36 @@ class AiReportEngineTest {
                 prompt.lines().first { it.contains("Rotations with logged sessions") },
             prompt.contains("- Rotations with logged sessions: 3/24 (8-day rotations)")
         )
+    }
+
+    // #140: a grid row clipped to 2 days must not hide or replace the 8-day rotation length.
+    @Test
+    fun `a clipped first row keeps the full rotation length in the summary and the count`() {
+        val from = LocalDate.of(2026, 10, 6)
+        val to = LocalDate.of(2026, 11, 3)
+        fun rotation(start: LocalDate, days: Int) = start.toEpochDay().toInt() to WeeklyVolumeData(
+            muscleVolumes = mapOf(MuscleGroup.CHEST to 4.0),
+            avgRpe = null,
+            label = "Rotation",
+            windowDays = days
+        )
+        val rows = listOf(
+            rotation(LocalDate.of(2026, 10, 13), 2),
+            rotation(LocalDate.of(2026, 10, 15), 8),
+            rotation(LocalDate.of(2026, 10, 23), 8)
+        )
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume), dateRange = from to to),
+            activeProgram = null,
+            weeklyVolume = rows.toMap(),
+            muscleTargets = emptyMap(),
+            baselineTargets = emptyMap()
+        ).first
+
+        assertTrue(prompt.contains("> Rows are 8-day rotations, not calendar weeks."))
+        assertTrue(prompt.contains("(8-day rotations)"))
+        assertFalse(prompt.contains("2-day rotations"))
     }
 
     @Test

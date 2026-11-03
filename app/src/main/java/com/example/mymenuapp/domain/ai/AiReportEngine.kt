@@ -241,12 +241,10 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("> Volume = hard sets as primary mover.")
             builder.appendLine("> \"+N.N sec\" = secondary work at 0.5 set each, not included in the percentage.")
             builder.appendLine("> Each row's target is the baseline pro-rated to the row's window and scaled by that window's block week.")
-            val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
-            if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
-                // Rows are not weeks; say so when the window is a single day.
-                builder.appendLine(
-                    "> Rows are ${windowDays.single()}-day rotations, not calendar weeks."
-                )
+            // A row clipped short of the rotation (#140) must not hide the rotation length: use the longest row.
+            val rotationDays = weeklyVolume.values.filter { it.label != null }.maxOfOrNull { it.windowDays }
+            if (rotationDays != null) {
+                builder.appendLine("> Rows are $rotationDays-day rotations, not calendar weeks.")
             }
             // One unscaled map feeds the header; each row is pro-rated to its window, scaled by
             // the block week frozen on that window's own sessions.
@@ -399,7 +397,7 @@ class AiReportEngine @Inject constructor(
                                 "${formatWeight(set.weight)} kg × ${set.reps} $rpeDisplay$e1rmStr"
                             }
                         } else {
-                            val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }
+                            val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }.entries.toList()
                             val e1rms = grouped.map { (key, _) ->
                                 OneRMCalculator.estimate1RM(key.first, key.second, key.third)
                             }
@@ -522,7 +520,7 @@ class AiReportEngine @Inject constructor(
         // INSTRUCTIONS FOR MACHINE-READABLE ADJUSTMENTS
         builder.appendLine("### INSTRUCTIONS FOR COACHING & PLAN ADJUSTMENTS")
         builder.appendLine("- TASK: Assess the export window against the active block's targets and recommend concrete adjustments for the next sessions.")
-        builder.appendLine("- DIRECTIVE (ANTI-SLOP): Provide strictly objective, concise, data-driven analysis. Prohibit all motivational fluff, conversational filler, generic platitudes, cheerleading, and vague generalities. Every conclusion must be directly grounded in the recorded weights, sets, e1RM trends, RPE adherence, and recovery metrics above.")
+        builder.appendLine("- DIRECTIVE (ANTI-SLOP): Provide strictly objective, concise, data-driven analysis. Prohibit all motivational fluff, conversational filler, generic platitudes, cheerleading, and vague generalities. Every conclusion must be directly grounded in the recorded weights, sets, e1RM trends, RPE, and recovery metrics above.")
         builder.appendLine("- ACTIONABLE RECOMMENDATIONS: If you recommend concrete program adjustments (e.g. deloading a plateaued lift, adjusting sets/volume, or swapping an exercise), format them as a valid `ironlog-patch` JSON block at the very end of your response:")
         builder.appendLine("```json:ironlog-patch")
         builder.appendLine("""{
@@ -778,7 +776,7 @@ class AiReportEngine @Inject constructor(
 
         // Counted in the same unit the volume rows above use. Reporting "weeks with sessions"
         // under a table of rotations left two different periods called the same thing again.
-        val rotationDays = volume.values.firstOrNull { it.label != null }?.windowDays
+        val rotationDays = volume.values.filter { it.label != null }.maxOfOrNull { it.windowDays }
         if (rotationDays != null) {
             // Most rotations overlapping the window: starts in [from-L+1, to] are (to-from)+L days,
             // one start per L days, so ceil((days+L)/L). The numerator counts overlap the same way.

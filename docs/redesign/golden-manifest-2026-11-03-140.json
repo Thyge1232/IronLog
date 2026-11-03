@@ -1,0 +1,19 @@
+{
+ "date": "2026-11-03",
+ "decision": "#140",
+ "count": 2,
+ "files": [
+  {
+   "class": "SheetCoverageScreenshotTest",
+   "png": "full-prompt-dark.png",
+   "change": "modified",
+   "round": "#140 AI-prompt"
+  },
+  {
+   "class": "SheetCoverageScreenshotTest",
+   "png": "full-prompt-light.png",
+   "change": "modified",
+   "round": "#140 AI-prompt"
+  }
+ ]
+}
