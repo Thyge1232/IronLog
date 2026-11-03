@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.RpeAdherence
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -136,12 +137,12 @@ class AiReportEngineTest {
         )
 
         // The model has to be told which population the number describes, or it will assume.
-        assertTrue(prompt.contains("PRIMARY mover"))
-        assertTrue(prompt.contains("NOT folded into the percentage"))
+        assertTrue(prompt.contains("hard sets as primary mover"))
+        assertTrue(prompt.contains("not included in the percentage"))
     }
 
     @Test
-    fun `the volume header names the surface the app actually has`() {
+    fun `the volume header names no screen of its own`() {
         val prompt = promptFor(
             weekly = mapOf(
                 202632 to WeeklyVolumeData(
@@ -153,8 +154,9 @@ class AiReportEngineTest {
         )
 
         // Named a weekly heatmap no screen has, so the model pointed the lifter at a surface
-        // that does not exist. Volume Cockpit is where the same count is shown.
-        assertTrue(prompt.contains("the same count Volume Cockpit shows"))
+        // that does not exist. The header states the rule and names no screen at all.
+        assertTrue(prompt.contains("> Volume = hard sets as primary mover."))
+        assertFalse("no screen is named", prompt.contains("Volume Cockpit"))
         assertFalse("no heatmap exists in the app", prompt.contains("heatmap", ignoreCase = true))
     }
 
@@ -174,6 +176,7 @@ class AiReportEngineTest {
         )
 
         // Here the strategy IS the prescription, so the count is a fact about what will happen.
+        assertTrue(prompt.contains("main lift"))
         assertTrue(prompt.contains("top set then 2 back-offs at 85%"))
     }
 
@@ -203,14 +206,33 @@ class AiReportEngineTest {
             weeklyVolume = emptyMap()
         ).first
 
-        assertTrue(prompt.contains("main lift"))
-        assertTrue(prompt.contains("sets after the first are programmed back-offs"))
+        assertFalse("a finished session plays no prescribed role", prompt.contains("main lift"))
+        assertTrue(prompt.contains("back-offs ~85% / RPE 7"))
         assertFalse("a count can only ever add a way to be wrong", prompt.contains("1 back-off at"))
     }
 
-    // RPE adherence: every completed work set, scored against its own target.
+    @Test
+    fun `a finished session states its back-offs without a prescription role`() {
+        val prompt = sessionPrompt(
+            sets = listOf(loggedSet(1, 127.5, 5, 7.5f), loggedSet(2, 107.5, 8, 7.0f)),
+            strategy = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        )
 
-    private fun adherenceLine(sets: List<SetInput>, strategy: String?): String =
+        assertTrue(prompt, prompt.contains("- Bench Press [back-offs ~85% / RPE 7]:"))
+        assertFalse("the log describes, it does not prescribe a role", prompt.contains("main lift"))
+    }
+
+    // RPE adherence: the view model scores every completed work set against its own target and
+    // shows the status; the prompt itself carries no per-session line.
+
+    private fun adherenceFor(sets: List<SetInput>, strategy: String?): RpeAdherence {
+        val samples = sets.map { set ->
+            set.rpe to engine.resolveSetTargetRpe(strategy, null, set.setNumber)
+        }
+        return engine.computeRpeAdherence(samples)!!
+    }
+
+    private fun sessionPrompt(sets: List<SetInput>, strategy: String? = null): String =
         engine.generatePrompt(
             workouts = listOf(
                 workoutWith(
@@ -225,13 +247,11 @@ class AiReportEngineTest {
             activeProgram = null,
             weeklyVolume = emptyMap()
         ).first
-            .lineSequence()
-            .first { it.contains("RPE adherence") }
 
     @Test
     fun `a performed back-off is scored against the back-off RPE, not the top set's`() {
-        // Top set 8.0 taken 7.5; two back-offs 7.0 taken 7.0: two of three sets on target.
-        val line = adherenceLine(
+        // Top set 8.0 taken 7.5; two back-offs floored at 7.0 taken 7.0: two of three on target.
+        val adherence = adherenceFor(
             sets = listOf(
                 loggedSet(1, 127.5, 5, 7.5f),
                 loggedSet(2, 107.5, 8, 7.0f),
@@ -240,14 +260,15 @@ class AiReportEngineTest {
             strategy = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}"""
         )
 
-        assertTrue(line, line.contains("66% on-target"))
-        assertTrue(line, line.contains("(2/3 rated sets)"))
+        assertEquals(66, adherence.percent)
+        assertEquals(3, adherence.rated)
+        assertEquals(2, adherence.onTarget)
     }
 
     @Test
     fun `a completed set the app drew first is still work the lifter did`() {
         // isAutoGenerated marks a row the app wrote, not a set the lifter skipped.
-        val line = adherenceLine(
+        val adherence = adherenceFor(
             sets = listOf(
                 loggedSet(1, 127.5, 5, 8.0f),
                 loggedSet(2, 107.5, 8, 9.5f, isAutoGenerated = true)
@@ -255,29 +276,41 @@ class AiReportEngineTest {
             strategy = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,"backoffSetCount":1,"smallestIncrementKg":2.5}"""
         )
 
-        // Set 2 was programmed at 7.0 and taken at 9.5. Excluded, this session read
-        // "100% on-target (1/1 rated sets)" — one set, perfect, and the miss invisible.
-        assertTrue(line, line.contains("50% on-target"))
-        assertTrue(line, line.contains("(1/2 rated sets)"))
-        assertTrue("the overshoot reaches the average too", line.contains("avg +1.3"))
+        // Set 2 was programmed at 7.0 and taken at 9.5. Excluded, this session read one set,
+        // perfect, and the miss invisible.
+        assertEquals(50, adherence.percent)
+        assertEquals(2, adherence.rated)
+        assertEquals("the overshoot reaches the average too", 1.25f, adherence.avgDeviation!!, 0.01f)
     }
 
     @Test
     fun `warm-up sets are kept out of both counts`() {
-        // 40 and 50 kg sit under 40% of the 140 kg top set, so they are warm-ups. Logged at RPE 10
-        // they would otherwise read as two missed sets and turn a perfect session into 50%.
-        val line = adherenceLine(
+        // 40 and 50 kg sit under 40% of the 140 kg top set, so they are warm-ups. Printed, they
+        // would read as two more working sets and drag DATA QUALITY's RPE share with them.
+        val prompt = sessionPrompt(
             sets = listOf(
                 loggedSet(1, 40.0, 5, 10.0f),
                 loggedSet(2, 50.0, 5, 10.0f),
                 loggedSet(3, 140.0, 5, 8.0f),
                 loggedSet(4, 140.0, 5, 8.0f)
-            ),
-            strategy = null
+            )
         )
 
-        assertTrue(line, line.contains("100% on-target (2/2 rated sets)"))
-        assertFalse("a warm-up is not a rated set", line.contains("(2/4 rated sets)"))
+        assertTrue(prompt, prompt.contains("2x 140 kg × 5 @8"))
+        assertFalse("a warm-up is not a working set", prompt.contains("40 kg"))
+        assertTrue(prompt, prompt.contains("Sets logged: 2"))
+        assertTrue(prompt, prompt.contains("Sets with RPE: 2/2 (100%)"))
+    }
+
+    @Test
+    fun `no per-session RPE adherence line is printed`() {
+        // The on-target score is a screen figure, not a line in the document.
+        val prompt = sessionPrompt(listOf(loggedSet(1, 140.0, 5, 8.0f), loggedSet(2, 140.0, 5, 9.5f)))
+
+        assertFalse(
+            "no session may restate an adherence score",
+            prompt.contains(" > RPE adherence:")
+        )
     }
 
     @Test
@@ -307,8 +340,8 @@ class AiReportEngineTest {
             weeklyVolume = emptyMap()
         ).first
 
-        val lines = prompt.lineSequence().filter { it.startsWith(" > RPE adherence:") }.toList()
-        assertEquals("both sessions carry adherence lines when session sets are working sets", 2, lines.size)
+        val lines = prompt.lineSequence().filter { it.startsWith("- Bench Press:") }.toList()
+        assertEquals("both sessions print their working sets", 2, lines.size)
     }
 
     @Test
@@ -433,6 +466,20 @@ class AiReportEngineTest {
     }
 
     @Test
+    fun `data quality says a prefilled RPE cannot be read as a deliberate rating`() {
+        // The field arrives prefilled, so a stored 8.0 proves neither effort nor honesty.
+        val prompt = sessionPrompt(listOf(loggedSet(1, 140.0, 5, 8.0f)))
+
+        assertTrue(
+            prompt,
+            prompt.contains(
+                "> RPE is prefilled from the target or the previous set; an unchanged value " +
+                    "cannot be told apart from a deliberate on-target rating."
+            )
+        )
+    }
+
+    @Test
     fun `a completed back-off the app generated still sets the trend`() {
         val prompt = engine.generatePrompt(
             workouts = listOf(
@@ -463,7 +510,7 @@ class AiReportEngineTest {
     fun `a straight-sets slot scores every set against the one target`() {
         // The back-off rule keys off the slot's strategy, not off the set number alone. An
         // accessory's fourth set is not a back-off and must not be given a target two RPE lower.
-        val line = adherenceLine(
+        val adherence = adherenceFor(
             sets = listOf(
                 loggedSet(1, 20.0, 12, 8.0f),
                 loggedSet(2, 20.0, 12, 8.0f),
@@ -472,7 +519,8 @@ class AiReportEngineTest {
             strategy = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":12,"backoffPercentage":0.0,"backoffSetCount":0,"smallestIncrementKg":1.0}"""
         )
 
-        assertTrue(line, line.contains("100% on-target"))
+        assertEquals(100, adherence.percent)
+        assertEquals(3, adherence.onTarget)
     }
 
     // ── the plateau band, and small-n ────────────────────────────────────────
@@ -654,7 +702,7 @@ class AiReportEngineTest {
         // a longer cycle understates every percentage by the same ~14%.
         assertTrue(prompt.contains("BACK: 12.0 sets / target 13"))
         assertTrue(prompt.contains("Rotation Aug 1–Aug 8"))
-        assertTrue(prompt.contains("ROTATIONS of 8 days"))
+        assertTrue(prompt.contains("Rows are 8-day rotations, not calendar weeks."))
     }
 
     @Test
@@ -694,7 +742,7 @@ class AiReportEngineTest {
         // No label and a 7-day window: the export falls back to the ISO-week row it always had,
         // which is what happens when no rotation boundary can be inferred.
         assertTrue(prompt.contains("W32 2026: BACK: 11.0 sets / target 11 (100%)"))
-        assertFalse(prompt.contains("ROTATIONS of"))
+        assertFalse(prompt.contains("rotations, not calendar weeks"))
     }
 
     // ── S08A: end-to-end report ─────────────────────────────────────────────
@@ -722,8 +770,8 @@ class AiReportEngineTest {
         assertTrue(
             prompt,
             prompt.contains(
-                "The active block's multiplier applies only to the newest row and only when " +
-                    "that row has no session yet."
+                "Each row's target is the baseline pro-rated to the row's window and scaled " +
+                    "by that window's block week."
             )
         )
     }
@@ -741,6 +789,41 @@ class AiReportEngineTest {
             assertTrue("$g: $prompt", prompt.contains("assumes RPE 8)"))
             assertFalse("$g", prompt.contains("RPE10"))
         }
+    }
+
+    @Test
+    fun `only the best set of an exercise line carries an e1RM`() {
+        val sets = listOf(loggedSet(1, 100.0, 5, 8.0f), loggedSet(2, 120.0, 5, 8.0f))
+        for (g in listOf(Granularity.Raw, Granularity.Summary)) {
+            val prompt = engine.generatePrompt(
+                workouts = listOf(workoutWith(LocalDate.of(2026, 8, 3), "Squat", null, null, sets)),
+                config = ExportConfig(granularity = g),
+                activeProgram = null,
+                weeklyVolume = emptyMap()
+            ).first
+            val line = prompt.lineSequence().first { it.startsWith("- Squat:") }
+
+            assertEquals("$g: $line", 1, line.split("e1RM").size - 1)
+            assertTrue("$g: $line", line.contains("120 kg × 5 @8 (e1RM:"))
+        }
+
+        // An unrated best set names the fallback the arithmetic used, and only that set.
+        val unrated = engine.generatePrompt(
+            workouts = listOf(
+                workoutWith(
+                    LocalDate.of(2026, 8, 3), "Squat", null, null,
+                    listOf(loggedSet(1, 100.0, 8, 9.0f), loggedSet(2, 100.0, 8, null))
+                )
+            ),
+            config = ExportConfig(granularity = Granularity.Raw),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+        val unratedLine = unrated.lineSequence().first { it.startsWith("- Squat:") }
+
+        assertTrue(unratedLine, unratedLine.contains("100 kg × 8 N/A (e1RM: "))
+        assertTrue(unratedLine, unratedLine.contains("assumes RPE 8)"))
+        assertEquals(unratedLine, 1, unratedLine.split("e1RM").size - 1)
     }
 
     // ── strength trends: what still counts as a trend ───────────────────────
@@ -1089,6 +1172,25 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("data-driven"))
         val targetExample = prompt.substringAfter("\"type\": \"ADJUST_TARGET\"").substringBefore("}")
         assertTrue(targetExample.contains("\"day\":"))
+    }
+
+    @Test
+    fun `the instructions open with the task`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        val instructions = prompt.substringAfter("### INSTRUCTIONS FOR COACHING & PLAN ADJUSTMENTS").trim()
+        assertTrue(
+            instructions,
+            instructions.startsWith(
+                "- TASK: Assess the export window against the active block's targets and " +
+                    "recommend concrete adjustments for the next sessions."
+            )
+        )
     }
 
     // ── scaled targets and calendar spans ───────────────────────────────────

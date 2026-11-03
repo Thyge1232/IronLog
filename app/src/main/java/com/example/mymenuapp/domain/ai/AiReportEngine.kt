@@ -18,7 +18,6 @@ import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
-import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.serialization.json.Json
@@ -154,7 +153,7 @@ class AiReportEngine @Inject constructor(
         val strategy = parseStrategy(progressionStrategyJson)
         val preset = progressionPreset?.takeIf { it.isNotBlank() }?.let(ProgressionPreset::fromStored)
         val parts = mutableListOf<String>()
-        if (ProgressionEngine.isMainLift(preset, strategy)) parts += "main lift"
+        if (isPrescription && ProgressionEngine.isMainLift(preset, strategy)) parts += "main lift"
         if (strategy != null && ProgressionEngine.producesBackoffs(strategy)) {
             val pct = (strategy.backoffPercentage * 100).roundToInt()
             val backoffRpe = ProgressionEngine.backoffRpe(strategy.targetRpe)
@@ -163,10 +162,17 @@ class AiReportEngine @Inject constructor(
                         (if (strategy.backoffSetCount == 1) "" else "s") +
                         " at ${formatPercent(pct)} / RPE ${formatRpe(backoffRpe)}"
             } else {
-                "sets after the first are programmed back-offs at ~${formatPercent(pct)} / RPE ${formatRpe(backoffRpe)}"
+                "back-offs ~${formatPercent(pct)} / RPE ${formatRpe(backoffRpe)}"
             }
         }
         return if (parts.isEmpty()) "" else " [${parts.joinToString(" · ")}]"
+    }
+
+    /** Only the line's best set carries an e1RM; a missing RPE falls back to the default 8. */
+    private fun e1rmLabel(rpe: Float?, reps: Int, e1rm: Double): String = when {
+        rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
+        reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE 8)"
+        else -> ""
     }
 
     // samples = (actualRpe, targetRpe) per completed set. null = no sets.
@@ -176,9 +182,7 @@ class AiReportEngine @Inject constructor(
     private companion object {
         /** Shared strength heading; names the comparison window, not just the input. */
         const val STRENGTH_TRENDS_HEADING =
-            "### STRENGTH TRENDS (mean of the first half vs the last half of daily top-set e1RM)\n" +
-                "> The Progress screen in the app uses the same half-against-half comparison and noise band, " +
-                "so its arrow matches this section."
+            "### STRENGTH TRENDS (mean of the first half vs the last half of daily top-set e1RM)"
 
         /** An exercise untrained this long drops out of the trend section. */
         const val TREND_RECENCY_DAYS = 21L
@@ -234,14 +238,14 @@ class AiReportEngine @Inject constructor(
         }
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Volume vs Targets)")
-            builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count Volume Cockpit shows and the targets are set against, so the percentages here and in the app agree.")
-            builder.appendLine("> Secondary work is listed separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage: a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages use each row's target: the baseline pro-rated to the row's window and scaled by the block week that window's sessions were logged in, so rows can be compared. The active block's multiplier applies only to the newest row and only when that row has no session yet. The list below is the unscaled baseline.")
+            builder.appendLine("> Volume = hard sets as primary mover.")
+            builder.appendLine("> \"+N.N sec\" = secondary work at 0.5 set each, not included in the percentage.")
+            builder.appendLine("> Each row's target is the baseline pro-rated to the row's window and scaled by that window's block week.")
             val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
             if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
                 // Rows are not weeks; say so when the window is a single day.
                 builder.appendLine(
-                    "> Rows are ROTATIONS of ${windowDays.single()} days, not calendar weeks — this program does not run on a 7-day cycle."
+                    "> Rows are ${windowDays.single()}-day rotations, not calendar weeks."
                 )
             }
             // One unscaled map feeds the header; each row is pro-rated to its window, scaled by
@@ -363,37 +367,14 @@ class AiReportEngine @Inject constructor(
                     }
                 }
 
-                // Same population as the set log and DATA QUALITY: a warm-up is not scored, and a
-                // session of warm-ups alone therefore reports no adherence at all.
-                val adherenceSamples = w.exercises.flatMap { ex ->
+                // Same population as the set log and DATA QUALITY: a warm-up is not scored, so a
+                // session of warm-ups alone gets no working-set line.
+                val workingSets = w.exercises.flatMap { ex ->
                     val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
-                    ex.sets.filter { isLoggedSet(it, exMax) }.map { set ->
-                        set.rpe to resolveSetTargetRpe(
-                            ex.exercise.progressionStrategyJson,
-                            ex.exercise.targetRpe,
-                            set.setNumber
-                        )
-                    }
+                    ex.sets.filter { isLoggedSet(it, exMax) }
                 }
-                if (adherenceSamples.isEmpty()) {
+                if (workingSets.isEmpty()) {
                     builder.appendLine(NO_WORKING_SETS_LINE)
-                } else {
-                    computeRpeAdherence(adherenceSamples)?.let { adh ->
-                        val devPart = adh.avgDeviation?.let { " · avg ${formatSignedRpeDev(it)} vs target" } ?: ""
-                        if (adh.rated == 0) {
-                            builder.appendLine(" > RPE adherence: no RPE logged (0/${adh.total} sets rated)")
-                        } else {
-                            // Two separate facts: how well the rated sets hit target, and how much
-                            // of the session was rated at all. Merging them made a logging gap look
-                            // like an execution failure.
-                            val coverage =
-                                if (adh.rated < adh.total) " · ${adh.rated}/${adh.total} sets rated" else ""
-                            builder.appendLine(
-                                " > RPE adherence: ${formatPercent(adh.percent)} on-target " +
-                                        "(${adh.onTarget}/${adh.rated} rated sets)$coverage$devPart"
-                            )
-                        }
-                    }
                 }
                 w.exercises.forEach { ex ->
                     val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
@@ -407,28 +388,26 @@ class AiReportEngine @Inject constructor(
                         )
                         builder.append("- ${ex.exerciseName}$note: ")
                         val setStrings = if (config.granularity == Granularity.Raw) {
-                            validSets.map { set ->
-                                val e1rm =
-                                    OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
-                                val e1rmStr = when {
-                                    set.rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
-                                    // No RPE logged: estimate1RM falls back to HardSetConstants.DEFAULT_RPE.
-                                    set.reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE 8)"
-                                    else -> ""
-                                }
+                            val e1rms = validSets.map {
+                                OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe)
+                            }
+                            val bestIndex = e1rms.indices.maxByOrNull { e1rms[it] }
+                            validSets.mapIndexed { index, set ->
+                                val e1rmStr =
+                                    if (index == bestIndex) e1rmLabel(set.rpe, set.reps, e1rms[index]) else ""
                                 val rpeDisplay = set.rpe?.let(::formatRpeTarget) ?: "N/A"
                                 "${formatWeight(set.weight)} kg × ${set.reps} $rpeDisplay$e1rmStr"
                             }
                         } else {
                             val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }
-                            grouped.map { (key, list) ->
+                            val e1rms = grouped.map { (key, _) ->
+                                OneRMCalculator.estimate1RM(key.first, key.second, key.third)
+                            }
+                            val bestIndex = e1rms.indices.maxByOrNull { e1rms[it] }
+                            grouped.mapIndexed { index, (key, list) ->
                                 val (weight, reps, rpe) = key
-                                val e1rm = OneRMCalculator.estimate1RM(weight, reps, rpe)
-                                val e1rmStr = when {
-                                    rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
-                                    reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE 8)"
-                                    else -> ""
-                                }
+                                val e1rmStr =
+                                    if (index == bestIndex) e1rmLabel(rpe, reps, e1rms[index]) else ""
                                 val prefix = if (list.size > 1) "${list.size}x " else ""
                                 val rpeDisplay = rpe?.let(::formatRpeTarget) ?: "N/A"
                                 "$prefix${formatWeight(weight)} kg × $reps $rpeDisplay$e1rmStr"
@@ -456,8 +435,6 @@ class AiReportEngine @Inject constructor(
             val next = activeProgram.nextSession
             builder.appendLine("### NEXT SESSION (as programmed, not yet performed)")
             builder.appendLine("- Day: ${next.dayName}")
-            // One resolver for Today and this section, so the two cannot name different targets.
-            builder.appendLine("> The target is the one Today shows: \"→\" is computed from the last session, everything else is the stored prescription.")
             next.slots.forEach { slot ->
                 val note = programmingNote(
                     slot.progressionStrategyJson,
@@ -484,8 +461,8 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### TRAINING FREQUENCY & REST DAYS")
             // Says so explicitly: this section ignores the export window on purpose, because
             // session frequency needs more weeks than a four-week export contains to mean
-            // anything. Unlabelled, it read as a contradiction of the summary above it.
-            builder.appendLine("> Deliberately wider than the export window — frequency needs more weeks than a short export holds.")
+            // Unlabelled, it read as a contradiction of the summary above it.
+            builder.appendLine("> Covers more weeks than the export window.")
 
             val freqWeeks = activeProgram.extendedFrequencyWeeks
             if (freqWeeks != null && freqWeeks.isNotEmpty()) {
@@ -544,6 +521,7 @@ class AiReportEngine @Inject constructor(
 
         // INSTRUCTIONS FOR MACHINE-READABLE ADJUSTMENTS
         builder.appendLine("### INSTRUCTIONS FOR COACHING & PLAN ADJUSTMENTS")
+        builder.appendLine("- TASK: Assess the export window against the active block's targets and recommend concrete adjustments for the next sessions.")
         builder.appendLine("- DIRECTIVE (ANTI-SLOP): Provide strictly objective, concise, data-driven analysis. Prohibit all motivational fluff, conversational filler, generic platitudes, cheerleading, and vague generalities. Every conclusion must be directly grounded in the recorded weights, sets, e1RM trends, RPE adherence, and recovery metrics above.")
         builder.appendLine("- ACTIONABLE RECOMMENDATIONS: If you recommend concrete program adjustments (e.g. deloading a plateaued lift, adjusting sets/volume, or swapping an exercise), format them as a valid `ironlog-patch` JSON block at the very end of your response:")
         builder.appendLine("```json:ironlog-patch")
@@ -792,6 +770,7 @@ class AiReportEngine @Inject constructor(
         builder.appendLine("### DATA QUALITY")
         builder.appendLine("- Sets logged: $totalSets")
         builder.appendLine("- Sets with RPE: $setsWithRpe/$totalSets (${formatPercent(rpePercent)})")
+        builder.appendLine("> RPE is prefilled from the target or the previous set; an unchanged value cannot be told apart from a deliberate on-target rating.")
 
         if (rpePercent < 70 && totalSets > 5) {
             builder.appendLine("⚠ WARNING: Low RPE coverage. e1RM estimates are unreliable for sets without RPE.")
