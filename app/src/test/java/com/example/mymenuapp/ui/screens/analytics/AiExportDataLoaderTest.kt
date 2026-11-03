@@ -429,6 +429,30 @@ class AiExportDataLoaderTest {
         assertTrue(unanchored.sorted().zipWithNext().all { (a, b) -> b - a == 7 })
     }
 
+    @Test
+    fun `a grid row clipped by an anchored rotation pro-rates against its own days`() {
+        val start = LocalDate.of(2026, 1, 5)
+        val today = start.plusDays(20)
+        // One-day program: 7-day rotations. The session on day 16 anchors a rotation that cuts
+        // the second grid bucket off after day 15, so that row is two days and not seven.
+        val sessions = listOf(RotationSession(start, 0), RotationSession(start.plusDays(16), 1))
+        val loaded = load(
+            start.plusDays(7) to today, today = today, withProgram = true,
+            workoutDates = listOf(start.plusDays(9), start.plusDays(15), today),
+            sessions = sessions,
+        )
+
+        val rows = loaded.data.weeklyVolume
+        val whole = checkNotNull(rows[start.plusDays(7).toEpochDay().toInt()])
+        val clipped = checkNotNull(rows[start.plusDays(14).toEpochDay().toInt()])
+        val ongoing = checkNotNull(rows[start.plusDays(16).toEpochDay().toInt()])
+        assertEquals(7, whole.windowDays)
+        assertEquals(2, clipped.windowDays)
+        assertEquals("Rotation Jan 19–Jan 20", clipped.label)
+        assertEquals(7, ongoing.windowDays)
+        assertTrue(ongoing.label!!.endsWith("in progress"))
+    }
+
     // K3:DATA-11
     @Test
     fun `resolveNextSessionTarget keeps a DoubleProgression plan`() {
