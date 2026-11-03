@@ -126,8 +126,7 @@ fun PostWorkoutSurveyDialog(
         header = {
             IronLogSheetHeader(
                 onClose = requestClose,
-                closeContentDescription = "Close session metrics",
-                subtitle = "Optional recovery and exertion metrics."
+                closeContentDescription = "Close session metrics"
             ) {
                 Text("Session metrics")
             }

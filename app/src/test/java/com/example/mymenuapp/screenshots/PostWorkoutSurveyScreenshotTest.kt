@@ -145,7 +145,7 @@ class PostWorkoutSurveyScreenshotTest {
     fun `post session survey header and single save`() {
         show(dark = false)
         compose.onNodeWithText("Session metrics").assertExists()
-        compose.onNodeWithText("Optional recovery and exertion metrics.").assertExists()
+        compose.onNodeWithText("Optional recovery and exertion metrics.").assertDoesNotExist()
         compose.onNodeWithText("Save").assertExists()
         compose.onAllNodesWithText("Cancel").assertCountEquals(0)
         compose.onAllNodesWithText("6.5").assertCountEquals(0)

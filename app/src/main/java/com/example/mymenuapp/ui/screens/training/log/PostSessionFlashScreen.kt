@@ -404,7 +404,7 @@ fun PostSessionFlashScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Nothing to compare against yet — this session sets the baseline",
+                            text = "First session — nothing to compare yet",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -464,7 +464,7 @@ fun PostSessionFlashScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Program marker only advances for today.",
+                            "Program does not advance",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -82,6 +82,7 @@ class NoWorkoutContentTest {
         show(isFuture = false, isToday = true, hasProgram = false, onCreateProgram = { created = true })
 
         compose.onNodeWithText("No workout yet").assertIsDisplayed()
+        compose.onNodeWithText("Pick a program to plan your days, or log a workout by hand.").assertDoesNotExist()
         compose.onNodeWithText("Import template").assertDoesNotExist()
         // UX-025: syv seedede programmer ligger klar; "Create" lovede en blindgyde.
         compose.onNodeWithText("Pick a program").assertIsDisplayed().performClick()
@@ -116,8 +117,8 @@ class NoWorkoutContentTest {
     fun `today with next up is a rotation step and not a rest day`() {
         show(isFuture = false, isToday = true, nextUpDayName = "Pull A")
 
-        compose.onNodeWithText("Next in your 8-day rotation.").assertIsDisplayed()
-        compose.onNodeWithText("This is a rest day in your 8-day rotation.").assertDoesNotExist()
+        compose.onNodeWithText("8-day rotation").assertIsDisplayed()
+        compose.onNodeWithText("Rest day · 8-day rotation").assertDoesNotExist()
     }
 
     // LOGIC-009: en fremtidig tom dag er ikke en hviledag.
@@ -126,7 +127,7 @@ class NoWorkoutContentTest {
         show(isFuture = true)
 
         compose.onNodeWithText("Nothing logged yet").assertIsDisplayed()
-        compose.onNodeWithText("This is a rest day in your 8-day rotation.").assertDoesNotExist()
+        compose.onNodeWithText("Rest day · 8-day rotation").assertDoesNotExist()
         compose.onNodeWithText("Nothing planned").assertDoesNotExist()
     }
 }
