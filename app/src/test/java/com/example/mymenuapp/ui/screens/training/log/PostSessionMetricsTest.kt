@@ -95,7 +95,7 @@ class PostSessionMetricsTest {
             )
             .performClick()
 
-        compose.onNodeWithText("Optional recovery and exertion metrics.").assertExists()
+        compose.onNodeWithText("Optional recovery and exertion metrics.").assertDoesNotExist()
         compose.onNodeWithText("Sleep quality").assertExists()
     }
 

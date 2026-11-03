@@ -25,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -86,18 +85,14 @@ fun NoWorkoutContent(
     onStartNextUp: () -> Unit = {},
     onCreateProgram: () -> Unit = {}
 ) {
-    val formattedDate = remember(date) {
-        date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
-    }
     val wasPlanned = !isToday && !isFuture
     val nextUp = nextUpDayName?.takeIf { isToday && hasProgram }
     // LOGIC-009: "Next up" er næste dag i sekvensen, ikke en hviledag; en fremtidig dag er ulogget.
     val subtitle = when {
-        wasPlanned && !plannedDayType.isNullOrBlank() ->
-            "$plannedDayType was planned for this day. No sets were recorded."
-        wasPlanned -> "No sets were recorded on $formattedDate."
-        nextUp != null -> "Next in your $rotationDays-day rotation."
-        isToday -> "This is a rest day in your $rotationDays-day rotation."
+        wasPlanned && !plannedDayType.isNullOrBlank() -> "$plannedDayType planned · no sets logged"
+        wasPlanned -> "No sets logged"
+        nextUp != null -> "$rotationDays-day rotation"
+        isToday -> "Rest day · $rotationDays-day rotation"
         else -> null
     }
 
@@ -111,7 +106,6 @@ fun NoWorkoutContent(
         when {
             !hasProgram -> EmptyStateCompact(
                 title = "No workout yet",
-                subtitle = "Pick a program to plan your days, or log a workout by hand.",
                 icon = Lucide.CalendarPlus,
                 actionLabel = "Pick a program",
                 onAction = onCreateProgram,
@@ -193,7 +187,7 @@ fun PartialDayBanner(loggedSets: Int, totalSets: Int) {
 }
 
 internal fun partialDayStatus(loggedSets: Int, totalSets: Int): String =
-    "Never finished · $loggedSets of $totalSets sets logged"
+    "Unfinished · $loggedSets/$totalSets sets"
 
 /** UX-031/DS-009: én tekstknap med ikon for tom-tilstandens handlinger, delt af dag og pas. */
 @Composable
@@ -347,7 +341,6 @@ fun TemplatePickerBottomSheet(
                 item(key = "no-templates") {
                     EmptyStateCompact(
                         title = "No templates yet",
-                        subtitle = "Create a program with training days to import them here.",
                         icon = Lucide.CalendarX2
                     )
                 }
