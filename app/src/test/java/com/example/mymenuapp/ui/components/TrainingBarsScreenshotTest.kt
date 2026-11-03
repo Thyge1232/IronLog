@@ -227,7 +227,7 @@ class TrainingBarsScreenshotTest {
 
         // R4:UX-002: den planlagte dag nævnes i underteksten; handlingen må ikke love en anden
         // dags skabelon ("Log Legs A" oprettede dagens pas på den forkerte dato).
-        compose.onNodeWithText("Legs A was planned for this day. No sets were recorded.").assertExists()
+        compose.onNodeWithText("Legs A planned · no sets logged").assertExists()
         compose.onNodeWithText("Log Legs A").assertDoesNotExist()
         compose.onNodeWithText("Log it now").assertExists()
     }

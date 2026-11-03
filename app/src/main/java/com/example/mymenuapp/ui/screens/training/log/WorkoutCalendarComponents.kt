@@ -341,7 +341,6 @@ fun TemplatePickerBottomSheet(
                 item(key = "no-templates") {
                     EmptyStateCompact(
                         title = "No templates yet",
-                        subtitle = "No program days yet",
                         icon = Lucide.CalendarX2
                     )
                 }
