@@ -190,7 +190,7 @@ fun EditExerciseScreen(
     if (uiState.showDiscardDialog) {
         IronLogConfirmDialog(
             title = "Discard changes?",
-            body = "You have unsaved changes. Are you sure you want to leave?",
+            body = "Unsaved changes are lost.",
             confirmLabel = "Discard",
             icon = Lucide.TriangleAlert,
             onConfirm = { viewModel.confirmDiscard(); onBack() },

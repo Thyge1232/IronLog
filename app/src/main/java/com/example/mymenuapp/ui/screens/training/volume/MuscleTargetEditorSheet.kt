@@ -157,7 +157,7 @@ fun MuscleTargetEditorSheet(
     if (showDiscardDialog) {
         IronLogConfirmDialog(
             title = "Discard volume changes?",
-            body = "You have modified baselines or visibility. Discarding reverts to the saved values.",
+            body = "Changes to baselines and visibility are lost.",
             confirmLabel = "Discard",
             onConfirm = {
                 showDiscardDialog = false
@@ -169,7 +169,7 @@ fun MuscleTargetEditorSheet(
     if (showResetDialog) {
         IronLogConfirmDialog(
             title = "Reset to previous baselines?",
-            body = "This restores baselines and visibility to the values they had when you opened this sheet.",
+            body = "Baselines and visibility return to when you opened this sheet.",
             confirmLabel = "Reset",
             onConfirm = {
                 targetsState.clear()
@@ -439,7 +439,7 @@ fun MuscleTargetEditorSheet(
                     append(activeBlock.displayName)
                     append(", rounded to whole sets per rotation. ")
                 }
-                append("Volume cockpit compares against these. Only primary muscles count.")
+                append("Only primary muscles count.")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

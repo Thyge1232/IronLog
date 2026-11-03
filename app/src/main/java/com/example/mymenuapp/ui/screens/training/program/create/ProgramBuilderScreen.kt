@@ -451,7 +451,6 @@ fun ProgramBuilderContent(
                     item(key = "empty_days", contentType = "empty_state") {
                         EmptyStateCompact(
                             title = "No days yet",
-                            subtitle = "Add a training day to start building this program.",
                             icon = Lucide.CalendarPlus,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                         )
@@ -681,12 +680,6 @@ private fun EmptyDayCard(
                 text = "$dayName has no exercises yet",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Add exercises, then set progression per exercise.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
             Surface(
