@@ -30,7 +30,7 @@ class PartialDayBannerTest {
     fun `the banner states how much of the day is logged`() {
         show(logged = 3, total = 8)
 
-        compose.onNodeWithText("Never finished · 3 of 8 sets logged").assertExists()
+        compose.onNodeWithText("Unfinished · 3/8 sets").assertExists()
     }
 
     @Test
@@ -38,7 +38,7 @@ class PartialDayBannerTest {
         show(logged = 3, total = 8)
 
         compose.onNodeWithText("Finish").assertDoesNotExist()
-        assertTrue(partialDayStatus(3, 8).startsWith("Never finished · 3 of 8 sets logged"))
+        assertTrue(partialDayStatus(3, 8).startsWith("Unfinished · 3/8 sets"))
     }
 
     @Test

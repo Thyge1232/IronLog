@@ -119,7 +119,7 @@ internal fun BackoffSetsInfoDialog(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Total volume: 1 top set + ${backoffs.size} back-offs (${backoffs.size + 1} sets total).",
+                        "${backoffs.size + 1} sets: 1 top + ${backoffs.size} back-off${if (backoffs.size == 1) "" else "s"}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

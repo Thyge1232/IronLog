@@ -77,7 +77,8 @@ class CopyHistorySheetTest {
             }
         }
 
-        compose.onNodeWithText("Sun, Oct 18 · Push A").performClick()
+        // #132 K-2: rækken viser nu dagtypen som titel og datoen ved siden af.
+        compose.onNodeWithText("Push A").performClick()
 
         assertEquals(day, copied)
     }

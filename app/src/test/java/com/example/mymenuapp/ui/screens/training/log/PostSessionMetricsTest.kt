@@ -90,12 +90,12 @@ class PostSessionMetricsTest {
             .assert(
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.StateDescription,
-                    "Sleep, stress, effort, bodyweight · optional"
+                    "Optional"
                 )
             )
             .performClick()
 
-        compose.onNodeWithText("Optional recovery and exertion metrics.").assertExists()
+        compose.onNodeWithText("Optional recovery and exertion metrics.").assertDoesNotExist()
         compose.onNodeWithText("Sleep quality").assertExists()
     }
 

@@ -68,7 +68,7 @@ class AiExportExercisePickerSheetTest {
         compose.onNodeWithText("Clear all").performClick()
 
         compose.onNodeWithText("Clear all selected exercises?").assertIsDisplayed()
-        compose.onNodeWithText("The selected exercises are removed from the export. You can select them again at any time.")
+        compose.onNodeWithText("The selected exercises are removed from the export.")
             .assertIsDisplayed()
         assertEquals("Clear all må ikke tømme valget før bekræftelse", 0, cleared)
     }
@@ -100,10 +100,11 @@ class AiExportExercisePickerSheetTest {
     }
 
     @Test
-    fun `header names where the selection is used instead of counting`() {
+    fun `the header carries the title and no subtitle`() {
         setSheet()
 
-        compose.onNodeWithText("Shown in the Strength Trend section").assertIsDisplayed()
+        compose.onNodeWithText("Exercise filter").assertIsDisplayed()
+        compose.onNodeWithText("Shown in the Strength Trend section").assertDoesNotExist()
     }
 
     @Test

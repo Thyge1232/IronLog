@@ -149,13 +149,16 @@ class ProgramBuilderCardTextTest {
     }
 
     @Test
-    fun `brand is shown only for machine and cable`() {
+    fun `brand replaces Machine and follows Cable, other equipment hides it`() {
         val machine = ExerciseSlotDraft(
             exerciseId = 1L,
             equipment = "MACHINE",
             brand = "Hammer Strength"
         )
-        assertEquals("Machine · Hammer Strength", equipmentText(machine))
+        assertEquals("Hammer Strength", equipmentText(machine))
+
+        val cable = ExerciseSlotDraft(exerciseId = 1L, equipment = "CABLE", brand = "LIFE_FITNESS")
+        assertEquals("Cable · Life Fitness", equipmentText(cable))
 
         val barbell = ExerciseSlotDraft(
             exerciseId = 1L,

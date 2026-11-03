@@ -7,14 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,12 +24,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.repository.SessionStats
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.EmptyStateCompact
@@ -43,7 +40,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,13 +58,9 @@ fun CopyHistoryBottomSheet(
         header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
-                closeContentDescription = "Close copy history",
-                subtitle = targetDate?.let {
-                    "Pick a completed session to copy into " +
-                        it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
-                } ?: "Pick a completed session to copy"
+                closeContentDescription = "Close copy history"
             ) {
-                Text("Copy workout", modifier = Modifier.weight(1f))
+                Text(copySheetTitle(targetDate), modifier = Modifier.weight(1f))
             }
         }
     ) {
@@ -81,7 +73,6 @@ fun CopyHistoryBottomSheet(
             ) {
                 EmptyStateCompact(
                     title = "No completed workouts",
-                    subtitle = "Finish a session first, then it can be copied here.",
                     icon = Icons.Default.History
                 )
             }
@@ -137,16 +128,8 @@ internal fun groupSessionsByRecency(
     }.entries.map { it.key to it.value }
 }
 
-/** Metadata for a session row; unknown values are omitted instead of rendered as zero. */
-internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): String? {
-    val exercises = exerciseNamesLabel(stats)
-    val duration = session.durationMinutes?.takeIf { it > 0 }?.let { formatSessionDuration(it) }
-    val volume = stats?.totalVolumeKg?.roundToInt()?.takeIf { it > 0 }?.let {
-        "${formatCount(it)} kg"
-    }
-    return listOfNotNull(exercises, duration, volume).joinToString(" · ").ifBlank { null }
-}
-
+/** Rækken viser kun hvilke øvelser passet indeholdt; varighed og volumen står andre steder (#132 K-3). */
+internal fun sessionMetaLabel(stats: SessionStats?): String? = exerciseNamesLabel(stats)
 /** Up to three names say which session it was; older rows without names fall back to the count. */
 private const val MAX_NAMED_EXERCISES = 3
 
@@ -166,6 +149,17 @@ internal fun copyTargetLabel(targetDate: LocalDate?): String = targetDate?.let {
     "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
 } ?: "Copy this workout"
 
+internal fun copySheetTitle(targetDate: LocalDate?): String =
+    targetDate?.let { copyTargetLabel(it) } ?: "Copy workout"
+
+/** Årstallet står kun på datoen, så det kun vises når passet ikke er fra i år (#132 K-2). */
+internal fun sessionDateLabel(date: LocalDate, today: LocalDate): String = date.format(
+    DateTimeFormatter.ofPattern(
+        if (date.year == today.year) "EEE, MMM d" else "EEE, MMM d, yyyy",
+        Locale.ENGLISH
+    )
+)
+
 @Composable
 private fun SessionRow(
     session: PlannedWorkout,
@@ -175,8 +169,10 @@ private fun SessionRow(
     today: LocalDate
 ) {
     val haptic = LocalHapticFeedback.current
-    val meta = sessionMetaLabel(session, stats)
+    val meta = sessionMetaLabel(stats)
     val copyTarget = copyTargetLabel(targetDate)
+    val dayType = session.dayType?.takeIf { it.isNotBlank() }
+    val dateLabel = sessionDateLabel(session.scheduledDate, today)
 
     Surface(
         onClick = {
@@ -199,38 +195,33 @@ private fun SessionRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = listOfNotNull(
-                        session.scheduledDate.format(
-                            DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-                        ),
-                        session.dayType?.takeIf { it.isNotBlank() }
-                    ).joinToString(" · "),
+                    text = dayType ?: dateLabel,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight(650),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                if (session.scheduledDate.year != today.year) {
-                    Text(
-                        text = session.scheduledDate.year.toString(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 if (meta != null) {
                     Text(
                         text = meta,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Icon(
-                imageVector = Icons.Default.ContentCopy,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
+            if (dayType != null) {
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

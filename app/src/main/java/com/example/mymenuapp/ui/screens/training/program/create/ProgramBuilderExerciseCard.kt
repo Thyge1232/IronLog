@@ -47,6 +47,8 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.equipmentBrandText
+import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -656,14 +658,9 @@ internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): Stri
 }
 
 internal fun equipmentText(slot: ExerciseSlotDraft): String? {
-    val equipment = slot.equipment
-        ?.takeIf { it.isNotBlank() }
-        ?.lowercase(Locale.ENGLISH)
-        ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-    val brand = slot.brand?.takeIf {
-        it.isNotBlank() && slot.equipment?.uppercase(Locale.ENGLISH) in BrandedEquipment
-    }
-    return listOfNotNull(equipment, brand).joinToString(" · ").takeIf { it.isNotEmpty() }
+    val equipment = slot.equipment?.uppercase(Locale.ENGLISH)
+    val brand = brandDisplayName(slot.brand).takeIf { equipment in BrandedEquipment }
+    return equipmentBrandText(equipment, brand)
 }
 
 private val BrandedEquipment = setOf("MACHINE", "CABLE")

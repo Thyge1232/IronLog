@@ -241,7 +241,7 @@ fun SettingsScreen(
                     SettingsCard {
                         IronLogSettingRow(
                             label = "AI Coach Studio",
-                            subtitle = "Builds a prompt from your training data to paste into an AI chat",
+                            subtitle = "Prompt for an AI chat",
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,

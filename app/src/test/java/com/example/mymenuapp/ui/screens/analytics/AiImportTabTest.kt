@@ -83,7 +83,7 @@ class AiImportTabTest {
         setImport(AiExportUiState(today = today))
 
         compose.onNodeWithText("Analyze").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText("Paste the whole reply from the AI. IronLog finds the changes.")
+        compose.onNodeWithText("Paste the AI's full reply")
             .assertIsDisplayed()
         // A pasted reply is prose, not JSON; the raw example is a developer aid, not an instruction.
         compose.onAllNodesWithText("Deload bench", substring = true).assertCountEquals(0)

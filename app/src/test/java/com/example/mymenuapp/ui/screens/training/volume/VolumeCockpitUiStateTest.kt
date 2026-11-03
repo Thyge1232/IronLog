@@ -139,12 +139,12 @@ class VolumeCockpitUiStateTest {
     @Test
     fun `selecting another week names the inspected week against the program week`() {
         setContent(weekIndex = 2)
-        compose.onNodeWithText("Inspecting", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Viewing", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
 
-        compose.onNodeWithText("Inspecting", substring = true).assertExists()
-        compose.onNodeWithText("(program is at", substring = true).assertExists()
+        compose.onNodeWithText("Viewing", substring = true).assertExists()
+        compose.onNodeWithText("program at", substring = true).assertExists()
     }
 
     // ── Periodiseringslinjen (#116) ──────────────────────────────────────
@@ -288,7 +288,7 @@ class VolumeCockpitUiStateTest {
                 }
             }
         }
-        compose.onNodeWithText("Showing 9 of 10 muscles · 1 hidden from the volume bar")
+        compose.onNodeWithText("1 muscle hidden")
             .assertIsDisplayed()
     }
 

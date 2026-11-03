@@ -464,7 +464,7 @@ class ProgressScreenScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
-        compose.onNodeWithText("e1RM (no RPE = 8) · change over 12 weeks").assertExists()
+        compose.onNodeWithText("e1RM · 12 weeks").assertExists()
     }
 
     @Test
@@ -472,7 +472,7 @@ class ProgressScreenScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState.copy(isRelativeStrength = true)) }
         }
-        compose.onNodeWithText("relative strength (no RPE = 8) · change over 12 weeks").assertExists()
+        compose.onNodeWithText("×BW · 12 weeks").assertExists()
     }
 
     @Test

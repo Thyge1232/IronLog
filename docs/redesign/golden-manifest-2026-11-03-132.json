@@ -1,0 +1,631 @@
+{
+ "date": "2026-11-03",
+ "decision": "#132 [AUTO-BESLUTTET — kræver ejer-review] (#28/#71)",
+ "count": 78,
+ "files": [
+  {
+   "class": "AiCoachStudioScreenshotTest",
+   "png": "ai-coach-studio-import-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "AiCoachStudioScreenshotTest",
+   "png": "ai-coach-studio-import-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "AiCoachStudioScreenshotTest",
+   "png": "ai-coach-studio-picker-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "AiCoachStudioScreenshotTest",
+   "png": "ai-coach-studio-picker-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "AiCoachStudioScreenshotTest",
+   "png": "ai-coach-studio-privacy-gate-dark.png",
+   "change": "modified",
+   "hidden_dark": true,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "DataStatesScreenshotTest",
+   "png": "ai-coach-studio-privacy-gate-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "MuscleTargetEditorSheetScreenshotTest",
+   "png": "configure-volume-footer-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "MuscleTargetEditorSheetScreenshotTest",
+   "png": "configure-volume-footer-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "CopyHistoryScreenshotTest",
+   "png": "copy-history-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "CopyHistoryScreenshotTest",
+   "png": "copy-history-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "DateStripMarkersScreenshotTest",
+   "png": "date-strip-markers-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "DateStripMarkersScreenshotTest",
+   "png": "date-strip-markers-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "EditExerciseScreenshotTest",
+   "png": "edit-exercise-discard-dialog-dark.png",
+   "change": "modified",
+   "hidden_dark": true,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "DataStatesScreenshotTest",
+   "png": "edit-exercise-discard-dialog-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "TrainingBarsScreenshotTest",
+   "png": "k1-datestrip-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "TrainingBarsScreenshotTest",
+   "png": "k1-datestrip-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-copy-history-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-copy-history-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-today-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-today-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "MuscleTargetEditorSheetScreenshotTest",
+   "png": "muscle-target-20-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "MuscleTargetEditorSheetScreenshotTest",
+   "png": "muscle-target-20-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "MuscleTargetEditorSheetScreenshotTest",
+   "png": "muscle-target-title-subtitle-1-3-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "MuscleTargetEditorSheetScreenshotTest",
+   "png": "muscle-target-title-subtitle-1-3-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-first-session-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-first-session.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-survey-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-survey-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-survey-save-failed-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-survey-save-failed-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-survey-selected-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "PostWorkoutSurveyScreenshotTest",
+   "png": "post-session-survey-selected-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-header-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-header-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-new-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgramBuilderScreenshotTest",
+   "png": "program-builder-new-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-bodyweight-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-bodyweight-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-nothing-in-period-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-nothing-in-period-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-refresh-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-refresh-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-relative-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-relative-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "progression-pair-360-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "progression-pair-360-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "redesign-progression-sheet-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "png": "redesign-progression-sheet-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "SettingsScreenshotTest",
+   "png": "settings-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "SettingsScreenshotTest",
+   "png": "settings-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "SettingsScreenshotTest",
+   "png": "settings-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "SettingsScreenshotTest",
+   "png": "settings-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-ai-export-2x-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-ai-export-2x-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-empty-2x-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-empty-2x-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-empty-inset80-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-empty-inset80-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-empty-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-empty-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-inset80-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-inset80-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-empty-past-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-empty-past-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-next-up-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-next-up-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-no-program-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-no-program-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-partial-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-partial-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 UI-rettelser",
+   "base": "902752e5"
+  }
+ ]
+}

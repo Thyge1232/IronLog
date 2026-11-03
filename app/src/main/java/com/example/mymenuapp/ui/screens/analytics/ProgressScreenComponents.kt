@@ -324,12 +324,8 @@ internal fun chartPeriodSpanLabel(period: ChartPeriod): String = when (period) {
 }
 
 /** The button names the chip the lifter picked, so "6M" never reads as "26 weeks". */
-internal fun coachCtaLabel(period: ChartPeriod): String = when (period) {
-    ChartPeriod.LAST_4_WEEKS -> "Ask the coach about the last 4 weeks"
-    ChartPeriod.LAST_12_WEEKS -> "Ask the coach about the last 12 weeks"
-    ChartPeriod.LAST_6_MONTHS -> "Ask the coach about the last 6 months"
-    ChartPeriod.LAST_YEAR -> "Ask the coach about the last year"
-}
+internal fun coachCtaLabel(period: ChartPeriod): String =
+    "Ask the coach · ${chartPeriodSpanLabel(period)}"
 
 /** The chip's calendar span; 6M and 1Y are months, not 26/52 weeks (R5:LOGIC-017). */
 internal fun chartPeriodRange(period: ChartPeriod, today: LocalDate): Pair<LocalDate, LocalDate> {

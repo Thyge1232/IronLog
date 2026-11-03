@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronRight
@@ -119,15 +118,6 @@ internal fun ProgressionStrategySheet(
                     )
                 }
             }
-        },
-        footer = {
-            Text(
-                "Changes save as you pick.",
-                style = IronLogSheetSubtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f)
-            )
         }
     ) {
         val scrollState = rememberScrollState()
@@ -282,7 +272,7 @@ private fun BlockDefaultCard(
                     color = selectedRowTitleColor(selected)
                 )
                 Text(
-                    text = "RPE and back-offs change with the week. Weight goes up when the top set hits reps and RPE. With 1 set you get only the top set, no back-offs.",
+                    text = "RPE and back-offs follow the block week. Weight goes up when the top set hits reps and RPE.",
                     style = IronLogSheetSubtitle,
                     color = selectedRowBodyColor(selected)
                 )

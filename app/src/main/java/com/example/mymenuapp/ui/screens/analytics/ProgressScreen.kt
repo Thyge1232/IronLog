@@ -235,11 +235,6 @@ internal fun ProgressContent(
                     // Logged sets exist, just none in this window: say so instead of "No progress yet".
                     EmptyStateCompact(
                         title = if (uiState.hasHistory) "Nothing in this period" else "No progress yet",
-                        subtitle = if (uiState.hasHistory) {
-                            "Pick a longer period to see earlier training."
-                        } else {
-                            "Log a workout and your key lifts and records show up here."
-                        },
                         icon = Lucide.TrendingUp,
                         actionLabel = "Log a workout",
                         onAction = onNavigateToLog,
@@ -447,11 +442,11 @@ private fun KeyLiftsCard(
                 Column(modifier = Modifier.weight(1f)) {
                     SectionTitle(title = "Key lifts")
                     SectionCaption(
-                        // e1RM uden RPE antager RPE 8 (OneRMCalculator:18); sig det på fladen (LOGIC-028).
+                        // RPE 8-antagelsen (LOGIC-028) står i øvelsesarket, ikke på kortet (#132 R-3).
                         caption = if (isRelativeStrength) {
-                            "relative strength (no RPE = 8) · change over $span"
+                            "×BW · $span"
                         } else {
-                            "e1RM (no RPE = 8) · change over $span"
+                            "e1RM · $span"
                         },
                         modifier = Modifier.padding(top = 4.dp)
                     )
