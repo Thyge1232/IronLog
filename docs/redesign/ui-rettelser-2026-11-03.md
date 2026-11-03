@@ -23,7 +23,7 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 | P-4 | "This is a rest day in your $rotationDays-day rotation." | "Rest day · $rotationDays-day rotation" |
 | P-5 | "Pick a program to plan your days, or log a workout by hand." | Ingen undertekst |
 | P-6 | "Never finished · $loggedSets of $totalSets sets logged" | "Unfinished · $loggedSets/$totalSets sets" |
-| P-7 | "Create a program with training days to import them here." | "No program days yet" |
+| P-7 | "Create a program with training days to import them here." | Ingen undertekst (rettet i review: "No program days yet" gentog titlen) |
 | P-8 | "Nothing to compare against yet — this session sets the baseline" | "First session — nothing to compare yet" |
 | P-9 | "Program marker only advances for today." | "Program does not advance" |
 | P-10 | Survey-undertekst "Optional recovery and exertion metrics." | Ingen undertekst |
@@ -51,7 +51,7 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 | P-22 | "Add exercises, then set progression per exercise." | Fjernet |
 | P-23 | "Changes save as you pick." | Fjernet |
 | P-24 | "RPE and back-offs change with the week. Weight goes up when the top set hits reps and RPE. With 1 set you get only the top set, no back-offs." | "RPE and back-offs follow the block week. Weight goes up when the top set hits reps and RPE." |
-| P-25 | "Total volume: 1 top set + N back-offs (N+1 sets total)." | "N+1 sets: 1 top + N back-offs" |
+| P-25 | "Total volume: 1 top set + N back-offs (N+1 sets total)." | "N+1 sets: 1 top + N back-offs" (ental "back-off" ved 1) |
 | P-26 | "Add a training day to start building this program." | Ingen undertekst |
 | P-27 | "You have modified baselines or visibility. Discarding reverts to the saved values." | "Changes to baselines and visibility are lost." |
 | P-28 | "This restores baselines and visibility to the values they had when you opened this sheet." | "Baselines and visibility return to when you opened this sheet." |
@@ -59,3 +59,10 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 | P-30 | "Inspecting X · Wk n (program is at Y · Wk m)" | "Viewing X · Wk n · program at Y · Wk m" |
 | P-31 | "Showing a of b muscles · c hidden from the volume bar" | "c muscles hidden" |
 | P-32 | "You have unsaved changes. Are you sure you want to leave?" | "Unsaved changes are lost." |
+
+## D — udstyr og mærke (ejer 2026-11-03, `[ÅBEN]`)
+
+| ID | Før | Nu |
+|---|---|---|
+| E-1 | Program Builder-kortet: "Machine · Hammer Strength" | "Hammer Strength"; samme regel som logskærmen (MB-01): mærket erstatter "Machine", andet udstyr beholder begge ("Cable · Life Fitness") |
+| E-2 | Nøgleløft-vælgeren på Progress: "BARBELL · HAMMER_STRENGTH" | Fuldt udstyrnavn og pænt mærke efter samme regel ("Barbell", "Hammer Strength") |

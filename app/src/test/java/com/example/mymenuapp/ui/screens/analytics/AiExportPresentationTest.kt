@@ -1,9 +1,11 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
+import com.example.mymenuapp.ui.components.equipmentBrandText
 import com.example.mymenuapp.ui.components.equipmentFullName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
@@ -52,6 +54,15 @@ class AiExportPresentationTest {
         assertEquals("Cable", equipmentFullName("CABLE"))
         assertEquals("Machine", equipmentFullName("MACHINE"))
         assertEquals("Band", equipmentFullName("BAND"))
+    }
+
+    @Test
+    fun `key lift subtitle uses full names and drops Machine when a brand is set`() {
+        assertEquals("Barbell", equipmentBrandText("BARBELL", ""))
+        assertEquals("Hammer Strength", equipmentBrandText("MACHINE", "Hammer Strength"))
+        assertEquals("Machine", equipmentBrandText("MACHINE", ""))
+        assertEquals("Cable · Life Fitness", equipmentBrandText("CABLE", "Life Fitness"))
+        assertNull(equipmentBrandText(null, ""))
     }
 
     @Test

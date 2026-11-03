@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Star
 import com.example.mymenuapp.ui.components.EmptyStateCompact
+import com.example.mymenuapp.ui.components.equipmentBrandText
+import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
@@ -107,9 +109,7 @@ internal fun KeyLiftPickerSheet(
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isPinned = pinnedIds.contains(ex.id)
-                        val subtitle = listOfNotNull(ex.equipment, ex.brand)
-                            .joinToString(" · ")
-                            .ifEmpty { null }
+                        val subtitle = equipmentBrandText(ex.equipment, brandDisplayName(ex.brand))
                         IronLogSelectableRow(
                             selected = isPinned,
                             onClick = { onTogglePinned(ex.id, !isPinned) },
