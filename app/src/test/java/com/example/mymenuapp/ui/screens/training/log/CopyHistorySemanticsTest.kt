@@ -65,7 +65,8 @@ class CopyHistorySemanticsTest {
 
         rowWithState("Copy to Sat, Oct 24")
             .assert(hasClickAction())
-            .assert(hasText("Sun, Oct 18 · Pull A"))
+            .assert(hasText("Pull A"))
+            .assert(hasText("Sun, Oct 18"))
     }
 
     @Test
@@ -74,6 +75,7 @@ class CopyHistorySemanticsTest {
 
         rowWithState("Copy this workout")
             .assert(hasClickAction())
-            .assert(hasText("Sun, Oct 18 · Pull A"))
+            .assert(hasText("Pull A"))
+            .assert(hasText("Sun, Oct 18"))
     }
 }

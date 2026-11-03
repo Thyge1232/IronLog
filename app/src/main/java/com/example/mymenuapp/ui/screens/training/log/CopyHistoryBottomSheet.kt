@@ -198,7 +198,9 @@ private fun SessionRow(
                     text = dayType ?: dateLabel,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight(650),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (meta != null) {
                     Text(
@@ -216,7 +218,8 @@ private fun SessionRow(
                     text = dateLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
