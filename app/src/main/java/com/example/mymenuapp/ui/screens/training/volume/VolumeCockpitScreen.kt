@@ -470,8 +470,8 @@ private fun VolumeLedger(
             if (s.currentIndex != null && selectedWeek != s.currentIndex) {
                 val currentProgWeek = CyclePlan.cycle[s.currentIndex]
                 Text(
-                    text = "Inspecting ${s.week.block.stripCode} · Wk ${s.week.weekInBlock} " +
-                        "(program is at ${currentProgWeek.block.stripCode} · Wk ${currentProgWeek.weekInBlock})",
+                    text = "Viewing ${s.week.block.stripCode} · Wk ${s.week.weekInBlock} · " +
+                        "program at ${currentProgWeek.block.stripCode} · Wk ${currentProgWeek.weekInBlock}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 8.dp)
@@ -486,8 +486,7 @@ private fun VolumeLedger(
             val hiddenCount = totalMuscles - s.rows.size
             if (s.rows.isNotEmpty() && hiddenCount > 0) {
                 Text(
-                    text = "Showing ${s.rows.size} of $totalMuscles muscles · " +
-                        "$hiddenCount hidden from the volume bar",
+                    text = "$hiddenCount ${if (hiddenCount == 1) "muscle" else "muscles"} hidden",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2
