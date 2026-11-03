@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.analytics
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +18,7 @@ class AiExportPrivacyTextTest {
         assertTrue(body, body.contains("sleep, stress and bodyweight"))
         assertFalse(body, body.contains("exercise notes"))
         assertFalse(body, body.contains("e1RM trends"))
+        assertFalse(body, body.contains("Nothing leaves the app"))
     }
 
     @Test
@@ -48,10 +50,9 @@ class AiExportPrivacyTextTest {
     }
 
     @Test
-    fun `the csv consent names the file and its columns`() {
+    fun `the csv consent names the scope in one line`() {
         val body = csvDisclosure()
 
-        assertTrue(body, body.contains("CSV"))
-        assertTrue(body, body.contains("estimated 1RM"))
+        assertEquals("Every logged set with session context, as CSV", body)
     }
 }

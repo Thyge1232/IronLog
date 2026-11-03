@@ -192,7 +192,7 @@ class ExerciseDetailTest {
 
     @Test
     fun `coach button names the chosen period`() {
-        assertEquals("Ask the coach about the last 6 months", coachCtaLabel(ChartPeriod.LAST_6_MONTHS))
-        assertEquals("Ask the coach about the last year", coachCtaLabel(ChartPeriod.LAST_YEAR))
+        assertEquals("Ask the coach · 6 months", coachCtaLabel(ChartPeriod.LAST_6_MONTHS))
+        assertEquals("Ask the coach · 1 year", coachCtaLabel(ChartPeriod.LAST_YEAR))
     }
 }

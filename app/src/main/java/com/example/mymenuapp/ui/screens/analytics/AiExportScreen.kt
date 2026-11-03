@@ -272,14 +272,11 @@ internal fun promptDisclosure(config: ExportConfig): String {
             .filter { it in config.includedMetrics }
             .forEach { add(metricDisclosure(it)) }
     }
-    return "Copies to the clipboard: ${parts.joinToString(", ")}. " +
-        "Nothing leaves the app before you paste it."
+    return "Copies to the clipboard: ${parts.joinToString(", ")}."
 }
 
 /** The CSV ignores the metric toggles: every logged set and its session context is written. */
-internal fun csvDisclosure(): String =
-    "Exports every logged set to a CSV file: weight, reps, RPE, estimated 1RM and volume, " +
-        "plus sleep, stress, session RPE, duration and the program block."
+internal fun csvDisclosure(): String = "Every logged set with session context, as CSV"
 
 private fun granularityDisclosure(granularity: Granularity): String = when (granularity) {
     Granularity.Insight -> "weekly summary"

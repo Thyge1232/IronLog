@@ -71,7 +71,6 @@ internal fun AiExportExercisePickerSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.ListFilter,
-                subtitle = "Shown in the Strength Trend section",
                 closeContentDescription = "Close exercise filter"
             ) {
                 Text(
@@ -182,7 +181,7 @@ internal fun AiExportExercisePickerSheet(
     if (confirmClearAll) {
         IronLogConfirmDialog(
             title = "Clear all selected exercises?",
-            body = "The selected exercises are removed from the export. You can select them again at any time.",
+            body = "The selected exercises are removed from the export.",
             confirmLabel = "Clear",
             onConfirm = {
                 confirmClearAll = false
