@@ -235,11 +235,6 @@ internal fun ProgressContent(
                     // Logged sets exist, just none in this window: say so instead of "No progress yet".
                     EmptyStateCompact(
                         title = if (uiState.hasHistory) "Nothing in this period" else "No progress yet",
-                        subtitle = if (uiState.hasHistory) {
-                            "Pick a longer period to see earlier training."
-                        } else {
-                            "Log a workout and your key lifts and records show up here."
-                        },
                         icon = Lucide.TrendingUp,
                         actionLabel = "Log a workout",
                         onAction = onNavigateToLog,

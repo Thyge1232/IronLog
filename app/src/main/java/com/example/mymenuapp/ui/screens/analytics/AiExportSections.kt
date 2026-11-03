@@ -117,7 +117,7 @@ internal fun TrendExerciseSection(
     ) {
         if (selectedIds.isEmpty()) {
             Text(
-                "No exercises selected — tap Add exercise to pick",
+                "No exercises selected",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -156,7 +156,7 @@ internal fun TrendExerciseSection(
     if (!enabled) {
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Turn on Strength Trend to edit — these stay saved",
+            text = "Turn on Strength Trend to edit",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -441,7 +441,7 @@ internal fun AiImportSection(
 
                 if (!canAnalyze) {
                     Text(
-                        text = "Paste the whole reply from the AI. IronLog finds the changes.",
+                        text = "Paste the AI's full reply",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
