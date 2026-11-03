@@ -323,7 +323,7 @@ internal fun RecordsCard(
 @Composable
 internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val summary = surveySummary(answers) ?: "Sleep, stress, effort, bodyweight · optional"
+    val summary = surveySummary(answers) ?: "Optional"
     Surface(
         onClick = {
             haptic.perform(TouchRole.TICK)

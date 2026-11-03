@@ -90,7 +90,7 @@ class PostSessionMetricsTest {
             .assert(
                 SemanticsMatcher.expectValue(
                     SemanticsProperties.StateDescription,
-                    "Sleep, stress, effort, bodyweight · optional"
+                    "Optional"
                 )
             )
             .performClick()

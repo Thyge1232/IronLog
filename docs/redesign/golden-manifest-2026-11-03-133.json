@@ -1,0 +1,245 @@
+{
+ "date": "2026-11-03",
+ "decision": "#133 (ejer) + #132 R-1/R-2",
+ "count": 34,
+ "files": [
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-post-session-advance-closed-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-post-session-advance-closed-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-post-session-advance-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "LogStatesScreenshotTest",
+   "png": "log-post-session-advance-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-dp-regress-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-next-dp-regress-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-backed-up-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-backed-up.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-block-is-alltime-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-block-is-alltime.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-first-session-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-first-session.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "PostSessionFlashScreenshotTest",
+   "png": "post-session-report-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-bodyweight-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-bodyweight-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-keylifts-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-keylifts-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-refresh-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-refresh-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-relative-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-relative-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-ai-export-2x-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-ai-export-2x-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-2x-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-2x-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-inset80-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-inset80-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#132 R-1..R-3 / #133"
+  }
+ ]
+}

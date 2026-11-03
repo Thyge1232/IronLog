@@ -66,3 +66,11 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 |---|---|---|
 | E-1 | Program Builder-kortet: "Machine · Hammer Strength" | "Hammer Strength"; samme regel som logskærmen (MB-01): mærket erstatter "Machine", andet udstyr beholder begge ("Cable · Life Fitness") |
 | E-2 | Nøgleløft-vælgeren på Progress: "BARBELL · HAMMER_STRENGTH" | Fuldt udstyrnavn og pænt mærke efter samme regel ("Barbell", "Hammer Strength") |
+
+## E — fund fra golden-review (ejer "fix det" 2026-11-03, `[ÅBEN]`)
+
+| ID | Før | Nu |
+|---|---|---|
+| R-1 | Session metrics: "Sleep, stress, effort, bodyweight · optional" (ombrydes, "optional" alene) | "Optional" |
+| R-2 | AI-eksport: "No sessions in this period" klippes til "No session…" ved 2× skrift | Status må fylde 2 linjer |
+| R-3 | Key lifts: "relative strength (no RPE = 8) · change over 12 weeks" (3 linjer) | "×BW · 12 weeks" / "e1RM · 12 weeks"; RPE 8-forklaringen står kun i øvelsesarket (ejer 2026-11-03, ophæver kortdelen af LOGIC-028) |
