@@ -24,6 +24,6 @@ Kode: `app/src/main/java/com/example/mymenuapp/` (`data/local/`, `data/repositor
 2. **Brief:** `skriv-brief` — ≤ 25 linjer, kun `fil:linje`; docs committet **før** worktrees oprettes; Flash startes med `opencode run` i `agents/<slug>`.
 3. **Byg:** Flash committer `refactor:` før feature, kører `detect_antipatterns.py`, aldrig Gradle.
 4. **Review:** frisk session med `review-gren`, dom pr. §8; den retter småfejl selv på grenen.
-5. **Land:** `laeg-agentarbejde-ind` — mål diff, flet sekventielt på `redesign`, ryd worktrees (`tools/ryd-worktrees.ps1`).
+5. **Land:** `laeg-agentarbejde-ind` — mål diff, flet sekventielt på `main`, ryd worktrees (`tools/ryd-worktrees.ps1`).
 6. **Port:** `levering-og-efterproevning` — ét Gradle-kald, triage lag for lag; røde goldens via `golden-godkendelse`; `baseline.md` og hovedbøger i samme commit.
 7. **Afslut:** `overlevering` + `/clear`; `retro` når runden er landet.

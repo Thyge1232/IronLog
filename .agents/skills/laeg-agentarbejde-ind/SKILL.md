@@ -41,7 +41,7 @@ Alt, som runden skaber, og som ellers vokser uden loft, ryddes af Orkestratoren 
 | Vokser | Hvornår | Hvordan |
 |---|---|---|
 | Worktrees `E:/workingtree/ironlog-<slug>` (inkl. deres `build/`) | når grenen er flettet og porten grøn; `git status --short` tom | `git worktree remove --force` → `rm -rf` → `git worktree prune` |
-| Grene `agents/<slug>` | samme tidspunkt, når `git branch --merged redesign` viser den | `git branch -D agents/<slug>` |
+| Grene `agents/<slug>` | samme tidspunkt, når `git branch --merged main` viser den | `git branch -D agents/<slug>` |
 | Opencode-sessioner | når afleveringen er læst og gemt; kørende røres ikke | `opencode session list` → `opencode session delete <id>` |
 | Rundens kladde (`oc-*.jsonl`, briefs, logs i scratchpad) | når sporet er lukket | slettes med den gamle Claude-sessions mappe (næste række) |
 | `Temp\claude\c--IronLog-IronLog-REDESIGN\<andre sessioner>` | løbende | se kommando |

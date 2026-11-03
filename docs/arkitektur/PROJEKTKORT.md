@@ -8,7 +8,7 @@ Design, tokens og typografi: [DESIGN.md](../../DESIGN.md). Målt testtal og regr
 ---
 
 ## 1. Nøgletal & Rammer
-- **Moduler & Pakke:** 1 modul (`:app`), single-activity (`MainActivity`), `@HiltAndroidApp MyMenuApp` (`MyMenuApp/MyMenuApp.kt`). Kotlin-pakke: `com.example.mymenuapp`; `applicationId`: `com.example.ironlog` (`.redesign` i debug).
+- **Moduler & Pakke:** 1 modul (`:app`), single-activity (`MainActivity`), `@HiltAndroidApp MyMenuApp` (`MyMenuApp/MyMenuApp.kt`). Kotlin-pakke: `com.example.mymenuapp`; `applicationId`: `com.example.ironlog` i alle byggetyper (#134).
 - **Data & Room:** Room v45, 8 `@Serializable` entiteter (`data/models/`), 7 DAO'er (`data/local/`), 38 migrationer i `AppDatabase.ALL_MIGRATIONS`, 9 repositories.
 - **DI & Sømlinje:** Hilt i `SingletonComponent` (5 moduler i `di/`). Eneste `@Binds`-interface er `WorkoutPageLoader → DefaultWorkoutPageLoader` (`di/PageLoaderModule.kt`), indskudt mellem `WorkoutSessionViewModel` og `LoggingRepository`/`ExerciseRepository`/`WorkoutRepository` så log-skærmen kan testes via `FakeWorkoutPageLoader`.
 - **ViewModels:** 11 `@HiltViewModel` (alle med egen testklasse). Ingen use-case-lag; forretningslogik bor i `domain/` og i repositories/VM'er.
@@ -73,7 +73,7 @@ Alle 5 Hilt-moduler er installeret i `SingletonComponent`; øvrige klasser (`Tim
 
 ## 5. Faldgruber & Verifikationsporte
 1. **Pakke ≠ mappe (2 steder — søg på symbol, ikke sti):** `data/models/MuscleGroupTargetRepository.kt` → `package com.example.mymenuapp.data.repository`; `MyMenuApp/MyMenuApp.kt` → rodpakken `com.example.mymenuapp`.
-2. **Pakkenavn vs. applicationId:** Koden ligger i `com.example.mymenuapp`, men `applicationId` er `com.example.ironlog` (`.redesign` i debug).
+2. **Pakkenavn vs. applicationId:** Koden ligger i `com.example.mymenuapp`, men `applicationId` er `com.example.ironlog` (#134; ingen separat testapp).
 3. **Delt DAO mellem repositories:** `ProgramDao` deles af `ProgramRepository` og `TrainingProgramRepository`. `WorkoutDao` deles af `LoggingRepository` og `WorkoutRepository`. Tjek begge ved ændring af queries.
 4. **DAO-projektioner er UI-modeller:** `ExerciseDao.ExerciseWithMeta` og `ProgramDao.ProgramSummary` bruges direkte i composables.
 5. **Migrationer & skema:** Filnavn ≠ migrationsnavn: `Migration_39_40.kt:220` indeholder `MIGRATION_39_40`..`MIGRATION_44_45`; `Migration_14_17.kt` samler 14→17; enkelte filer har mellemrum (`Migration 7 8.kt`). Ingen `fallbackToDestructiveMigration()` — fejl blokerer opstart. Skemaer i `app/schemas/` (8–25, 29–45).
