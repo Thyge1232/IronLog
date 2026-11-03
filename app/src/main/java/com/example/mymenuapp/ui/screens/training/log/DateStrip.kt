@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -303,6 +304,7 @@ internal fun shouldMorphCompletion(
 private const val CompletedMarkerMinScale = 0.55f
 
 private val CompletedMarkerSize = 14.dp
+private val CompletedMarkerCheckBox = 10.dp
 private val CompletedMarkerCheckStroke = 1.5.dp
 private val PartialMarkerSize = 10.dp
 private val PartialMarkerStroke = 2.dp
@@ -331,14 +333,17 @@ private fun CompletedDayMarker(animate: Boolean) {
             }
     ) {
         drawCircle(scheme.tertiary)
-        drawPath(
-            setStatusCheckPath(size.minDimension),
-            scheme.onTertiary,
-            style = Stroke(
-                width = CompletedMarkerCheckStroke.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
+        val inset = (CompletedMarkerSize - CompletedMarkerCheckBox).toPx() / 2f
+        translate(left = inset, top = inset) {
+            drawPath(
+                setStatusCheckPath(CompletedMarkerCheckBox.toPx()),
+                scheme.onTertiary,
+                style = Stroke(
+                    width = CompletedMarkerCheckStroke.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
             )
-        )
+        }
     }
 }

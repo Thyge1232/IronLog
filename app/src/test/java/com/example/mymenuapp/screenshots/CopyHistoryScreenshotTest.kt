@@ -76,17 +76,40 @@ class CopyHistoryScreenshotTest {
     @Test
     fun `copy history light`() {
         show(dark = false)
-        compose.onNodeWithText("Pick a completed session to copy into Sat, Oct 24").assertExists()
+        compose.onNodeWithText("Copy to Sat, Oct 24").assertExists()
+        compose.onNodeWithText("Pick a completed session to copy into Sat, Oct 24").assertDoesNotExist()
+        compose.onNodeWithText("Pull A").assertExists()
+        compose.onNodeWithText("Fri, Oct 16").assertExists()
+        compose.onNodeWithText("Bench Press, Incline Press, Cable Row").assertExists()
         compose.onNodeWithText("Bench Press, Incline Press, Cable Row · 47 min · 12,340 kg")
-            .assertExists()
+            .assertDoesNotExist()
         capture("copy-history-light")
     }
 
     @Test
     fun `copy history dark`() {
         show(dark = true)
-        compose.onNodeWithText("Bench Press, Incline Press, Cable Row · 47 min · 12,340 kg")
-            .assertExists()
+        compose.onNodeWithText("Copy to Sat, Oct 24").assertExists()
+        compose.onNodeWithText("Bench Press, Incline Press, Cable Row").assertExists()
         capture("copy-history-dark")
+    }
+
+    @Test
+    fun `copy history empty state has no subtitle`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                CopyHistoryBottomSheet(
+                    sessions = emptyList(),
+                    summaries = emptyMap(),
+                    targetDate = today,
+                    today = today,
+                    onSelect = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.onNodeWithText("No completed workouts").assertExists()
+        compose.onNodeWithText("Finish a session first, then it can be copied here.")
+            .assertDoesNotExist()
     }
 }
