@@ -193,7 +193,7 @@ internal class AiExportDataLoader(
                     secondaryVolumes = secondary,
                     avgRpe = avgRpe,
                     label = rotationSlicer?.labelFor(anyDate),
-                    windowDays = rotationSlicer?.lengthDays ?: 7
+                    windowDays = rotationSlicer?.windowDaysFor(anyDate) ?: 7
                 )
             }
         }
@@ -376,10 +376,13 @@ internal class AiExportDataLoader(
                 d = d.plusDays(1)
             }
             val end = firstAnchored?.minusDays(1) ?: bucketEnd
+            // The row's own length, measured before today caps it, so a row the grid clipped keeps
+            // its target instead of pro-rating against the full rotation (#140).
+            val rowDays = ChronoUnit.DAYS.between(start, end).toInt() + 1
             RotationRange(
                 start = start,
                 end = minOf(end, today),
-                lengthDays = lengthDays,
+                lengthDays = rowDays,
                 anchored = false,
                 isCurrent = !end.isBefore(today)
             )
@@ -396,6 +399,9 @@ internal class AiExportDataLoader(
 
         /** Ordered key: the rotation's first day, so sorting the map sorts chronologically. */
         fun keyFor(date: LocalDate): Int = rangeFor(date).start.toEpochDay().toInt()
+
+        /** Days in the row [date] lands in; a clipped grid row is shorter than the rotation. */
+        fun windowDaysFor(date: LocalDate): Int = rangeFor(date).lengthDays
 
         fun labelFor(date: LocalDate): String {
             val r = rangeFor(date)
