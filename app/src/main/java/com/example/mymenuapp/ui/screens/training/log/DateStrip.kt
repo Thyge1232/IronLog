@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -304,7 +303,6 @@ internal fun shouldMorphCompletion(
 private const val CompletedMarkerMinScale = 0.55f
 
 private val CompletedMarkerSize = 14.dp
-private val CompletedMarkerCheckBox = 10.dp
 private val CompletedMarkerCheckStroke = 1.5.dp
 private val PartialMarkerSize = 10.dp
 private val PartialMarkerStroke = 2.dp
@@ -312,7 +310,7 @@ private val MissedMarkerSize = 6.dp
 private val UpcomingMarkerSize = 8.dp
 private val UpcomingMarkerStroke = 2.dp
 
-/** Færdig dag = `tertiary` cirkel med flueben; PR-mærkets bølge er reserveret til PR (#130). */
+/** Færdig dag = et gråt flueben uden cirkel (#135); PR-mærkets bølge er reserveret til PR (#130). */
 @Composable
 private fun CompletedDayMarker(animate: Boolean) {
     val progress = remember { Animatable(if (animate) 0f else 1f) }
@@ -332,18 +330,14 @@ private fun CompletedDayMarker(animate: Boolean) {
                 alpha = p
             }
     ) {
-        drawCircle(scheme.tertiary)
-        val inset = (CompletedMarkerSize - CompletedMarkerCheckBox).toPx() / 2f
-        translate(left = inset, top = inset) {
-            drawPath(
-                setStatusCheckPath(CompletedMarkerCheckBox.toPx()),
-                scheme.onTertiary,
-                style = Stroke(
-                    width = CompletedMarkerCheckStroke.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
+        drawPath(
+            setStatusCheckPath(size.minDimension),
+            scheme.onSurfaceVariant,
+            style = Stroke(
+                width = CompletedMarkerCheckStroke.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
             )
-        }
+        )
     }
 }

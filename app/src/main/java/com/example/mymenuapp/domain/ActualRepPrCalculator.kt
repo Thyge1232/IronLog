@@ -40,4 +40,14 @@ object ActualRepPrCalculator {
             .values
             .mapNotNull { calculate(it) }
     }
+
+    /** #137: rep-rekord = intet sæt med mindst lige så mange reps var tungere, eller lige så tungt før; kræver historik før (#86g). */
+    fun isRepPr(top: ActualRepPr, history: List<RawPrSet>): Boolean {
+        val own = history.filter { it.exerciseId == top.exerciseId }
+        if (own.none { it.date.isBefore(top.date) }) return false
+        return own.none { s ->
+            s.reps >= top.reps &&
+                (s.weight > top.weightKg || (s.weight == top.weightKg && s.date.isBefore(top.date)))
+        }
+    }
 }

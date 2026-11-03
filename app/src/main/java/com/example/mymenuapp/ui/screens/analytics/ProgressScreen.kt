@@ -585,8 +585,8 @@ private fun KeyLiftRowItem(
                 if (row.isPr) RecordBadge()
             }
             Text(
-                // #14/#47: sættet er periodens færreste reps, ikke den viste e1RM; navngiv det (LOGIC-006).
-                text = row.topSet?.let { "best ${it.reps}-rep set · ${formatWeight(it.weightKg)}\u00A0kg" }
+                // #14/#47: sættet er periodens færreste reps, ikke den viste e1RM; "8RM 100 kg" navngiver det (#136).
+                text = row.topSet?.let { "${it.reps}RM ${formatWeight(it.weightKg)}\u00A0kg" }
                     ?: "No 1\u201312 rep set in period",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

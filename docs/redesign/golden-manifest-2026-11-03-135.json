@@ -1,0 +1,329 @@
+{
+ "date": "2026-11-03",
+ "decision": "#135 #136 #137 #138 #139 (ejer)",
+ "count": 46,
+ "files": [
+  {
+   "class": "DateStripMarkersScreenshotTest",
+   "png": "date-strip-markers-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "DateStripMarkersScreenshotTest",
+   "png": "date-strip-markers-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "TrainingBarsScreenshotTest",
+   "png": "k1-datestrip-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "TrainingBarsScreenshotTest",
+   "png": "k1-datestrip-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": null,
+   "png": "numpad-fit-873-dark.png",
+   "change": "modified",
+   "hidden_dark": true,
+   "round": "#135-#139"
+  },
+  {
+   "class": null,
+   "png": "numpad-fit-873-light.png",
+   "change": "modified",
+   "hidden_dark": true,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-bodyweight-empty-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-bodyweight-empty-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-key-lift-pr-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-keylifts-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-keylifts-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-refresh-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-refresh-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-relative-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ProgressScreenScreenshotTest",
+   "png": "progress-screen-relative-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-2x-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-2x-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-inset80-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "ShellInsetScreenshotTest",
+   "png": "shell-progress-inset80-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "NumpadFitTest",
+   "png": "shell-today-2x-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "NumpadFitTest",
+   "png": "shell-today-2x-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-expanded-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-expanded-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-partial-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-partial-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-week-complete-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutCalendarScreenshotTest",
+   "png": "workout-calendar-week-complete-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-active-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-active-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-collapsed-2x-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-collapsed-2x-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-collapsed-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-collapsed-large-font-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-collapsed-large-font-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-collapsed-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-editing-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-editing-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-per-side-dark.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  },
+  {
+   "class": "WorkoutSessionScreenshotTest",
+   "png": "workout-session-per-side-light.png",
+   "change": "modified",
+   "hidden_dark": false,
+   "round": "#135-#139"
+  }
+ ]
+}

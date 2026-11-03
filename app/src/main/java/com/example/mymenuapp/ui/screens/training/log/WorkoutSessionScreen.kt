@@ -346,11 +346,17 @@ fun WorkoutSessionScreen(
                     }
                     if (pageState.workout == null || !pageState.workout.isCompleted) {
                         item(key = "add_exercise_button", contentType = "action_button") {
-                            ListActionRow(
-                                text = "Add exercise",
-                                icon = Icons.Default.Add,
-                                onClick = onAddExercise
-                            )
+                            // #138: centreret som "Jump to today" nedenfor.
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EmptyDayTextAction(
+                                    text = "Add exercise",
+                                    icon = Icons.Default.Add,
+                                    onClick = onAddExercise
+                                )
+                            }
                         }
                     }
                     if (!isToday) {
@@ -419,29 +425,5 @@ private fun EmptyWorkoutContent(
                 onClick = onGoToToday
             )
         }
-    }
-}
-
-@Composable
-private fun ListActionRow(text: String, icon: ImageVector, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(SecondaryActionHeight),
-        contentPadding = PaddingValues(horizontal = 16.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight(650)
-        )
-        Spacer(Modifier.weight(1f))
     }
 }

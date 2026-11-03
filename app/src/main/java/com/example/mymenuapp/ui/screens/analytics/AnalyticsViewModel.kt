@@ -334,28 +334,6 @@ class AnalyticsViewModel @Inject constructor(
                     today()
                 ).first()
                 val sortedWeighIns = weighIns.filter { it.kg > 0f }.sortedBy { it.date }
-                // #86g: PR kræver en målbar base før vinduet; uden den er der intet at slå.
-                val bestBeforeWindow = rawSets
-                    .filter { it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-                    .groupBy { it.exerciseId }
-                    .mapValues { (_, sets) ->
-                        val dayBests = sets.groupBy { it.date }.mapNotNull { (_, sameDay) ->
-                            val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
-                            sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
-                                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
-                        }
-                        dayBests.maxOrNull() ?: 0.0
-                    }
-                val bestInWindow = scoredSets
-                    .groupBy { it.exerciseId }
-                    .mapValues { (_, sets) ->
-                        val dayBests = sets.groupBy { it.date }.mapNotNull { (_, sameDay) ->
-                            val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
-                            sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
-                                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
-                        }
-                        dayBests.maxOrNull() ?: 0.0
-                    }
                 val names = if (targetIds.isNotEmpty()) {
                     exerciseRepository.getExercisesByIds(targetIds).associateBy { it.id }
                 } else {
@@ -386,9 +364,7 @@ class AnalyticsViewModel @Inject constructor(
                         topSet = topSet,
                         trend = KeyLiftE1rmTrend(daily),
                         relativeTrend = KeyLiftE1rmTrend(relativeDaily),
-                        isPr = bestBeforeWindow[id]?.let { before ->
-                            PrCalculator.isNewPr(bestInWindow[id] ?: 0.0, before)
-                        } ?: false
+                        isPr = topSet?.let { ActualRepPrCalculator.isRepPr(it, rawSets) } ?: false
                     )
                 }
 
@@ -537,7 +513,7 @@ class AnalyticsViewModel @Inject constructor(
         combine(_prHistory, _selectedPeriod, _allExercises, _today) { history, period, exercises, _ ->
             if (exercises.isEmpty()) return@combine emptyList()
             val names = exercises.associate { it.id to it.name }
-            PrCalculator.periodBests(history.sets, history.prs, since = windowStart(period), limit = PR_CARD_LIMIT)
+            PrCalculator.periodBests(history.sets, since = windowStart(period), limit = PR_CARD_LIMIT)
                 .mapNotNull { pr ->
                     // An exercise deleted from the library takes its records with it rather than
                     // showing a bare id.

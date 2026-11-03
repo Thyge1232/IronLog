@@ -173,7 +173,7 @@ class PrCalculatorTest {
     }
 
     private fun periodBests(sets: List<SetRow>, since: Int, limit: Int = 10) =
-        PrCalculator.periodBests(sets, PrCalculator.findPrs(sets), since = day(since), limit = limit)
+        PrCalculator.periodBests(sets, since = day(since), limit = limit)
 
     // #112: the 6M case from the phone — e1RM rose inside the window but stayed under the
     // all-time best set before it. The card shows the period's best, without a PR mark.
@@ -197,6 +197,24 @@ class PrCalculatorTest {
 
         assertEquals(day(20), row.date)
         assertTrue(row.isRecord)
+    }
+
+    // #139: ejerens bænk — 130x8 uden RPE (e1RM 173) før vinduet, 150x1 @10 (e1RM 150) i vinduet.
+    @Test
+    fun `a heaviest single is a record even when an older unrated set had a higher e1RM`() {
+        val sets = listOf(best(bench, 1, 130.0, 8, rpe = null), best(bench, 20, 150.0, 1, rpe = 10f))
+
+        val row = periodBests(sets, since = 10).single()
+
+        assertEquals(150.0, row.weight, 0.001)
+        assertTrue(row.isRecord)
+    }
+
+    @Test
+    fun `a period best beaten by a heavier set with more reps is not a record`() {
+        val sets = listOf(best(bench, 1, 155.0, 2), best(bench, 20, 150.0, 1, rpe = 10f))
+
+        assertTrue(!periodBests(sets, since = 10).single().isRecord)
     }
 
     @Test
@@ -267,7 +285,7 @@ class PrCalculatorTest {
     @Test
     fun `an empty history produces nothing rather than throwing`() {
         assertTrue(PrCalculator.findPrs(emptyList()).isEmpty())
-        assertTrue(PrCalculator.periodBests(emptyList(), emptyList(), day(1), 5).isEmpty())
+        assertTrue(PrCalculator.periodBests(emptyList(), day(1), 5).isEmpty())
     }
 
     @Test

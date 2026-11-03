@@ -155,11 +155,10 @@ object PrCalculator {
     // shows as a period best without a PR mark.
     fun periodBests(
         sets: List<SetRow>,
-        allPrs: List<PrEvent>,
         since: LocalDate,
         limit: Int
     ): List<PeriodBest> {
-        val recordIds = allPrs.filter { !it.date.isBefore(since) }.mapTo(HashSet()) { it.exerciseId }
+        val byExercise = sets.groupBy { it.exerciseId }
         return sets
             .filter { !it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
             .groupBy { it.exerciseId }
@@ -172,9 +171,21 @@ object PrCalculator {
                     }
                 if (dayBests.isEmpty()) return@mapNotNull null
                 val top = dayBests.sortedBy { it.date }.maxBy { it.e1rm }
-                PeriodBest(id, top.date, top.weight, top.reps, top.e1rm, isRecord = id in recordIds)
+                PeriodBest(
+                    id, top.date, top.weight, top.reps, top.e1rm,
+                    isRecord = isRepRecord(top, byExercise[id].orEmpty())
+                )
             }
             .sortedWith(compareByDescending<PeriodBest> { it.isRecord }.thenByDescending { it.date })
             .take(limit)
+    }
+
+    /** #139: mærket følger det viste sæt — samme rep-rekord som Key lifts (#137); kræver historik før (#86g). */
+    private fun isRepRecord(top: SetRow, own: List<SetRow>): Boolean {
+        if (own.none { it.date.isBefore(top.date) }) return false
+        return own.none { s ->
+            s !== top && s.reps >= top.reps &&
+                (s.weight > top.weight || (s.weight == top.weight && s.date.isBefore(top.date)))
+        }
     }
 }

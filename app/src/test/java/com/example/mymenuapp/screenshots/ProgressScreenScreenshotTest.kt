@@ -493,7 +493,7 @@ class ProgressScreenScreenshotTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
 
         // #14/#47 står: periodens færreste reps er sættet, så etiketten siger det i stedet for "top set".
-        compose.onNodeWithText("best 8-rep set · 100\u00A0kg").assertExists()
+        compose.onNodeWithText("8RM 100\u00A0kg").assertExists()
         compose.onNodeWithText("top set", substring = true).assertDoesNotExist()
         compose.onNodeWithText("No 1\u201312 rep set in period").assertExists()
     }

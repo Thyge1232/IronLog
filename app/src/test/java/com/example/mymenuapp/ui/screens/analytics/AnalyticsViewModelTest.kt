@@ -278,7 +278,7 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `key lift is a PR when the window's top e1RM beats the best before it`() {
+    fun `key lift is a PR when the shown set beats every earlier set with as many reps`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
             RawPrSet(1L, "Back Squat", weight = 100.0, reps = 5, rpe = 8f, date = today.minusWeeks(20)),
@@ -289,6 +289,37 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertTrue(vm.uiState.value.keyLifts.single().isPr)
+    }
+
+    @Test
+    fun `a heaviest single is a PR even when an older unrated set had a higher e1RM`() {
+        // Ejerens data 2026-11-03: 130x8 uden RPE (e1RM 173) foer vinduet, 150x1 @10 (e1RM 150) i vinduet (#137).
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 130.0, reps = 8, rpe = null, date = today.minusWeeks(20)),
+            RawPrSet(1L, "Bench Press", weight = 150.0, reps = 1, rpe = 10f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val row = vm.uiState.value.keyLifts.single()
+        assertEquals(150.0, row.topSet!!.weightKg, 0.001)
+        assertTrue(row.isPr)
+    }
+
+    @Test
+    fun `key lift is not a PR when a heavier set with more reps exists`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 155.0, reps = 2, rpe = 9f, date = today.minusWeeks(30)),
+            RawPrSet(1L, "Bench Press", weight = 150.0, reps = 1, rpe = 10f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.keyLifts.single().isPr)
     }
 
     @Test
