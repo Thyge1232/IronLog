@@ -288,7 +288,7 @@ class VolumeCockpitUiStateTest {
                 }
             }
         }
-        compose.onNodeWithText("1 muscles hidden")
+        compose.onNodeWithText("1 muscle hidden")
             .assertIsDisplayed()
     }
 

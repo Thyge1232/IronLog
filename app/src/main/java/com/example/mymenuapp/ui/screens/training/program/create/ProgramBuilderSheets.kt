@@ -118,8 +118,7 @@ internal fun ProgressionStrategySheet(
                     )
                 }
             }
-        },
-        footer = null
+        }
     ) {
         val scrollState = rememberScrollState()
         Column(

@@ -486,7 +486,7 @@ private fun VolumeLedger(
             val hiddenCount = totalMuscles - s.rows.size
             if (s.rows.isNotEmpty() && hiddenCount > 0) {
                 Text(
-                    text = "$hiddenCount muscles hidden",
+                    text = "$hiddenCount ${if (hiddenCount == 1) "muscle" else "muscles"} hidden",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2
