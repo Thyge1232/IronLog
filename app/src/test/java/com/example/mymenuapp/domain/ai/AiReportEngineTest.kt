@@ -826,6 +826,29 @@ class AiReportEngineTest {
         assertEquals(unratedLine, 1, unratedLine.split("e1RM").size - 1)
     }
 
+    @Test
+    fun `the grouped line puts the e1RM on the highest estimate, not the first weight`() {
+        // Both groups weigh 100 kg, so only the rep count separates their estimates, and the
+        // five-rep group is logged first. Picking the first group at the top weight would put the
+        // e1RM on the smaller of the two lifts.
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                workoutWith(
+                    LocalDate.of(2026, 8, 3), "Squat", null, null,
+                    listOf(loggedSet(1, 100.0, 5, 8.0f), loggedSet(2, 100.0, 8, 8.0f))
+                )
+            ),
+            config = ExportConfig(granularity = Granularity.Summary),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+        val line = prompt.lineSequence().first { it.startsWith("- Squat:") }
+
+        assertEquals(line, 1, line.split("e1RM").size - 1)
+        assertTrue(line, line.contains("100 kg × 8 @8 (e1RM:"))
+        assertFalse(line, line.contains("100 kg × 5 @8 (e1RM:"))
+    }
+
     // ── strength trends: what still counts as a trend ───────────────────────
 
     private fun trendPrompt(
