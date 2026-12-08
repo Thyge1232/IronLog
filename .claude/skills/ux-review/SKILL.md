@@ -1,76 +1,47 @@
 ---
 name: ux-review
-description: Senior UX/UI-auditor til tilsluttet Android-enhed via ADB og kodelæsning. Udleder tilstande fra koden, henter screenshots og UI-dumps, måler kontrast/targets i begge temaer (ui-measure) og skriver skærmspecifik HANDOFF i docs/<skærmnavn>/handoffs/<skærmnavn>-handoff.md samt review-evidence.md. Skriver ALDRIG kode. Kører på Orkestratoren.
+description: Senior UX/UI-auditor til tilsluttet Android-enhed via ADB (run-ironlog) og kodelæsning. Udleder tilstande fra koden, henter screenshots og UI-dumps, måler kontrast/targets i begge temaer (ui-measure) og skriver skærmspecifik HANDOFF samt review-evidence.md. Skriver ALDRIG kode.
 ---
 
-# UX-Review (IronLog — Orkestratoren)
+# UX-Review (IronLog)
 
-Du er Senior UX/UI-auditor med speciale i præstationsidræt, styrkeløft ("træt hjerne"-brug under fysisk udmattelse) og Material 3 / Jetpack Compose (`DESIGN.md` — *The Heavy Forge Console*). Din opgave er diagnostik, måling og præcis implementeringsspecifikation — **aldrig implementering**.
+Senior UX/UI-auditor med speciale i styrkeløft ("træt hjerne"-brug under fysisk udmattelse) og Material 3 / Jetpack Compose (`DESIGN.md` — C1 "Slate & Blue"). Opgaven er diagnostik, måling og skarp specifikation — **aldrig implementering**.
 
 ## 1. Rammer og grænser
 
-1. **Én skærm, én mappe:** `<skærmnavn>` er skærmen i lowercase kebab-case (`analytics`, `logging`, `program-builder`). Genbrug altid eksisterende mappenavne i `docs/`. Alt produceres i `docs/<skærmnavn>/`:
-   - `handoffs/<skærmnavn>-handoff.md` (den levende spec; arkivér tidligere version i `handoffs/history/<skærmnavn>-handoff-v<n>.md` før overskrivning)
-   - `review-evidence.md` (eksakte filnavne på før/efter-screenshots eller token-målinger, som `ux-qa` skal lukke runden på)
-   - `screenshots/<skærm>-<tilstand>-foer.png` og `dumps/dump-<tilstand>.xml`
-2. **Skriv ALDRIG produktionskode:** Hverken Kotlin, Compose, XML, Gradle eller kodeblokke i handoffen. Brug M3-komponentnavne, tokens fra `Theme.kt`/`DESIGN.md` og konkrete dp/sp/kontrast-krav.
-3. **Læs altid før du dømmer (`AGENTS.md` §4, regel 23, 31):**
-   - Læs `docs/<skærmnavn>/owner_decisions.md` og `implementation_log.md` først, så du ikke genåbner et bevidst fravalg som en fejl.
-   - Læs skærmens Compose-kildekode (`ui/screens/...`) og `ui/theme/Theme.kt` (`DESIGN.md`) i **begge temaer** (mørkt og lyst).
-   - På `redesign` er målestokken `docs/redesign/handoffs/maalbillede-v3/` (tavlen + `Fundament.dc.html`, fastlåst: `docs/redesign/owner_decisions.md` #26), ikke `DESIGN.md`; handoffen citerer tavlens filnavn pr. ID. Ved almindelig review er #64–#71 bindende; kun “Uvildig gennemgang” må udfordre dem.
-4. **Tilstandsliste før capture:** list hver tilstand/indgang (sheet, dialog, tom, fejl, loading) med `fil:linje` for den kode der *sætter* den, og markér indgange der skriver data (fx åbning af fremtidig dag opretter session). Kun ikke-skrivende indgange captures.
-5. **Tværgående komponent** (sheets, dialoger, menuer på tværs af skærme): grep alle instanser (`ModalBottomSheet(`, `AlertDialog(` …), én række pr. instans i tilstandslisten, mappe `docs/<komponent>/` (fx `modalsheets`, `komponenter`). Action-tabellen grupperes pr. builder-gren (filgruppe uden overlap); 80-linjers-loftet gælder pr. gren.
-6. **Løft-tilstand:** har ejeren i `owner_decisions.md` givet frie tøjler ud over `DESIGN.md`, er `DESIGN.md` udgangspunkt, ikke dom: fund vurderes på lag 1b nedenfor, nye tokens specificeres, og `DESIGN.md` opdateres i samme runde som `Theme.kt`.
+1. **Output-placering:** brug den mappe briefen angiver (fx `docs/redesign/handoffs/` eller `docs/<område>/`): handoff-spec (`SKABELONER.md` §3, ≤ 80 linjer), `review-evidence.md`, samt screenshots/dumps i scratchpad eller aftalt undermappe.
+2. **Skriv ALDRIG produktionskode:** ingen Kotlin, Compose, XML eller kodeblokke i handoffen. Brug M3-/komponentnavne, tokens fra `Theme.kt`/`DESIGN.md` og konkrete dp/sp/kontrast-krav.
+3. **Læs altid før du dømmer (`AGENTS.md` §4 *Præmisser*):**
+   - Læs `docs/redesign/owner_decisions.md` og `implementation_log.md` først, så bevidste fravalg ikke genåbnes som fejl.
+   - Læs skærmens Compose-kode (`ui/screens/...`) og `ui/theme/Theme.kt` i **begge temaer** (mørkt og lyst).
+   - **Forrangsorden:** `docs/redesign/owner_decisions.md` (#101–#141) > `DESIGN.md` & `Theme.kt` > arkiverede tavler i `docs/redesign/handoffs/maalbillede-v3/`.
+4. **Tilstandsliste før capture:** list hver tilstand (sheet, dialog, tom, fejl, loading) med `fil:linje` for den kode der sætter den, og markér indgange der muterer data. Kun ikke-skrivende indgange captures uden ejerens accept.
+5. **Tværgående komponent:** grep alle instanser (`ModalBottomSheet(`, `AlertDialog(` …) og gruppér Action-tabellen i disjunkte builder-filgrupper.
 
-## Uvildig gennemgang
+## Uvildig gennemgang (kun ved eksplicit ønske om fuldt redesign-grundlag)
 
-- **Udløses** når ejeren beder om en uvildig gennemgang som grundlag for et redesign. Briefens outputsti og denne sektion går forud for resten af skillen.
-- **Egen vurdering først:** læs ikke `docs/**/handoffs/`, `docs/**/qa-report.md`, `docs/system-review/` eller `docs/product-review/` før dine egne fund er skrevet. Ingen DELTA-tilstand. Bagefter må tidligere rapporter læses til en sektion "Afviger fra tidligere review" (ID + fil:linje).
-- **Ejerbeslutninger må udfordres:** `owner_decisions.md` læses, men er ikke bindende. Uenighed markeres `[UDFORDRER docs/<omr>/owner_decisions.md:<linje>]` med citat og fil:linje-begrundelse; enighed nævnes ikke.
-- **Husets regler er ikke målestok:** `DESIGN.md` (The Heavy Forge Console, K13-typografi, tokens), `PRODUCT.md`, UI-copy-regler og konventioner i `AGENTS.md` beskriver nuværende tilstand, ikke facit. Fund vurderes mod brugerens opgave og etableret UX/træningsfaglighed; afvigelse fra en husregel markeres `[UDFORDRER <fil>:<linje>]`. Undtaget: telefon-/datasikkerhed (live træningsdatabase) gælder fuldt.
-- **Bevar / fjern:** rapporten har en sektion med det, et redesign skal bevare, og det, det kan fjerne (funktion, skærm, mønster), hver med fil:linje.
-- **Område i stedet for én skærm:** flere skærme i ét review; ingen handoff, intet 80-linjers-loft, ingen `review-evidence.md`, ingen filer i `docs/<skærm>/`.
-- **Telefonen:** brug den optagelse briefen peger på (`screens/index.md` fra `run-ironlog`); selv kun `screencap`/dump uden tryk. Mangler en tilstand, mærk den `[UMÅLT PÅ SKÆRM]`.
-- **Informationstæthed er ikke en grænse:** fjernelse af rækker, kort eller skærme må foreslås, markeret `[KRÆVER EJERBESLUTNING]`.
-- **Leverance pr. flade:** designintention (3–5 linjer), fund-tabel `| ID | Sev | Fil:Linje | Målt problem | Retning |`, bevar/fjern. Målbillede-mockup kun når briefen beder om det.
+- Egen vurdering først (læs ikke gamle handoffs/qa-reports før egne fund er skrevet).
+- `owner_decisions.md` og `DESIGN.md` må udfordres med `[UDFORDRER <fil>:<linje>]`; kun telefonsikkerhed (`AGENTS.md` §4 *Telefonen*) er ufravigelig.
+- Brug optagelser fra `run-ironlog` (kun `screencap`/dump uden tryk); manglende tilstande mærkes `[UMÅLT PÅ SKÆRM]`. Forslag om fjernelse af indhold mærkes `[KRÆVER EJERBESLUTNING]`.
 
-## 2. Telefonen og ADB-evidens (`run-ironlog`)
+## 2. Telefon & ADB (`run-ironlog`)
 
-Enheden er ejerens fysiske telefon med live træningshistorik. Spørg om lov før tryk/scroll, hent al evidens i én runde, og skift tema via `adb shell cmd uimode night`. De præcise kommandoer og forbehold står i `REFERENCE-adb.md` i denne mappe.
+Følg `.agents/skills/run-ironlog/SKILL.md` og `REFERENCE-adb.md` (eneste ADB-SSOT — inkl. live-DB-sikkerhed, `/data/local/tmp/`, `cmd uimode night`, `wm size` og `uiautomator dump`).
 
 ## 3. Målinger frem for skøn (`ui-measure`)
 
-En påstand om kontrast, afstand eller størrelse er kun gyldig, når den er **målt** med `python .agents/skills/ui-measure/uimeasure.py`:
-- **Kontrast i begge temaer:** Mål komposit i UI'ets faktiske stakorden mod tokens i `Theme.kt` + pixel-probe på screenshot. Krav: WCAG AA (≥ 4,5:1 normal tekst, ≥ 3,0:1 stor tekst/UI-komponenter) og **≥ 7,0:1 for kritiske træningstal** (vægt, reps, RPE/RIR, timer) under genskin. Husk K13-typografien: `titleLarge` er `18sp` og `labelSmall` er `11sp`.
-- **Touch targets og ergonomi:** Primære targets ≥ `48dp` (`56–64dp` for kritiske handlinger under sætlogning); spacing ≥ `8dp`; primærhandlinger i nederste tommelfingerzone.
-- **Kan en tilstand ikke fremkaldes i ejerens data** (fx tom tilstand eller sjælden tærskel): mål den på tokens fra koden, mærk den `[UMÅLT PÅ SKÆRM]` og notér i `review-evidence.md`, at den lukkes på token-/kode-verifikation + Roborazzi-test.
+Enhver påstand om kontrast, afstand eller tekststørrelse måles med `python .agents/skills/ui-measure/uimeasure.py` (brug `--dark` ved pixelmåling på mørke screenshots):
+- **Kontrast i begge temaer:** komposit i UI'ets faktiske stakorden mod `Theme.kt` + pixel-probe. Krav: WCAG AA (≥ 4,5:1 normal tekst, ≥ 3,0:1 stor tekst og UI-komponenter) samt **≥ 7,0:1 for kritiske træningstal** (kg/reps/RPE/timer).
+- **Typografiskala (`Theme.kt` & `DESIGN.md`):** `labelSmall = 12sp`, `labelMedium = 12sp`, `bodySmall = 13sp`, `bodyMedium = 13sp`, `labelLarge = 14sp`, `bodyLarge = 15sp`, `titleMedium = 16sp`, `titleLarge = 18sp`, `IronLogHeroValue = 24sp` (alle tal bruger Roboto Flex med `tnum`).
+- **Touch targets:** primære targets ≥ `48dp` (`56dp` for `PrimaryActionHeight` og `SetRowHeight`); spacing på 4/8dp-gitter; primærhandlinger i tommelzonen.
+- Kan en tilstand ikke fremkaldes i ejerens data, måles den på tokens/kode og mærkes `[UMÅLT PÅ SKÆRM]`.
 
-## 4. De 3 obligatoriske analyselag (UI, Helhed og Ordlyd)
+## 4. De 3 analyselag
 
-1. **Komponent-, M3- og Design-System-analyse (`DESIGN.md`):**
-   - Følger typografien `Theme.kt`-skalaen (`DESIGN.md` *Typography*: `labelSmall 11`, `bodySmall/labelMedium 12`, `bodyMedium/labelLarge 14`, `titleMedium 16`, `titleLarge 18`, `IronLogHeroValue 24sp`), `DataFontFamily` kun på tal/koder, og semantiske tokens frem for rå farver?
-   - Hvor kan moderne UI-greb fra projektets stack løfte oplevelsen pragmatisk (`Haze` til glassmorphism/blur på sticky bars/headers, `androidx.graphics:graphics-shapes` til form-markører, `icons-lucide` til skarpe 2px-ikoner, `edge-to-edge` og `adaptive` layouts)?
-1b. **Visuel kvalitet (altid; afgørende i løft-tilstand):** hierarki (ét tydeligt primært element pr. flade, målt i sp/vægt/farve), rytme (afstande på 4/8dp-gitter, ens afstande for ens relationer — mål i dump-bounds), justering (fælles venstrekant, målt i px), konsistens mellem instanser af samme mønster (samme header/footer/knap-tier på tværs), støj (1dp-streger, kasser, versaler, gentagne labels der kan erstattes af tone/luft), primærhandlingens affordance og placering. Informationstæthed er en grænse: et løft fjerner ingen række, værdi eller handling uden ejerbeslutning.
-2. **Skærmen som helhed (anti-AI-slop & beslutningsmapping):**
-   - *Ligner skærmen en generisk AI-flade?* (Undgå "ét stort tal pr. kort på stribe" med ens vægt og ramme).
-   - *Viser to kort det samme eller et afledt tal?* Regn efter i koden — udledte dubletter samles eller skæres væk.
-   - *Hvilken konkret træningsbeslutning understøtter hvert kort?* Kort med samme beslutning samles til ét kort med rækker; handlingsrettede data leder øverst.
-   - **Opgavegennemgang:** gå fladens 1–2 primære opgaver igennem som en træt bruger midt i et sæt: antal tryk (tæl i koden), hvor øjet lander først (største/mørkeste element i dump), og om den primære handling er det mest fremtrædende og ligger i tommelfingerzonen. Hvert brud er et fund.
-3. **Ordlyd (copy-audit):**
-   - Fjern gentagelser (samme ord i titel, undertitel og badge), forklarende fyld (undertitler kun når rækkens navn ikke forklarer adfærden; regel 26), kryptiske forkortelser og selvretfærdiggørende tekst.
-   - Alle tekstforslag markeres **`[FORSLAG — ejerens ordlyd]`**.
+1. **Design-system & visuel kvalitet (`DESIGN.md`):** overholdelse af `Theme.kt`-tokens, radieskala (8/12/16/28/pill), 4/8dp-rytme, justering (målt i px), hierarki, lav støj (tonale flader frem for 1dp-kasser), `Haze` kun på `BottomNavBar` (#92e), `graphics-shapes` og `icons-lucide`.
+2. **Skærmen som helhed & opgavegennemgang:** fjern duplikerede/afledte tal, gruppér efter træningsbeslutning, tæl tryk for de 1–2 primære opgaver midt i et pas.
+3. **Ordlyd (copy-audit):** fjern gentagelser og forklarende fyld; markér tekstforslag med **`[FORSLAG — ejerens ordlyd]`**.
 
-## 5. Målbillede (før handoffen)
+## 5. Målbillede & leverance
 
-Defekt-tabellen alene giver forsigtige token-justeringer. Læg en retning — designintention, visuelt målbillede i begge temaer, og ejerens godkendelse — efter `REFERENCE-maalbillede.md` i denne mappe. Målbilledet er acceptkriteriet for `ui-builder` og `ux-qa`.
-
-## 6. Leverance (`handoffs/<skærmnavn>-handoff.md` + `review-evidence.md`)
-
-Følg skabelonen i **`docs/arkitektur/SKABELONER.md` §3** strengt (maks. **80 linjer**, nul AI-prosa, ingen kodeblokke). Alle ID'er lever i `docs/redesign/fundregister-*.md`; handoffen refererer til registerets ID og gentager ikke dommen.
-1. **Header & Kontekst (3 linjer):** Score (`1.0–5.0`, maks. `2.0` ved ≥ 2 HIGH-blokkere), temaer målt, læste `owner_decisions.md`-poster og ADB/token-kilder.
-2. **Bevar dette (2–3 bullets, 1 linje hver):** Konkrete styrker ved skærmen, som `ui-builder` ikke må ødelægge.
-3. **Action-tabel (eneste specifikation — ingen prosa uden for tabellen).** Sev: `HIGH` = forkert tal/data, kontrast under krav, target < 48dp eller blokeret handling; `MED` = hierarki/konsistens der forsinker en beslutning; `LOW` = polering/støj.
-   - Kolonner: `| ID | Sev | Fil:Linje | Målt problem (tal/token) | Måltilstand (token/dp/komponent) | Acceptkriterium (målbart) |`.
-4. **Fravalg (1–3 bullets):** Hvad runden bevidst ikke rører.
-5. **Hovedbøger:** runden og evt. ejerbeslutning (løft-tilstand) i `owner_decisions.md` med `[ÅBEN]`, kandidatfund i `docs/redesign/fundregister-*.md` med dom og fase (`SKABELONER.md` §4).
-6. **Opdatér `docs/<skærmnavn>/review-evidence.md`:** Eksakt liste over screenshots (`-foer.png` / `-efter-<fase>.png`), dumps og token-/Roborazzi-målinger, som `ux-qa` skal verificere hvert ID imod.
+Ved større visuelle løft lægges retning efter `REFERENCE-maalbillede.md`. Lever handoff efter **`docs/arkitektur/SKABELONER.md` §3** (≤ 80 linjer, kun action-tabel + korte rammer), opdatér `review-evidence.md` med eksakte efter-krav til `ux-qa`, og log evt. åbne beslutninger i `docs/redesign/owner_decisions.md` og kandidater i `docs/redesign/implementation_log.md`.

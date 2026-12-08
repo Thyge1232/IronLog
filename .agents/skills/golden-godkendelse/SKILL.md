@@ -1,26 +1,27 @@
 ---
 name: golden-godkendelse
-description: Håndtér røde Roborazzi-goldens efter en UI-runde — antal, årsag, baseline §3, AUTO-BESLUTTET-ordlyd, re-record og ejerens godkendelse. Brug når verifyRoborazziDebug fejler, når en runde ændrer pixels, eller når ejeren skal se og godkende nye tavler.
+description: Håndtér røde Roborazzi-goldens efter en UI-runde — antal, årsag, baseline §3, AUTO-BESLUTTET-ordlyd, re-record og ejerens godkendelse. Brug når verifyRoborazziDebug fejler, når en runde ændrer pixels, eller når ejeren skal se og godkende nye goldens.
 ---
 
-# Golden-godkendelse
+# Golden-godkendelse (IronLog, Koordinator)
 
-Goldens er en port, ikke en fil man opdaterer (`AGENTS.md` §4). Et rødt golden tæller aldrig som grønt, og optagelse kræver en registreret beslutning. I designrunden er `[AUTO-BESLUTTET — kræver ejer-review]` nok (#28/#29/#71).
+Goldens (347 PNG i `app/src/test/screenshots/`) er en port, ikke filer man blindt overskriver (`AGENTS.md` §4). En ændret golden tæller aldrig som grøn, og optagelse kræver en registreret beslutning. Under det stående mandat (`#28/#29/#71`, gælder fortsat på `main` jf. `#134`) er `[AUTO-BESLUTTET — kræver ejer-review]` tilstrækkelig til at optage og fortsætte til telefon-godkendelse.
 
 ## Gør dette
 
-1. **Mål:** kør den fulde port eller `./gradlew verifyRoborazziDebug` uden `--tests`-loop; notér **antal røde**, navnesættet (161 → 160 ved omdøbt test er et fund) og hvilke klasser.
-2. **Adskil** røde goldens fra røde unit-tests; kun pixel-fejl hører her.
-3. **Afgør årsagen:** svarer ændringen til en tavle/beslutning (`docs/redesign/owner_decisions.md`) eller er den en fejl? Fejl rettes i koden — ikke i goldenen.
-4. **Registrér i `docs/baseline.md` §3:** dato, antal røde, kommando, årsag og betingelse for re-record. Under redesign er `AUTO-BESLUTTET — kræver ejer-review` tilladt (#28); ellers ikke.
-5. **Optag** med `./gradlew recordRoborazziDebug` (hele sættet, ikke `--tests` pr. klasse); kør derefter `./gradlew assembleDebug verifyDesign printTestCount` i et **separat** kald — record og verify må ikke være samme build, ellers bliver porten tautologisk. `verifyDesign` indeholder `verifyRoborazziDebug` og blev ikke nået i den røde port, så den hører med her (målt 2026-10-28: ellers et fjerde Gradle-kald). Record kan crashe efter PNG-skrivning; kør verify igen.
-6. **Manifest og godkendelse:** skriv `docs/redesign/golden-manifest-<dato>-<runde>.json` (suffiks, så to runder samme dag ikke overskriver hinanden) med klasse, PNG, ændringstype, gren/bølge og commit. Klasse → PNG tages fra den røde ports `app/build/test-results/testDebugUnitTest/TEST-*.xml` (Roborazzi-fejlbeskeden har PNG-stien), **før** verify overskriver dem — gætteri ud fra testkilden ramte forkert på 8 af 167 (2026-10-28). Under #71 auto-godkendes batchen som `[AUTO-BESLUTTET — kræver ejer-review]`; ejeren ser manifestet ved telefon-testen. Et ja/nej pr. fil er ikke påkrævet i designrunden.
+1. **Mål:** kør den fulde port eller `.\gradlew.bat verifyRoborazziDebug` uden `--tests`-filter; notér **antal røde**, om PNG-antallet har ændret sig (uventet fald = omdøbt/tabt test), og hvilke klasser der fejler.
+2. **Adskil** pixel-fejl fra unit-testfejl; kun pixel-fejl hører her.
+3. **Afgør årsagen:** svarer pixel-ændringen til en beslutning i `docs/redesign/owner_decisions.md` / briefen, eller er den en utilsigtet regression? Regressioner rettes i koden — aldrig ved at re-recorde goldenen.
+4. **Udtræk eksakt klasse → PNG fra XML først:** læs de røde PNG-stier fra `app/build/test-results/testDebugUnitTest/TEST-*.xml` **før** næste verify overskriver dem (gæt ikke PNG-navne fra testkilden).
+5. **Registrér i `docs/baseline.md` §3:** dato, antal røde, kommando, årsag og betingelse (`[AUTO-BESLUTTET — kræver ejer-review]` → ejerens telefon-godkendelse).
+6. **Optag & verificér i to separate kald:** kør først `.\gradlew.bat recordRoborazziDebug` (hele sættet), derefter i et **separat** kald `.\gradlew.bat assembleDebug verifyDesign printTestCount` (`verifyDesign` indeholder `verifyRoborazziDebug`; record og verify må aldrig ligge i samme Gradle-kald). Inspicér nye/ændrede PNG'er visuelt før commit.
+7. **Skriv manifest:** `docs/redesign/golden-manifest-<dato>-<runde>.json` med klasse, PNG, ændringstype, gren og commit.
 
 ## Må ikke
 
-- Skrive et nyt testtal eller en §3-række uden at have kørt kommandoen i samme build.
-- Re-recorde en golden, der viser en fejl, "fordi porten så bliver grøn".
-- Optage goldens uden at have læst dem selv først.
+- Skrive et nyt testtal eller en §3-række uden at have kørt kommandoen på samme commit.
+- Re-recorde en golden der viser en fejl, "fordi porten så bliver grøn".
+- Optage goldens uden visuelt at have tjekket de ændrede PNG'er.
 
 ## Svar
 

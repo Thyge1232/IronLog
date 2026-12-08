@@ -1,7 +1,7 @@
 # Målbillede før handoff (reference)
 
-Defekt-tabellen alene giver forsigtige token-justeringer. Før handoffen skrives, lægges en retning:
+Defekt-tabellen alene giver forsigtige token-justeringer. Ved større visuelle løft lægges en retning før handoffen:
 
-1. 3–5 linjers designintention pr. flade (hvad skal være primært, hvad skal trædes tilbage, hvilken karakter) ud fra opgavegennemgangen.
-2. **Visuelt målbillede:** HTML-mockup (Artifact) af de 2–3 mest repræsentative flader, før/efter side om side, begge temaer, med appens rigtige tokens og rigtige data fra screenshots/dumps. Informationstætheden er den samme som før.
-3. Ejeren godkender eller retter målbilledet; først da skrives handoffen. Målbilledet er acceptkriteriet for `ui-builder` og `ux-qa` på linje med action-tabellen og linkes i handoffens header.
+1. 3–5 linjers designintention pr. flade (primært fokus, hvad der træder tilbage, karakter) ud fra opgavegennemgangen.
+2. **Visuelt målbillede:** selvstændig HTML-mockup (fx i artifact-mappen) af de 2–3 mest repræsentative flader, før/efter side om side i både mørkt og lyst tema, med appens faktiske tokens (`Theme.kt`/`DESIGN.md`) og data fra screenshots/dumps.
+3. Ejeren godkender eller retter målbilledet; først derefter skrives handoffen.

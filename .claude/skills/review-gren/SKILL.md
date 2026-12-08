@@ -1,32 +1,36 @@
 ---
 name: review-gren
-description: Frisk review og rettelse af én eller to afleverede agents/<slug>-grene i IronLog — diff mod builderens commit, faste tjek for UI, logik, flytning og tests, småfejl rettes og committes selv, dom efter SKABELONER §8. Brug HVER gang du er startet som frisk Flash-reviewer (ny opencode-session) på en builders gren.
+description: Frisk review af en eller flere afleverede builder-grene i IronLog — diff mod builderens commit, faste tjek for UI, logik, RD-R2, flytning og tests, dom efter SKABELONER §8. Brug HVER gang du er startet som frisk reviewer (ny session uden builder-kontekst).
 ---
 
 # Review af en agentgren (IronLog, frisk reviewer)
 
-Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Builderens aflevering er en påstand. Regler: `AGENTS.md` §4 (gentages ikke). Ingen Gradle.
+Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Builderens aflevering er en påstand. Grundregler: `AGENTS.md` §4. Kør aldrig `./gradlew`.
 
 ## 1. Mål grenen
-- Diff: `git diff <base>..<builder-hash>` fra briefen (ikke grenens HEAD, hvis andre har committet siden).
-- Kun de tildelte filer; ingen ViewModel, data eller logik i et UI-spor; signaturer uændrede, medmindre briefen kræver andet.
-- Svækkede tests: `git diff <base>..<builder-hash> -- '*Test.kt' | grep -nE '^-.*(assert|verify|expect)|^\+.*@(Ignore|Disabled)|^deleted file'` → hit uden begrundelse = FAIL.
-- **Test-only-gren:** kontrollér at hver ny API findes i denne Compose-version (fx `DpRect.height` er en extension-property og kræver import; `import androidx.compose.ui.test.onNode`/`onAllNodes` findes ikke — de er medlemmer) — gaten kan ikke kompilere, og hverken builder eller reviewer må køre Gradle (målt 2026-10-26: to grene stoppede porten med hver sin import).
+
+- **Diff:** `git diff <base>..<builder-hash>` (eller grenens commits mod `main`).
+- **Filscope & RD-R2:** kun tildelte filer er rørt; ingen ændring i RD-R2-frosne filer (`owner_decisions.md:10`) uden eksplicit undtagelse i briefen.
+- **Svækkede tests:** tjek diff i `*Test.kt` for fjernede assertions/verifications, nye `@Ignore`/`@Disabled` eller slettede testfiler → hit uden begrundelse = FAIL.
+- **Test-only-grene:** bekræft at nye Compose-test-API'er findes i projektets version (`onAllNodes` er medlemsfunktion, `DpRect.height` kræver import).
 
 ## 2. Faste tjek efter grentype
-- **UI mod tavle:** læs kun de tavle-linjer (`docs/redesign/handoffs/maalbillede-v3/`), komponenten svarer til, i mørk og lys: farveroller, flader, radier, størrelser (touch 48/56dp), vægte (kun 500·650·800), ikoner fra `icons-lucide`, indication/ripple klippet til formen, faste højder. Afvigelse = ret eller fund med `tavle:linje`.
-- **Tokens:** ingen `Color(0x…)`, rå `.sp`, dp uden for 4dp-gitteret eller rå `HapticFeedbackType` uden for `ui/theme/`; nyt token kun hvis intet eksisterende har samme værdi, og så med linje i `DESIGN.md` (`checkDesignSync`).
-- **Compose:** `remember` om dyre objekter (`RoundedPolygon`, `Morph`, `Path`); animationsværdier læses i draw-fasen hvor muligt; motion fra `ui/theme/`.
-- **Logik:** kaldsvej fra skærm ned til den, der *sætter* betingelsen; injicerede dispatchers og `TimeSource`; `Locale.US`; `formatWeight` kun på `Double` fra databasen; VM-testfælder (`AGENTS.md` §4).
-- **Flytning (R-spor):** for hvert flyttet navn grep samme navn som parameter, lokal variabel eller overload i de berørte filer (skygning; 2 compile-fejl overset 2026-10-24).
-- **Tests:** imports og konstruktører findes i kilden; testnavne uden punktum; screenshot-tests dækker de tilstande, briefen kræver, i begge temaer.
-- **Død kode:** ubrugte parametre/imports, links uden klik (død affordance).
-- `python tools/detect_antipatterns.py <absolutte stier>` → 0.
 
-## 3. Ret selv
-- Konkrete småfejl rettes på grenen i dens worktree: `git add <fil>`, `git diff --cached --name-status`, commit med `Co-Authored-By`. Ændret kode committes; skriv `KRÆVER GRADLE: <TestKlasse>`, hvis fixet skal måles før fletning — Orkestratoren kører målingen.
-- Uden for briefens scope → `KANDIDAT` (alle fund, én linje hver), ikke rettet; kandidaten skrives i `docs/redesign/fundregister-*.md` af Orkestratoren.
-- FAIL kun ved fundamentalt forfejlet arkitektur eller svækkede tests.
+- **UI (hvis opgaven har tavle/handoff):** tjek mod handoff + `DESIGN.md` + `owner_decisions.md` (senere ejerbeslutninger overtrumfer arkiveret `maalbillede-v3/`): farveroller, flader, radier, touch-targets (48/56 dp), ikoner fra `icons-lucide`, ripple klippet til formen.
+- **Tokens (`AGENTS.md` §5):** ingen `Color(0x...)`, rå `fontSize = N.sp`, off-grid dp eller rå `HapticFeedbackType` uden for `ui/theme/`.
+- **Compose performance:** tunge objekter (`RoundedPolygon`, `Morph`, `Path`, `Brush`, `DateTimeFormatter`) caches via `remember`/`drawWithCache`/top-level; animationer og scroll-læsninger deferres til Draw/Layout-fasen; brug `FadeEdges` lambda-overloads.
+- **Logik & concurrency:** kaldsvej fra skærm ned til kilden; injicerede dispatchers + `TimeSource`; `Locale.US`/`Locale.ENGLISH`; `formatWeight` kun til DB-`Double`; altid rethrow af `CancellationException`; ingen deadlocks (`toggleMutex`/`toggleDbChannel`/`saveMutex`).
+- **VM-testfælder:** delt `UnconfinedTestDispatcher` mellem `MainDispatcherRule` og injicerede dispatchers; aldrig `runTest`/`advanceUntilIdle()` på `WorkoutSessionViewModel` (uendeligt midnats-loop); `unmockkStatic("androidx.room.RoomDatabaseKt")` i `@After`.
+- **Flytning (refactor):** for hvert flyttet navn grep skygning (lokal variabel, parameter eller overload) i de berørte filer.
+- **Død kode & hygge:** ubrugte imports/parametre, døde klik/affordances, `python tools/detect_antipatterns.py <ændrede-filer>` → 0 hits.
+
+## 3. Håndtering af fund
+
+- **I `/swarm` (read-only verifier):** send blokkere med eksakt `fil:linje` direkte retur til `@<builder>` så kun én agent skriver i filen; verificér rettelses-committet før PASS.
+- **I enkelt-worktree-review (når briefen tillader rettelse):** konkrete småfejl kan rettes og committes med eksplicitte filstier; angiv `KRÆVER GRADLE: <TestKlasse>` hvis fixet skal måles i porten.
+- Fund uden for briefens scope rapporteres som `KANDIDAT` (til `docs/redesign/implementation_log.md`), ikke som rettelse.
+- **FAIL** ved brudt kontrakt/deadlock/compile-fejl eller svækkede tests.
 
 ## 4. Aflevering
-`SKABELONER.md` §8. Skriv alle fund ud med `fil:linje` (også rettede), så Orkestratoren kan sammenligne.
+
+Efter `SKABELONER.md` §8 (eller `@coordinator [done] VERIFIED <worker>: <commit> PASS` i `/swarm`). Alle fund angives med `fil:linje`.

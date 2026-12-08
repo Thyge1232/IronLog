@@ -1,81 +1,42 @@
-## Coordinates
+# ADB interaction & current app layout (`run-ironlog` reference)
 
-A capture is 1080x2400 but is presented at 900x2000. **Coordinates read off the image
-must be multiplied by 1.2** before being passed to `input`.
+## Coordinates (NEVER apply a blind scale multiplier)
 
-Coordinates go stale the moment anything scrolls. If two consecutive actions do not land
-where expected, re-capture and re-measure instead of adjusting by feel — a tap that
-misses is indistinguishable from a tap that lands on something invisible, and on this
-device it may land on the user's data.
-
-That is not hypothetical. On 2026-08-10 a chevron was tapped at the y it had occupied in
-an *earlier* screen state; the DateStrip had since scrolled into view and moved it, and
-the tap landed on a set's check-toggle and logged the set in the user's real training log
-for that day. It was undone by pressing the same toggle again and verified on a fresh
-capture — but the rule is: **read the target's position from the newest screenshot, every
-time, even when you "just" measured it.** Re-capturing is cheaper than the alternative.
-
-If you do write something by accident: undo it immediately, re-capture, and state plainly
-what happened and what the state is now. Do not leave it for the user to discover.
+- Always verify the real device resolution with `adb shell wm size` and compare against the captured PNG's pixel dimensions (`uimeasure.py` / PIL) — or read exact pixel bounds directly from `uiautomator dump` (`bounds="[x1,y1][x2,y2]"`). Do **not** blindly multiply coordinates by a client-specific factor.
+- Coordinates go stale immediately when anything scrolls. Always read targets from the newest capture/dump. If an accidental tap mutates user data, undo it immediately, re-capture, and report plainly.
 
 ## Pressing things
 
-Navigation — tabs, rows, chevrons, dialog buttons — works with:
+- Navigation (tabs, rows, chevrons, dialog buttons): `adb shell input tap X Y`
+- **Steppers & numeric grid cells ignore instant taps** (`MuscleTargetEditorSheet`, Program Builder cells). Use a 120 ms hold-swipe:
+  ```bash
+  adb shell input swipe X Y X Y 120
+  ```
+  Verify the first press on a fresh capture before repeating.
 
+## Capturing a pressed state (safe against live data)
+
+Use `CANCEL`, never `UP`, when photographing ripples/press states over interactive controls that mutate data:
+```bash
+export MSYS_NO_PATHCONV=1
+adb shell "input motionevent DOWN X Y; sleep 0.2; screencap -p /data/local/tmp/p.png; input motionevent CANCEL X Y"
+adb exec-out cat /data/local/tmp/p.png > "<scratch>/p.png"
+adb shell "rm -f /data/local/tmp/p.png"
 ```
-$ADB shell input tap X Y
-```
-
-**Steppers and grid cells do not.** The `+`/`−` buttons in `MuscleTargetEditorSheet` and
-the numeric cells in the program builder ignore an instant tap completely. They need a
-press with duration:
-
-```
-$ADB shell input swipe X Y X Y 120
-```
-
-Verify with a capture after the **first** press before repeating it N times. Twelve
-presses that changed nothing look exactly like twelve presses that missed.
-
-## Capturing a pressed state
-
-A ripple or state layer needs the pointer held down *and* a beat before the capture, or
-`screencap` returns the frame from before the ripple's first frame — which looks exactly
-like feedback that isn't there. That misdiagnosis cost a round.
-
-Use `CANCEL`, never `UP`, whenever the thing under the finger writes to the user's data.
-`CANCEL` guarantees no click fires, so a check-toggle can be photographed without logging
-a set:
-
-```
-$ADB shell "input motionevent DOWN 959 763; sleep 0.2; \
-            screencap -p /data/local/tmp/p.png; \
-            input motionevent CANCEL 959 763"
-```
-
-Holding longer than ~500ms starts a long-press instead, which on a value cell begins a
-drag. Keep the sleep short.
+Keep sleep `< 500 ms` so value cells don't trigger `detectDragGesturesAfterLongPress`.
 
 ## Scrolling without editing
 
-The builder's grid cells implement swipe-to-step through
-`detectDragGesturesAfterLongPress`. A slow scroll over the exercise rows can change a
-programmed value. Scroll from the left margin:
-
-```
-$ADB shell input swipe 300 1700 300 900 400
+Program Builder & Log cells support swipe-to-step after long press. Scroll along the left margin rather than through KG/REPS/RPE columns:
+```bash
+adb shell input swipe 300 1700 300 900 400
 ```
 
-Not down the middle, and not through the Sets/Reps/Kg/RPE columns.
+## Current app layout (`main`, #1 / #116 / #126)
 
-## What the app looks like
-
-Bottom navigation, left to right: `Analytics`, `Log`, `Programs`, `Library`, `Settings`; AI Coach Studio is the `AI export` icon top-right on Analytics. A rest day shows `Copy from History` / `Import Template` (sheets open without writing; close with X).
-
-To reach the program builder: `PROGRAMS` tab → tap the active program's name (not the
-`Continue` button). The front-page card there holds Rotation length, Weekly targets and
-Planned Volume.
-
-The muscle bar at the top of the LOG screen shows work done so far in the current
-rotation over the rotation-scaled target — the numerator and denominator are meant to
-differ, that is not a bug.
+- **4 bottom tabs** (left to right, `BottomNavDestination.kt`): `Today` · `Program` · `Exercises` · `Progress`.
+- **Settings & Backup:** in the top-bar overflow menu (`IronLogScaffold.kt`).
+- **AI Coach:** accessible from `Progress` (`ProgressScreen.kt`) and top-bar overflow.
+- **Empty day on `Today`:** offers `Copy from history` / template start (sheets open read-only; close with X).
+- **Program Builder & Volume Cockpit:** `Program` tab → tap a program card to open the Builder; open Volume Cockpit from the Builder's volume summary card (periodization lives inside Volume Cockpit, #116).
+- **Muscle volume bar on `Today`:** shows completed hard sets in the current rotation over the rotation-scaled target (numerator and denominator are meant to differ mid-rotation).

@@ -1,1 +1,1 @@
-Upstream: https://github.com/chrisbanes/skills/tree/0bd44a0/skills/compose-component-design (Apache-2.0, kopieret uændret 2026-10-20). Links til compose-performance/compose-focus-navigation/compose-animations er ikke installeret; brug jetpack-compose-performance.
+Tilpasset til IronLog fra upstream Compose skills (døde relative links til ikke-installerede skills fjernet).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Opret et agent-worktree efter AGENTS.md §3 (regel 19c).
+# Opret et agent-worktree efter AGENTS.md §4 (Grene).
 #
 #   bash tools/new-worktree.sh <opgave-slug>
 #
@@ -12,7 +12,7 @@ slug=$1
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 repo_win="$(cd "$(dirname "$0")/.." && pwd -W)"
 
-# Orkestratorens træ kan selv være linket (E:/ironlog-redesign); kun agent-træer afvises.
+# Kun agent-træer afvises; koordinatorens træ (fx E:/Ironlog) må oprette nye worktrees.
 branch="$(git -C "$repo_win" rev-parse --abbrev-ref HEAD)"
 case "$branch" in
     agents/*) echo "kør fra Orkestratorens træ ($repo_win er agent-worktree på $branch)"; exit 1 ;;
@@ -28,12 +28,12 @@ posix="$parent_posix/ironlog-$slug"
 git -C "$repo_win" show-ref --verify --quiet "refs/heads/agents/$slug" \
   && { echo "grenen agents/$slug findes allerede — vælg et andet slug"; exit 1; }
 
-git -C "$repo_win" worktree add "$win" -b "agents/$slug" refs/heads/redesign
+git -C "$repo_win" worktree add "$win" -b "agents/$slug" refs/heads/main
 if [ -f "$repo/local.properties" ]; then
     cp "$repo/local.properties" "$posix/local.properties"
 fi
 
 echo
 echo "Træ:   $win"
-echo "Gren:  agents/$slug  (cuttet fra redesign)"
+echo "Gren:  agents/$slug  (cuttet fra main)"
 [ -f "$posix/local.properties" ] && echo "local.properties kopieret."

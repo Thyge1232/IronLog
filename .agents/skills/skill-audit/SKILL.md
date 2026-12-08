@@ -1,31 +1,32 @@
 ---
 name: skill-audit
-description: Gennemgå og ret IronLogs egne skills, når ejeren spørger om de er passende, mangler noget eller skal ændres. Bruger skill-creator til evaluering og kræver SSOT/mirror-check, fil:linje-bevis og en før/efter-tabel. Brug ved “gennemgå skills”, “er skillen rigtig”, “mangler der en skill”, eller når en regelændring skal følge med ind i skills.
+description: Gennemgå og ret IronLogs egne skills, AGENTS.md og arkitekturdocs, når ejeren spørger om de er passende, har modsigelser/forældede data eller skal tilpasses nye modeller og workflows. Kræver SSOT/mirror-check, fil:linje-bevis og en før/efter-tabel.
 ---
 
-# Skill-audit (IronLog, Orkestratoren)
+# Skill-audit (IronLog, Koordinator)
 
-En skill er kode, der styrer fremtidige sessioner. Den auditeres som kode: mod en målt præmis, med fil:linje, og med en mirror-check. `skill-creator` er evalueringsmotoren; denne skill er IronLog-wrapperingen.
+En skill er kode, der styrer fremtidige sessioner. Den auditeres mod aktuel kode, `AGENTS.md`, `owner_decisions.md` og en SSOT/mirror-check.
 
 ## Gør dette
 
-1. **Lås præmissen:** hvilken beslutning eller hvilket review ændrer spillereglerne? Citér `AGENTS.md` og `owner_decisions.md`-posten. Er præmissen “autonomt mandat”, er `Go`-gates og 3-spors-loft kandidater til fjernelse.
-2. **Inventér kun de relevante skills:** workflow (`planlaegning`, `skriv-brief`, `laeg-agentarbejde-ind`, `levering-og-efterproevning`, `review-gren`, `overlevering`), build/test (`ui-builder`, `domain-builder`, `testing`, `golden-godkendelse`, Compose-skills) og audit/måling (`ux-review`, `ux-qa`, `ui-measure`, `verificer-paastand`, `run-ironlog`). Globale skills som `skill-creator` auditeres ikke.
-3. **Læs SSOT og mirror:** `.agents/skills/` er facit; `.claude/skills/` må ikke redigeres direkte. `git diff -- .agents/skills .claude/skills` skal være tom før start.
-4. **Spawn tre læse-subagenter:** én pr. gruppe, alle med `FORBUDT: redigere, committe`. De leverer `Skill | passer? | ændring (fil:linje) | mangler`.
-5. **Klassificér:** `passer`, `delvist`, `fejler`. Et `fejler` kræver en konkret modstrid eller et manglende trin — ikke en stilpræference.
-6. **Evaluer med `skill-creator`:** for hver ændret skill, snapshot den gamle version, lav 2–3 realistiske test-prompts (fx “planlæg en bølge med 6 spor” eller “review denne gren”), kør with/without og gradér. En lille regelrettelse kan nøjes med én dry-run, hvis ændringen er mekanisk.
-7. **Ret i SSOT:** redigér `.agents/skills/<navn>/SKILL.md`, kør `bash tools/sync-agent-rules.sh`, derefter `bash tools/sync-agent-rules.sh --check`.
-8. **Log regelændringen:** ny `owner_decisions.md`-post med `[AUTO-BESLUTTET — kræver ejer-review]`, og commit skills + mirror + beslutning med eksplicitte filstier.
+1. **Lås præmissen:** hvilken beslutning, kodeændring eller nyt workflow ændrer spillereglerne? Citér `AGENTS.md` og relevante poster i `docs/redesign/owner_decisions.md` (fx `#134`, `#141`).
+2. **Inventér dynamisk:** list alle mapper i `.agents/skills/` (globale/eksterne skills auditeres ikke) samt `AGENTS.md`, `docs/arkitektur/*`, `docs/START-HER.md` og `tools/`.
+3. **Tjek SSOT og mirror før start:** `.agents/skills/` er facit; `.claude/skills/` må ikke redigeres direkte. Kør `"C:\Program Files\Git\bin\bash.exe" tools/sync-agent-rules.sh --check` og `git diff -- .agents/skills .claude/skills`.
+4. **Spawn parallelle læse-subagenter** (typisk 3–4 grupper: workflow-skills, build/test-skills, UX/ADB/måle-skills, og `AGENTS.md`/docs/tools), alle med `FORBUDT: redigere, committe`. De tjekker:
+   - **Modsigelser & forældede data:** døde `fil:linje`, slettede symboler, gamle grene/pakkenavne (`redesign` / `com.example.ironlog.redesign`), døde regelnumre og forældede test-/golden-tal.
+   - **Model- & værktøjsagnostik:** fjern hardcodede modelnavne, gamle CLI-stier og unødigt mikro-bureaukrati uden at miste hårde IronLog-guardrails (telefonens live DB, 1 Gradle, frisk review, RD-R2, `fil:linje`).
+5. **Klassificér:** `passer`, `delvist`, `fejler`. Et `fejler` kræver konkret modstrid, forældet faktum eller manglende sikkerhedsregel — ikke stilpræference.
+6. **Dry-run / evaluering:** tjek at hver opdateret skill er selvstændig, modsigelsesfri mod `AGENTS.md` og har præcise triggere (brug `skill-creator` hvis tilgængelig, ellers direkte dry-run mod 1–2 realistiske opgaver).
+7. **Ret i SSOT & synk mirror:** redigér `.agents/skills/<navn>/SKILL.md`, kør `"C:\Program Files\Git\bin\bash.exe" tools/sync-agent-rules.sh`, derefter `--check` og `.\gradlew.bat checkAgentRulesSync checkDesignSync`.
+8. **Log regelændringen:** tilføj post i `docs/redesign/owner_decisions.md` (`[AUTO-BESLUTTET — kræver ejer-review]` eller ejerbeslutning), og commit SSOT + `.claude/skills/` + docs med eksplicitte filstier.
 
 ## Må ikke
 
 - Redigere `.claude/skills/` direkte; det er et spejl.
-- Ændre en skill uden at citere den regel eller det review, der begrunder ændringen.
-- Genindføre et loft på 3 spor, en `Go`-gate eller “spørg ejeren”, når det autonome mandat gælder.
-- Auditere uden at læse skillen fra disk; hukommelse er ikke evidens.
-- Bruge `skill-creator` som undskyldning for at springe mirror-checken over.
+- Ændre en skill uden fil:linje-bevis eller en konkret regel/ændring i koden.
+- Auditere uden at læse skillen fra disk.
+- Genindføre model-hardcoding, 3-spors-loft eller unødige `Go`-gates hvor mandatet `#28/#29/#71` gælder.
 
 ## Svar
 
-Én tabel `Skill | dom | ændring | mangler`, derefter 3 linjer om det, der ikke kunne afgøres. Skriv hvilke skills der blev ændret, og hvilke der blev udskudt med grund.
+Én tabel `Skill/Fil | dom | ændring | udskudt/mangler`, derefter maks. 3 linjer om det, der ikke kunne afgøres.

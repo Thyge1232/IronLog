@@ -3,7 +3,7 @@
 #
 # Søger kun i aktive skærmmapper (ignorerer docs/arkiv/, docs/arkitektur/ og history/),
 # og kontrollerer samtidig at ingen aktiv status- eller hovedbogsfil bryder sit linjeloft
-# (AGENTS.md §3 "Tokenøkonomi og linjeloft").
+# (AGENTS.md §4 "Lofter").
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 

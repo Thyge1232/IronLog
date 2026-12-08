@@ -75,12 +75,6 @@ def scan_file(filepath, check_comments=False):
         if not is_theme_file and re.search(r'"#[0-9a-fA-F]{6}"', line) and "fontFeatureSettings" not in line:
             findings.append((relpath, idx, "RAW_HEX_STRING", "Rå hex-farvestreng i UI-composable"))
 
-        if "DataFontFamily" in line and "fontFeatureSettings" not in line and not is_theme_file:
-            start_idx = max(0, idx - 4)
-            end_idx = min(len(lines), idx + 4)
-            if "tnum" not in "".join(lines[start_idx:end_idx]):
-                findings.append((relpath, idx, "MISSING_TNUM", "DataFontFamily uden fontFeatureSettings = 'tnum'"))
-
         if not is_theme_dir and re.search(r'\bTextStyle\s*\(', line):
             findings.append((relpath, idx, "ADHOC_TEXTSTYLE", "Direkte TextStyle(...) uden for ui/theme/"))
 

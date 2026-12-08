@@ -1,93 +1,63 @@
 ---
 name: run-ironlog
-description: Build, install and drive IronLog on the connected physical phone, and capture screens. Use whenever a change needs to be seen working in the real app rather than only in tests, or when a screenshot of a screen is needed. Covers the adb specifics this app needs — steppers that ignore taps, saves that silently do not persist, and scroll gestures that can edit the user's program.
+description: Build, install and drive IronLog on the connected physical phone, and capture screens/UI dumps. Single ADB SSOT for IronLog — includes live-database safety rules, theme toggling, coordinate/stepper quirks, and profile vs debug builds.
 ---
 
-# Running IronLog on the device
+# Running IronLog on the device (ADB SSOT)
 
-The target is the user's **physical phone holding their real training history**. Not an
-emulator, and not disposable data. Everything below exists because a shortcut failed here
-once.
+The target is the user's **physical phone holding their real training history** (`com.example.ironlog`, #134). Never treat it as disposable data.
 
-## Before anything else
+## Hard safety rules (`AGENTS.md` §4 *Telefonen*)
 
-`adb` is on PATH on this machine (verified 2026-10-20; the SDK path under
-`AppData/Local/Android/Sdk` does not exist here). From the Bash tool:
+1. **NEVER `adb uninstall com.example.ironlog`** (even on signing mismatch — copy the matching `~/.android/debug.keystore` instead).
+2. **NEVER run `connectedAndroidTest` / `connectedDebugAndroidTest`** against the phone (AGP uninstalls the app and wipes the database).
+3. **NEVER enable TalkBack or `touch_exploration_enabled`** on the phone (verify `contentDescription` in UI dumps instead).
+4. **NEVER toggle Wi-Fi/mobile data via `adb shell svc`**.
+5. Ask before mutating live user data via UI taps/swipes; prefer read-only navigation + captures.
 
-```bash
+## Build, install & device check
+
+```powershell
 adb devices
 ```
+If no device is listed, ask the user to connect the phone and stop.
 
-If no device is listed, ask the user to plug the phone in and stop — do not install
-against nothing and report success.
+- **Debug build (development / `run-as` DB access):** `.\gradlew.bat installDebug`
+- **Daily driver build (`assembleProfile`):** R8-minified, non-debuggable, debug-signed (~0.8 s cold start). Note: `run-as` does not work on profile builds.
+- **Poisoned Gradle build-cache (`ClassNotFoundException` on phone):** `.\gradlew.bat --no-build-cache clean assembleDebug` + `adb install --no-streaming -r -t app/build/outputs/apk/debug/app-debug.apk`.
 
-Build and install with `./gradlew installDebug`. Never `adb uninstall` to resolve a
-signing mismatch: it deletes the user's logged training history. See `AGENTS.md` rule 3.
+## Waking, launching & theme switching
 
-## Waking and launching
-
+```bash
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell cmd statusbar collapse
+adb shell monkey -p com.example.ironlog -c android.intent.category.LAUNCHER 1
 ```
-$ADB shell input keyevent KEYCODE_WAKEUP
-$ADB shell cmd statusbar collapse
-$ADB shell monkey -p com.example.ironlog -c android.intent.category.LAUNCHER 1  # eneste app: den rigtige database (#134)
-```
+If the lock screen is up, ask the user to unlock rather than swiping blindly.
 
-The screen sleeps quickly. If a capture comes back black, it slept — wake it and retry
-rather than concluding the app crashed. `KEYCODE_WAKEUP` does not dismiss a lock screen;
-if the lock screen is up, ask the user to unlock rather than swiping blindly, because a
-stray swipe lands on whatever is behind it.
-
-## Capturing a screen
-
-```
-$ADB exec-out screencap -p > "$SCRATCHPAD/name.png"
+**Toggle system theme** (when app `ThemeMode` is `SYSTEM`, `UserPreferencesRepository.kt:34,43`):
+```bash
+adb shell cmd uimode night yes   # dark theme
+adb shell cmd uimode night no    # light theme
 ```
 
-Run the redirect from the **Bash** tool. PowerShell 5.1's `>` re-encodes the stream as
-text and corrupts the PNG.
+## Capturing screens & UI dumps
 
-**Any path *on the device* needs `MSYS_NO_PATHCONV=1`.** Git Bash rewrites a leading
-`/data/...` or `/sdcard/...` into a Windows path before adb ever sees it, and the failure
-is quiet: the command appears to succeed and the file arrives at 75 bytes.
+Run redirects from **Git Bash** (`"C:\Program Files\Git\bin\bash.exe"`) or Python — **never** PowerShell 5.1 `>`, which corrupts binary PNGs. Always set `MSYS_NO_PATHCONV=1` for on-device paths, and use `/data/local/tmp/` (never `/sdcard/`, which may be read-only for shell):
 
-```
+```bash
 export MSYS_NO_PATHCONV=1
-$ADB shell "screencap -p /data/local/tmp/x.png"
-$ADB exec-out cat /data/local/tmp/x.png > "$SCRATCHPAD/x.png"
+adb exec-out screencap -p > "<scratch>/name.png"
+adb shell "uiautomator dump /data/local/tmp/dump.xml"
+adb exec-out cat /data/local/tmp/dump.xml > "<scratch>/dump.xml"
+adb shell "rm -f /data/local/tmp/dump.xml"
 ```
 
-Check the size of what you pulled before reading it. `/sdcard/` may not be writable by
-the shell user at all; `/data/local/tmp/` is. Clean up afterwards.
+Check file size before reading (a 75-byte file means path conversion broke). Useful diagnostics: `adb shell wm size`, `adb shell wm density`.
 
-Screenshots are the most expensive thing in a device session by a wide margin — a full
-screen is worth roughly a thousand lines of code in tokens. Capture to answer a specific
-question, not to look around. Prefer one capture after a batch of actions over one per
-action, and reason from the code between captures.
+## Verifying writes & changing user data
 
-Write them to the scratchpad. `docs/<skærm>/screenshots/` belongs to the UX pipeline's reviewer
-agent (`ux-review`) and is not a general dumping ground.
+- **A write is not saved until re-read:** close the sheet, reopen it, and confirm the value on a fresh capture.
+- **Prefer not to mutate live data via ADB:** clarify first whether the right route is a code default (`getDefaultTarget` only affects unsaved rows), a migration, or the user tapping the UI themselves.
 
-
-## A write is not saved until it has been re-read
-
-`Save All` in the volume sheet has appeared to work and not persisted. Pressing the
-button is not evidence.
-
-**Close the sheet, reopen it, and read the value from a fresh capture.** Only then report
-the change as done. This applies to anything that mutates the user's data.
-
-## Changing the user's data at all
-
-Prefer not to. Three routes exist and they are not interchangeable:
-
-- **A code default** (`getDefaultTarget`) only affects muscles with no saved row. If the
-  user has saved rows, the code change is inert for them.
-- **A data migration** is heavier and, on a real training history, rarely worth it.
-- **The UI** is usually theirs to drive — ten seconds for them, thirty-four presses over
-  adb for us.
-
-Say which route applies before touching anything. `AGENTS.md` rules 20 and 21.
-
-Koordinater, tryk, swipe og indfangning af trykket tilstand:
-
-Detaljerne staar i `REFERENCE-adb.md` i denne mappe.
+Coordinates, steppers, pressed-state capture, safe scrolling, and current 4-tab layout: see `REFERENCE-adb.md` in this folder.

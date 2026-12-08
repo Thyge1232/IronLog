@@ -4,28 +4,28 @@
 
 ---
 
-## 1. Subagent-Brief (`Orkestratoren → Flash` via opencode, maks. 25 linjer)
+## 1. Subagent-Brief (`Koordinator → Builder`, kort og fil-disjunkt)
 
-Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompten:
+Giv **stier og linjenumre**, aldrig lange kodeuddrag eller essays i prompten:
 
 ```markdown
-- **Rolle & Skill:** Flash, `<ui-builder|domain-builder|testing>` (skill-teksten står over briefen; afleveringsformat §2, kommentarstandard §6).
-- **Arbejdstræ & Startcommit:** `<sti-til-worktree>` på grenen `agents/<slug>` (udgår fra `<base>` @ `<hash>`).
+- **Rolle & Skill:** Builder, `<ui-builder|domain-builder|testing>` (læs `.agents/skills/<navn>/SKILL.md`; aflevering §2, kommentarstandard §6).
+- **Arbejdstræ & Startcommit:** `<sti-til-worktree>` på `<gren>` (udgår fra `main` @ `<hash>`).
 - **Filer (ejet):** `<komma-separeret liste over filer, som dette spor må skrive; ingen fælles fil med et andet spor>`.
 - **Mål (1 sætning):** <Hvad der skal ændres og hvorfor>.
-- **Læs kun disse filer/linjer** (altid `fil:start-slut`, også for `docs/` — aldrig hele hovedbøger/handoffs; ~4k tokens pr. agent, målt 2026-10-21):
+- **Læs kun disse filer/linjer:**
   - `<sti/Fil.kt:start-slut>` (<hvad der ligger her>)
-  - `docs/<skærm>/owner_decisions.md:<a-b>` & `docs/<skærm>/handoffs/<skærm>-handoff.md:<a-b>` (#<ID>)
+  - `docs/redesign/owner_decisions.md:<a-b>` (#<ID>)
 - **Krav (præcis specifikation):**
   1. <Konkret ændring 1 med token/metode/type>
   2. <Konkret ændring 2>
-  3. **Kommentar-sanering:** Slet/forkort alle eksisterende kommentarblokke > 3 linjer i de berørte funktioner/filer til 0–3 linjer (`python tools/detect_antipatterns.py <ændrede-filer>`).
+  3. **Kommentar-sanering:** Hold nye/berørte kommentarblokke på 0–3 linjer (`python tools/detect_antipatterns.py <ændrede-filer>`).
 - **Fravalg (rør IKKE):** <Filer/logik uden for scope>.
-- **Verifikation:** Kør `python tools/detect_antipatterns.py <ændrede-filer>`; Gradle køres af Orkestratoren, ikke af builderen. Skriv `KRÆVER GRADLE: <TestKlasse>` hvis ændringen skal måles før fletning.
-- **Aflevering:** Commit med eksplicitte filstier og svar præcis i 4-felts skabelonen (`SKABELONER.md` §2, ≤ 20 linjer).
+- **Verifikation:** Kør `python tools/detect_antipatterns.py <ændrede-filer>`; Gradle køres kun af Koordinatoren/integratoren efter fletning. Skriv `KRÆVER GRADLE: <TestKlasse>` ved behov.
+- **Aflevering:** Commit med eksplicitte filstier og svar i 4-felts skabelonen (`SKABELONER.md` §2, ≤ 20 linjer).
 ```
 
-Samling og token-standarder: skill `skriv-brief`. Briefens første linje henviser til skill-filen og §1b; de kopieres ikke ind.
+Samling og standarder: skill `skriv-brief`. Briefens første linje henviser til skill-filen og §1b; de kopieres ikke ind.
 
 ### 1b. Fællesblok (ordret ens for alle parallelle agenter i en runde; kun henvisninger, udfyld `<hash>`)
 
@@ -37,7 +37,7 @@ Samling og token-standarder: skill `skriv-brief`. Briefens første linje henvise
 
 ---
 
-## 2. Subagent-Aflevering (`Flash → Orkestratoren`, maks. 20 linjer; én linje pr. punkt)
+## 2. Subagent-Aflevering (`Builder → Koordinator`, maks. 20 linjer; én linje pr. punkt)
 
 En aflevering over 20 linjer er ugyldig og sendes igen forkortet; Orkestratoren læser kun de sidste ~1.200 tegn af en leverance.
 
@@ -121,7 +121,7 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 
 ---
 
-## 7. Reviewer-Brief (`Orkestratoren → frisk reviewer`: ny `opencode run`-session, maks. 20 linjer)
+## 7. Reviewer-Brief (`Koordinator → frisk reviewer`: ny session uden builder-kontekst, maks. 20 linjer)
 
 ```markdown
 Læs først .agents/skills/review-gren/SKILL.md (base <hash>, builder-hash <hash>).
@@ -137,15 +137,15 @@ Aflevering: §8.
 
 ---
 
-## 8. Review-Dom (`frisk reviewer → Orkestratoren`, maks. 15 linjer)
+## 8. Review-Dom (`frisk reviewer → Koordinator`, maks. 15 linjer)
 
 ```markdown
 | Gren | Dom | Rettelse (commit) | KRÆVER GRADLE |
 |---|---|---|---|
-| `agents/<slug>` | `PASS | FAIL` | `<hash>: <1 linje> | ingen` | `<TestKlasse> | nej` |
+| `<gren>` | `PASS | FAIL` | `<hash>: <1 linje> | ingen` | `<TestKlasse> | nej` |
 
 Tjek OK: <numre>. Kun afvigelser skrives ud: `Tjek <n>: <fil:linje> — <fund, 1 linje>`.
-KANDIDAT: <fund uden for scope, fil:linje> (højst 3).
+KANDIDAT: <fund uden for scope, fil:linje>.
 detect_antipatterns: `OK 0` | `<fil>: <N> hits`.
 FAIL-grund (kun ved FAIL): <fundamental fejl + fil:linje>.
 Skills: <valgt> · fravalgt: <navn (grund)>
@@ -190,9 +190,7 @@ Skills: <valgt> · fravalgt: <navn (grund)>
 ## 12. Commit-besked
 
 ```text
-<type>(<område>): <hvad, ≤ 72 tegn> — <målt resultat, fx 1078/106 0 fejl>
-
-Co-Authored-By: <model> <noreply@anthropic.com>
+<type>(<område>): <hvad, ≤ 72 tegn> — <målt resultat, fx 2940/278 0 fejl>
 ```
 `type` ∈ `feat | fix | test | refactor | docs | chore`. Ren flyt-commit: `refactor(<område>): flyt <X> til <fil> (ingen adfærdsændring)`.
 

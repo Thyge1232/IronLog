@@ -275,7 +275,7 @@ Bevægelse følger M3s standardmotion-scheme som `spring`-specs i `ui/theme/Moti
 | `SpatialFastSpring` | 0,9 | 1400 | spatial, hurtig |
 | `CelebrationSpring` | 0,55 | 380 | fejring (PR-burst, cookie-morph), stadig under ~500 ms |
 
-Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldrig forsinke logning. Reduceret bevægelse (systemindstilling) tjekkes via `motionEnabled()` i `ui/theme/Motion.kt`: er svaret false, springer formskift og fejring til sluttilstanden.
+Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldrig forsinke logning. Reduceret bevægelse (systemindstilling) caches i `IronLogTheme` via `LocalMotionEnabled` (`ContentObserver` + `ON_RESUME`, `ui/theme/Motion.kt`) og læses med `motionEnabled()`: er svaret false, springer formskift og fejring til sluttilstanden.
 
 ## Spacing & radius
 - **4dp-gitter:** afstand kun `4 · 8 · 12 · 16 · 24 · 32 · 48`; `ScreenPadding = 16.dp` horisontalt på primære skærme.
@@ -302,14 +302,14 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 - **Grafer:** ingen lodrette gitterlinjer; vandrette hjælpelinjer solide og afdæmpede (`alpha ≤ 0.14f`), så datakurven dominerer.
 
 ## Grundregler (bindende)
-1. **Fortryd frem for bekræft:** sletning af enkelte sæt eller øvelser uden sæt bruger 5-sekunders undo-snackbar uden dialog (#66/#76), mens destruktive/uafsluttede handlinger med datatab (`Discard workout`, `Finish workout` med ufuldstændige sæt, slet/swap øvelse med loggede sæt, slet program/dag, `block advance`, `restore backup`) bruger `IronLogConfirmDialog`.
+1. **Fortryd frem for bekræft:** sletning af sæt og øvelser sker straks med 5-sekunders undo-snackbar uden dialog (#125.3 `DS-012`), mens større destruktive/uafsluttede handlinger (`Discard workout`, `Finish workout` med ufuldstændige sæt, slet program/dag, `block advance`, `restore backup`) bruger `IronLogConfirmDialog`.
 2. **Tommelzone:** handlinger under logning ligger i nederste halvdel — timer-bar og sæt-knap til højre.
 3. **Kontrast:** tekst 4,5:1; kg/reps/RPE ≥ 7:1 (færdige sæt dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 (`outline`, aldrig `outlineVariant`).
 4. **Aktivt sæt markering:** aktivt sæt i `WorkoutSetRow` markeres med en `6dp` `primary`-prik til venstre for sætnummeret når rækken har aktivt fokus/numpad åben (#20/#83), mens sætnummeret selv forbliver i neutral `onSurface`-farve. Aktiv-felt-tilstanden — 24sp `displayMedium`, 2dp `primary`-kant og `SetStatus.Active` — kræver et åbent numpad. Færdige sæt dæmpes og får aldrig accenten (`WorkoutSetRowComponents.kt`).
 5. **Input blokeres aldrig:** ingen animation eller overgang forsinker logning.
 6. **Afvigelse er ikke fejl:** plan-afvigelse vises neutralt; advarsel kun ved reel risiko (belastningsgrænse, misset reps).
 7. **Data er neutral:** søjler i `onSurfaceVariant`; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve. Undtagelse (#108): trend-sparklines (`E1rmSparkline`) har stiplet startlinje i `outline` og linje + lodret gradient mod startlinjen i `tertiary` ved fremgang (sidste ≥ første), ellers `onSurfaceVariant` — aldrig rødt.
-8. **Valg og datostribe:** enkeltvalg = pill, flervalg = 8dp (DS-004); i `EditExerciseScreen` viser begge former flueben ved valg, og en uvalgt chip reserverer ikke fluebenets plads (#131). Valgt dag markeres med `1dp SelectedOutline` (#64), mens datoens status bruger farvesproget fra #125.1: gennemført dag = `tertiary` cirkel med `onTertiary` flueben (form forskellig fra PR-bølgen, #130), delvist pas = `outline`-halvcirkel, misset = lille `outlineVariant`-prik. I dag = fed `navigationBlue` "Today"-label; labels står i `onSurfaceVariant` og aflæsninger (stepper-værdi, timertal) i `onSurface` — blå er handling og navigation, aldrig pynt (`DateStrip.kt`, `IndustrialStepper.kt`, `IronLogSheetHeader.kt`).
+8. **Valg og datostribe:** enkeltvalg = pill, flervalg = 8dp (DS-004); i `EditExerciseScreen` viser begge former flueben ved valg, og en uvalgt chip reserverer ikke fluebenets plads (#131). Valgt dag markeres med `1dp SelectedOutline` (#64); datoens status: gennemført dag = 14dp gråt flueben i `onSurfaceVariant` (streg 1,5dp, uden cirkel, #135), delvist pas = `outline`-halvcirkel, misset = lille `outlineVariant`-prik (#125.1). I dag = fed `navigationBlue` "Today"-label; labels står i `onSurfaceVariant` og aflæsninger (stepper-værdi, timertal) i `onSurface` — blå er handling og navigation, aldrig pynt (`DateStrip.kt`, `IndustrialStepper.kt`, `IronLogSheetHeader.kt`).
 9. **Skelet:** vises først efter 300 ms; samme layout som skærmen.
 10. **Bundnavigation:** skærme inde i en fane beholder den og fremhæver fanen man kom fra; globale skærme og fokusflows skjuler den.
 11. **Haptik:** kort tik ved sæt færdigt, dobbeltvibration når hvile slutter, eget mønster ved PR — altid via `TouchRole`, aldrig rå `HapticFeedbackType`.
@@ -319,14 +319,14 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 ## Components & normalisering
 Gentages et UI-mønster 2+ steder, skal det bruge standardkomponenten i `ui/components/`:
 - `IndustrialSectionCard` — tonal fladeadskillelse, semantisk heading, intern 16dp polstring.
-- `KpiTile` — 3-/2-kolonne KPI-flise med tal-token som primærværdi og `LabelSmall`-sublabel.
+- `KpiTile` (`ui/screens/analytics/ProgressScreenComponents.kt`) — 3-/2-kolonne KPI-flise med tal-token som primærværdi og `LabelSmall`-sublabel.
 - `IronLogSheetHeader` — `titleLarge`, valgfrit ikon i 36dp `primaryContainer`-cirkel, luk i 40dp cirkel med 48dp touch.
 - `IronLogScreenHeader` / `IronLogRootHeader` / `CompactIndustrialTopBar` — ét skærmhoved i to størrelser: rod 32 sp, underskærm 18 sp + undertitel; begge 56 dp med `Lucide.ChevronLeft` (DS-001).
 - `IronLogFilterChip` — pill = enkeltvalg, `multiSelect` = 8 dp + flueben; `IronLogRemovableChip` er den valgte, fjernbare chip (DS-004).
 - `IronLogPrimaryButton`, `IronLogSecondaryButton`, `IronLogTertiaryButton` — de tre knaptrin; `IronLogExtendedFab` er den eneste undtagelse (DS-005).
 - `IndustrialStepperCard` — den ene stepper: pill-knapper med 48 dp trykareal på en 16 dp-kortflade (DS-011).
 - `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` på alle knapper; ark-footeren har `.footerTopEdge()`, `IronLogBottomSheet.kt`).
-- `NumericKeypad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
+- `CustomNumpad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
 - `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `6dp` `primary`-prik ved aktivt fokus/numpad åben (#20/#83) og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
 - **Anti-nesting:** maksimalt ét ydre kort-lag; indvendig opdeling med sektionsluft (8–16dp) eller 1dp `outlineVariant`.
 

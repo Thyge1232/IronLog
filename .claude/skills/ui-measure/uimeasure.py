@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measurement helpers for IronLog UI claims.
 
-CLAUDE.md, "UX pipeline" > "Målinger": a claim about contrast, spacing or size
+AGENTS.md / ux-review: a claim about contrast, spacing or size
 is only valid if it was MEASURED — against design tokens in the code, or in pixels on a screenshot.
 This script is the second half of that. It exists because the same four
 measurements were re-derived as throwaway scripts once per audit round, and the
@@ -166,6 +166,12 @@ def cmd_probe(a):
     print(f"({a.x},{a.y}) = #{r:02X}{g:02X}{b:02X}")
 
 
+def _is_ink(px, x, y, a):
+    g = _gray(px, x, y)
+    thresh = a.threshold if a.threshold is not None else (90.0 if a.dark else 170.0)
+    return g > thresh if a.dark else g < thresh
+
+
 def cmd_columns(a):
     """Horizontal centre of each text run, per band, and the spread between bands.
 
@@ -177,7 +183,7 @@ def cmd_columns(a):
     per_band = []
     for y0, y1 in bands:
         xs = [x for x in range(W)
-              if any(_gray(px, x, y) < a.threshold for y in range(y0, y1))]
+              if any(_is_ink(px, x, y, a) for y in range(y0, y1))]
         runs = [r for r in _runs(xs, a.gap) if r[1] - r[0] >= a.min_width]
         per_band.append(runs)
 
@@ -205,19 +211,19 @@ def cmd_left_edge(a):
     W, _, px = _load(a.image)
     y0, y1 = _parse_band(a.band)
     for x in range(a.skip, W):
-        if any(_gray(px, x, y) < a.threshold for y in range(y0, y1)):
+        if any(_is_ink(px, x, y, a) for y in range(y0, y1)):
             rel = ""
             if a.expect is not None:
                 rel = f"   {(x - a.expect) / a.px_per_dp:+.1f}dp vs expected {a.expect}px"
             print(f"left edge x = {x}{rel}")
             return
-    print("no dark pixel found in band")
+    print("no ink pixel found in band")
 
 
 def cmd_sp(a):
     """Derive a glyph's sp from another glyph of known sp in the SAME image.
 
-    Two references beat one: if labelSmall(11sp) and bodyMedium(14sp) both give
+    Two references beat one: if labelSmall(12sp) and titleLarge(18sp) both give
     the same px-per-sp, the derived size is trustworthy. If they disagree, the
     bands are wrong, not the app.
     """
@@ -226,7 +232,7 @@ def cmd_sp(a):
     def cap(box):
         x0, x1, y0, y1 = box
         ys = [y for y in range(y0, y1)
-              if any(_gray(px, x, y) < a.threshold for x in range(x0, x1))]
+              if any(_is_ink(px, x, y, a) for x in range(x0, x1))]
         if not ys:
             return None
         return ys[-1] - ys[0] + 1
@@ -254,7 +260,7 @@ def cmd_rhythm(a):
     _, _, px = _load(a.image)
     x0, x1, y0, y1 = _parse_box(a.box)
     ys = [y for y in range(y0, y1)
-          if any(_gray(px, x, y) < a.threshold for x in range(x0, x1))]
+          if any(_is_ink(px, x, y, a) for x in range(x0, x1))]
     bands = _runs(ys, a.gap)
     prev_end = None
     for i, (s, e) in enumerate(bands):
@@ -298,8 +304,10 @@ def main():
 
     def pixel_args(sp):
         sp.add_argument("image")
-        sp.add_argument("--threshold", type=float, default=170,
-                        help="grayscale below this counts as ink (default 170)")
+        sp.add_argument("--dark", action="store_true",
+                        help="dark theme screenshot (ink is brighter than background)")
+        sp.add_argument("--threshold", type=float, default=None,
+                        help="grayscale ink threshold (default 170 light, 90 with --dark)")
         sp.add_argument("--px-per-dp", type=float, default=DEFAULT_PX_PER_DP)
 
     c = sub.add_parser("contrast", help="WCAG ratio, with optional alpha compositing")

@@ -1,6 +1,6 @@
 # Baseline (Testtal og Room-skema)
 
-Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i **samme commit** som testtal eller Room-skema ændres (`AGENTS.md` §1). Fuld historik (`316 → 2148`) ligger i `docs/arkiv/2026-08-09/baseline-historik.md`.
+Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i **samme commit** som testtal eller Room-skema ændres (`AGENTS.md` §4). Fuld historik (`316 → 2148`) ligger i `docs/arkiv/2026-08-09/baseline-historik.md`.
 
 ## 1. Unit- og Screenshot-tests (`./gradlew printTestCount`)
 
@@ -20,14 +20,14 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 - **Aktuel version:** **`version = 45`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
 
-## 3. Kendte golden-afvigelser (redesign)
+## 3. Golden-status (`app/src/test/screenshots/`)
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
+| 2026-12-08 (#141) | **0 / 347 filer** | `testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` (`tests=2940 failures=0`) | Fuld kodebase-audit + bugfix-/optimeringsrunde (0 visuelle ændringer, 0 re-records) | — |
 | 2026-11-03 (#140) | **0 / 347 filer** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2856 failures=0`) | fuld AI-prompt-ark viser den kortere prompt (#140) | ejerens telefon-godkendelse |
 | 2026-11-03 (#135-#139) | **0 / 347 filer** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2848 failures=0`) | datostribens flueben gråt uden cirkel (#135), Key lifts `"8RM 100 kg"` (#136), PR-mærke = rep-rekord i Key lifts og Best this period (#137/#139), "Add exercise" centreret og grå (#138) | ejerens telefon-godkendelse |
 | 2026-11-03 (#133) | **0 / 347 filer** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2844 failures=0`) | "Optional" i Session metrics, AI-eksportens status på 2 linjer, Key lifts `"e1RM · 12 weeks"` (RPE 8-forklaring kun i øvelsesarket); ejerbeslutning #133 | ejerens telefon-godkendelse |
 | 2026-11-03 (#132) | **0 / 347 filer** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2844 failures=0`) | rød port 76 goldens i 15 klasser, 0 unit-fejl; flueben i 10 dp-boks, kopier-ark uden ikon/undertekst, 32 forkortede tekster, mærke erstatter "Machine" (78 PNG inkl. 2 skjulte mørke); `[AUTO-BESLUTTET — kræver ejer-review]` (#132) | ejerens telefon-godkendelse |
-| 2026-11-02 (bugfix) | **0 / 347 filer** | `recordRoborazziDebug` + `assembleDebug verifyDesign printTestCount` (`tests=2839 failures=0`) | datostribe færdig dag = `tertiary` cirkel + flueben i stedet for PR-bølgen (#130.1, 6 PNG), EditExercise-chips uden reserveret flueben (#131, 6 PNG inkl. skjult mørk discard-golden); cockpit-sættal ændrede 0 PNG; `[AUTO-BESLUTTET — kræver ejer-review]` (#130) | ejerens telefon-godkendelse |
 
 **Lukket måling:** `NumpadFitTest` 873dp-gaten kører igen efter #55: numpad top 449dp mod tredje sæt-rækkes bund 342,2dp = **106,8dp margin** (målt 2026-10-26).
