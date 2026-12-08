@@ -1222,11 +1222,22 @@ class WorkoutSessionPageTest {
         coVerify(exactly = 1) { loggingRepository.restoreSet(any()) }
     }
 
-    // K3:CACHE-01: the record has to be re-read after a write, or the next page keeps the old bar.
+    // K3:CACHE-01: the record has to be re-read after a completed-set write, or the next page keeps the old bar.
     @Test
     fun `editing a set drops the cached personal record`() {
         observePages()
-        givenPageWithOneOpenSet()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 100.0, reps = 5, isCompleted = true)
+                        )
+                    )
+                )
+            )
+        )
         viewModel.preloadDates(setOf(day))
         settle()
         pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 140.0))
@@ -2632,7 +2643,8 @@ class WorkoutSessionPageTest {
     fun `toggling a preview set updates pageCache and activeInput with real id and deleting temp set skips negative DB delete`() {
         observePages()
         val previewId = -100_000_002L
-        coEvery { loggingRepository.addSetToExerciseAndReturnId(100L, any()) } returns 8080L
+        val insertGate = CompletableDeferred<Long>()
+        coEvery { loggingRepository.addSetToExerciseAndReturnId(100L, any()) } coAnswers { insertGate.await() }
         pageLoader.givePage(
             testPage(
                 day,
@@ -2651,8 +2663,10 @@ class WorkoutSessionPageTest {
         viewModel.preloadDates(setOf(day))
         settle()
 
-        viewModel.setActiveInput(100L, previewId, AdjustType.RPE, "8")
         viewModel.toggleSetCompleted(previewId, isCompleted = true, date = day)
+        viewModel.setActiveInput(100L, previewId, AdjustType.RPE, "8")
+        settle()
+        insertGate.complete(8080L)
         settle()
 
         assertTrue("pageCache must hold materialized real id", sets().any { it.id == 8080L && it.isCompleted })

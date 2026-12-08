@@ -62,6 +62,18 @@ class ProgramBuilderScreenActionsTest {
         every { builder.deleteConfirmDayId } returns MutableStateFlow<Long?>(null)
         every { builder.pendingRpeCustom } returns MutableStateFlow<PendingRpeCustom?>(null)
         every { builder.pendingAddExerciseDayId } returns MutableStateFlow<Long?>(null)
+        every { builder.volumeSummary } returns MutableStateFlow(
+            VolumeSummary(
+                rows = emptyList(),
+                trainingDays = 0,
+                restDays = 0,
+                rotationDays = 7,
+                totalPlannedSets = 0,
+                onTarget = false,
+                teaser = "",
+                displayValue = "0 sets"
+            )
+        )
         every { builder.jsonParser } returns Json { ignoreUnknownKeys = true }
         every { builder.today } returns LocalDate.of(2026, 10, 29)
     }

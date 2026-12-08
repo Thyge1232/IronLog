@@ -2,13 +2,16 @@ package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -99,13 +102,17 @@ class VolumeCockpitGroupTest {
         setContent()
 
         compose.onNodeWithText("8 muscles with no volume", substring = true).performClick()
-        // LazyColumn-kortet virtualiserer ikke her (Column), men viewporten kan — mindst én
-        // enkeltrække skal vise "0 / 9"-brøken og "Under band · 0 sets"-deltaen.
-        compose.onAllNodesWithText("Under band · 0 sets")[0].performScrollTo().assertIsDisplayed()
+        val ledgerList = compose.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        )
+        ledgerList.performScrollToNode(hasText("Under band · 0 sets"))
+        compose.onAllNodesWithText("Under band · 0 sets")[0].assertIsDisplayed()
+        ledgerList.performScrollToNode(hasText("0 / 9", substring = true))
         compose.onAllNodesWithText("0 / 9", substring = true, useUnmergedTree = true)[0]
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
         // Fulde muskelnavne, ikke de gamle tre-bogstavskoder (UI-15). Biceps har 0 planlagte sæt.
+        ledgerList.performScrollToNode(hasText("Biceps"))
         compose.onAllNodesWithText("Biceps", useUnmergedTree = true)[0]
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
     }
 }

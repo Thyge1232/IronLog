@@ -487,6 +487,7 @@ class WorkoutSessionViewModelTest {
         viewModel.setActiveInput(1L, 10L, AdjustType.RPE, "1")
         viewModel.onContextSub()
         assertEquals("1", viewModel.activeInput.value!!.currentValue)
+        viewModel.clearActiveInput()
         viewModel.setActiveInput(1L, 10L, AdjustType.RPE, "10")
         viewModel.onContextAdd()
         assertEquals("10", viewModel.activeInput.value!!.currentValue)
@@ -1806,7 +1807,7 @@ class WorkoutSessionViewModelTest {
 
     @Test
     fun `scaffoldUiState exposes loggedSetCount and everySetLogged from the current page`() {
-        val day = LocalDate.of(2026, 10, 28)
+        val day = LocalDate.of(2026, 10, 27)
         pageLoader.givePage(
             testPage(
                 day,

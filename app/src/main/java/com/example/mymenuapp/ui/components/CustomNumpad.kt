@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Delete
@@ -274,7 +275,13 @@ private fun NumpadValueAndContext(
             minOf(NumpadContextMinWidth.roundToPx(), avail / 2)
         )
         val maxValuePx = (avail - reservedContextPx).coerceAtLeast(0)
-        val valuePlaceable = measurables[0].measure(childBase.copy(maxWidth = maxValuePx))
+        val desiredValuePx = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
+        val valueConstraints = if (desiredValuePx <= maxValuePx) {
+            childBase.copy(maxWidth = Constraints.Infinity)
+        } else {
+            childBase.copy(maxWidth = maxValuePx)
+        }
+        val valuePlaceable = measurables[0].measure(valueConstraints)
         val contextWidth = (avail - valuePlaceable.width).coerceAtLeast(0)
         val contextPlaceable = measurables[1].measure(
             childBase.copy(minWidth = contextWidth, maxWidth = contextWidth)

@@ -146,8 +146,6 @@ fun CustomProgressionBottomSheet(
             )
         } else {
             parsed.copy(
-                targetRpe = slotRpe ?: parsed.targetRpe,
-                targetReps = slotReps ?: parsed.targetReps,
                 backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)
             )
         }
