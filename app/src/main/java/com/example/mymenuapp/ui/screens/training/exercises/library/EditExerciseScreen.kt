@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +122,7 @@ fun EditExerciseScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
+    val currentOnBack by rememberUpdatedState(onBack)
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     var showDeleteMenu by remember { mutableStateOf(false) }
@@ -167,7 +169,12 @@ fun EditExerciseScreen(
                     actionLabel = "Undo",
                     duration = SnackbarDuration.Short
                 )
-                if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.consumeDeleted()
+                if (result == SnackbarResult.ActionPerformed) {
+                    viewModel.undoDelete()
+                } else {
+                    viewModel.consumeDeleted()
+                    currentOnBack()
+                }
             }
         }
     }

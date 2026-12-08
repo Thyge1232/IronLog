@@ -173,13 +173,18 @@ fun ExerciseLibraryScreen(
     }
 
     // Ny søgning eller filter starter forfra: listen kan stå langt nede fra det forrige resultat.
+    var filterScrollInitialized by remember { mutableStateOf(false) }
     LaunchedEffect(
         uiState.searchQuery,
         uiState.filterMuscle,
         uiState.filterEquipmentType,
         uiState.filterFavoritesOnly
     ) {
-        listState.scrollToItem(0)
+        if (filterScrollInitialized) {
+            listState.scrollToItem(0)
+        } else {
+            filterScrollInitialized = true
+        }
     }
 
     // Et filter uden match er ikke et tomt bibliotek.

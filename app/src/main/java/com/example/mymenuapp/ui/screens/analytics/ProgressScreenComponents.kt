@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -203,7 +203,8 @@ internal fun WholeBodyStats(
     val hardSetsTile: @Composable (Modifier) -> Unit = { m ->
         KpiTile(
             label = "Hard sets",
-            value = hardSets?.let { Math.round(animatedCountUp(it.toFloat())).toString() } ?: "—",
+            value = "—",
+            animatedIntTarget = hardSets,
             valueDescription = hardSets?.toString(),
             sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)} or unrated",
             modifier = m
@@ -247,6 +248,7 @@ internal fun KpiTile(
     sub: String?,
     modifier: Modifier = Modifier,
     valueDescription: String? = null,
+    animatedIntTarget: Int? = null,
     onClick: (() -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
@@ -281,15 +283,10 @@ internal fun KpiTile(
                 autoSize = TextAutoSize.StepBased(minFontSize = floorSize, maxFontSize = maxLabelSize)
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val maxValueSize = MaterialTheme.typography.displayMedium.fontSize
-                val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    autoSize = TextAutoSize.StepBased(minFontSize = minValueSize, maxFontSize = maxValueSize),
-                    modifier = if (valueDescription != null) Modifier.semantics { contentDescription = valueDescription } else Modifier
+                KpiValueText(
+                    value = value,
+                    animatedIntTarget = animatedIntTarget,
+                    valueDescription = valueDescription
                 )
                 if (onClick != null) {
                     Spacer(modifier = Modifier.width(8.dp))
@@ -313,6 +310,29 @@ internal fun KpiTile(
             }
         }
     }
+}
+
+@Composable
+private fun KpiValueText(
+    value: String,
+    animatedIntTarget: Int? = null,
+    valueDescription: String? = null
+) {
+    val displayed = if (animatedIntTarget != null) {
+        Math.round(animatedCountUp(animatedIntTarget.toFloat())).toString()
+    } else {
+        value
+    }
+    val maxValueSize = MaterialTheme.typography.displayMedium.fontSize
+    val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
+    Text(
+        text = displayed,
+        style = MaterialTheme.typography.displayMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = minValueSize, maxFontSize = maxValueSize),
+        modifier = if (valueDescription != null) Modifier.semantics { contentDescription = valueDescription } else Modifier
+    )
 }
 
 /** The chip's calendar span in words, so a caption never names 26 or 52 weeks for 6M/1Y (K4-01). */
@@ -477,77 +497,96 @@ internal fun E1rmSparkline(
         playedHash = hash
         if (run) progress.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
     }
-    Canvas(modifier.semantics { contentDescription = description }) {
-        val p = progress.value
-        val fractions = sparklineFractions(series)
-        if (fractions.isEmpty()) return@Canvas
-        val pad = 3.dp.toPx()
-        val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
-        val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
-        val stepX = if (fractions.size > 1) usableWidth / (fractions.size - 1) else 0f
-        val points = fractions.mapIndexed { index, fraction ->
-            val x = if (fractions.size > 1) pad + index * stepX else size.width / 2f
-            Offset(x, pad + (1f - fraction) * usableHeight)
-        }
-        if (points.size > 1) {
-            val baselineY = points.first().y
-            if (p >= 1f) {
-                drawLine(
-                    color = outlineColor,
-                    start = Offset(pad, baselineY),
-                    end = Offset(size.width - pad, baselineY),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = dashEffect
-                )
-            }
-            val fillPath = Path().apply {
-                moveTo(points.first().x, points.first().y)
-                points.drop(1).forEach { lineTo(it.x, it.y) }
-                lineTo(points.last().x, baselineY)
-                lineTo(points.first().x, baselineY)
-                close()
-            }
-            val linePath = Path().apply {
-                moveTo(points.first().x, points.first().y)
-                points.drop(1).forEach { lineTo(it.x, it.y) }
-            }
-            val stroke = Stroke(
-                width = 2.dp.toPx(),
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-            // Farve pr. side af startlinjen: under = onSurfaceVariant, over = tertiary. Den øvre
-            // klipning når en halv stregbredde under startlinjen, så en flad serie står helt i tertiary.
-            val bottomY = pad + usableHeight
-            clipRect(right = pad + usableWidth * p) {
-                clipRect(top = baselineY, bottom = size.height) {
-                    if (bottomY > baselineY) {
-                        drawPath(
-                            path = fillPath,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(lossColor.copy(alpha = 0f), lossColor.copy(alpha = 0.32f)),
-                                startY = baselineY,
-                                endY = bottomY
-                            )
-                        )
-                    }
-                    drawPath(path = linePath, color = lossColor, style = stroke)
+    Spacer(
+        modifier = modifier
+            .semantics { contentDescription = description }
+            .drawWithCache {
+                val fractions = sparklineFractions(series)
+                if (fractions.isEmpty()) {
+                    return@drawWithCache onDrawBehind {}
                 }
-                clipRect(top = 0f, bottom = baselineY + stroke.width / 2f) {
-                    if (baselineY > pad) {
-                        drawPath(
-                            path = fillPath,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(gainColor.copy(alpha = 0.32f), gainColor.copy(alpha = 0f)),
-                                startY = pad,
-                                endY = baselineY
-                            )
-                        )
+                val pad = 3.dp.toPx()
+                val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
+                val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
+                val stepX = if (fractions.size > 1) usableWidth / (fractions.size - 1) else 0f
+                val points = fractions.mapIndexed { index, fraction ->
+                    val x = if (fractions.size > 1) pad + index * stepX else size.width / 2f
+                    Offset(x, pad + (1f - fraction) * usableHeight)
+                }
+                val dotRadius = 2.5.dp.toPx()
+                val lastPoint = points.last()
+                if (points.size <= 1) {
+                    onDrawBehind {
+                        if (progress.value >= 1f) {
+                            drawCircle(color = trendColor, radius = dotRadius, center = lastPoint)
+                        }
                     }
-                    drawPath(path = linePath, color = gainColor, style = stroke)
+                } else {
+                    val baselineY = points.first().y
+                    val baselineStrokeWidth = 1.dp.toPx()
+                    val fillPath = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                        lineTo(points.last().x, baselineY)
+                        lineTo(points.first().x, baselineY)
+                        close()
+                    }
+                    val linePath = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.drop(1).forEach { lineTo(it.x, it.y) }
+                    }
+                    val stroke = Stroke(
+                        width = 2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val bottomY = pad + usableHeight
+                    val lossBrush = if (bottomY > baselineY) {
+                        Brush.verticalGradient(
+                            colors = listOf(lossColor.copy(alpha = 0f), lossColor.copy(alpha = 0.32f)),
+                            startY = baselineY,
+                            endY = bottomY
+                        )
+                    } else null
+                    val gainBrush = if (baselineY > pad) {
+                        Brush.verticalGradient(
+                            colors = listOf(gainColor.copy(alpha = 0.32f), gainColor.copy(alpha = 0f)),
+                            startY = pad,
+                            endY = baselineY
+                        )
+                    } else null
+                    onDrawBehind {
+                        val p = progress.value
+                        if (p >= 1f) {
+                            drawLine(
+                                color = outlineColor,
+                                start = Offset(pad, baselineY),
+                                end = Offset(size.width - pad, baselineY),
+                                strokeWidth = baselineStrokeWidth,
+                                pathEffect = dashEffect
+                            )
+                        }
+                        // Farve pr. side af startlinjen: under = onSurfaceVariant, over = tertiary.
+                        // Øvre klipning når en halv stregbredde under startlinjen, så flad serie er tertiary.
+                        clipRect(right = pad + usableWidth * p) {
+                            clipRect(top = baselineY, bottom = size.height) {
+                                if (lossBrush != null) {
+                                    drawPath(path = fillPath, brush = lossBrush)
+                                }
+                                drawPath(path = linePath, color = lossColor, style = stroke)
+                            }
+                            clipRect(top = 0f, bottom = baselineY + stroke.width / 2f) {
+                                if (gainBrush != null) {
+                                    drawPath(path = fillPath, brush = gainBrush)
+                                }
+                                drawPath(path = linePath, color = gainColor, style = stroke)
+                            }
+                        }
+                        if (p >= 1f) {
+                            drawCircle(color = trendColor, radius = dotRadius, center = lastPoint)
+                        }
+                    }
                 }
             }
-        }
-        if (p >= 1f) drawCircle(color = trendColor, radius = 2.5.dp.toPx(), center = points.last())
-    }
+    )
 }

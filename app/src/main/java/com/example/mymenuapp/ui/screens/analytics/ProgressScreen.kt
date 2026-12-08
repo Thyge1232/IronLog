@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -316,10 +317,13 @@ internal fun ProgressContent(
                     )
                 }
                 item(key = "coach_cta") {
+                    val keyLiftExerciseIds = remember(uiState.keyLifts) {
+                        uiState.keyLifts.map { it.exerciseId }
+                    }
                     CoachCta(
                         period = uiState.selectedPeriod,
                         today = uiState.today,
-                        exerciseIds = uiState.keyLifts.map { it.exerciseId },
+                        exerciseIds = keyLiftExerciseIds,
                         onNavigateToAiExport = onNavigateToAiExport
                     )
                 }
@@ -350,6 +354,7 @@ internal fun ProgressContent(
                 existingKg = sheet.existingKg,
                 latestKg = sheet.latestKg,
                 isResolving = sheet.isResolving,
+                isSaving = sheet.isSaving,
                 onDateChange = onBodyweightDateChange,
                 onDismiss = onDismissBodyweightSheet,
                 onSave = onLogBodyweight
@@ -482,12 +487,14 @@ private fun KeyLiftsCard(
                 EmptySectionText("No key lifts yet")
             } else {
                 rows.forEach { row ->
-                    KeyLiftRowItem(
-                        row = row,
-                        isRelativeStrength = isRelativeStrength,
-                        onClick = { onOpenDetail(row.exerciseId, row.exerciseName) },
-                        onOpenBodyweightSheet = onOpenBodyweightSheet
-                    )
+                    key(row.exerciseId) {
+                        KeyLiftRowItem(
+                            row = row,
+                            isRelativeStrength = isRelativeStrength,
+                            onClick = { onOpenDetail(row.exerciseId, row.exerciseName) },
+                            onOpenBodyweightSheet = onOpenBodyweightSheet
+                        )
+                    }
                 }
             }
         }
@@ -607,22 +614,7 @@ private fun KeyLiftRowItem(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
-                    val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
-                    Text(
-                        text = relTrend.latest?.let { String.format(Locale.US, "%.2f×BW", animatedCountUp(it)) } ?: "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight(650),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = minValueSize,
-                            maxFontSize = maxValueSize
-                        ),
-                        modifier = Modifier.semantics {
-                            contentDescription = relTrend.latest?.let { String.format(Locale.US, "%.2f×BW", it) } ?: "—"
-                        }
-                    )
+                    AnimatedXbwValueText(latest = relTrend.latest)
                     relTrend.delta?.let { delta ->
                         Text(
                             text = formatTrendDeltaXbw(delta, relTrend.isFlat),
@@ -671,21 +663,9 @@ private fun KeyLiftRowItem(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row {
-                        val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
-                        val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
-                        Text(
-                            text = trend.latest?.let { formatE1rm(animatedCountUp(it)) } ?: "—",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight(650),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = minValueSize,
-                                maxFontSize = maxValueSize
-                            ),
-                            modifier = Modifier.alignByBaseline().semantics {
-                                contentDescription = trend.latest?.let { formatE1rm(it) } ?: "—"
-                            }
+                        AnimatedE1rmValueText(
+                            latest = trend.latest,
+                            modifier = Modifier.alignByBaseline()
                         )
                         Text(
                             text = "\u00A0kg",
@@ -715,6 +695,52 @@ private fun KeyLiftRowItem(
             }
         }
     }
+}
+
+@Composable
+private fun AnimatedXbwValueText(
+    latest: Float?,
+    modifier: Modifier = Modifier
+) {
+    val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
+    val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
+    Text(
+        text = latest?.let { String.format(Locale.US, "%.2f×BW", animatedCountUp(it)) } ?: "—",
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight(650),
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = minValueSize,
+            maxFontSize = maxValueSize
+        ),
+        modifier = modifier.semantics {
+            contentDescription = latest?.let { String.format(Locale.US, "%.2f×BW", it) } ?: "—"
+        }
+    )
+}
+
+@Composable
+private fun AnimatedE1rmValueText(
+    latest: Float?,
+    modifier: Modifier = Modifier
+) {
+    val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
+    val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
+    Text(
+        text = latest?.let { formatE1rm(animatedCountUp(it)) } ?: "—",
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight(650),
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = minValueSize,
+            maxFontSize = maxValueSize
+        ),
+        modifier = modifier.semantics {
+            contentDescription = latest?.let { formatE1rm(it) } ?: "—"
+        }
+    )
 }
 
 /** Tom trendkolonne: en tankestreg, aldrig et nul (R7:LOGIC-007). */

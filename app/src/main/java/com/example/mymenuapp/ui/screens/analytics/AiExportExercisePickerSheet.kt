@@ -56,13 +56,8 @@ internal fun AiExportExercisePickerSheet(
 ) {
     val selectedCount = uiState.config.strengthTrendExerciseIds.size
     var confirmClearAll by rememberSaveable { mutableStateOf(false) }
-    val activeLoggedCount = remember(uiState.workouts) {
-        uiState.workouts
-            .flatMap { it.exercises }
-            .filter { ex -> ex.sets.any { s -> s.isCompleted } }
-            .map { it.exercise.exerciseId }
-            .distinct()
-            .size
+    val activeLoggedCount = remember(uiState.availableExercises) {
+        uiState.availableExercises.count { it.sessionCount > 0 }
     }
 
     IronLogBottomSheet(

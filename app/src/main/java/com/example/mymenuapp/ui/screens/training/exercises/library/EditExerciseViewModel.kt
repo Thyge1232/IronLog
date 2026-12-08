@@ -244,7 +244,7 @@ class EditExerciseViewModel @Inject constructor(
             updateState { it.copy(showValidationErrors = true) }
             return false
         }
-        if (state.name.length > 50) {
+        if (state.name.trim().length > 50) {
             updateState {
                 it.copy(
                     errorMessage = "Name must be 50 characters or less",

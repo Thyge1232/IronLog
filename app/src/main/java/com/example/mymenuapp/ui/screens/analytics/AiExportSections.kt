@@ -480,7 +480,11 @@ internal fun AiImportSection(
                         onClick = {
                             haptic.perform(TouchRole.COMMIT)
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+                            val clip = clipboard.primaryClip
+                                ?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)
+                                ?.text
+                                ?.toString()
                             if (!clip.isNullOrBlank()) {
                                 onImportTextChanged(clip)
                                 onParseClick()

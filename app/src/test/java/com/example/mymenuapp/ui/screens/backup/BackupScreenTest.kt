@@ -215,7 +215,17 @@ class BackupScreenTest {
     @Test
     fun `the picked restore file and its dialog survive a recreate`() {
         val registry = TestActivityResultRegistry()
-        every { viewModel.uiState } returns MutableStateFlow(BackupViewModel.UiState())
+        val stateFlow = MutableStateFlow(BackupViewModel.UiState())
+        every { viewModel.uiState } returns stateFlow
+        every { viewModel.onRestoreFilePicked(any()) } answers {
+            val uri = firstArg<Uri?>()
+            if (uri != null) {
+                val fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: uri.toString()
+                stateFlow.value = stateFlow.value.copy(
+                    pendingRestore = PendingRestore(uri, fileName, restoreExportedAtLabel(fileName))
+                )
+            }
+        }
         val tester = StateRestorationTester(compose)
         tester.setContent {
             CompositionLocalProvider(
