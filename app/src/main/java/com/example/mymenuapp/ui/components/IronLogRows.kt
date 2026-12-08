@@ -30,15 +30,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -379,7 +378,7 @@ internal fun RowMeta(text: String) {                  // collapsed preview, bran
 
 @Composable
 internal fun RowChevron(expanded: Boolean, targetName: String? = null) {
-    val degrees by animateFloatAsState(
+    val degreesState = animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         label = "rowChevron"
     )
@@ -391,7 +390,7 @@ internal fun RowChevron(expanded: Boolean, targetName: String? = null) {
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .size(20.dp)
-            .rotate(degrees)
+            .graphicsLayer { rotationZ = degreesState.value }
     )
 }
 
