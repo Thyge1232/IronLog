@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +107,11 @@ fun DateStrip(
     val haptic = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
     val motion = motionEnabled()
+    val loadedRange = remember(dayLabels) {
+        val min = dayLabels.keys.minOrNull()
+        val max = dayLabels.keys.maxOrNull()
+        if (min != null && max != null) min..max else null
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -125,15 +131,15 @@ fun DateStrip(
                 val date = anchorMonday.plusDays((index - STRIP_CENTER_INDEX).toLong())
                 val isSelected = date == selectedDate
                 val isToday = date == today
-                val isLabelLoaded = dayLabels.isNotEmpty()
                 val dayLabel = dayLabels[date]
+                val isLabelLoaded = dayLabel != null || (loadedRange != null && date in loadedRange)
                 DayCell(
                     date = date,
                     isSelected = isSelected,
                     isToday = isToday,
                     dayLabel = dayLabel,
                     isLabelLoaded = isLabelLoaded,
-                    partialDates = partialDates,
+                    isPartialDate = date in partialDates,
                     today = today,
                     cellWidth = cellWidth,
                     motion = motion,
@@ -154,7 +160,7 @@ private fun DayCell(
     isToday: Boolean,
     dayLabel: DayLabel?,
     isLabelLoaded: Boolean,
-    partialDates: Set<LocalDate>,
+    isPartialDate: Boolean,
     today: LocalDate,
     cellWidth: Dp,
     motion: Boolean,
@@ -166,12 +172,14 @@ private fun DayCell(
     var firstSeenCompleted by remember(date) {
         mutableStateOf<Boolean?>(if (isLabelLoaded) dayLabel?.isCompleted == true else null)
     }
-    if (isLabelLoaded && firstSeenCompleted == null) {
-        firstSeenCompleted = dayLabel?.isCompleted == true
+    SideEffect {
+        if (isLabelLoaded && firstSeenCompleted == null) {
+            firstSeenCompleted = dayLabel?.isCompleted == true
+        }
     }
     val isCompleted = dayLabel?.isCompleted == true
     val isPartial = date.isBefore(today) && dayLabel != null && !isCompleted &&
-        (dayLabel.hasLoggedSets || date in partialDates)
+        (dayLabel.hasLoggedSets || isPartialDate)
     val isMissed = date.isBefore(today) && dayLabel != null && !isCompleted && !isPartial
     val dayStates = buildList {
         if (isSelected) add("selected")
@@ -179,7 +187,7 @@ private fun DayCell(
         if (isPartial) add("partial")
         if (isMissed) add("missed")
     }
-    val weekday = date.format(DATE_STRIP_DAY_FORMATTER)
+    val weekday = remember(date) { date.format(DATE_STRIP_DAY_FORMATTER) }
     val contentLabel = if (isToday) "$weekday ${date.dayOfMonth}, today"
     else "$weekday ${date.dayOfMonth}"
 

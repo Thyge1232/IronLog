@@ -67,4 +67,20 @@ class ExerciseNotesSheetTest {
         assertEquals("Seat height 4", appendHistoryNote("Seat height 4", "  "))
         assertEquals("Pause", appendHistoryNote("", "Pause"))
     }
+
+    @Test
+    fun `history tab renders multiple notes from the same date without duplicate key crash`() {
+        show(
+            initial = "",
+            history = listOf(
+                "Fri, Oct 30, 2026" to "First session note",
+                "Fri, Oct 30, 2026" to "Second session note"
+            )
+        )
+
+        compose.onNodeWithText("History (2)").performClick()
+
+        compose.onNodeWithText("First session note").assertExists()
+        compose.onNodeWithText("Second session note").assertExists()
+    }
 }

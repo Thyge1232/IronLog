@@ -82,7 +82,7 @@ internal fun BackupAgeLine(
     onBackup: () -> Unit,
     modifier: Modifier = Modifier,
     // Pinned by goldens: reading the clock inside drifts the image and can straddle midnight.
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = remember { System.currentTimeMillis() }
 ) {
     val age = remember(lastBackupAt, nowMillis) { backupAge(lastBackupAt, nowMillis) }
     val days = lastBackupAt?.let { backupAgeDays(it, nowMillis) }

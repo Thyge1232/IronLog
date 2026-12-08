@@ -65,6 +65,8 @@ import java.util.Locale
 
 const val PAGER_PAGE_COUNT = 2000
 const val PAGER_CENTER = 1000
+private val TEMPLATE_PICKER_DATE_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 
 @Composable
@@ -319,7 +321,7 @@ fun TemplatePickerBottomSheet(
                 onClose = onDismiss,
                 icon = Lucide.CalendarPlus,
                 closeContentDescription = "Close template picker",
-                subtitle = targetDate?.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
+                subtitle = targetDate?.format(TEMPLATE_PICKER_DATE_FORMAT)
             ) {
                 Text("Import template")
             }

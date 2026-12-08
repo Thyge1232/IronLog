@@ -10,6 +10,7 @@ import android.annotation.SuppressLint
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -42,7 +43,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -83,11 +83,10 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.HazeState
+import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.SettingsTopBarAction
-import com.example.mymenuapp.ui.components.formatRestTime
-import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
@@ -102,6 +101,7 @@ import com.example.mymenuapp.ui.theme.navigationBlue
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -110,6 +110,14 @@ import java.util.Locale
 import kotlin.reflect.KClass
 
 private val DELETE_DIALOG_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val EMPTY_SCAFFOLD_STATE_FLOW = flowOf(ScaffoldUiState())
+private val FALSE_FLOW = flowOf(false)
+private val EMPTY_PAGE_SUMMARY_FLOW = flowOf(PageSetSummary())
+
+private data class PageSetSummary(
+    val loggedSetCount: Int = 0,
+    val everySetLogged: Boolean = false
+)
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
@@ -149,8 +157,10 @@ fun IronLogScaffold(navController: NavHostController) {
 
     val haptic = LocalHapticFeedback.current
 
-    val scaffoldState by (logViewModel?.scaffoldUiState ?: flowOf(ScaffoldUiState()))
-        .collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
+    val scaffoldStateFlow = remember(logViewModel) {
+        logViewModel?.scaffoldUiState ?: EMPTY_SCAFFOLD_STATE_FLOW
+    }
+    val scaffoldState by scaffoldStateFlow.collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
     val isOnBuilderGraph = currentDestination?.hierarchy?.any {
         it.hasRoute(Screen.ProgramOverview::class)
     } == true
@@ -161,8 +171,8 @@ fun IronLogScaffold(navController: NavHostController) {
     val builderViewModel: ProgramBuilderViewModel? =
         builderEntry?.let { hiltViewModel<ProgramBuilderViewModel>(it) }
     val builderNavHiddenFlow = remember(builderViewModel) {
-        builderViewModel?.uiState?.map { it.expandedDayId != null }
-            ?: flowOf(false)
+        builderViewModel?.uiState?.map { it.expandedDayId != null }?.distinctUntilChanged()
+            ?: FALSE_FLOW
     }
     val builderNavHidden by builderNavHiddenFlow.collectAsStateWithLifecycle(initialValue = false)
     val isOnEditExercise = currentDestination?.hierarchy?.any {
@@ -187,19 +197,6 @@ fun IronLogScaffold(navController: NavHostController) {
         isSessionFinished = scaffoldState.isSessionFinished
     )
 
-    val pageCache by (logViewModel?.pageCacheFlow ?: flowOf(emptyMap<LocalDate, WorkoutPageState>()))
-        .collectAsStateWithLifecycle(initialValue = emptyMap())
-    val currentPage = scaffoldState.currentPageDate?.let { pageCache[it] }
-    val loggedSetCount = countLoggedSets(currentPage)
-    val everySetLogged = currentPage?.allSetsLogged == true
-
-    val timerState by timerManager.timerState.collectAsStateWithLifecycle()
-
-    // UX-004: efter 0:00 bliver baren stående og tæller op, indtil næste sæt, "Done" eller 3 min.
-    var restDoneSecondsAgo by remember { mutableStateOf<Int?>(null) }
-    var restDoneAtLoggedSets by remember { mutableIntStateOf(0) }
-    val latestLoggedSetCount by rememberUpdatedState(loggedSetCount)
-
     // Android 13+ hides the rest-timer notification until the user grants it; ask at first run.
     val permissionContext = LocalContext.current
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -207,8 +204,9 @@ fun IronLogScaffold(navController: NavHostController) {
     ) { }
     val askedForNotificationPermission by scaffoldTimerViewModel.askedNotificationPermission
         .collectAsStateWithLifecycle(initialValue = false)
-    LaunchedEffect(timerState.isRunning, askedForNotificationPermission) {
-        if (!timerState.isRunning || askedForNotificationPermission) return@LaunchedEffect
+    LaunchedEffect(timerManager, askedForNotificationPermission) {
+        if (askedForNotificationPermission) return@LaunchedEffect
+        timerManager.timerState.first { it.isRunning }
         scaffoldTimerViewModel.setAskedNotificationPermission(true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
@@ -219,59 +217,11 @@ fun IronLogScaffold(navController: NavHostController) {
         }
     }
 
-    LaunchedEffect(timerManager) {
-        timerManager.onTimerFinished.collect {
-            haptic.perform(TouchRole.ALERT)
-            restDoneAtLoggedSets = latestLoggedSetCount
-            restDoneSecondsAgo = 0
-        }
-    }
-    LaunchedEffect(restDoneSecondsAgo != null) {
-        while (true) {
-            val elapsed = restDoneSecondsAgo ?: break
-            if (elapsed >= RestDoneWindowSeconds) {
-                restDoneSecondsAgo = null
-                break
-            }
-            delay(1000)
-            // "Done" eller næste sæt kan have ryddet optællingen, mens vi ventede.
-            if (restDoneSecondsAgo != elapsed) break
-            restDoneSecondsAgo = elapsed + 1
-        }
-    }
-    LaunchedEffect(timerState.isRunning, loggedSetCount) {
-        if (restDoneClearedBy(timerState.isRunning, loggedSetCount, restDoneAtLoggedSets)) {
-            restDoneSecondsAgo = null
-        }
-    }
-
-    // LX22: Finish står i bund-baren og i top-menuen; begge kræver mindst ét logget sæt.
-    val canFinish = loggedSetCount > 0
-    val finishBarVisible = logViewModel != null &&
-        finishBarVisible(scaffoldState.hasActiveWorkout, loggedSetCount, scaffoldState.isNumpadOpen)
-    val restMode = restBarMode(
-        isRunning = timerState.isRunning,
-        doneSecondsAgo = restDoneSecondsAgo,
-        numpadOpen = scaffoldState.isNumpadOpen,
-        sessionFinished = scaffoldState.isSessionFinished,
-        allSetsLogged = everySetLogged
-    )
-    val bottomSlot = workoutBottomSlotContent(
-        restMode = restMode,
-        finishVisible = finishBarVisible && !scaffoldState.isSessionFinished
-    )
     var showEditConfirm by rememberSaveable { mutableStateOf(false) }
-    var showDeleteWorkoutConfirm by rememberSaveable { mutableStateOf(false) }
-    val restDurationFlow = remember(logViewModel) {
-        logViewModel?.uiMetaFlow
-            ?.map { it.restTimerDuration }
-            ?.distinctUntilChanged()
-            ?: scaffoldTimerViewModel.restSeconds
-    }
-    val restTimerDuration by restDurationFlow.collectAsStateWithLifecycle(initialValue = 180)
+    var pendingDeleteEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // P12: both dialogs are the confirm shape and lived in nav/, outside the P4 sweep.
-    if (showEditConfirm) {
+    if (showEditConfirm && logViewModel != null) {
         IronLogConfirmDialog(
             title = EditFinishedSessionTitle,
             body = EditFinishedSessionBody,
@@ -280,17 +230,21 @@ fun IronLogScaffold(navController: NavHostController) {
             // Unlocking a finished session for editing is forward-going, not destructive.
             destructive = false,
             onConfirm = {
-                logViewModel?.setEditCompletedSession(true)
+                logViewModel.setEditCompletedSession(true)
                 showEditConfirm = false
             },
             onDismiss = { showEditConfirm = false }
         )
     }
-    if (showDeleteWorkoutConfirm) {
+    pendingDeleteEpochDay?.let { targetEpochDay ->
+        if (logViewModel == null) return@let
+        val targetDate = remember(targetEpochDay) { LocalDate.ofEpochDay(targetEpochDay) }
         // B13-16: navngiv passet med dagtype og dato, så dialogen ikke kan forveksles med en anden dag.
         val workoutName = listOfNotNull(
-            scaffoldState.currentPageDayType?.takeIf { it.isNotBlank() },
-            scaffoldState.currentPageDate?.format(DELETE_DIALOG_DATE_FORMATTER)
+            scaffoldState.currentPageDayType?.takeIf {
+                it.isNotBlank() && scaffoldState.currentPageDate == targetDate
+            },
+            targetDate.format(DELETE_DIALOG_DATE_FORMATTER)
         ).joinToString(" · ")
         // UX-010: an unfinished day discards the workout; a finished session is deleted.
         val discard = scaffoldState.hasActiveWorkout && !scaffoldState.isSessionFinished
@@ -308,10 +262,10 @@ fun IronLogScaffold(navController: NavHostController) {
             confirmLabel = if (discard) "Discard" else "Delete",
             icon = Lucide.Trash2,
             onConfirm = {
-                showDeleteWorkoutConfirm = false
-                logViewModel?.let { vm -> vm.deleteWorkout(vm.uiMetaFlow.value.currentPageDate) }
+                pendingDeleteEpochDay = null
+                logViewModel.deleteWorkout(targetDate)
             },
-            onDismiss = { showDeleteWorkoutConfirm = false }
+            onDismiss = { pendingDeleteEpochDay = null }
         )
     }
     val hazeState = remember { HazeState() }
@@ -336,6 +290,14 @@ fun IronLogScaffold(navController: NavHostController) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
+                val currentDate = scaffoldState.currentPageDate
+                val canFinish by remember(logViewModel, currentDate) {
+                    logViewModel.pageCacheFlow
+                        .map { cache -> countLoggedSets(currentDate?.let { cache[it] }) > 0 }
+                        .distinctUntilChanged()
+                }.collectAsStateWithLifecycle(
+                    initialValue = countLoggedSets(currentDate?.let { logViewModel.pageCacheFlow.value[it] }) > 0
+                )
                 val header = logTopBarHeader(
                     isToday = scaffoldState.currentPageIsToday,
                     periodization = scaffoldState.activeProgramPeriodization,
@@ -349,7 +311,12 @@ fun IronLogScaffold(navController: NavHostController) {
                     subtitle = header.subtitle,
                     state = scaffoldState,
                     canFinish = canFinish,
-                    timerSecondsRemaining = if (timerState.isRunning && scaffoldState.isNumpadOpen) timerState.secondsRemaining else null,
+                    timerPill = {
+                        TopBarTimerPill(
+                            timerManager = timerManager,
+                            isNumpadOpen = scaffoldState.isNumpadOpen
+                        )
+                    },
                     onSettingsClick = { navController.navigate(Screen.Settings) },
                     onFinishClick = onFinishClick,
                     onEditTargetsClick = { logViewModel.openTargetEditor() },
@@ -360,41 +327,27 @@ fun IronLogScaffold(navController: NavHostController) {
                             showEditConfirm = true
                         }
                     },
-                    onDeleteClick = { showDeleteWorkoutConfirm = true }
+                    onDeleteClick = {
+                        pendingDeleteEpochDay = (
+                            scaffoldState.currentPageDate ?: logViewModel.uiMetaFlow.value.currentPageDate
+                        ).toEpochDay()
+                    }
                 )
             }
         },
 
         bottomBar = {
             Column {
-                WorkoutBottomSlot(
-                    content = bottomSlot,
-                    restBar = {
-                        val effectiveTotalSeconds = timerState.totalSeconds
-                            .takeIf { it > 0 } ?: restTimerDuration
-                        RestTimerBar(
-                            secondsRemaining = timerState.secondsRemaining,
-                            selectedDuration = effectiveTotalSeconds,
-                            onPresetSelected = onTimerPreset,
-                            onAdd30 = onTimerAdd30,
-                            onSkip = {
-                                restDoneSecondsAgo = null
-                                onTimerSkip()
-                            },
-                            remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
-                            applyNavigationPadding = !showBottomBar,
-                            totalSeconds = timerState.totalSeconds,
-                            doneSecondsAgo = (restMode as? RestBarMode.Finished)?.secondsAgo
-                        )
-                    },
-                    finishBar = {
-                        FinishWorkoutBar(
-                            loggedSetCount = loggedSetCount,
-                            allSetsLogged = everySetLogged,
-                            onFinish = onFinishClick,
-                            applyNavigationPadding = !showBottomBar
-                        )
-                    }
+                WorkoutBottomChrome(
+                    logViewModel = logViewModel,
+                    scaffoldTimerViewModel = scaffoldTimerViewModel,
+                    timerManager = timerManager,
+                    scaffoldState = scaffoldState,
+                    showBottomBar = showBottomBar,
+                    onTimerAdd30 = onTimerAdd30,
+                    onTimerSkip = onTimerSkip,
+                    onTimerPreset = onTimerPreset,
+                    onFinishClick = onFinishClick
                 )
                 AnimatedVisibility(visible = showBottomBar) {
                     BottomNavBar(
@@ -445,6 +398,138 @@ fun IronLogScaffold(navController: NavHostController) {
             )
         }
     }
+}
+
+/** Isolated bottom chrome so 1s timer ticks never recompose IronLogScaffold, BottomNavBar, or NavHost. */
+@Composable
+private fun WorkoutBottomChrome(
+    logViewModel: WorkoutSessionViewModel?,
+    scaffoldTimerViewModel: ScaffoldTimerViewModel,
+    timerManager: TimerManager,
+    scaffoldState: ScaffoldUiState,
+    showBottomBar: Boolean,
+    onTimerAdd30: () -> Unit,
+    onTimerSkip: () -> Unit,
+    onTimerPreset: (Int) -> Unit,
+    onFinishClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val currentDate = scaffoldState.currentPageDate
+    val pageSummary by remember(logViewModel, currentDate) {
+        logViewModel?.pageCacheFlow
+            ?.map { cache ->
+                val page = currentDate?.let { cache[it] }
+                PageSetSummary(
+                    loggedSetCount = countLoggedSets(page),
+                    everySetLogged = page?.allSetsLogged == true
+                )
+            }
+            ?.distinctUntilChanged()
+            ?: EMPTY_PAGE_SUMMARY_FLOW
+    }.collectAsStateWithLifecycle(
+        initialValue = logViewModel?.pageCacheFlow?.value?.let { cache ->
+            val page = currentDate?.let { cache[it] }
+            PageSetSummary(
+                loggedSetCount = countLoggedSets(page),
+                everySetLogged = page?.allSetsLogged == true
+            )
+        } ?: PageSetSummary()
+    )
+    val timerState by timerManager.timerState.collectAsStateWithLifecycle()
+    val restDurationFlow = remember(logViewModel, scaffoldTimerViewModel) {
+        logViewModel?.uiMetaFlow
+            ?.map { it.restTimerDuration }
+            ?.distinctUntilChanged()
+            ?: scaffoldTimerViewModel.restSeconds
+    }
+    val restTimerDuration by restDurationFlow.collectAsStateWithLifecycle(initialValue = 180)
+
+    // UX-004: efter 0:00 bliver baren stående og tæller op, indtil næste sæt, "Done" eller 3 min.
+    var restDoneStartElapsedMs by rememberSaveable { mutableStateOf<Long?>(null) }
+    var restDoneAtLoggedSets by rememberSaveable { mutableIntStateOf(0) }
+    var restDoneSecondsAgo by remember(restDoneStartElapsedMs) {
+        mutableStateOf(restDoneElapsedSeconds(restDoneStartElapsedMs))
+    }
+    val latestLoggedSetCount by rememberUpdatedState(pageSummary.loggedSetCount)
+
+    LaunchedEffect(timerManager) {
+        timerManager.onTimerFinished.collect {
+            haptic.perform(TouchRole.ALERT)
+            restDoneAtLoggedSets = latestLoggedSetCount
+            restDoneStartElapsedMs = SystemClock.elapsedRealtime()
+            restDoneSecondsAgo = 0
+        }
+    }
+    LaunchedEffect(restDoneStartElapsedMs) {
+        val startMs = restDoneStartElapsedMs
+        if (startMs == null) {
+            restDoneSecondsAgo = null
+            return@LaunchedEffect
+        }
+        while (true) {
+            val elapsed = restDoneElapsedSeconds(startMs)
+            if (elapsed == null || elapsed >= RestDoneWindowSeconds) {
+                restDoneStartElapsedMs = null
+                restDoneSecondsAgo = null
+                break
+            }
+            restDoneSecondsAgo = elapsed
+            delay(1000L)
+        }
+    }
+    LaunchedEffect(timerState.isRunning, pageSummary.loggedSetCount) {
+        if (restDoneStartElapsedMs != null &&
+            restDoneClearedBy(timerState.isRunning, pageSummary.loggedSetCount, restDoneAtLoggedSets)
+        ) {
+            restDoneStartElapsedMs = null
+            restDoneSecondsAgo = null
+        }
+    }
+
+    val finishBarVisible = logViewModel != null &&
+        finishBarVisible(scaffoldState.hasActiveWorkout, pageSummary.loggedSetCount, scaffoldState.isNumpadOpen)
+    val restMode = restBarMode(
+        isRunning = timerState.isRunning,
+        doneSecondsAgo = restDoneSecondsAgo,
+        numpadOpen = scaffoldState.isNumpadOpen,
+        sessionFinished = scaffoldState.isSessionFinished,
+        allSetsLogged = pageSummary.everySetLogged
+    )
+    val bottomSlot = workoutBottomSlotContent(
+        restMode = restMode,
+        finishVisible = finishBarVisible && !scaffoldState.isSessionFinished
+    )
+
+    WorkoutBottomSlot(
+        content = bottomSlot,
+        restBar = {
+            val effectiveTotalSeconds = timerState.totalSeconds
+                .takeIf { it > 0 } ?: restTimerDuration
+            RestTimerBar(
+                secondsRemaining = timerState.secondsRemaining,
+                selectedDuration = effectiveTotalSeconds,
+                onPresetSelected = onTimerPreset,
+                onAdd30 = onTimerAdd30,
+                onSkip = {
+                    restDoneStartElapsedMs = null
+                    restDoneSecondsAgo = null
+                    onTimerSkip()
+                },
+                remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
+                applyNavigationPadding = !showBottomBar,
+                totalSeconds = timerState.totalSeconds,
+                doneSecondsAgo = (restMode as? RestBarMode.Finished)?.secondsAgo
+            )
+        },
+        finishBar = {
+            FinishWorkoutBar(
+                loggedSetCount = pageSummary.loggedSetCount,
+                allSetsLogged = pageSummary.everySetLogged,
+                onFinish = onFinishClick,
+                applyNavigationPadding = !showBottomBar
+            )
+        }
+    )
 }
 
 /** Routes that own the whole screen: the bottom bar is not drawn; the system inset still applies. */
@@ -635,7 +720,8 @@ internal fun WorkoutLogTopBar(
     onFinishClick: () -> Unit,
     onEditTargetsClick: () -> Unit,
     onEditSetsClick: () -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
+    timerPill: (@Composable () -> Unit)? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
     CompactIndustrialTopBar(
@@ -645,22 +731,10 @@ internal fun WorkoutLogTopBar(
         titleStyle = MaterialTheme.typography.displaySmall,
         modifier = Modifier.statusBarsPadding(),
         actions = {
-            if (timerSecondsRemaining != null) {
-                Surface(
-                    shape = PillShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.padding(end = 4.dp)
-                ) {
-                    Text(
-                        text = formatRestTime(timerSecondsRemaining),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+            if (timerPill != null) {
+                timerPill()
+            } else if (timerSecondsRemaining != null) {
+                TimerPillBadge(timerSecondsRemaining)
             }
             Box {
                 IconButton(

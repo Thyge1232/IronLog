@@ -139,6 +139,14 @@ class ShellChromeRulesTest {
     }
 
     @Test
+    fun `hvile-optaelling overlever rotation via gemt starttidspunkt`() {
+        assertNull(restDoneElapsedSeconds(startElapsedMs = null, nowElapsedMs = 50_000L))
+        assertEquals(15, restDoneElapsedSeconds(startElapsedMs = 10_000L, nowElapsedMs = 25_000L))
+        assertNull(restDoneElapsedSeconds(startElapsedMs = 10_000L, nowElapsedMs = 10_000L + RestDoneWindowSeconds * 1000L))
+        assertNull(restDoneElapsedSeconds(startElapsedMs = 50_000L, nowElapsedMs = 10_000L))
+    }
+
+    @Test
     fun `den faste bundplads viser hvilebaren over afslut-baren`() {
         assertEquals(
             WorkoutBottomSlotContent.RestTimer,

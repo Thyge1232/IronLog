@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,6 +59,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val NOTES_HISTORY_DATE_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseNotesSheet(
@@ -72,7 +75,7 @@ fun ExerciseNotesSheet(
     today: LocalDate
 ) {
     var notesText by rememberSaveable { mutableStateOf(initialNotes) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var historicalNotes by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(true) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
@@ -237,16 +240,13 @@ fun ExerciseNotesSheet(
                                 ),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(historicalNotes, key = { it.first }) { (dateStr, noteStr) ->
+                            itemsIndexed(
+                                historicalNotes,
+                                key = { idx, (dateStr, _) -> "$idx-$dateStr" }
+                            ) { _, (dateStr, noteStr) ->
                                 val weekTag = remember(dateStr, today) {
                                     runCatching {
-                                        LocalDate.parse(
-                                            dateStr,
-                                            DateTimeFormatter.ofPattern(
-                                                "EEE, MMM d, yyyy",
-                                                Locale.ENGLISH
-                                            )
-                                        )
+                                        LocalDate.parse(dateStr, NOTES_HISTORY_DATE_FORMAT)
                                     }.getOrNull()?.let { d ->
                                         val thisWeekStart = today.with(DayOfWeek.MONDAY)
                                         val lastWeekStart = thisWeekStart.minusWeeks(1)

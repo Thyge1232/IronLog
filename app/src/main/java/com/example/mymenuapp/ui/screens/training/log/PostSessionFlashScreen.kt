@@ -86,6 +86,8 @@ import kotlinx.coroutines.flow.emptyFlow
 
 private const val COMPARISON_CAPTION = "vs same workout"
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
+private val FLASH_SESSION_DATE_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,11 +125,11 @@ fun PostSessionFlashScreen(
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
     var showMetrics by rememberSaveable { mutableStateOf(false) }
     // Svarene huskes her, så arket åbner forudfyldt og intet går tabt, hvis gemningen fejler.
-    var savedAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
+    var savedAnswers by rememberSaveable(completedWorkout?.id, stateSaver = SurveyAnswersSaver) {
         mutableStateOf(storedSurveyAnswers(completedWorkout))
     }
     // Det ventende svar overlever rotation; resultatet ejes af ViewModel'en (K3-02).
-    var pendingAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
+    var pendingAnswers by rememberSaveable(completedWorkout?.id, stateSaver = SurveyAnswersSaver) {
         mutableStateOf(SurveyAnswers())
     }
     LaunchedEffect(surveySaveState) {
@@ -222,7 +224,7 @@ fun PostSessionFlashScreen(
         val sessionDate = remember(summary.sessionStartedAt) {
             summary.sessionStartedAt?.let {
                 Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
-                    .format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
+                    .format(FLASH_SESSION_DATE_FORMAT)
             }
         }
         val subtitle = listOfNotNull(

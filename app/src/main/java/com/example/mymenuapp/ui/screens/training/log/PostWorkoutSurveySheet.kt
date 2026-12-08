@@ -98,8 +98,8 @@ fun PostWorkoutSurveyDialog(
             if (isDirty) showCancelDialog = true else onDismiss()
         }
     }
-    // Arkets tilstand huskes; uden dette ville den se det første isDirty for evigt.
-    val latestRequestClose by rememberUpdatedState(requestClose)
+    val isSavingNow by rememberUpdatedState(isSaving)
+    val isDirtyNow by rememberUpdatedState(isDirty)
     if (showCancelDialog) {
         IronLogConfirmDialog(
             title = "Discard metrics?",
@@ -115,8 +115,14 @@ fun PostWorkoutSurveyDialog(
         skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden) {
-                latestRequestClose()
-                false
+                when {
+                    isSavingNow -> false
+                    isDirtyNow -> {
+                        showCancelDialog = true
+                        false
+                    }
+                    else -> true
+                }
             } else true
         }
     )
@@ -190,7 +196,6 @@ internal fun SurveyFields(
     onBodyweight: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -199,9 +204,7 @@ internal fun SurveyFields(
             label = "Sleep quality",
             options = listOf(1, 2, 3, 4, 5),
             selectedValue = sleep,
-            onValueChange = {
-                onSleep(it); haptic.perform(TouchRole.TICK)
-            },
+            onValueChange = onSleep,
             display = { it.toString() },
             startLabel = "Poor",
             endLabel = "Good ↑"
@@ -212,9 +215,7 @@ internal fun SurveyFields(
             label = "Life stress",
             options = listOf(1, 2, 3, 4, 5),
             selectedValue = stress,
-            onValueChange = {
-                onStress(it); haptic.perform(TouchRole.TICK)
-            },
+            onValueChange = onStress,
             display = { it.toString() },
             startLabel = "Low stress",
             endLabel = "High stress ↑"
@@ -225,9 +226,7 @@ internal fun SurveyFields(
             label = "Effort (RPE 6–10)",
             options = SESSION_RPE_WHOLE,
             selectedValue = rpe,
-            onValueChange = {
-                onRpe(it); haptic.perform(TouchRole.TICK)
-            },
+            onValueChange = onRpe,
             display = { formatRpe(it) },
             startLabel = "Light",
             endLabel = "Maximal ↑"
