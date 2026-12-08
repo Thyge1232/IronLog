@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-12-08 (#141 fuld kodebase-audit: bugs + Flow/Compose-optimeringer) | **2940** | 278 | `testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren (swarm); `failures=0 errors=0 skipped=1`; 6 verified grene flettet (`206d6707`…`a84769df`) + cross-track wire-ups (`7b5078e4`) + integration fixes (`29441b53`); +84 tests; 0 golden diffs |
 | 2026-11-03 (#140 AI-prompt uden støj + afkortet rotation pro-rates) | **2856** | 277 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; 2 grene flettet (`d12fd79f`, `c0c4791c`) + review-fund (rotationslængde = længste række, DIRECTIVE uden "adherence") + compile-fix (`Map.mapIndexed`) + skærpet warm-up-assert; goldens 2 (`docs/redesign/golden-manifest-2026-11-03-140.json`) |
 | 2026-11-03 (#135-#139: gråt flueben, "8RM 100 kg", rep-rekord-PR i Key lifts og Best this period, centreret "Add exercise") | **2848** | 277 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; rød port 44 goldens, 0 unit; +4 tests (rep-PR); goldens 46 ændrede (`docs/redesign/golden-manifest-2026-11-03-135.json`) |
 | 2026-11-03 (#133 golden-review-fund: Optional, AI-status 2 linjer, Key lifts-undertekst) | **2844** | 277 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; rød port 34 goldens, 0 unit; goldens 34 ændrede (`docs/redesign/golden-manifest-2026-11-03-133.json`, #133) |
 | 2026-11-03 (#132 UI-rettelser: flueben, kopier-ark, 32 tekster, udstyr/mærke) | **2844** | 277 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; 4 grene flettet (`33270c5a`…`ea4bfa42`) + `902752e5`; goldens 78 ændrede (`docs/redesign/golden-manifest-2026-11-03-132.json`, #132) |
-| 2026-11-02 (bugfix: datostribe, cockpit-sættal, chipbredde) | **2839** | 277 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; 3 grene flettet (`4e00ac6e`…`4bb4e162`); mutation 2/2 røde; goldens 12 ændrede (`docs/redesign/golden-manifest-2026-11-02-bugfix.json`, #130/#131) |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
