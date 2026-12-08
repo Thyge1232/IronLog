@@ -578,4 +578,61 @@ class VolumeCockpitViewModelTest {
 
         assertFalse(v.state.value!!.hasError)
     }
+
+    @Test
+    fun `slotUiKey propagates through PlannedVolumeCalculator into Supplier`() =
+        runTest(testDispatcher) {
+            val inputs = ProgramVolumeInputs(
+                days = listOf(DayInput(10L, "Push", 0, false)),
+                slots = listOf(
+                    SlotInput(
+                        slotId = 50L,
+                        exerciseId = 1L,
+                        exerciseName = "Bench",
+                        primaryMuscles = listOf(MuscleGroup.CHEST),
+                        strategyJson = null,
+                        rpe = "8.5",
+                        declaredSets = 4,
+                        dayId = 10L,
+                        slotUiKey = -7L
+                    )
+                ),
+                restDaysPerRotation = -1,
+                blockType = BlockType.ACCUMULATION,
+                weekInBlock = 1,
+                hiddenMuscles = emptySet()
+            )
+            val v = vm()
+            collect(v, backgroundScope)
+            v.bind(FakeHost(MutableStateFlow(inputs)))
+            advanceUntilIdle()
+
+            val supplier = v.state.value!!.rows.first { it.muscle == MuscleGroup.CHEST }.suppliers.single()
+            assertEquals(50L, supplier.slotId)
+            assertEquals(-7L, supplier.slotUiKey)
+        }
+
+    @Test
+    fun `unbind cancels host collection and bind clamps out-of-range weekInBlock`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(sampleInputs().copy(weekInBlock = 99))
+            val v = vm()
+            collect(v, backgroundScope)
+            v.bind(FakeHost(flow))
+            advanceUntilIdle()
+
+            assertTrue(v.selectedWeekIndex.value in CyclePlan.cycle.indices)
+            val initialChest = v.state.value!!.rows.first { it.muscle == MuscleGroup.CHEST }.planned
+            assertEquals(12, initialChest)
+
+            v.unbind()
+            flow.value = sampleInputs().copy(
+                slots = listOf(
+                    SlotInput(1, 1, "Bænk", listOf(MuscleGroup.CHEST), null, "9.0", 20, 0)
+                )
+            )
+            advanceUntilIdle()
+
+            assertEquals(12, v.state.value!!.rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+        }
 }

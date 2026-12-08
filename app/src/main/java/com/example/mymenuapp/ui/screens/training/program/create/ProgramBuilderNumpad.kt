@@ -26,6 +26,8 @@ internal interface ProgramBuilderEditHost {
     )
 }
 
+private val DECIMAL_INPUT_REGEX = Regex("^\\d*\\.?\\d*$")
+
 // ─── CELL TAP / NUMPAD ──────────────────────────────────────────────────
 internal class ProgramBuilderNumpad(
     private val uiState: MutableStateFlow<ProgramBuilderUiState>,
@@ -93,36 +95,35 @@ internal class ProgramBuilderNumpad(
             return
         }
 
-        host.updateExerciseSlot(target.dayId, target.slotId, autoSave = false) { slot ->
-            val current = when (target.field) {
-                SlotField.WEIGHT -> slot.weight
-                SlotField.SETS   -> slot.sets
-                SlotField.REPS   -> slot.reps
-                SlotField.RPE    -> slot.rpe
-            }
+        val slot = uiState.value.days.firstOrNull { it.id == target.dayId }
+            ?.exercises?.firstOrNull { it.id == target.slotId } ?: return
+        val current = when (target.field) {
+            SlotField.WEIGHT -> slot.weight
+            SlotField.SETS   -> slot.sets
+            SlotField.REPS   -> slot.reps
+            SlotField.RPE    -> slot.rpe
+        }
+        val candidate = if (target.isFirstKeystroke) value else current + value
+        val isValid = when (target.field) {
+            SlotField.SETS, SlotField.REPS ->
+                candidate.all { it.isDigit() } && (candidate.toIntOrNull() ?: 0) > 0
+            SlotField.WEIGHT ->
+                DECIMAL_INPUT_REGEX.matches(candidate) && candidate != "."
+            SlotField.RPE ->
+                DECIMAL_INPUT_REGEX.matches(candidate) && candidate != "." &&
+                    (candidate.toFloatOrNull() ?: 0f) in 0f..10f
+        }
+        if (!isValid) {
+            scope.launch { invalidInputEvent.emit(Unit) }
+            return
+        }
 
-            val candidate = if (target.isFirstKeystroke) value else current + value
-
-            val isValid = when (target.field) {
-                SlotField.SETS, SlotField.REPS ->
-                    candidate.all { it.isDigit() } && (candidate.toIntOrNull() ?: 0) > 0
-                SlotField.WEIGHT ->
-                    candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "."
-                SlotField.RPE ->
-                    candidate.matches(Regex("^\\d*\\.?\\d*$")) && candidate != "." &&
-                            (candidate.toFloatOrNull() ?: 0f) in 0f..10f
-            }
-
-            if (isValid) {
-                when (target.field) {
-                    SlotField.WEIGHT -> slot.copy(weight = candidate)
-                    SlotField.SETS   -> slot.copy(sets = candidate)
-                    SlotField.REPS   -> slot.copy(reps = candidate)
-                    SlotField.RPE    -> slot.copy(rpe = candidate)
-                }
-            } else {
-                scope.launch { invalidInputEvent.emit(Unit) }
-                slot
+        host.updateExerciseSlot(target.dayId, target.slotId, autoSave = false) { currentSlot ->
+            when (target.field) {
+                SlotField.WEIGHT -> currentSlot.copy(weight = candidate)
+                SlotField.SETS   -> currentSlot.copy(sets = candidate)
+                SlotField.REPS   -> currentSlot.copy(reps = candidate)
+                SlotField.RPE    -> currentSlot.copy(rpe = candidate)
             }
         }
 

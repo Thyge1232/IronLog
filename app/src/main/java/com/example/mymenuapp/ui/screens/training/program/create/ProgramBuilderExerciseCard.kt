@@ -115,9 +115,11 @@ internal fun ExerciseSlotCard(
     var showSetsInfo by rememberSaveable { mutableStateOf(false) }
     var showNotesSheet by rememberSaveable { mutableStateOf(false) }
 
-    val backoffStrategy = remember(slot.progressionStrategyJson) {
-        ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
-            ?.takeIf { ProgressionEngine.producesBackoffs(it) } as? ProgressionStrategy.RpeAuto
+    val parsedStrategy = remember(slot.progressionStrategyJson, jsonParser) {
+        ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson, jsonParser)
+    }
+    val backoffStrategy = remember(parsedStrategy) {
+        parsedStrategy?.takeIf { ProgressionEngine.producesBackoffs(it) } as? ProgressionStrategy.RpeAuto
     }
     val backoffCount = remember(backoffStrategy, slot.weight, slot.rpe) {
         backoffStrategy?.let { strategy ->
@@ -135,10 +137,7 @@ internal fun ExerciseSlotCard(
         }?.takeIf { it > 0 }
     }
 
-    val doubleProgression = remember(slot.progressionStrategyJson) {
-        ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
-            as? ProgressionStrategy.DoubleProgression
-    }
+    val doubleProgression = parsedStrategy as? ProgressionStrategy.DoubleProgression
     val doubleMinReps = doubleProgression?.minReps ?: slot.reps.toIntOrNull() ?: 8
     val doubleMaxReps = doubleProgression?.maxReps ?: doubleMinReps + 4
 

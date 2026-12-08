@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -41,6 +42,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +66,6 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.domain.volume.CyclePlan
-import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.domain.volume.stripCode
@@ -88,6 +89,11 @@ import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private data class EditingSupplierKey(
+    val muscle: MuscleGroup,
+    val slotUiKey: Long
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VolumeCockpitScreen(
@@ -98,7 +104,10 @@ fun VolumeCockpitScreen(
     vm: VolumeCockpitViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState? = null
 ) {
-    LaunchedEffect(host) { vm.bind(host) }
+    DisposableEffect(host, vm) {
+        vm.bind(host)
+        onDispose { vm.unbind() }
+    }
 
     val state by vm.state.collectAsStateWithLifecycle()
     val selectedWeek by vm.selectedWeekIndex.collectAsStateWithLifecycle()
@@ -108,9 +117,10 @@ fun VolumeCockpitScreen(
         editorHost?.canUndo ?: kotlinx.coroutines.flow.MutableStateFlow(false)
     }.collectAsStateWithLifecycle()
 
-    var editingSupplier by remember { mutableStateOf<Supplier?>(null) }
+    var editingSupplierKey by remember { mutableStateOf<EditingSupplierKey?>(null) }
     var showTargetEditor by remember { mutableStateOf(false) }
     var showCalculationInfo by rememberSaveable { mutableStateOf(false) }
+    var zeroGroupOpen by rememberSaveable { mutableStateOf(false) }
 
     val haptic = LocalHapticFeedback.current
     val hostState = remember(snackbarHostState) { snackbarHostState ?: SnackbarHostState() }
@@ -184,14 +194,23 @@ fun VolumeCockpitScreen(
             return@Scaffold
         }
 
+        val (activeRows, zeroRows) = remember(s.rows) {
+            s.rows.partition { it.planned > 0 }
+        }
+        val onToggleMuscle: (MuscleGroup) -> Unit = remember(vm, haptic) {
+            { muscle ->
+                haptic.perform(TouchRole.TICK)
+                vm.toggleExpanded(muscle)
+            }
+        }
+
         LazyColumn(
             modifier = Modifier
                 .padding(pad)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp + LocalBottomBarPadding.current),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(bottom = 32.dp + LocalBottomBarPadding.current)
         ) {
-            item(key = "zone_cycle") {
+            item(key = "zone_cycle", contentType = "zone_cycle") {
                 CycleBlockCard(
                     s = s,
                     selectedWeek = selectedWeek,
@@ -200,38 +219,162 @@ fun VolumeCockpitScreen(
                 )
             }
 
-            item(key = "zone_ledger") {
-                VolumeLedger(
+            item(key = "zone_ledger_header", contentType = "ledger_header") {
+                VolumeLedgerHeader(
                     s = s,
                     selectedWeek = selectedWeek,
-                    expanded = expanded,
-                    onToggle = {
-                        haptic.perform(TouchRole.TICK)
-                        vm.toggleExpanded(it)
-                    },
-                    onSupplier = if (editorHost != null && state?.week != null) { sup ->
-                        editingSupplier = sup
-                    } else null,
                     onInfo = { showCalculationInfo = true },
-                    onRetry = { vm.retryLoad(); vm.retryBaselines() }
+                    modifier = Modifier.padding(top = 16.dp)
                 )
             }
 
-            item(key = "zone_settings") {
-                RestDaysCard(s = s, editorHost = editorHost, onEditBaselines = { showTargetEditor = true })
+            if (s.hasError) {
+                item(key = "ledger_error", contentType = "empty_state") {
+                    EmptyStateCompact(
+                        title = "Failed to load volume targets",
+                        subtitle = "Check storage and retry",
+                        icon = Icons.Default.Warning,
+                        actionLabel = "Retry",
+                        onAction = vm::retryLoad,
+                        role = SignalRole.DANGER,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                    )
+                }
+            } else if (s.rows.isEmpty()) {
+                item(key = "ledger_empty", contentType = "empty_state") {
+                    EmptyStateCompact(
+                        title = "No muscles visible",
+                        subtitle = "Unhide muscles to see your volume ledger",
+                        icon = Icons.Default.FitnessCenter,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                    )
+                }
+            } else {
+                itemsIndexed(
+                    items = activeRows,
+                    key = { _, row -> row.muscle.name },
+                    contentType = { _, _ -> "ledger_row" }
+                ) { index, row ->
+                    LedgerRowView(
+                        row = row,
+                        actual = s.actualByMuscle?.let { it[row.muscle] ?: 0 },
+                        expanded = expanded == row.muscle,
+                        onToggle = { onToggleMuscle(row.muscle) },
+                        onSupplier = if (editorHost != null) { sup ->
+                            editingSupplierKey = EditingSupplierKey(row.muscle, sup.slotUiKey)
+                        } else null,
+                        shape = ledgerTileShape(
+                            isFirst = index == 0,
+                            isLast = index == activeRows.lastIndex && zeroRows.isEmpty()
+                        ),
+                        modifier = Modifier
+                            .padding(horizontal = ScreenPadding)
+                            .padding(top = if (index == 0) 0.dp else 4.dp)
+                    )
+                }
+
+                if (zeroRows.isNotEmpty()) {
+                    item(key = "ledger_zero_header", contentType = "ledger_zero_header") {
+                        LedgerTile(
+                            shape = ledgerTileShape(
+                                isFirst = activeRows.isEmpty(),
+                                isLast = !zeroGroupOpen
+                            ),
+                            modifier = Modifier
+                                .padding(horizontal = ScreenPadding)
+                                .padding(top = if (activeRows.isEmpty()) 0.dp else 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateContentSize()
+                                    .heightIn(min = SecondaryActionHeight)
+                                    .clickable(onClickLabel = "Show inactive muscles") {
+                                        zeroGroupOpen = !zeroGroupOpen
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = zeroVolumeSummary(zeroRows.size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = if (zeroGroupOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = if (zeroGroupOpen) "Collapse zero volume" else "Expand zero volume",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (zeroGroupOpen) {
+                        itemsIndexed(
+                            items = zeroRows,
+                            key = { _, row -> row.muscle.name },
+                            contentType = { _, _ -> "ledger_row" }
+                        ) { index, row ->
+                            LedgerRowView(
+                                row = row,
+                                actual = s.actualByMuscle?.let { it[row.muscle] ?: 0 },
+                                expanded = expanded == row.muscle,
+                                onToggle = { onToggleMuscle(row.muscle) },
+                                onSupplier = if (editorHost != null) { sup ->
+                                    editingSupplierKey = EditingSupplierKey(row.muscle, sup.slotUiKey)
+                                } else null,
+                                shape = ledgerTileShape(
+                                    isFirst = false,
+                                    isLast = index == zeroRows.lastIndex
+                                ),
+                                modifier = Modifier
+                                    .padding(horizontal = ScreenPadding)
+                                    .padding(top = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "zone_settings", contentType = "zone_settings") {
+                RestDaysCard(
+                    s = s,
+                    editorHost = editorHost,
+                    onEditBaselines = { showTargetEditor = true },
+                    modifier = Modifier.padding(top = 16.dp)
+                )
             }
         }
     }
 
-    val activeSupplier = editingSupplier
-    val currentWeek = state?.week
-    if (activeSupplier != null && editorHost != null && currentWeek != null) {
+    val editingKey = editingSupplierKey
+    val currentState = state
+    val liveSupplier = remember(currentState, editingKey) {
+        if (currentState == null || editingKey == null) null
+        else currentState.rows
+            .firstOrNull { it.muscle == editingKey.muscle }
+            ?.suppliers
+            ?.firstOrNull { it.slotUiKey == editingKey.slotUiKey }
+    }
+    LaunchedEffect(currentState, editingKey, liveSupplier) {
+        if (currentState != null && editingKey != null && liveSupplier == null) {
+            editorHost?.finishSupplierEditSession()
+            editingSupplierKey = null
+        }
+    }
+    val currentWeek = currentState?.week
+    if (liveSupplier != null && editorHost != null && currentWeek != null) {
         SupplierSetEditorSheet(
-            supplier = activeSupplier,
+            supplier = liveSupplier,
             onUpdateSets = { newSets ->
                 editorHost.updateSlotSets(
-                    activeSupplier.dayId,
-                    activeSupplier.slotId,
+                    liveSupplier.dayId,
+                    liveSupplier.slotId,
                     newSets,
                     currentWeek.block,
                     currentWeek.weekInBlock
@@ -239,7 +382,7 @@ fun VolumeCockpitScreen(
             },
             onDismiss = {
                 editorHost.finishSupplierEditSession()
-                editingSupplier = null
+                editingSupplierKey = null
             }
         )
     }
@@ -432,18 +575,13 @@ private fun StatColumn(
 }
 
 @Composable
-private fun VolumeLedger(
+private fun VolumeLedgerHeader(
     s: VolumeCockpitViewModel.CockpitState,
     selectedWeek: Int,
-    expanded: MuscleGroup?,
-    onToggle: (MuscleGroup) -> Unit,
-    onSupplier: ((Supplier) -> Unit)?,
     onInfo: () -> Unit,
-    onRetry: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
-    var zeroGroupOpen by rememberSaveable { mutableStateOf(false) }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -495,100 +633,6 @@ private fun VolumeLedger(
         }
 
         Spacer(Modifier.height(8.dp))
-
-        if (s.hasError) {
-            EmptyStateCompact(
-                title = "Failed to load volume targets",
-                subtitle = "Check storage and retry",
-                icon = Icons.Default.Warning,
-                actionLabel = "Retry",
-                onAction = onRetry,
-                role = SignalRole.DANGER,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
-            )
-        } else if (s.rows.isEmpty()) {
-            EmptyStateCompact(
-                title = "No muscles visible",
-                subtitle = "Unhide muscles to see your volume ledger",
-                icon = Icons.Default.FitnessCenter,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
-            )
-        } else {
-            val zeroRows = s.rows.filter { it.planned == 0 }
-            val activeRows = s.rows.filter { it.planned > 0 }
-
-            Column(
-                modifier = Modifier.padding(horizontal = ScreenPadding),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                activeRows.forEachIndexed { index, row ->
-                    LedgerRowView(
-                        row = row,
-                        actual = s.actualByMuscle?.let { it[row.muscle] ?: 0 },
-                        expanded = expanded == row.muscle,
-                        onToggle = { onToggle(row.muscle) },
-                        onSupplier = onSupplier,
-                        shape = ledgerTileShape(
-                            isFirst = index == 0,
-                            isLast = index == activeRows.lastIndex && zeroRows.isEmpty()
-                        )
-                    )
-                }
-
-                if (zeroRows.isNotEmpty()) {
-                    LedgerTile(
-                        shape = ledgerTileShape(
-                            isFirst = activeRows.isEmpty(),
-                            isLast = !zeroGroupOpen
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateContentSize()
-                                .heightIn(min = SecondaryActionHeight)
-                                .clickable(onClickLabel = "Show inactive muscles") {
-                                    zeroGroupOpen = !zeroGroupOpen
-                                }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = zeroVolumeSummary(zeroRows.size),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = if (zeroGroupOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = if (zeroGroupOpen) "Collapse zero volume" else "Expand zero volume",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    if (zeroGroupOpen) {
-                        zeroRows.forEachIndexed { index, row ->
-                            LedgerRowView(
-                                row = row,
-                                actual = s.actualByMuscle?.let { it[row.muscle] ?: 0 },
-                                expanded = expanded == row.muscle,
-                                onToggle = { onToggle(row.muscle) },
-                                onSupplier = onSupplier,
-                                shape = ledgerTileShape(
-                                    isFirst = false,
-                                    isLast = index == zeroRows.lastIndex
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -627,12 +671,13 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
 private fun RestDaysCard(
     s: VolumeCockpitViewModel.CockpitState,
     editorHost: VolumeCockpitEditorHost?,
-    onEditBaselines: () -> Unit
+    onEditBaselines: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     IndustrialSectionCard(
         title = "Rest days & baselines",
         titleStyle = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(horizontal = ScreenPadding)
+        modifier = modifier.padding(horizontal = ScreenPadding)
     ) {
         val currentRestDays = s.restDaysPerRotation
         val trainingDays = s.trainingDaysPerRotation

@@ -32,6 +32,7 @@ data class ActiveInputTarget(
 )
 
 /** Action callbacks for [ProgramBuilderContent]; defaults are no-ops for testing. */
+@Immutable
 class ProgramBuilderActions(
     val onBack: () -> Unit = {},
     val onUndo: () -> Unit = {},
@@ -141,7 +142,8 @@ data class WorkoutDayDraft(
     val id: Long = generateTempId(),
     val name: String = "",
     val isRestDay: Boolean = false,
-    val exercises: ImmutableList<ExerciseSlotDraft> = persistentListOf()
+    val exercises: ImmutableList<ExerciseSlotDraft> = persistentListOf(),
+    val uiKey: Long = id
 )
 
 data class ExerciseSlotDraft(
@@ -249,6 +251,13 @@ internal fun generateProgressionJson(
     }
 }
 
+internal fun isSameTargetWeight(a: Double?, b: Double?): Boolean =
+    if (a == null || b == null) {
+        a == null && b == null
+    } else {
+        kotlin.math.abs(a - b) < 1e-9
+    }
+
 internal fun ExerciseSlotDraft.toExerciseSlot(
     json: Json,
     slotIndex: Int,
@@ -278,11 +287,7 @@ internal fun ExerciseSlotDraft.toExerciseSlot(
 
     val slotIdToSave = if (id < 0) 0L else id
     val savedWeight = weight.toDoubleOrNull()
-    val weightUnchanged = if (savedWeight == null || loadedTargetWeight == null) {
-        savedWeight == null && loadedTargetWeight == null
-    } else {
-        kotlin.math.abs(savedWeight - loadedTargetWeight) < 1e-9
-    }
+    val weightUnchanged = isSameTargetWeight(savedWeight, loadedTargetWeight)
 
     return ExerciseSlot(
         id = slotIdToSave,
@@ -349,7 +354,8 @@ internal fun ProgramBuilderUiState.toProgramVolumeInputs(): ProgramVolumeInputs 
             primaryMuscles = s.primaryMuscles,
             strategyJson = s.progressionStrategyJson, rpe = s.rpe,
             declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id,
-            followsWeekConfig = s.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
+            followsWeekConfig = s.progressionPreset == ProgressionPreset.BLOCK_DEFAULT,
+            slotUiKey = s.uiKey
         ) } },
         restDaysPerRotation = restDaysPerRotation,
         blockType = blockType, weekInBlock = weekInBlock,

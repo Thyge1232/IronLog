@@ -15,11 +15,15 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.domain.volume.DayInput
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
+import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.ui.screens.training.volume.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
@@ -31,15 +35,19 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,8 +55,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -68,6 +79,7 @@ class ProgramBuilderViewModel @Inject constructor(
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     private val timeSource: TimeSource,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher = ioDispatcher,
 ) : ViewModel(), VolumeCockpitHost, VolumeCockpitEditorHost {
 
     /** The screen's date comes from the injected clock, not `LocalDate.now()` (R6:LOGIC-018d). */
@@ -108,6 +120,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** "Make active" (UX-017): lands the pending edits, activates the saved program, then tells the screen. */
     fun activateProgram(onActivated: (Long) -> Unit = {}) {
+        numpad.commitActiveInput()
         refreshCanSave()
         if (!_uiState.value.canSave) return
         if (programDeletedDuringEdit) {
@@ -117,11 +130,23 @@ class ProgramBuilderViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 autoSaveJob?.cancel()
+                val versionAtStart = editVersion
                 val programId = performSave() ?: run { reportProgramDeleted(); return@launch }
+                ensureActive()
+                savedVersion = versionAtStart
                 trainingProgramRepository.activateProgram(programId)
-                _uiState.update { it.copy(originalIsActive = true) }
+                val time = SimpleDateFormat("HH:mm", Locale.US).format(Date(timeSource.wallClockMs()))
+                _uiState.update {
+                    it.copy(
+                        originalIsActive = true,
+                        isDirty = (editVersion != versionAtStart),
+                        lastSavedText = "Saved $time"
+                    )
+                }
                 _snackbarEvent.emit(BuilderSnackbar("Program activated"))
                 onActivated(programId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _snackbarEvent.emit(BuilderSnackbar("Could not activate the program. Check storage."))
             }
@@ -151,6 +176,8 @@ class ProgramBuilderViewModel @Inject constructor(
     private var inFlightFlushVersion: Long? = null
 
     private var autoSaveJob: Job? = null
+    private var loadJob: Job? = null
+    private var activeFlushJob: Job? = null
 
     private val saveMutex = Mutex()
 
@@ -196,6 +223,14 @@ class ProgramBuilderViewModel @Inject constructor(
     /** Set once a save finds the program row gone; autosave must not recreate it (#78). */
     private var programDeletedDuringEdit = false
 
+    private data class TargetScaleConfig(
+        val blockType: BlockType,
+        val weekInBlock: Int,
+        val trainingCount: Int,
+        val restCount: Int,
+        val restDaysPerRotation: Int
+    )
+
     private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _hiddenMuscles = MutableStateFlow<Set<MuscleGroup>>(emptySet())
 
@@ -214,17 +249,21 @@ class ProgramBuilderViewModel @Inject constructor(
             combine(
                 _baselines, _hiddenMuscles,
                 _uiState.map {
-                    Triple(it.blockType to it.weekInBlock, it.days, it.restDaysPerRotation)
+                    TargetScaleConfig(
+                        blockType = it.blockType,
+                        weekInBlock = it.weekInBlock,
+                        trainingCount = it.days.count { d -> !d.isRestDay },
+                        restCount = it.days.count { d -> d.isRestDay },
+                        restDaysPerRotation = it.restDaysPerRotation
+                    )
                 }.distinctUntilChanged()
-            ) { baselines, hidden, configTriple ->
-                val (blockAndWeek, days, restDaysPerRotation) = configTriple
-                val (blockType, weekInBlock) = blockAndWeek
+            ) { baselines, hidden, config ->
                 val rotationDays = RotationCalculator.rotationLength(
-                    trainingDays = days.count { !it.isRestDay },
-                    restDaysInList = days.count { it.isRestDay },
-                    restDaysPerRotation = restDaysPerRotation
+                    trainingDays = config.trainingCount,
+                    restDaysInList = config.restCount,
+                    restDaysPerRotation = config.restDaysPerRotation
                 )
-                val multiplier = blockType.weekConfig(weekInBlock).volumeMultiplier
+                val multiplier = config.blockType.weekConfig(config.weekInBlock).volumeMultiplier
                 val effective = MuscleGroup.entries.associateWith { m ->
                     computeEffectiveTarget(m, baselines[m], multiplier, rotationDays = rotationDays)
                 }
@@ -259,7 +298,10 @@ class ProgramBuilderViewModel @Inject constructor(
         updatePeriodization(week.block, _uiState.value.progressionScheme, week.weekInBlock)
     }
 
-    fun openVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = true) } }
+    fun openVolumeCockpit() {
+        numpad.commitActiveInput()
+        _uiState.update { it.copy(showVolumeCockpit = true) }
+    }
     fun closeVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = false) } }
 
     private var lastRestDaysPushTime = 0L
@@ -292,6 +334,8 @@ class ProgramBuilderViewModel @Inject constructor(
     override fun undo() {
         val snap = undoStack.removeLastOrNull() ?: return
         _canUndo.value = undoStack.isNotEmpty()
+        nameEditOpen = false
+        lastRestDaysPushTime = 0L
         editVersion++
         _uiState.update {
             it.copy(
@@ -312,6 +356,7 @@ class ProgramBuilderViewModel @Inject constructor(
         undoStack.clear()
         _canUndo.value = false
         nameEditOpen = false
+        lastRestDaysPushTime = 0L
         isSupplierEditSessionActive = false
     }
 
@@ -328,6 +373,7 @@ class ProgramBuilderViewModel @Inject constructor(
         }
         entryInitialised = true
         programDeletedDuringEdit = false
+        loadJob?.cancel()
         autoSaveJob?.cancel()
         clearUndo()
         _deleteConfirmDayId.value = null
@@ -336,7 +382,14 @@ class ProgramBuilderViewModel @Inject constructor(
         editVersion = 0L
         savedVersion = 0L
         inFlightFlushVersion = null
-        _uiState.value = ProgramBuilderUiState(isNewProgram = true)
+        _uiState.update { current ->
+            ProgramBuilderUiState(
+                isNewProgram = true,
+                muscleGroupTargetBaselines = current.muscleGroupTargetBaselines,
+                muscleGroupTargets = current.muscleGroupTargets,
+                hiddenMuscleGroups = current.hiddenMuscleGroups
+            )
+        }
     }
 
     // ─── REORDER ────────────────────────────────────────────────────────────
@@ -413,8 +466,9 @@ class ProgramBuilderViewModel @Inject constructor(
         viewModelScope.launch {
             val exercises = exerciseRepository.getExercisesByIds(exerciseIds.toSet())
             val exerciseMap = exercises.associateBy { it.id }
+            val resolvedDayId = savedStateHandle.get<Long>(KEY_PENDING_ADD_EXERCISE_DAY_ID) ?: dayId
             val state = _uiState.value
-            if (state.days.none { it.id == dayId }) {
+            if (state.days.none { it.id == resolvedDayId }) {
                 savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
                 return@launch
             }
@@ -435,19 +489,24 @@ class ProgramBuilderViewModel @Inject constructor(
                     primaryMuscles = ex.primaryMuscles
                 ).withSetsFromStrategy(json, previousJson = null)
             }
-            if (newSlots.isEmpty()) return@launch
+            if (newSlots.isEmpty()) {
+                savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
+                return@launch
+            }
             pushUndo()
             editVersion++
             _uiState.update { current ->
+                val targetDayId =
+                    savedStateHandle.get<Long>(KEY_PENDING_ADD_EXERCISE_DAY_ID) ?: dayId
                 current.copy(
                     days = current.days.map { day ->
-                        if (day.id == dayId) day.copy(
+                        if (day.id == targetDayId) day.copy(
                             exercises = (day.exercises + newSlots).toImmutableList(),
                             isRestDay = false
                         ) else day
                     }.toImmutableList(),
                     isDirty = true,
-                    expandedDayId = dayId
+                    expandedDayId = targetDayId
                 )
             }
             savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
@@ -549,6 +608,7 @@ class ProgramBuilderViewModel @Inject constructor(
         entryInitialised = true
         programDeletedDuringEdit = false
         // A load must not inherit the previous draft's pending write, undo or open questions.
+        loadJob?.cancel()
         autoSaveJob?.cancel()
         clearUndo()
         editVersion = 0L
@@ -558,10 +618,14 @@ class ProgramBuilderViewModel @Inject constructor(
         _pendingRpeCustom.value = null
         savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
 
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, activeInput = null) }
             try {
-                val program = repository.getProgramById(programId) ?: return@launch
+                val program = repository.getProgramById(programId)
+                if (program == null) {
+                    _uiState.update { it.copy(isLoading = false) }
+                    return@launch
+                }
                 val blockType = BlockType.fromString(program.blockType ?: "")
                 val weekInBlock = program.weekInBlock
 
@@ -621,7 +685,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 days = state.days.map { day ->
                     if (day.id != dayId) day
                     else day.copy(exercises = day.exercises.map { slot ->
-                        if (slot.id == slotId) update(slot).withSyncedCustomJson() else slot
+                        if (slot.id == slotId) update(slot).withSyncedStrategyJson() else slot
                     }.toImmutableList())
                 }.toImmutableList()
             )
@@ -629,11 +693,44 @@ class ProgramBuilderViewModel @Inject constructor(
         if (autoSave) triggerAutoSave()
     }
 
-    /** A custom slot carries its own RPE and reps in the JSON, not only at the next save (R3:LOGIC-011a). */
-    private fun ExerciseSlotDraft.withSyncedCustomJson(): ExerciseSlotDraft =
-        if (progressionPreset == ProgressionPreset.CUSTOM) {
+    /** Keeps progressionStrategyJson in sync with slot edits across all presets so UI/cockpit agree before save. */
+    private fun ExerciseSlotDraft.withSyncedStrategyJson(): ExerciseSlotDraft = when (progressionPreset) {
+        ProgressionPreset.CUSTOM ->
             copy(progressionStrategyJson = syncCustomStrategyJson(json, this) ?: progressionStrategyJson)
-        } else this
+        ProgressionPreset.STRAIGHT_SETS ->
+            copy(progressionStrategyJson = createStraightSetsJson(json, this))
+        ProgressionPreset.DOUBLE_PROGRESSION -> {
+            val current =
+                parseStrategy(json, progressionStrategyJson) as? ProgressionStrategy.DoubleProgression
+            val minReps = reps.toIntOrNull() ?: current?.minReps ?: 8
+            val maxReps = maxOf(current?.maxReps ?: (minReps + 4), minReps)
+            val targetRpe = rpe.toFloatOrNull() ?: current?.targetRpe ?: 8.0f
+            val increment = current?.smallestIncrementKg ?: preferredIncrementKg
+            copy(
+                progressionStrategyJson = createDoubleProgressionJson(
+                    json, minReps, maxReps, targetRpe, increment
+                )
+            )
+        }
+        ProgressionPreset.HIT_STANDARD ->
+            copy(progressionStrategyJson = createHitStandardJson(json, this))
+        ProgressionPreset.BLOCK_DEFAULT -> {
+            val currentJson = progressionStrategyJson
+            val strategy = currentJson?.let {
+                ProgressionStrategyParser.parseOrNull(it, json) as? ProgressionStrategy.RpeAuto
+            }
+            val nextReps = reps.toIntOrNull()
+            if (strategy != null && nextReps != null && nextReps != strategy.targetReps) {
+                copy(
+                    progressionStrategyJson = json.encodeToString(
+                        ProgressionStrategy.serializer(),
+                        strategy.copy(targetReps = nextReps)
+                    )
+                )
+            } else this
+        }
+        ProgressionPreset.NONE -> this
+    }
 
     // ─── PROGRAM NAME / DAYS ────────────────────────────────────────────────
     fun onProgramNameChange(newName: String) {
@@ -650,6 +747,7 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun addDay() {
+        numpad.commitActiveInput()
         if (_uiState.value.days.size >= MAX_DAYS_PER_ROTATION) {
             viewModelScope.launch {
                 _snackbarEvent.emit(
@@ -674,6 +772,7 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun removeDay(dayId: Long) {
+        numpad.commitActiveInput()
         val day = _uiState.value.days.firstOrNull { it.id == dayId } ?: return
         pushUndo()
         editVersion++
@@ -724,10 +823,12 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun toggleDayExpanded(dayId: Long) {
+        numpad.commitActiveInput()
         _uiState.update { it.copy(expandedDayId = if (it.expandedDayId == dayId) null else dayId) }
     }
 
     fun removeExerciseFromDay(dayId: Long, slotId: Long) {
+        numpad.commitActiveInput()
         val slot = _uiState.value.days.find { it.id == dayId }
             ?.exercises?.find { it.id == slotId } ?: return
         pushUndo()
@@ -746,36 +847,60 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
 
-    private suspend fun performSave(): Long? = saveMutex.withLock {
-        // NonCancellable: a save that reached the database must still hand its ids back to state.
-        val outcome = withContext(NonCancellable + ioDispatcher) { saver.writeProgram() }
-        if (outcome == null) {
-            programDeletedDuringEdit = true
-            return@withLock null
+    private suspend fun performSave(): Long? = withContext(NonCancellable) {
+        saveMutex.withLock {
+            // NonCancellable: a save awaiting the lock or writing to the database must complete and hand ids back.
+            val outcome = withContext(ioDispatcher) { saver.writeProgram() }
+            if (outcome == null) {
+                programDeletedDuringEdit = true
+                return@withLock null
+            }
+            // Main thread when viewModelScope is active: the undo stack is not thread-safe against pushUndo/undo.
+            applySaveOutcome(outcome)
+            if (outcome.programId > 0L) {
+                savedStateHandle["autosaved_program_id"] = outcome.programId
+            }
+            _uiState.value.expandedDayId?.let { expandedId ->
+                savedStateHandle["expanded_day_id"] = expandedId
+            }
+            outcome.programId
         }
-        // Main thread: the undo stack is not thread-safe against pushUndo/undo.
-        withContext(NonCancellable) { applySaveOutcome(outcome) }
-        if (outcome.programId > 0L) {
-            savedStateHandle["autosaved_program_id"] = outcome.programId
-        }
-        _uiState.value.expandedDayId?.let { expandedId ->
-            savedStateHandle["expanded_day_id"] = expandedId
-        }
-        outcome.programId
     }
 
     private fun applySaveOutcome(outcome: SaveOutcome) {
         val hasRemap = outcome.dayIdMap.isNotEmpty() || outcome.slotIdMap.isNotEmpty()
-        _uiState.update { currentState ->
-            if (!hasRemap) currentState
-            else currentState.copy(
-                days = remapDays(currentState.days, outcome.dayIdMap, outcome.slotIdMap),
-                expandedDayId = currentState.expandedDayId?.let { outcome.dayIdMap[it] ?: it },
-                activeInput = currentState.activeInput?.remapped(outcome.dayIdMap, outcome.slotIdMap)
-            )
+        val hasSavedWeights = outcome.savedWeightsByUiKey.isNotEmpty()
+        if (hasRemap || hasSavedWeights) {
+            _uiState.update { currentState ->
+                val remapped = if (hasRemap) {
+                    remapDays(currentState.days, outcome.dayIdMap, outcome.slotIdMap)
+                } else {
+                    currentState.days
+                }
+                val updatedDays = if (hasSavedWeights) {
+                    applySavedWeights(remapped, outcome.savedWeightsByUiKey)
+                } else {
+                    remapped
+                }
+                currentState.copy(
+                    days = updatedDays,
+                    expandedDayId = if (hasRemap) {
+                        currentState.expandedDayId?.let { outcome.dayIdMap[it] ?: it }
+                    } else {
+                        currentState.expandedDayId
+                    },
+                    activeInput = if (hasRemap) {
+                        currentState.activeInput?.remapped(outcome.dayIdMap, outcome.slotIdMap)
+                    } else {
+                        currentState.activeInput
+                    }
+                )
+            }
         }
         if (!hasRemap) return
-        remapUndoSnapshots(outcome.dayIdMap, outcome.slotIdMap)
+        if (viewModelScope.isActive) {
+            remapUndoSnapshots(outcome.dayIdMap, outcome.slotIdMap)
+        }
         _deleteConfirmDayId.update { it?.let { id -> outcome.dayIdMap[id] ?: id } }
         val remappedPendingDayId = savedStateHandle.get<Long?>(KEY_PENDING_ADD_EXERCISE_DAY_ID)
             ?.let { id -> outcome.dayIdMap[id] ?: id }
@@ -809,7 +934,7 @@ class ProgramBuilderViewModel @Inject constructor(
             try {
                 autoSaveJob?.cancel()
                 val versionAtStart = editVersion
-                val savedId = performSave() ?: return@launch
+                val savedId = performSave() ?: run { reportProgramDeleted(); return@launch }
                 ensureActive()
                 savedVersion = versionAtStart
                 val time = SimpleDateFormat("HH:mm", Locale.US).format(Date(timeSource.wallClockMs()))
@@ -820,10 +945,28 @@ class ProgramBuilderViewModel @Inject constructor(
                     )
                 }
                 _saveSuccess.emit(savedId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _snackbarEvent.emit(BuilderSnackbar("Save failed. Check storage and retry.", retry = RetryAction.SAVE))
             }
         }
+    }
+
+    /** Suspends until any pending edit is persisted; used before popping the back stack (B-K5). */
+    suspend fun flushPendingSaveSuspend() {
+        autoSaveJob?.cancel()
+        numpad.commitActiveInput()
+        refreshCanSave()
+        val versionToFlush = editVersion
+        if (savedVersion == versionToFlush) return
+        if (inFlightFlushVersion == versionToFlush) {
+            activeFlushJob?.join()
+            return
+        }
+        if (!_uiState.value.isDirty || !_uiState.value.canSave || programDeletedDuringEdit) return
+        inFlightFlushVersion = versionToFlush
+        executeFlush(versionToFlush)
     }
 
     /** The screen is leaving: close an open numpad and write whatever still only lives in memory. */
@@ -835,10 +978,20 @@ class ProgramBuilderViewModel @Inject constructor(
         if (savedVersion == versionToFlush || inFlightFlushVersion == versionToFlush) return
         if (!_uiState.value.isDirty || !_uiState.value.canSave || programDeletedDuringEdit) return
         inFlightFlushVersion = versionToFlush
-        viewModelScope.launch {
+        val flushScope = if (viewModelScope.isActive) {
+            viewModelScope
+        } else {
+            CoroutineScope(SupervisorJob() + ioDispatcher)
+        }
+        activeFlushJob = flushScope.launch {
+            executeFlush(versionToFlush)
+        }
+    }
+
+    private suspend fun executeFlush(versionToFlush: Long) {
+        withContext(NonCancellable) {
             try {
-                if (performSave() == null) return@launch
-                ensureActive()
+                if (performSave() == null) return@withContext
                 savedVersion = versionToFlush
                 // The cancelled autosave left "Saving…" behind; the flip back to the builder must not.
                 val time = SimpleDateFormat("HH:mm", Locale.US).format(Date(timeSource.wallClockMs()))
@@ -861,6 +1014,11 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
+    override fun onCleared() {
+        flushPendingSave()
+        super.onCleared()
+    }
+
     /** The row is gone, so nothing can be written; saying so beats a retry that silently does nothing (#78). */
     private fun reportProgramDeleted() {
         viewModelScope.launch {
@@ -870,12 +1028,95 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
+    private data class VolumeInputSource(
+        val days: ImmutableList<WorkoutDayDraft>,
+        val restDaysPerRotation: Int,
+        val blockType: BlockType,
+        val weekInBlock: Int,
+        val hiddenMuscleGroups: Set<MuscleGroup>
+    )
+
+    private data class VolumeSummarySource(
+        val days: ImmutableList<WorkoutDayDraft>,
+        val baselines: Map<MuscleGroup, Int>,
+        val hiddenMuscleGroups: Set<MuscleGroup>,
+        val restDaysPerRotation: Int,
+        val blockType: BlockType,
+        val weekInBlock: Int
+    )
+
     // ─── VOLUME COCKPIT-HOST ──────────────────────────────────────────────────
     override val programId: Flow<Long?> =
         uiState.map { it.originalProgramId ?: it.draftProgramId }.distinctUntilChanged()
 
     override val programInputs: Flow<ProgramVolumeInputs> =
-        uiState.map { it.toProgramVolumeInputs() }.distinctUntilChanged()
+        uiState.map {
+            VolumeInputSource(
+                days = it.days,
+                restDaysPerRotation = it.restDaysPerRotation,
+                blockType = it.blockType,
+                weekInBlock = it.weekInBlock,
+                hiddenMuscleGroups = it.hiddenMuscleGroups
+            )
+        }
+            .distinctUntilChanged()
+            .map { src ->
+                ProgramVolumeInputs(
+                    days = src.days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = d.isRestDay) },
+                    slots = src.days.flatMap { d ->
+                        d.exercises.map { s ->
+                            SlotInput(
+                                slotId = s.id,
+                                exerciseId = s.exerciseId,
+                                exerciseName = s.exerciseName,
+                                primaryMuscles = s.primaryMuscles,
+                                strategyJson = s.progressionStrategyJson,
+                                rpe = s.rpe,
+                                declaredSets = s.sets.toIntOrNull() ?: 0,
+                                dayId = d.id,
+                                followsWeekConfig = s.progressionPreset == ProgressionPreset.BLOCK_DEFAULT,
+                                slotUiKey = s.uiKey
+                            )
+                        }
+                    },
+                    restDaysPerRotation = src.restDaysPerRotation,
+                    blockType = src.blockType,
+                    weekInBlock = src.weekInBlock,
+                    hiddenMuscles = src.hiddenMuscleGroups
+                )
+            }
+            .distinctUntilChanged()
+
+    val volumeSummary: StateFlow<VolumeSummary> =
+        uiState.map {
+            VolumeSummarySource(
+                days = it.days,
+                baselines = it.muscleGroupTargetBaselines,
+                hiddenMuscleGroups = it.hiddenMuscleGroups,
+                restDaysPerRotation = it.restDaysPerRotation,
+                blockType = it.blockType,
+                weekInBlock = it.weekInBlock
+            )
+        }
+            .distinctUntilChanged()
+            .map { src ->
+                val week = CyclePlan.cycle[
+                    CyclePlan.currentWeekIndex(src.blockType, src.weekInBlock, clamp = true) ?: 0
+                ]
+                buildVolumeSummary(
+                    src.days,
+                    src.baselines,
+                    src.hiddenMuscleGroups,
+                    src.restDaysPerRotation,
+                    week
+                )
+            }
+            .flowOn(defaultDispatcher)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = EMPTY_VOLUME_SUMMARY
+            )
 
     override fun finishSupplierEditSession() {
         if (isSupplierEditSessionActive) {
@@ -930,3 +1171,14 @@ class ProgramBuilderViewModel @Inject constructor(
 }
 
 private const val KEY_PENDING_ADD_EXERCISE_DAY_ID = "pending_add_exercise_day_id"
+
+private val EMPTY_VOLUME_SUMMARY = VolumeSummary(
+    rows = emptyList(),
+    trainingDays = 0,
+    restDays = 0,
+    rotationDays = RotationCalculator.DEFAULT_LENGTH_DAYS,
+    totalPlannedSets = 0,
+    onTarget = false,
+    teaser = "0 sets · on target",
+    displayValue = "0 sets · baseline only"
+)

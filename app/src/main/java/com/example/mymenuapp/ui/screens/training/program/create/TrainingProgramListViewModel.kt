@@ -7,6 +7,8 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,13 +55,16 @@ class TrainingProgramListViewModel @Inject constructor(
     private val _effect = Channel<TrainingProgramListEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
+    private var loadJob: Job? = null
+
     init {
         loadPrograms()
     }
 
     /** Loads on start and on Retry; a failure becomes [TrainingProgramListUiState.loadError], never a raw message. */
     private fun loadPrograms() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, loadError = false) }
             repository.getAllProgramsDaySummary()
                 .retry(1) { _ ->
@@ -76,7 +81,7 @@ class TrainingProgramListViewModel @Inject constructor(
     }
 
     private fun activate(programId: Long) {
-        val previousPrograms = _uiState.value.programs  // Snapshot til rollback
+        val previousActiveId = _uiState.value.programs.firstOrNull { it.program.isActive }?.program?.id
         _uiState.update { state ->
             state.copy(
                 showActivateConfirmForId = null,
@@ -93,8 +98,21 @@ class TrainingProgramListViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.activateProgram(programId)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _uiState.update { it.copy(programs = previousPrograms) }
+                _uiState.update { state ->
+                    state.copy(
+                        programs = state.programs.map { summary ->
+                            val shouldBeActive = summary.program.id == previousActiveId
+                            if (summary.program.isActive == shouldBeActive) {
+                                summary
+                            } else {
+                                summary.copy(program = summary.program.copy(isActive = shouldBeActive))
+                            }
+                        }
+                    )
+                }
                 _effect.send(TrainingProgramListEffect.ShowError(
                     "Failed to activate program. Check storage."
                 ))
@@ -126,6 +144,7 @@ class TrainingProgramListViewModel @Inject constructor(
                 _uiState.update { it.copy(showDeleteConfirmForId = event.programId) }
             }
             is TrainingProgramListEvent.OnConfirmDeleteProgram -> {
+                _uiState.update { it.copy(showDeleteConfirmForId = null) }
                 viewModelScope.launch {
                     val isTargetActive = _uiState.value.programs.any {
                         it.program.id == event.programId && it.program.isActive
@@ -138,13 +157,14 @@ class TrainingProgramListViewModel @Inject constructor(
                     } else {
                         try {
                             repository.deleteProgram(event.programId)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             _effect.send(TrainingProgramListEffect.ShowError(
                                 "Failed to delete program. Check storage."
                             ))
                         }
                     }
-                    _uiState.update { it.copy(showDeleteConfirmForId = null) }
                 }
             }
             is TrainingProgramListEvent.OnDismissDeleteDialog -> {
@@ -169,6 +189,8 @@ class TrainingProgramListViewModel @Inject constructor(
                 viewModelScope.launch {
                     try {
                         repository.renameProgram(event.programId, newName)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         _effect.send(TrainingProgramListEffect.ShowError(
                             "Failed to rename program. Check storage."

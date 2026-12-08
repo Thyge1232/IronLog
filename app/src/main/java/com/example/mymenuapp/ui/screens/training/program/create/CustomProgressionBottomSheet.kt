@@ -77,9 +77,11 @@ internal fun sanitizeCustomStrategy(s: ProgressionStrategy.RpeAuto): Progression
     )
 }
 
-/** Custom-arket har altid mindst én back-off, så kun RPE'er på eller over gulvet udbydes. */
-internal fun customRpePresets() =
+private val CUSTOM_RPE_PRESETS =
     RPE_PRESETS.filter { it >= HardSetConstants.RPE_THRESHOLD }.toPersistentList()
+
+/** Custom-arket har altid mindst én back-off, så kun RPE'er på eller over gulvet udbydes. */
+internal fun customRpePresets() = CUSTOM_RPE_PRESETS
 
 /** Back-off-RPE'en er top-RPE − 2 gulvet ved 7, så afstanden afhænger af top-sættet; teksten siger den faktiske. */
 internal fun backoffHelpText(topRpe: Float): String {
@@ -126,46 +128,44 @@ fun CustomProgressionBottomSheet(
 ) {
     val haptic = LocalHapticFeedback.current
 
-    fun defaultStrategy() = ProgressionStrategy.RpeAuto(
-        targetRpe = 9.0f,
-        targetReps = 8,
-        backoffPercentage = 0.85f,
-        backoffSetCount = 1,
-        smallestIncrementKg = slot.preferredIncrementKg
-    )
+    val initialStrategy = rememberSaveable(
+        slot.uiKey, initialJson, slot.rpe, slot.reps,
+        saver = RpeAutoSaver
+    ) {
+        val slotRpe = slot.rpe.toFloatOrNull()
+        val slotReps = slot.reps.toIntOrNull()
+        val parsed = initialJson?.takeIf { it.isNotEmpty() }
+            ?.let { ProgressionStrategyParser.parseOrNull(it, jsonParser) as? ProgressionStrategy.RpeAuto }
+        val seeded = if (parsed == null) {
+            ProgressionStrategy.RpeAuto(
+                targetRpe = slotRpe ?: 9.0f,
+                targetReps = slotReps ?: 8,
+                backoffPercentage = 0.85f,
+                backoffSetCount = 1,
+                smallestIncrementKg = slot.preferredIncrementKg
+            )
+        } else {
+            parsed.copy(
+                targetRpe = slotRpe ?: parsed.targetRpe,
+                targetReps = slotReps ?: parsed.targetReps,
+                backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)
+            )
+        }
+        sanitizeCustomStrategy(seeded)
+    }
 
-
-    var strategy by rememberSaveable(slot.uiKey, initialJson, stateSaver = RpeAutoSaver) {
-        mutableStateOf(
-            if (initialJson.isNullOrEmpty()) {
-                sanitizeCustomStrategy(
-                    ProgressionStrategy.RpeAuto(
-                        targetRpe = slot.rpe.toFloatOrNull() ?: 9.0f,
-                        targetReps = slot.reps.toIntOrNull() ?: 8,
-                        backoffPercentage = 0.85f,
-                        backoffSetCount = 1,
-                        smallestIncrementKg = slot.preferredIncrementKg
-                    )
-                )
-            } else {
-                val parsed = ProgressionStrategyParser.parseOrNull(initialJson, jsonParser)
-                    as? ProgressionStrategy.RpeAuto
-                    ?: defaultStrategy()
-                sanitizeCustomStrategy(parsed.copy(backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)))
-            }
-        )
+    var strategy by rememberSaveable(
+        slot.uiKey, initialJson, slot.rpe, slot.reps,
+        stateSaver = RpeAutoSaver
+    ) {
+        mutableStateOf(initialStrategy)
     }
 
     // P14: veto i confirmValueChange, ikke onDismissRequest — M3 skjuler arket før
     // onDismissRequest kaldes (samme som MuscleTargetEditorSheet).
-    val initialStrategyJson = rememberSaveable(slot.uiKey, initialJson) {
-        jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
-    }
-    val currentStrategyJson = remember(strategy) {
-        jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
-    }
+    val isDirty = strategy != initialStrategy
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-    val isDirtyNow by rememberUpdatedState(currentStrategyJson != initialStrategyJson)
+    val isDirtyNow by rememberUpdatedState(isDirty)
     val sheetState = rememberModalBottomSheetState(
         // MS-01: opening half height cut the sheet at Backoff Intensity and left APPLY
         // STRATEGY off-screen, so the guard below fired on edits the user could not keep.
@@ -178,7 +178,7 @@ fun CustomProgressionBottomSheet(
         }
     )
     val requestDismiss: () -> Unit = {
-        if (currentStrategyJson != initialStrategyJson) showDiscardDialog = true else onDismiss()
+        if (isDirty) showDiscardDialog = true else onDismiss()
     }
     if (showDiscardDialog) {
         IronLogConfirmDialog(
@@ -271,7 +271,7 @@ fun CustomProgressionBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetGroupLabel("TARGET RPE (TOP SET)")
                 FlowChipGroup(
-                    items = customRpePresets(),
+                    items = CUSTOM_RPE_PRESETS,
                     selected = setOf(strategy.targetRpe),
                     onSelect = { rpe -> strategy = sanitizeCustomStrategy(strategy.copy(targetRpe = rpe)) },
                     label = { formatRpe(it) }

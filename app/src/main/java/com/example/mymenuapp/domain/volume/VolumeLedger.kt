@@ -20,7 +20,8 @@ data class SlotInput(
     val declaredSets: Int,
     val dayId: Long,
     /** BLOCK_DEFAULT følger den valgte uge; strategi-JSON'en er kun et snapshot af den aktive. */
-    val followsWeekConfig: Boolean = false
+    val followsWeekConfig: Boolean = false,
+    val slotUiKey: Long = slotId
 )
 
 data class ProgramVolumeInputs(
@@ -41,7 +42,8 @@ data class Supplier(
     val dayName: String,
     val dayId: Long,
     val slotId: Long,
-    val countedSets: Int
+    val countedSets: Int,
+    val slotUiKey: Long = slotId
 )
 
 data class LedgerRow(

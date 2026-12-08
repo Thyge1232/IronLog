@@ -12,7 +12,7 @@ import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.screens.training.volume.withoutEmptyDays
 
-internal data class VolumeSummary(
+data class VolumeSummary(
     val rows: List<LedgerRow>,
     val trainingDays: Int, val restDays: Int, val rotationDays: Int,
     val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String,
@@ -35,7 +35,8 @@ internal fun buildVolumeSummary(
                 primaryMuscles = s.primaryMuscles,
                 strategyJson = s.progressionStrategyJson, rpe = s.rpe,
                 declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id,
-                followsWeekConfig = s.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
+                followsWeekConfig = s.progressionPreset == ProgressionPreset.BLOCK_DEFAULT,
+                slotUiKey = s.uiKey
             )
         } },
         restDaysPerRotation = restDaysRaw,

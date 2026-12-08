@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -44,6 +44,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,6 +86,8 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.LocalDate
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -125,19 +129,23 @@ fun ProgramBuilderScreen(
         onDispose { viewModel.flushPendingSave() }
     }
 
-    val selectedIds: List<Long>? = navController.currentBackStackEntry
-        ?.savedStateHandle?.get<List<Long>>("selected_exercises")
+    val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
+    val selectedIdsFlow = remember(savedStateHandle) {
+        savedStateHandle?.getStateFlow<List<Long>?>("selected_exercises", null)
+            ?: MutableStateFlow<List<Long>?>(null)
+    }
+    val selectedIds by selectedIdsFlow.collectAsStateWithLifecycle()
     val pendingAddExerciseDayId by viewModel.pendingAddExerciseDayId.collectAsStateWithLifecycle()
 
     LaunchedEffect(selectedIds, pendingAddExerciseDayId) {
         val ids = selectedIds ?: return@LaunchedEffect
         val dayId = pendingAddExerciseDayId
         if (dayId == null) {
-            navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
+            savedStateHandle?.remove<List<Long>>("selected_exercises")
             return@LaunchedEffect
         }
         viewModel.onExercisesBatchSelected(dayId, ids)
-        navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
+        savedStateHandle?.remove<List<Long>>("selected_exercises")
     }
 
     if (uiState.showVolumeCockpit) {
@@ -159,19 +167,34 @@ fun ProgramBuilderScreen(
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
     val pendingRpeCustom by viewModel.pendingRpeCustom.collectAsStateWithLifecycle()
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+    val volumeSummary by viewModel.volumeSummary.collectAsStateWithLifecycle()
 
     // Tomt navn og ingen øvelser kan ikke gemmes: spørg, før kladden forsvinder.
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-    val leaveScreen = {
-        if (uiState.isDirty && !uiState.canSave) {
-            showDiscardDialog = true
-        } else {
-            viewModel.flushPendingSave()
-            onBack()
+    val isLeaving = remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    val currentOnBack = rememberUpdatedState(onBack)
+    val currentOnActivateProgram = rememberUpdatedState(onActivateProgram)
+    val leaveScreen: () -> Unit = remember(viewModel, coroutineScope) {
+        {
+            val state = viewModel.uiState.value
+            if (state.isDirty && !state.canSave) {
+                showDiscardDialog = true
+            } else if (!isLeaving.value) {
+                isLeaving.value = true
+                coroutineScope.launch {
+                    try {
+                        viewModel.flushPendingSaveSuspend()
+                    } finally {
+                        currentOnBack.value()
+                    }
+                }
+            }
         }
     }
     // Land an edit made inside the debounce window before the screen goes away.
     BackHandler(enabled = uiState.isDirty, onBack = leaveScreen)
+    BackHandler(enabled = uiState.activeInput != null) { viewModel.onNumpadDone() }
     if (showDiscardDialog) {
         IronLogConfirmDialog(
             title = "Discard program?",
@@ -206,15 +229,8 @@ fun ProgramBuilderScreen(
         }
     }
 
-    ProgramBuilderContent(
-        uiState = uiState,
-        canUndo = canUndo,
-        deleteConfirmDayId = deleteConfirmDayId,
-        pendingRpeCustom = pendingRpeCustom,
-        jsonParser = viewModel.jsonParser,
-        snackbarHostState = snackbarHostState,
-        today = viewModel.today,
-        actions = ProgramBuilderActions(
+    val actions = remember(viewModel, navController, leaveScreen) {
+        ProgramBuilderActions(
             onBack = leaveScreen,
             onUndo = viewModel::undo,
             onConfirmRpeCustom = viewModel::confirmRpeCustom,
@@ -244,7 +260,7 @@ fun ProgramBuilderScreen(
             onFetchHistoryNotes = viewModel::getPreviousNotesForExercise,
             onFetchNextSessionReps = viewModel::getNextSessionRepsForSlot,
             onFetchNextSessionRpe = viewModel::getNextSessionRpeForSlot,
-            onActivateProgram = { viewModel.activateProgram(onActivateProgram) },
+            onActivateProgram = { viewModel.activateProgram(currentOnActivateProgram.value) },
             onAddDay = viewModel::addDay,
             onNumpadInput = viewModel::onNumpadInput,
             onNumpadBackspace = viewModel::onNumpadBackspace,
@@ -253,6 +269,18 @@ fun ProgramBuilderScreen(
             onNumpadNext = viewModel::onNumpadNext,
             onNumpadDone = viewModel::onNumpadDone
         )
+    }
+
+    ProgramBuilderContent(
+        uiState = uiState,
+        canUndo = canUndo,
+        deleteConfirmDayId = deleteConfirmDayId,
+        pendingRpeCustom = pendingRpeCustom,
+        jsonParser = viewModel.jsonParser,
+        snackbarHostState = snackbarHostState,
+        today = viewModel.today,
+        actions = actions,
+        volumeSummary = volumeSummary
     )
 }
 
@@ -267,13 +295,13 @@ fun ProgramBuilderContent(
     actions: ProgramBuilderActions,
     pendingRpeCustom: PendingRpeCustom? = null,
     today: LocalDate,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    volumeSummary: VolumeSummary? = null
 ) {
-    val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
-        CyclePlan.cycle[CyclePlan.currentWeekIndex(uiState.blockType, uiState.weekInBlock) ?: 0]
-    }
-
-    val volumeSummary =
+    val resolvedVolumeSummary = volumeSummary ?: run {
+        val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
+            CyclePlan.cycle[CyclePlan.currentWeekIndex(uiState.blockType, uiState.weekInBlock, clamp = true) ?: 0]
+        }
         remember(
             uiState.days,
             uiState.muscleGroupTargetBaselines,
@@ -289,6 +317,7 @@ fun ProgramBuilderContent(
                 volumeWeek
             )
         }
+    }
 
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
@@ -309,17 +338,16 @@ fun ProgramBuilderContent(
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
     // "empty_days" cannot coexist with exercise cards, so it is not counted in the offset.
     val exerciseCardOffset = 1 + if (hasExercises) 1 else 0
-    LaunchedEffect(uiState.activeInput) {
-        uiState.activeInput?.let { target ->
-            val cardIdx = exerciseCardIndex(
-                days = uiState.days,
-                selectedDayId = selectedDay?.id,
-                targetSlotId = target.slotId,
-                offset = exerciseCardOffset
-            )
-            if (cardIdx in 0 until listState.layoutInfo.totalItemsCount) {
-                listState.animateScrollToItem(cardIdx)
-            }
+    LaunchedEffect(uiState.activeInput?.dayId, uiState.activeInput?.slotId) {
+        val targetSlotId = uiState.activeInput?.slotId ?: return@LaunchedEffect
+        val cardIdx = exerciseCardIndex(
+            days = uiState.days,
+            selectedDayId = selectedDay?.id,
+            targetSlotId = targetSlotId,
+            offset = exerciseCardOffset
+        )
+        if (cardIdx in 0 until listState.layoutInfo.totalItemsCount) {
+            listState.animateScrollToItem(cardIdx)
         }
     }
 
@@ -460,7 +488,7 @@ fun ProgramBuilderContent(
                 if (hasExercises) {
                     item(key = "volume_card", contentType = "volume_card") {
                         VolumeRotationCard(
-                            summary = volumeSummary,
+                            summary = resolvedVolumeSummary,
                             onOpen = {
                                 haptic.perform(TouchRole.TICK)
                                 actions.onOpenVolumeCockpit()
@@ -486,8 +514,11 @@ fun ProgramBuilderContent(
                     // Kortene er ReorderableItems: biblioteket (3.0.0) anbringer selv animateItem() på ikke-trukne
                     // kort og slår det fra for det trukne kort, så træk-animationen ikke forstyrres. Vi sender
                     // modifieren eksplicit for at kunne slå den fra via motionEnabled().
-                    items(selectedDay.exercises, key = { it.uiKey }, contentType = { "exercise_slot" }) { slot ->
-                        val slotIndex = selectedDay.exercises.indexOfFirst { it.id == slot.id }
+                    itemsIndexed(
+                        selectedDay.exercises,
+                        key = { _, slot -> slot.uiKey },
+                        contentType = { _, _ -> "exercise_slot" }
+                    ) { slotIndex, slot ->
                         val onCellTap = remember(selectedDay.id, slot.id) {
                             { field: SlotField ->
                                 focusManager.clearFocus()

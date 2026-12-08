@@ -17,10 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -142,7 +138,7 @@ internal fun SupplierSetEditorSheet(
     onUpdateSets: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var currentSets by remember(supplier) { mutableIntStateOf(supplier.countedSets) }
+    val currentSets = supplier.countedSets
     val haptic = LocalHapticFeedback.current
 
     IronLogBottomSheet(
@@ -177,13 +173,11 @@ internal fun SupplierSetEditorSheet(
             value = currentSets.toString(),
             onDecrease = {
                 if (currentSets > 1) {
-                    currentSets--
-                    onUpdateSets(currentSets)
+                    onUpdateSets(currentSets - 1)
                 }
             },
             onIncrease = {
-                currentSets++
-                onUpdateSets(currentSets)
+                onUpdateSets(currentSets + 1)
             },
             decreaseEnabled = currentSets > 1
         )

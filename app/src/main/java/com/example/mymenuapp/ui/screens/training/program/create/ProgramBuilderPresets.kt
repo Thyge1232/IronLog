@@ -42,7 +42,7 @@ internal class ProgramBuilderPresets(
                 }
                 ProgressionPreset.HIT_STANDARD -> {
                     val rpe = String.format(Locale.US, "%.1f", 9.0f)
-                    createHitStandardJson(json, slot) to rpe
+                    createHitStandardJson(json, slot, targetRpe = 9.0f) to rpe
                 }
                 ProgressionPreset.STRAIGHT_SETS -> {
                     val rpe = slot.rpe.ifEmpty { "8.0" }
@@ -71,7 +71,6 @@ internal class ProgramBuilderPresets(
             ).withSetsFromStrategy(json, slot.progressionStrategyJson)
         }
         host.finalizeUndo()   // re-picking the active preset must not leave an empty undo step
-        host.triggerAutoSave()
         if (removedStrategy) host.notify("Progression removed", withUndo = true)
     }
 
@@ -170,7 +169,6 @@ internal class ProgramBuilderPresets(
                 preferredIncrementKg = increment
             ).withSetsFromStrategy(this.json, slot.progressionStrategyJson)
         }
-        host.triggerAutoSave()
     }
 }
 
@@ -199,6 +197,7 @@ internal fun ExerciseSlotDraft.withBackoffCount(
         ProgressionEngine.prescribedTopRpe(strategy, strategy.targetRpe) >= HardSetConstants.RPE_THRESHOLD
     val backoffs = (totalSets - if (topCounts) 1 else 0).coerceAtLeast(0)
     return copy(
+        sets = if (backoffs > 0) "1" else totalSets.toString(),
         progressionPreset = ProgressionPreset.CUSTOM,
         rpe = if (detachingBlock) "%.1f".format(Locale.US, strategy.targetRpe) else rpe,
         progressionStrategyJson = json.encodeToString(

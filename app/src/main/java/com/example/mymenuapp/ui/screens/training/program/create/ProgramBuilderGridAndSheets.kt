@@ -20,8 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -143,9 +141,8 @@ internal fun SheetFieldCell(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
-    var totalDrag by remember { mutableFloatStateOf(0f) }
-    var lastStep by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
+    val updatedOnClick by rememberUpdatedState(onClick)
     val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
     val colors = MaterialTheme.colorScheme
     val contentColor = if (locked || placeholder) colors.onSurfaceVariant else colors.onSurface
@@ -164,36 +161,42 @@ internal fun SheetFieldCell(
                     "$label $value, editable"
                 }
             }
-            .pointerInput(locked) {
+            .pointerInput(locked, onSwipeStep != null) {
                 if (locked) {
                     detectDragGesturesAfterLongPress(
-                        onDragStart = { onClick() },
+                        onDragStart = { updatedOnClick() },
                         onDrag = { change, _ -> change.consume() }
                     )
                     return@pointerInput
                 }
                 if (updatedOnSwipeStep == null) return@pointerInput
-                detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        haptic.perform(TouchRole.GRAB)
-                        totalDrag = 0f
-                        lastStep = 0
-                        isDragging = true
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        totalDrag += dragAmount.y
-                        val steps = (-totalDrag / dragStepThresholdPx).toInt()
-                        if (steps != lastStep) {
-                            val delta = steps - lastStep
-                            lastStep = steps
-                            updatedOnSwipeStep?.invoke(delta)
-                            haptic.perform(TouchRole.TICK)
-                        }
-                    },
-                    onDragEnd = { isDragging = false },
-                    onDragCancel = { isDragging = false }
-                )
+                var totalDrag = 0f
+                var lastStep = 0
+                try {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            haptic.perform(TouchRole.GRAB)
+                            totalDrag = 0f
+                            lastStep = 0
+                            isDragging = true
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDrag += dragAmount.y
+                            val steps = (-totalDrag / dragStepThresholdPx).toInt()
+                            if (steps != lastStep) {
+                                val delta = steps - lastStep
+                                lastStep = steps
+                                updatedOnSwipeStep?.invoke(delta)
+                                haptic.perform(TouchRole.TICK)
+                            }
+                        },
+                        onDragEnd = { isDragging = false },
+                        onDragCancel = { isDragging = false }
+                    )
+                } finally {
+                    isDragging = false
+                }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
