@@ -6,6 +6,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -18,20 +19,21 @@ class TrainingProgramRepository @Inject constructor(
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
 
-    fun getActiveProgramFlow(): Flow<ProgramTemplate?> = programDao.getActiveProgramFlow()
+    fun getActiveProgramFlow(): Flow<ProgramTemplate?> =
+        programDao.getActiveProgramFlow().distinctUntilChanged()
 
     suspend fun getAllPrograms(): List<ProgramTemplate> =
         programDao.getAllPrograms().first()
 
     fun getAllProgramsDaySummary(): Flow<List<ProgramDao.ProgramSummary>> =
-        programDao.getAllProgramsDaySummary()
+        programDao.getAllProgramsDaySummary().distinctUntilChanged()
 
 
     fun getDaysWithSlotsForProgram(programId: Long): Flow<List<ProgramDao.WorkoutDayWithSlots>> =
-        programDao.getDaysWithSlotsForProgram(programId)
+        programDao.getDaysWithSlotsForProgram(programId).distinctUntilChanged()
 
     fun getWorkoutDaysForProgram(programId: Long): Flow<List<WorkoutDayTemplate>> =
-        programDao.getDaysForProgram(programId)
+        programDao.getDaysForProgram(programId).distinctUntilChanged()
 
 
     suspend fun activateProgram(programId: Long) =

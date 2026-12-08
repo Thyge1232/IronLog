@@ -1564,4 +1564,89 @@ class AiReportEngineTest {
 
         assertTrue(prompt.contains("[MIXED RPE SOURCES: Compare with caution]"))
     }
+
+    @Test
+    fun `warmup set without RPE does not trigger mixed RPE sources warning`() {
+        val d1 = LocalDate.of(2026, 10, 1)
+        val d2 = LocalDate.of(2026, 10, 5)
+        val d3 = LocalDate.of(2026, 10, 10)
+        val d4 = LocalDate.of(2026, 10, 15)
+
+        fun workoutOn(id: Long, date: LocalDate, sets: List<SetInput>) = WorkoutWithExercisesAndSetsManual(
+            workout = PlannedWorkout(
+                id = id, scheduledDate = date, programId = 1L, dayId = 1L, dayType = "PUSH", isCompleted = true
+            ),
+            exercises = listOf(
+                ExerciseWithSetsManual(
+                    exercise = PlannedExercise(
+                        id = id * 10, exerciseId = 100L, workoutId = id, order = 0,
+                        targetSets = 2, targetReps = 5, targetRpe = 8f
+                    ),
+                    exerciseName = "Bench Press",
+                    sets = sets
+                )
+            )
+        )
+
+        val workouts = listOf(
+            workoutOn(1L, d1, listOf(
+                SetInput(id = 1L, plannedExerciseId = 10L, setNumber = 1, reps = 5, rpe = null, weight = 30.0, isCompleted = true, volume = 150.0, estimated1RM = 35.0),
+                SetInput(id = 2L, plannedExerciseId = 10L, setNumber = 2, reps = 5, rpe = 8f, weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7)
+            )),
+            workoutOn(2L, d2, listOf(
+                SetInput(id = 3L, plannedExerciseId = 20L, setNumber = 1, reps = 5, rpe = 8f, weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7)
+            )),
+            workoutOn(3L, d3, listOf(
+                SetInput(id = 4L, plannedExerciseId = 30L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true, volume = 525.0, estimated1RM = 122.5)
+            )),
+            workoutOn(4L, d4, listOf(
+                SetInput(id = 5L, plannedExerciseId = 40L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true, volume = 525.0, estimated1RM = 122.5)
+            ))
+        )
+
+        val prompt = engine.generatePrompt(
+            workouts = workouts,
+            config = ExportConfig(
+                includedMetrics = setOf(MetricType.Strength_Trend),
+                strengthTrendExerciseIds = setOf(100L)
+            ),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        assertFalse(prompt.contains("[MIXED RPE SOURCES: Compare with caution]"))
+    }
+
+    @Test
+    fun `data quality ISO weeks ignore out-of-range and empty workouts`() {
+        val rangeStart = LocalDate.of(2026, 10, 5)
+        val rangeEnd = LocalDate.of(2026, 10, 18) // 2 ISO weeks
+        fun emptyWorkout(id: Long, date: LocalDate) = WorkoutWithExercisesAndSetsManual(
+            workout = PlannedWorkout(id = id, scheduledDate = date, programId = 1L, dayId = 1L, dayType = "REST", isCompleted = false),
+            exercises = emptyList()
+        )
+        fun completedWorkout(id: Long, date: LocalDate) = WorkoutWithExercisesAndSetsManual(
+            workout = PlannedWorkout(id = id, scheduledDate = date, programId = 1L, dayId = 1L, dayType = "PUSH", isCompleted = true),
+            exercises = listOf(
+                ExerciseWithSetsManual(
+                    exercise = PlannedExercise(id = id * 10, exerciseId = 1L, workoutId = id, order = 0, targetSets = 1, targetReps = 5, targetRpe = 8f),
+                    exerciseName = "Bench Press",
+                    sets = listOf(SetInput(id = id * 100, plannedExerciseId = id * 10, setNumber = 1, reps = 5, rpe = 8f, weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7))
+                )
+            )
+        )
+
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                completedWorkout(1L, LocalDate.of(2026, 9, 28)), // outside range
+                completedWorkout(2L, LocalDate.of(2026, 10, 6)), // inside week 1
+                emptyWorkout(3L, LocalDate.of(2026, 10, 13))     // inside week 2, no completed work
+            ),
+            config = ExportConfig(includedMetrics = emptySet(), dateRange = rangeStart to rangeEnd),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        assertTrue(prompt.contains("- Weeks with logged sessions: 1/2"))
+    }
 }

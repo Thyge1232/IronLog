@@ -63,14 +63,15 @@ object RelativeStrengthCalculator {
         val isYearly = periodWeeks >= 52
 
         // Same right edge as the plotted window, or points fall outside it.
+        val startMonth = startDate.withDayOfMonth(1)
         val maxX = if (isYearly) {
-            ChronoUnit.MONTHS.between(startDate, today.withDayOfMonth(1)).toFloat()
+            ChronoUnit.MONTHS.between(startMonth, today.withDayOfMonth(1)).toFloat()
         } else {
             ChronoUnit.DAYS.between(startDate, today).toFloat()
         }
 
         fun xOf(date: LocalDate): Float =
-            if (isYearly) ChronoUnit.MONTHS.between(startDate, date).toFloat()
+            if (isYearly) ChronoUnit.MONTHS.between(startMonth, date.withDayOfMonth(1)).toFloat()
             else ChronoUnit.DAYS.between(startDate, date).toFloat()
 
         fun inWindow(date: LocalDate): Boolean = xOf(date) in 0f..maxX
@@ -150,11 +151,12 @@ object RelativeStrengthCalculator {
 
         val bodyweightSegments = mutableListOf<TrendSegment>()
         val ratioSegments = mutableListOf<TrendSegment>()
-        runs.forEach { run ->
-            val span = run.first().x..run.last().x
+        runs.forEachIndexed { index, run ->
             if (run.size > 1) {
                 bodyweightSegments.add(TrendSegment(run.map { it.x }, run.map { it.kg }))
             }
+            val spanEnd = if (index == runs.lastIndex) maxOf(run.last().x, maxX) else run.last().x
+            val span = run.first().x..spanEnd
             val inRun = ratioPoints.filter { it.x in span }
             if (inRun.isNotEmpty()) {
                 ratioSegments.add(TrendSegment(inRun.map { it.x }, inRun.map { it.value }))

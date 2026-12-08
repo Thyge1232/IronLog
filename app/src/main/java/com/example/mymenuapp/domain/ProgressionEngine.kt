@@ -189,7 +189,7 @@ object ProgressionEngine {
         if (atTopOfRange && !underPrescribed) {
             return NextSessionTarget(
                 weight = floorToIncrement(
-                    anchor + strategy.smallestIncrementKg.toDouble(),
+                    base + strategy.smallestIncrementKg.toDouble(),
                     strategy.smallestIncrementKg
                 ),
                 reps = minReps,
@@ -197,13 +197,15 @@ object ProgressionEngine {
             )
         }
 
-        val reps = if (working.size >= targetSets.coerceAtLeast(1) && !underPrescribed) {
+        val progressed = working.size >= targetSets.coerceAtLeast(1) && !underPrescribed
+        val reps = if (progressed) {
             (working.minOf { it.reps } + 1).coerceIn(minReps, maxReps)
         } else {
             working.minOf { it.reps }.coerceIn(minReps, maxReps)
         }
+        val weightAnchor = if (progressed) base else anchor
         return NextSessionTarget(
-            weight = floorToIncrement(anchor, strategy.smallestIncrementKg),
+            weight = floorToIncrement(weightAnchor, strategy.smallestIncrementKg),
             reps = reps,
             rpe = strategy.targetRpe,
         )
@@ -245,7 +247,10 @@ object ProgressionEngine {
         // ONE rule, applied to both non-progressing verdicts: only a session that PROGRESSED reads what was...
         val anchor = prescribedWeight?.takeIf { it > 0.0 } ?: base
 
-        val rawWeight = when (evaluateSession(strategy, sets, prescribedWeight, targetSets)) {
+        val verdict = evaluateSession(strategy, sets, prescribedWeight, targetSets)
+        if (anchor <= 0.0 && verdict != SessionVerdict.PROGRESS) return 0.0
+
+        val rawWeight = when (verdict) {
             SessionVerdict.PROGRESS -> base + strategy.smallestIncrementKg.toDouble()
 
             // The drop lands on the second consecutive failure, not the first: one bad session is as often a ba...

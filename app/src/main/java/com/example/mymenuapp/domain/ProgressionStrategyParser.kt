@@ -32,9 +32,13 @@ object ProgressionStrategyParser {
         val obj = runCatching { jsonParser.parseToJsonElement(value) as? JsonObject }.getOrNull()
             ?: return null
         return if (obj.containsKey("type")) {
-            runCatching { jsonParser.decodeFromString<ProgressionStrategy>(value) }.getOrNull()
+            runCatching {
+                jsonParser.decodeFromJsonElement(ProgressionStrategy.serializer(), obj)
+            }.getOrNull()
         } else {
-            runCatching { jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(value) }.getOrNull()
+            runCatching {
+                jsonParser.decodeFromJsonElement(ProgressionStrategy.RpeAuto.serializer(), obj)
+            }.getOrNull()
         }
     }
 

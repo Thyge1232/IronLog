@@ -62,4 +62,21 @@ class WorkCapacityCalculatorTest {
         assertNull(result.deltaKgPerMin)
         assertNull(result.deltaPercent)
     }
+
+    @Test
+    fun calculate_withNonFiniteTonnage_handlesGracefully() {
+        assertNull(WorkCapacityCalculator.calculate(tonnage = Double.NaN, durationMinutes = 45))
+        assertNull(WorkCapacityCalculator.calculate(tonnage = Double.POSITIVE_INFINITY, durationMinutes = 45))
+
+        val withInfPrev = WorkCapacityCalculator.calculate(
+            tonnage = 10_000.0,
+            durationMinutes = 50,
+            previousTonnage = Double.POSITIVE_INFINITY,
+            previousDurationMinutes = 50
+        )
+        assertNotNull(withInfPrev)
+        assertNull(withInfPrev!!.previousDensityKgPerMin)
+        assertNull(withInfPrev.deltaKgPerMin)
+        assertNull(withInfPrev.deltaPercent)
+    }
 }

@@ -373,4 +373,38 @@ class UserPreferencesRepositoryTest {
         assertEquals(30, repository.getExerciseRestSeconds(8L).first())
         assertNull(repository.getExerciseRestSeconds(9L).first())
     }
+
+    @Test
+    fun `importSnapshot marks database as seeded so restored backups do not re-seed`() = runTest {
+        assertFalse(repository.isDataSeeded())
+
+        repository.importSnapshot(PreferencesSnapshot())
+
+        assertTrue(repository.isDataSeeded())
+    }
+
+    @Test
+    fun `observeAllExerciseRestSeconds returns every stored per-exercise rest override`() = runTest {
+        assertTrue(repository.observeAllExerciseRestSeconds().first().isEmpty())
+
+        repository.setExerciseRestSeconds(7L, 120)
+        repository.setExerciseRestSeconds(9L, 90)
+
+        assertEquals(mapOf(7L to 120, 9L to 90), repository.observeAllExerciseRestSeconds().first())
+    }
+
+    @Test
+    fun `setHiddenMuscleGroups replaces hidden set in one write`() = runTest {
+        repository.setHiddenMuscleGroups(setOf(MuscleGroup.CALVES, MuscleGroup.ABS))
+        assertEquals(
+            setOf(MuscleGroup.CALVES, MuscleGroup.ABS),
+            repository.userPreferencesFlow.first().hiddenMuscleGroups
+        )
+
+        repository.setHiddenMuscleGroups(setOf(MuscleGroup.CHEST))
+        assertEquals(
+            setOf(MuscleGroup.CHEST),
+            repository.userPreferencesFlow.first().hiddenMuscleGroups
+        )
+    }
 }

@@ -68,20 +68,33 @@ interface AnalyticsDao {
         """
     SELECT DISTINCT pe.exerciseId
     FROM planned_exercises pe
+    INNER JOIN planned_workouts pw ON pe.workoutId = pw.id
     INNER JOIN set_inputs s ON s.plannedExerciseId = pe.id
     WHERE s.isCompleted = 1 
       AND pe.isDeleted = 0
+      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
 """
     )
-    suspend fun getAllUsedExerciseIds(): List<Long>
+    suspend fun getAllUsedExerciseIds(
+        legacyCutoff: LocalDate = LegacyCompletionCutoff.DATE
+    ): List<Long>
 
-    // I AnalyticsDao.kt
     @Query(
         """
     SELECT pw.scheduledDate
     FROM planned_workouts pw
     WHERE pw.scheduledDate BETWEEN :start AND :end
-      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
+      AND (
+          pw.isCompleted = 1
+          OR (
+              pw.scheduledDate < :legacyCutoff
+              AND EXISTS (
+                  SELECT 1 FROM planned_exercises pe
+                  JOIN set_inputs si ON si.plannedExerciseId = pe.id
+                  WHERE pe.workoutId = pw.id AND pe.isDeleted = 0 AND si.isCompleted = 1
+              )
+          )
+      )
     ORDER BY pw.scheduledDate ASC
 """
     )
@@ -106,15 +119,29 @@ interface AnalyticsDao {
     // Grouped per day: rows = training days, SUM(sessions) = sessions, from one query.
     @Query(
         """
-    SELECT scheduledDate, COUNT(*) AS sessions
-    FROM planned_workouts
-    WHERE scheduledDate BETWEEN :start AND :end
-      AND isCompleted = 1
-    GROUP BY scheduledDate
-    ORDER BY scheduledDate ASC
+    SELECT pw.scheduledDate, COUNT(*) AS sessions
+    FROM planned_workouts pw
+    WHERE pw.scheduledDate BETWEEN :start AND :end
+      AND (
+          pw.isCompleted = 1
+          OR (
+              pw.scheduledDate < :legacyCutoff
+              AND EXISTS (
+                  SELECT 1 FROM planned_exercises pe
+                  JOIN set_inputs si ON si.plannedExerciseId = pe.id
+                  WHERE pe.workoutId = pw.id AND pe.isDeleted = 0 AND si.isCompleted = 1
+              )
+          )
+      )
+    GROUP BY pw.scheduledDate
+    ORDER BY pw.scheduledDate ASC
 """
     )
-    fun getSessionsPerDayInRange(start: LocalDate, end: LocalDate): Flow<List<SessionsOnDay>>
+    fun getSessionsPerDayInRange(
+        start: LocalDate,
+        end: LocalDate,
+        legacyCutoff: LocalDate = LegacyCompletionCutoff.DATE
+    ): Flow<List<SessionsOnDay>>
 
     /** One completed set, reduced to what an RPE-adherence figure needs. */
     data class RpeAdherenceRow(
@@ -263,15 +290,11 @@ pe.id AS exerciseId,
         si.estimated1RM AS estimated1RM
     FROM planned_workouts pw
     LEFT JOIN planned_exercises pe ON pw.id = pe.workoutId AND pe.isDeleted = 0
-    LEFT JOIN set_inputs si ON pe.id = si.plannedExerciseId
+    LEFT JOIN set_inputs si ON pe.id = si.plannedExerciseId AND si.isCompleted = 1
     WHERE pw.scheduledDate BETWEEN :start AND :end
       AND (
           pw.scheduledDate < :legacyCutoff
           OR (pw.scheduledDate >= :legacyCutoff AND pw.isCompleted = 1)
-      )
-      AND (
-          pw.scheduledDate < :legacyCutoff
-          OR (pw.scheduledDate >= :legacyCutoff AND (si.id IS NULL OR si.isCompleted = 1))
       )
     ORDER BY pw.scheduledDate ASC, pe.`order` ASC, si.setNumber ASC
     """
@@ -325,15 +348,11 @@ pe.id AS exerciseId,
         si.estimated1RM AS estimated1RM
     FROM planned_workouts pw
     LEFT JOIN planned_exercises pe ON pw.id = pe.workoutId AND pe.isDeleted = 0
-    LEFT JOIN set_inputs si ON pe.id = si.plannedExerciseId
+    LEFT JOIN set_inputs si ON pe.id = si.plannedExerciseId AND si.isCompleted = 1
     WHERE pw.scheduledDate BETWEEN :start AND :end
       AND (
           pw.scheduledDate < :legacyCutoff
           OR (pw.scheduledDate >= :legacyCutoff AND pw.isCompleted = 1)
-      )
-      AND (
-          pw.scheduledDate < :legacyCutoff
-          OR (pw.scheduledDate >= :legacyCutoff AND (si.id IS NULL OR si.isCompleted = 1))
       )
     ORDER BY pw.scheduledDate ASC, pe.`order` ASC, si.setNumber ASC
     """

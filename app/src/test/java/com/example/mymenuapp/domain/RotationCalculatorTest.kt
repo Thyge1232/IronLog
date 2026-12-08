@@ -273,4 +273,49 @@ class RotationCalculatorTest {
         assertNull(result.previousEnd)
         assertNull(result.previousRange)
     }
+
+    @Test
+    fun `two sessions on the same date do not produce an inverted previous range`() {
+        val result = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 2, order = 1),
+                session(daysAgo = 2, order = 0)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertTrue(result.anchored)
+        assertEquals(today.minusDays(2), result.currentStart)
+        assertNull(result.previousRange)
+    }
+
+    @Test
+    fun `future sessions are ignored and future windowContaining fallback is not inverted`() {
+        val futureDate = today.plusDays(12)
+        val resolved = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 2, order = 0),
+                RotationSession(today.plusDays(3), orderIndex = 0)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+        assertTrue(resolved.anchored)
+        assertEquals(today.minusDays(2), resolved.currentStart)
+
+        val range = RotationCalculator.windowContaining(
+            sessions = emptyList(),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            date = futureDate,
+            today = today
+        )
+        assertFalse(range.anchored)
+        assertEquals(today, range.end)
+        assertEquals(today.minusDays(7), range.start)
+        assertFalse(range.start.isAfter(range.end))
+    }
 }

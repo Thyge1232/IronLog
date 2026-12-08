@@ -28,6 +28,7 @@ import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -203,6 +204,7 @@ class AnalyticsRepository @Inject constructor(
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = today().minusWeeks(weeks.toLong())
         return analyticsDao.getCompletedSetsSince(exerciseId, startDate, IMPORT_CUTOFF)
+            .distinctUntilChanged()
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
     }
 
@@ -213,12 +215,14 @@ class AnalyticsRepository @Inject constructor(
         since: LocalDate
     ): Flow<List<RotationSession>> =
         analyticsDao.getCompletedSessionDays(programId, since)
+            .distinctUntilChanged()
             .map { rows -> rows.map { RotationSession(it.scheduledDate, it.orderIndex) } }
             .flowOn(ioDispatcher)
 
     /** PR-07: the weigh-ins behind the relative-strength chart. */
     fun getBodyweightInRange(start: LocalDate, end: LocalDate): Flow<List<BodyweightReading>> =
         analyticsDao.getBodyweightInRange(start, end)
+            .distinctUntilChanged()
             .map { rows ->
                 rows.map { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
             }.flowOn(ioDispatcher)
@@ -268,6 +272,7 @@ class AnalyticsRepository @Inject constructor(
         legacyCutoff: LocalDate = IMPORT_CUTOFF
     ): Flow<List<WorkoutExerciseSetJoin>> {
         return analyticsDao.exportWorkoutDataFlow(start, end, legacyCutoff)
+            .distinctUntilChanged()
     }
 
 
@@ -276,7 +281,9 @@ class AnalyticsRepository @Inject constructor(
         weekEnd: LocalDate = weekStart.plusDays(6)
     ): Flow<List<MuscleVolumeStats>> {
         // 🔥 Eliminerer combine med allExercises. SQL JOIN'et håndterer relationen.
-        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF, today()).map { sets ->
+        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF, today())
+            .distinctUntilChanged()
+            .map { sets ->
             val maxWeightByExercise = sets.groupBy { it.exerciseId to it.date }
                 .mapValues { (_, exSets) -> exSets.maxOfOrNull { it.weight } ?: 0.0 }
             val accumulator = mutableMapOf<MuscleGroup, MuscleStatsAccumulator>()
@@ -323,7 +330,7 @@ class AnalyticsRepository @Inject constructor(
 
     suspend fun getAllUsedExerciseIds(): List<Long> =
         withContext(ioDispatcher) {
-            analyticsDao.getAllUsedExerciseIds()
+            analyticsDao.getAllUsedExerciseIds(IMPORT_CUTOFF)
         }
 
     private suspend fun extended1RMCandidates(
@@ -366,7 +373,7 @@ class AnalyticsRepository @Inject constructor(
     /** Every completed set worth scoring, all of history: a record only means something against
      *  everything before it. Window narrowing happens in `PrCalculator.periodBests`. */
     suspend fun getSetRowsForPrs(): List<PrCalculator.SetRow> = withContext(ioDispatcher) {
-        val ids = analyticsDao.getAllUsedExerciseIds()
+        val ids = analyticsDao.getAllUsedExerciseIds(IMPORT_CUTOFF)
         if (ids.isEmpty()) return@withContext emptyList()
 
         extended1RMCandidates(ids, LocalDate.of(2000, 1, 1), today()).map {
@@ -383,13 +390,14 @@ class AnalyticsRepository @Inject constructor(
 
     suspend fun getCompletedWorkoutDatesInRange(start: LocalDate, end: LocalDate): List<LocalDate> =
         withContext(ioDispatcher) {
-            analyticsDao.getCompletedWorkoutDatesInRange(start, end)
+            analyticsDao.getCompletedWorkoutDatesInRange(start, end, IMPORT_CUTOFF)
         }
 
     /** Training days in a window with the session count on each, for
      *  [com.example.mymenuapp.domain.TrainingFrequencyCalculator]. */
     fun getSessionsPerDay(start: LocalDate, end: LocalDate): Flow<Map<LocalDate, Int>> =
-        analyticsDao.getSessionsPerDayInRange(start, end)
+        analyticsDao.getSessionsPerDayInRange(start, end, IMPORT_CUTOFF)
+            .distinctUntilChanged()
             .map { rows -> rows.associate { it.scheduledDate to it.sessions } }
             .flowOn(ioDispatcher)
 
@@ -397,6 +405,7 @@ class AnalyticsRepository @Inject constructor(
      *  `ProgressionEngine.targetRpeForSet` from the slot's strategy and the set's position. */
     fun getRpeSamples(start: LocalDate, end: LocalDate): Flow<List<RpeSample>> =
         analyticsDao.getRpeAdherenceRows(start, end, IMPORT_CUTOFF)
+            .distinctUntilChanged()
             .map { rows ->
                 val dayExMax = rows.groupBy { it.exerciseId to it.scheduledDate }
                     .mapValues { (_, rRows) -> rRows.maxOfOrNull { it.weight } ?: 0.0 }

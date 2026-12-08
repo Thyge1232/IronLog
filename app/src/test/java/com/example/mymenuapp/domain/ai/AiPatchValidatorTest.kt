@@ -800,4 +800,35 @@ class AiPatchValidatorTest {
 
         assertEquals("Leg Press · MATRIX", action.exerciseName)
     }
+
+    @Test
+    fun `non-ascii exercise names stay distinct during normalization`() {
+        val danish = Exercise(id = 20L, name = "Bænkpres", primaryMuscles = emptyList(), secondaryMuscles = emptyList())
+        val ascii = Exercise(id = 21L, name = "Bnkpres", primaryMuscles = emptyList(), secondaryMuscles = emptyList())
+        val unicodeContext = context.copy(
+            exercises = context.exercises + danish + ascii,
+            exerciseSlots = context.exerciseSlots + ExerciseSlot(
+                id = 1006L,
+                workoutDayId = day1.id,
+                exerciseId = danish.id,
+                orderIndex = 4,
+                progressionPreset = "CUSTOM"
+            )
+        )
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "bænkpres",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 90.0
+                )
+            )
+        )
+
+        val action = AiPatchValidator.validate(patchRaw, unicodeContext)
+            .actions.single() as ValidatedAiAction.AdjustTarget
+
+        assertEquals(20L, action.exerciseId)
+    }
 }

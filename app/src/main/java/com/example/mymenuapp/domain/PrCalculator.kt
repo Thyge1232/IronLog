@@ -81,7 +81,7 @@ object PrCalculator {
                         else {
                             val resolvedBw = when {
                                 row.bodyweightKg != null && row.bodyweightKg > 0.0 -> row.bodyweightKg
-                                row.bodyweightKg == null && weighIns.isNotEmpty() ->
+                                sortedMeasured.isNotEmpty() ->
                                     resolveBodyweightOn(row.date, sortedMeasured, maxGapDays, carryForwardDays)
                                 else -> row.bodyweightKg
                             }
@@ -108,11 +108,12 @@ object PrCalculator {
         carryForwardDays: Long = 7L
     ): Double? {
         if (sortedMeasured.isEmpty()) return null
-        val exact = sortedMeasured.firstOrNull { it.date == date }
-        if (exact != null) return exact.kg.toDouble()
+        val idx = sortedMeasured.binarySearchBy(date) { it.date }
+        if (idx >= 0) return sortedMeasured[idx].kg.toDouble()
 
-        val before = sortedMeasured.lastOrNull { it.date < date }
-        val after = sortedMeasured.firstOrNull { it.date > date }
+        val insertionPoint = -(idx + 1)
+        val before = sortedMeasured.getOrNull(insertionPoint - 1)
+        val after = sortedMeasured.getOrNull(insertionPoint)
 
         return when {
             before != null && after != null -> {
@@ -159,11 +160,13 @@ object PrCalculator {
         limit: Int
     ): List<PeriodBest> {
         val byExercise = sets.groupBy { it.exerciseId }
-        return sets
-            .filter { !it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-            .groupBy { it.exerciseId }
-            .mapNotNull { (id, rows) ->
-                val dayBests = rows.groupBy { it.date }
+        return byExercise.entries
+            .mapNotNull { (id, allOwn) ->
+                val windowRows = allOwn.filter {
+                    !it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps)
+                }
+                if (windowRows.isEmpty()) return@mapNotNull null
+                val dayBests = windowRows.groupBy { it.date }
                     .mapNotNull { (_, sameDay) ->
                         val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
                         sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
@@ -173,7 +176,7 @@ object PrCalculator {
                 val top = dayBests.sortedBy { it.date }.maxBy { it.e1rm }
                 PeriodBest(
                     id, top.date, top.weight, top.reps, top.e1rm,
-                    isRecord = isRepRecord(top, byExercise[id].orEmpty())
+                    isRecord = isRepRecord(top, allOwn)
                 )
             }
             .sortedWith(compareByDescending<PeriodBest> { it.isRecord }.thenByDescending { it.date })

@@ -152,4 +152,32 @@ class AiPatchParserTest {
         assertTrue("an escaped backslash must not escape the closing quote", result.isSuccess)
         assertEquals("ends with a backslash \\", result.getOrThrow().summary)
     }
+
+    @Test
+    fun parse_withBareIronlogPatchFence_succeeds() {
+        val chatResponse = """
+            ```ironlog-patch
+            {"version":1,"summary":"Bare fence","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0}]}
+            ```
+        """.trimIndent()
+
+        val result = AiPatchParser.parse(chatResponse)
+
+        assertTrue(result.isSuccess)
+        assertEquals("Bare fence", result.getOrThrow().summary)
+    }
+
+    @Test
+    fun parse_withUnmatchedQuoteInProseAndNestedObjectBeforeActions_succeeds() {
+        val chatResponse = """
+            Use a 20" stance width.
+            {"version":1,"meta":{"coach":"ai"},"summary":"Nested before actions","actions":[{"type":"ADJUST_TARGET","exercise":"Squat","targetWeightKg":140.0}]}
+        """.trimIndent()
+
+        val result = AiPatchParser.parse(chatResponse)
+
+        assertTrue(result.isSuccess)
+        assertEquals("Nested before actions", result.getOrThrow().summary)
+        assertEquals("Squat", result.getOrThrow().actions.single().exercise)
+    }
 }

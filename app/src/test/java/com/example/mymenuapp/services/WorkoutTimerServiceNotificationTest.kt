@@ -78,6 +78,12 @@ class WorkoutTimerServiceNotificationTest {
             notification.extras.getBoolean(NotificationCompat.EXTRA_PROGRESS_INDETERMINATE, true)
         )
         assertEquals(listOf("+30s", "Skip rest"), notification.actions.map { it.title.toString() })
+        val addIntent = shadowOf(notification.actions[0].actionIntent)
+        val skipIntent = shadowOf(notification.actions[1].actionIntent)
+        assertTrue("notification +30s must use broadcast PendingIntent", addIntent.isBroadcastIntent)
+        assertTrue("notification Skip rest must use broadcast PendingIntent", skipIntent.isBroadcastIntent)
+        assertEquals(WorkoutTimerActionReceiver.ACTION_ADD_30S, addIntent.savedIntent.action)
+        assertEquals(WorkoutTimerActionReceiver.ACTION_SKIP, skipIntent.savedIntent.action)
     }
 
     @Test

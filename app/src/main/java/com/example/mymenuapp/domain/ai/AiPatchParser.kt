@@ -11,7 +11,7 @@ object AiPatchParser {
         coerceInputValues = true
     }
 
-    private val patchBlockRegex = Regex("```(?:json:ironlog-patch|json)?\\s*\\n?([\\s\\S]*?)```", RegexOption.MULTILINE)
+    private val patchBlockRegex = Regex("```(?:json:ironlog-patch|ironlog-patch|json)?\\s*\\n?([\\s\\S]*?)```", RegexOption.MULTILINE)
 
     /**
      * Extracts the JSON patch string from full conversational AI responses.
@@ -33,52 +33,45 @@ object AiPatchParser {
     }
 
     private fun extractJsonFromBraces(input: String): String? {
-        val actionsIndex = input.indexOf("\"actions\"")
-        if (actionsIndex == -1) return null
+        var searchFrom = 0
+        while (searchFrom < input.length) {
+            var depth = 0
+            var inString = false
+            var escaped = false
+            var startIndex = -1
 
-        // A `{` inside a JSON string (a summary may quote one) is not the object start.
-        var inString = false
-        var escaped = false
-        var startIndex = -1
-        for (i in 0..actionsIndex) {
-            val c = input[i]
-            if (inString) {
-                when {
-                    escaped -> escaped = false
-                    c == '\\' -> escaped = true
-                    c == '"' -> inString = false
+            for (i in searchFrom until input.length) {
+                val c = input[i]
+                if (depth > 0 && inString) {
+                    when {
+                        escaped -> escaped = false
+                        c == '\\' -> escaped = true
+                        c == '"' -> inString = false
+                    }
+                    continue
                 }
-            } else {
                 when (c) {
-                    '"' -> inString = true
-                    '{' -> startIndex = i
-                }
-            }
-        }
-        if (startIndex == -1) return null
-
-        var depth = 0
-        inString = false
-        escaped = false
-        for (i in startIndex until input.length) {
-            val c = input[i]
-            if (inString) {
-                when {
-                    escaped -> escaped = false
-                    c == '\\' -> escaped = true
-                    c == '"' -> inString = false
-                }
-                continue
-            }
-            when (c) {
-                '"' -> inString = true
-                '{' -> depth++
-                '}' -> {
-                    depth--
-                    if (depth == 0) {
-                        return input.substring(startIndex, i + 1).trim()
+                    '"' -> if (depth > 0) inString = true
+                    '{' -> {
+                        if (depth == 0) startIndex = i
+                        depth++
+                    }
+                    '}' -> if (depth > 0) {
+                        depth--
+                        if (depth == 0 && startIndex != -1) {
+                            val candidate = input.substring(startIndex, i + 1).trim()
+                            if (candidate.contains("\"actions\"")) {
+                                return candidate
+                            }
+                            startIndex = -1
+                        }
                     }
                 }
+            }
+            if (depth > 0 && startIndex != -1) {
+                searchFrom = startIndex + 1
+            } else {
+                return null
             }
         }
         return null

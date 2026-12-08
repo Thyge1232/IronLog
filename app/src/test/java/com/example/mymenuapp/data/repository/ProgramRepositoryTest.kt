@@ -275,4 +275,72 @@ class ProgramRepositoryTest {
             workoutDao.updateOpenPlannedExerciseForWeek(any(), any(), any(), any(), any(), any())
         }
     }
+
+    @Test
+    fun `inserting a new active program clears existing active flags first`() = runTest {
+        val activeProgram = ProgramTemplate(id = 0L, name = "New Active", isActive = true)
+        coEvery { programDao.insertProgram(any()) } returns 9L
+
+        repository.saveFullProgram(activeProgram, emptyList())
+
+        coVerify(exactly = 1) { programDao.clearAllActive() }
+        coVerify(exactly = 1) { programDao.insertProgram(activeProgram.copy(id = 0L)) }
+    }
+
+    @Test
+    fun `syncing a slot with null strategy passes null rather than empty string`() = runTest {
+        val activeProgram = ProgramTemplate(id = 5L, name = "PPL", isActive = true)
+        val dayTemplate = WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0)
+        val slotNoStrategy = ExerciseSlot(
+            id = 11L,
+            workoutDayId = 4L,
+            exerciseId = 1L,
+            orderIndex = 0,
+            targetSets = 3,
+            targetReps = 10,
+            targetRpe = 8.0f,
+            progressionStrategyJson = null
+        )
+        coEvery { programDao.getProgramById(5L) } returns activeProgram
+        coEvery { programDao.getDaysWithSlotsForProgramSync(5L) } returns listOf(
+            ProgramDao.WorkoutDayWithSlots(dayTemplate, listOf(slotNoStrategy))
+        )
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(4L to listOf(11L))
+
+        repository.saveFullProgram(activeProgram, listOf(dayTemplate to listOf(slotNoStrategy)))
+
+        coVerify(exactly = 1) {
+            workoutDao.updateOpenPlannedExerciseForWeek(
+                exerciseId = 1L,
+                dayId = 4L,
+                sets = 3,
+                rpe = 8.0f,
+                json = null,
+                now = testTimestamp
+            )
+        }
+    }
+
+    @Test
+    fun `advanceProgramToWeek uses targeted week update instead of full entity update`() = runTest {
+        val program = ProgramTemplate(id = 5L, name = "PPL", isActive = true)
+        coEvery { programDao.getDaysWithSlotsForProgramSync(5L) } returns emptyList()
+
+        repository.advanceProgramToWeek(
+            program = program,
+            blockType = com.example.mymenuapp.domain.BlockType.INTENSIFICATION,
+            weekInBlock = 2,
+            currentWeek = 6
+        )
+
+        coVerify(exactly = 1) {
+            programDao.advanceProgramToWeek(
+                id = 5L,
+                blockType = com.example.mymenuapp.domain.BlockType.INTENSIFICATION.name,
+                weekInBlock = 2,
+                currentWeek = 6
+            )
+        }
+        coVerify(exactly = 0) { programDao.updateProgram(any()) }
+    }
 }

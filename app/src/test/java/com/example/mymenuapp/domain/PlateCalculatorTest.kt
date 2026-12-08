@@ -60,4 +60,18 @@ class PlateCalculatorTest {
         assertEquals(listOf(20.0, 20.0), breakdown.perSideKg)
         assertEquals(0.0, breakdown.remainderPerSideKg, 1e-9)
     }
+
+    @Test
+    fun `non-finite, negative base, or excessive total weight yields empty breakdown`() {
+        listOf(
+            PlateCalculator.calculate(Double.NaN),
+            PlateCalculator.calculate(Double.POSITIVE_INFINITY),
+            PlateCalculator.calculate(100.0, baseWeightKg = Double.NaN),
+            PlateCalculator.calculate(100.0, baseWeightKg = -5.0),
+            PlateCalculator.calculate(2000.5)
+        ).forEach { breakdown ->
+            assertEquals(emptyList<Double>(), breakdown.perSideKg)
+            assertEquals(0.0, breakdown.remainderPerSideKg, 0.0)
+        }
+    }
 }

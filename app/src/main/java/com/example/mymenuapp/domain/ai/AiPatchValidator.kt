@@ -18,6 +18,7 @@ object AiPatchValidator {
     private val SETS_RANGE = 1..20
     private const val WEIGHT_EPSILON = 1e-9
     private const val RPE_EPSILON = 1e-4f
+    private val NON_ALPHANUMERIC_REGEX = Regex("[^\\p{L}\\p{Nd}]")
 
     data class ValidationContext(
         val activeProgram: ProgramTemplate?,
@@ -317,5 +318,5 @@ object AiPatchValidator {
         )
 
     private fun normalizeName(str: String): String =
-        str.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "").trim()
+        str.lowercase(Locale.US).replace(NON_ALPHANUMERIC_REGEX, "").trim()
 }
