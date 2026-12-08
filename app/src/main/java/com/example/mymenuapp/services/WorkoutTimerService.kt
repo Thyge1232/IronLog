@@ -2,9 +2,7 @@ package com.example.mymenuapp.services
 
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
-import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationChannel
-import android.app.ForegroundServiceStartNotAllowedException
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
