@@ -35,9 +35,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.floor
 import com.composables.icons.lucide.Delete
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
@@ -213,10 +214,12 @@ private fun NumpadEchoValueText(
     modifier: Modifier = Modifier
 ) {
     val maxFontSize = MaterialTheme.typography.displayLarge.fontSize
-    val minFontSize = ironLogScaleIndependentFloor(
+    val rawFloor = ironLogScaleIndependentFloor(
         floorDp = MaterialTheme.typography.headlineSmall.fontSize.value,
         max = maxFontSize
     )
+    // Align to TextAutoSize.StepBased's 0.25.sp step so maxFontSize stays reachable at 1.3x fontScale.
+    val minFontSize = (floor(rawFloor.value * 4f) / 4f).coerceAtLeast(1f).sp
     Text(
         // Em dash when nothing is typed, so the strip keeps its height under the thumb.
         text = echoValue?.ifEmpty { "—" } ?: "—",
@@ -275,13 +278,7 @@ private fun NumpadValueAndContext(
             minOf(NumpadContextMinWidth.roundToPx(), avail / 2)
         )
         val maxValuePx = (avail - reservedContextPx).coerceAtLeast(0)
-        val desiredValuePx = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
-        val valueConstraints = if (desiredValuePx <= maxValuePx) {
-            childBase.copy(maxWidth = Constraints.Infinity)
-        } else {
-            childBase.copy(maxWidth = maxValuePx)
-        }
-        val valuePlaceable = measurables[0].measure(valueConstraints)
+        val valuePlaceable = measurables[0].measure(childBase.copy(maxWidth = maxValuePx))
         val contextWidth = (avail - valuePlaceable.width).coerceAtLeast(0)
         val contextPlaceable = measurables[1].measure(
             childBase.copy(minWidth = contextWidth, maxWidth = contextWidth)
