@@ -307,10 +307,10 @@ private fun NumpadKeyGrid(
     onNext: (() -> Unit)?,
     onDone: (() -> Unit)?
 ) {
-    val onSubClick = remember(onContextSub) { { onContextSub?.invoke() } }
-    val onAddClick = remember(onContextAdd) { { onContextAdd?.invoke() } }
-    val onNextClick = remember(onNext) { { onNext?.invoke() } }
-    val onDoneClick = remember(onDone) { { onDone?.invoke() } }
+    val onSubClick: () -> Unit = remember(onContextSub) { { onContextSub?.invoke() } }
+    val onAddClick: () -> Unit = remember(onContextAdd) { { onContextAdd?.invoke() } }
+    val onNextClick: () -> Unit = remember(onNext) { { onNext?.invoke() } }
+    val onDoneClick: () -> Unit = remember(onDone) { { onDone?.invoke() } }
     // UI-006: the two step keys share the fourth column, so they cannot be hit by mistake for
     // each other, and the cell above Done is backspace — never a key that silently adds weight.
     Column(verticalArrangement = Arrangement.spacedBy(NumpadKeyGap)) {

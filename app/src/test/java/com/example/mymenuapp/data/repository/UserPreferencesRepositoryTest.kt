@@ -395,9 +395,9 @@ class UserPreferencesRepositoryTest {
 
     @Test
     fun `setHiddenMuscleGroups replaces hidden set in one write`() = runTest {
-        repository.setHiddenMuscleGroups(setOf(MuscleGroup.CALVES, MuscleGroup.ABS))
+        repository.setHiddenMuscleGroups(setOf(MuscleGroup.CALVES, MuscleGroup.BACK))
         assertEquals(
-            setOf(MuscleGroup.CALVES, MuscleGroup.ABS),
+            setOf(MuscleGroup.CALVES, MuscleGroup.BACK),
             repository.userPreferencesFlow.first().hiddenMuscleGroups
         )
 
