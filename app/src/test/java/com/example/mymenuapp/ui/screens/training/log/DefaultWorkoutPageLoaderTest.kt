@@ -12,6 +12,9 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -640,5 +643,41 @@ class DefaultWorkoutPageLoaderTest {
             loader.load(day, periodization.copy(blockType = BlockType.DELOAD))
 
             coVerify { workoutRepository.getBlockPRsForExercises(any(), "DELOAD", any()) }
+        }
+
+    @Test
+    fun `PR misses are cached as zero so a second load skips getPersonalRecordsForExercises`() =
+        runTest(testDispatcher) {
+            givenWorkout()
+
+            loader.load(day, null)
+            loader.load(day, null)
+
+            coVerify(exactly = 1) {
+                loggingRepository.getPersonalRecordsForExercises(listOf(templateId), excludeWorkoutId = workoutId)
+            }
+        }
+
+    @Test
+    fun `concurrent page loads coalesce duplicate template fetches into one DB query`() =
+        runTest(testDispatcher) {
+            val day2 = day.plusDays(1)
+            val gate = CompletableDeferred<List<Exercise>>()
+            coEvery { loggingRepository.getWorkoutByDate(day) } returns testWorkout(id = workoutId, date = day)
+            coEvery { loggingRepository.getWorkoutByDate(day2) } returns testWorkout(id = workoutId + 1, date = day2)
+            coEvery { loggingRepository.getExercisesWithSetsSync(any()) } returns listOf(
+                PlannedExerciseWithSets(plannedExercise(), listOf(loggedSet(1L, 1)))
+            )
+            coEvery { exerciseRepository.getExercisesByIds(setOf(templateId)) } coAnswers { gate.await() }
+            coEvery { loggingRepository.getExercisesHistory(any(), any()) } returns emptyMap()
+            coEvery { loggingRepository.getPersonalRecordsForExercises(any(), any()) } returns emptyMap()
+
+            val first = async { loader.load(day, null) }
+            val second = async { loader.load(day2, null) }
+            gate.complete(listOf(bench()))
+            val pages = awaitAll(first, second)
+
+            assertEquals(listOf("Bench Press", "Bench Press"), pages.map { it.exercises.single().template?.name })
+            coVerify(exactly = 1) { exerciseRepository.getExercisesByIds(setOf(templateId)) }
         }
 }

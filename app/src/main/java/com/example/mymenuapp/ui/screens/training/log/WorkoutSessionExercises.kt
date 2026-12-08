@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import kotlinx.coroutines.CoroutineScope
 import android.util.Log
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -11,13 +12,15 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
-import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -25,8 +28,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.CompletableDeferred
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
@@ -52,15 +56,58 @@ internal class WorkoutSessionExercises(
     private val nextTempId: () -> Long,
     private val pages: WorkoutSessionPages,
     private val resolvedBackoffIds: ConcurrentHashMap<BackoffKey, CompletableDeferred<Long>>,
+    private val defaultDispatcher: CoroutineDispatcher = ioDispatcher,
+    private val activeInput: MutableStateFlow<ActiveInputTarget?>? = null,
+    private val activeFocusTarget: MutableStateFlow<FocusTarget?>? = null,
+    private val toggleDbChannel: Channel<suspend () -> Unit>? = null,
+    private val drainToggleDbChannel: suspend () -> Unit = {},
 ) {
     private val caches: PageSupportCaches get() = pageLoader.caches
 
     // Samme kilde som loadExercisesForPicker: skifter kun den ene, viser en søgning andre
-    // data end en tom søgning. Debounced: arket emitterer pr. tast, og kilden er et fuldt
-    // DB-JOIN, så kun den sidste søgning må ramme den — den forrige cancels med sit job.
+    // data end en tom søgning. Debounced: arket emitterer pr. tast, så filtrering sker i
+    // hukommelsen på defaultDispatcher over den cached liste, og forrige job cancels.
     private val inPlaceSwapUndos = mutableMapOf<Long, InPlaceSwapUndo>()
     private val deletedExercisesQueue = ArrayDeque<Pair<Long, LocalDate>>()
+    private val exerciseDbMutex = Mutex()
     private var pickerSearchJob: Job? = null
+    @Volatile
+    private var cachedPickerExercises: List<ExerciseDao.ExerciseWithMeta>? = null
+
+    private fun enqueueExerciseDbAction(onDrop: () -> Unit = {}, action: suspend () -> Unit) {
+        val channel = toggleDbChannel
+        if (channel != null) {
+            if (!channel.trySend(action).isSuccess) {
+                onDrop()
+            }
+        } else {
+            scope.launch {
+                exerciseDbMutex.withLock { action() }
+            }
+        }
+    }
+
+    private fun groupPickerExercises(
+        all: List<ExerciseDao.ExerciseWithMeta>,
+        query: String
+    ): ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>> {
+        val q = query.trim()
+        val filtered = if (q.isBlank()) all else all.filter { meta ->
+            val ex = meta.exercise
+            ex.name.contains(q, ignoreCase = true) ||
+                ex.brand?.contains(q, ignoreCase = true) == true ||
+                ex.equipment?.name?.contains(q, ignoreCase = true) == true ||
+                ex.primaryMuscles.any { it.name.contains(q, ignoreCase = true) }
+        }
+        return filtered
+            .flatMap { meta ->
+                val muscles = meta.exercise.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
+                muscles.distinct().map { muscle -> muscle to meta }
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { it.value.toImmutableList() }
+            .toImmutableMap()
+    }
 
     fun addExercisesToWorkout(exerciseIds: List<Long>, date: LocalDate) {
         scope.launch {
@@ -73,6 +120,8 @@ internal class WorkoutSessionExercises(
             }
             val workoutId = try {
                 loggingRepository.createBlankSession(date)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to create session", e); return@launch
             }
@@ -134,11 +183,11 @@ internal class WorkoutSessionExercises(
             tempItems.flatMap { it.sets }.forEach { set ->
                 resolvedBackoffIds[BackoffKey(date, set.id)] = CompletableDeferred()
             }
-            state.update { state ->
-                val page = state.pageCache[date] ?: return@update state
+            state.update { current ->
+                val page = current.pageCache[date] ?: WorkoutPageState.empty(date)
                 val updatedExercises = page.exercises + tempItems
-                val persistentCache = state.pageCache as PersistentMap<LocalDate, WorkoutPageState>
-                state.copy(
+                val persistentCache = current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                current.copy(
                     pageCache = persistentCache.put(
                         date, page.copy(
                             exercises = updatedExercises.toImmutableList(),
@@ -182,11 +231,20 @@ internal class WorkoutSessionExercises(
                 }
 
                 // Byg alle clientId-opdateringer og patches først
+                val exIdRemap = mutableMapOf<Long, Long>()
+                val setIdRemap = mutableMapOf<Long, Pair<Long, Long>>()
                 val patches = results.mapIndexed { index, result ->
                     val tempItem = tempItems[index]
                     val clientId = caches.releaseClientId(tempItem.exercise.id)
                         ?: java.util.UUID.randomUUID().toString()
                     caches.assignClientId(result.plannedExerciseId, clientId)
+                    exIdRemap[tempItem.exercise.id] = result.plannedExerciseId
+                    result.setIdMap.forEach { (setNum, realSetId) ->
+                        val tempSet = tempItem.sets.find { it.setNumber == setNum }
+                        if (tempSet != null) {
+                            setIdRemap[tempSet.id] = result.plannedExerciseId to realSetId
+                        }
+                    }
                     tempItem.exercise.id to result
                 }
 
@@ -218,6 +276,21 @@ internal class WorkoutSessionExercises(
                     )
 
                 }
+                activeInput?.update { current ->
+                    if (current == null) null
+                    else {
+                        val mappedSet = setIdRemap[current.setId]
+                        val mappedEx = exIdRemap[current.exerciseId]
+                        when {
+                            mappedSet != null -> current.copy(
+                                exerciseId = mappedSet.first,
+                                setId = mappedSet.second
+                            )
+                            mappedEx != null -> current.copy(exerciseId = mappedEx)
+                            else -> current
+                        }
+                    }
+                }
                 val catchUpUpdates =
                     state.value.pageCache[date]?.exercises?.mapIndexed { idx, item ->
                         ExerciseOrderUpdate(
@@ -228,14 +301,22 @@ internal class WorkoutSessionExercises(
                     scope.launch {
                         try {
                             loggingRepository.updateExerciseOrders(catchUpUpdates)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.e(TAG, "Catch-up reorder failed", e)
                         }
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: CancellationException) {
                 tempItems.flatMap { it.sets }.forEach { set ->
-                    resolvedBackoffIds.remove(BackoffKey(date, set.id))?.cancel()
+                    resolvedBackoffIds.remove(BackoffKey(date, set.id))?.completeExceptionally(e)
+                }
+                throw e
+            } catch (e: Exception) {
+                val ownTempIds = tempItems.map { it.exercise.id }.toSet()
+                tempItems.flatMap { it.sets }.forEach { set ->
+                    resolvedBackoffIds.remove(BackoffKey(date, set.id))?.completeExceptionally(e)
                 }
                 Log.e(TAG, "addExercisesToWorkout batch persistence failed", e)
                 state.update { current ->
@@ -245,8 +326,13 @@ internal class WorkoutSessionExercises(
                     current.copy(
                         pageCache = persistentCache.put(
                             date,
-                        page.copy(exercises = page.exercises.filter { it.exercise.id >= 0 }
-                            .toImmutableList())))
+                            page.copy(exercises = page.exercises.filter { it.exercise.id !in ownTempIds }
+                                .toImmutableList())
+                        )
+                    )
+                }
+                activeInput?.update { current ->
+                    if (current != null && current.exerciseId in ownTempIds) null else current
                 }
                 pages.invalidateCache(date)
             } finally {
@@ -260,10 +346,21 @@ internal class WorkoutSessionExercises(
     // tog i forvejen `.first()` på `allExercises`, så ingen reaktivitet mistes.
     fun loadExercisesForPicker() {
         scope.launch {
-            val all = exerciseRepository.getAllExercisesWithPerformance()
-            val grouped = all.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-                .mapValues { it.value.toImmutableList() }.toImmutableMap()
-            state.update { it.copy(exercisePickerResults = grouped) }
+            try {
+                val all = withContext(ioDispatcher) {
+                    exerciseRepository.getAllExercisesWithPerformance()
+                }
+                cachedPickerExercises = all
+                val query = state.value.exercisePickerQuery
+                val grouped = withContext(defaultDispatcher) {
+                    groupPickerExercises(all, query)
+                }
+                state.update { it.copy(exercisePickerResults = grouped) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "loadExercisesForPicker failed", e)
+            }
         }
     }
 
@@ -286,34 +383,27 @@ internal class WorkoutSessionExercises(
     }
 
     fun filterExercisePicker(query: String) {
+        state.update { it.copy(exercisePickerQuery = query) }
         pickerSearchJob?.cancel()
-        pickerSearchJob = scope.launch(ioDispatcher) {
+        pickerSearchJob = scope.launch(defaultDispatcher) {
             delay(250)
-            exerciseRepository.getAllExercisesWithPerformance().let { all ->
-                val q = query.trim()
-                val filtered = if (q.isBlank()) all else all.filter { meta ->
-                    val ex = meta.exercise
-                    ex.name.contains(q, ignoreCase = true) ||
-                            ex.brand?.contains(q, ignoreCase = true) == true ||
-                            ex.equipment?.name?.contains(q, ignoreCase = true) == true ||
-                            ex.primaryMuscles.any { it.name.contains(q, ignoreCase = true) }
-                }
-                val grouped =
-                    filtered
-                        .flatMap { meta ->
-                            val muscles = meta.exercise.primaryMuscles
-                                .ifEmpty { listOf(MuscleGroup.CORE) }
-                            muscles.distinct().map { muscle -> muscle to meta }
-                        }
-                        .groupBy({ it.first }, { it.second })
-                        .mapValues { it.value.toImmutableList() }
-                        .toImmutableMap()
-                state.update {
-                    it.copy(
-                        exercisePickerQuery = query, exercisePickerResults = grouped
-                    )
-                }
+            val all = cachedPickerExercises ?: withContext(ioDispatcher) {
+                exerciseRepository.getAllExercisesWithPerformance().also { cachedPickerExercises = it }
             }
+            val grouped = groupPickerExercises(all, query)
+            state.update { it.copy(exercisePickerResults = grouped) }
+        }
+    }
+
+    fun clearExercisePickerSelection() {
+        pickerSearchJob?.cancel()
+        pickerSearchJob = null
+        cachedPickerExercises = null
+        state.update {
+            it.copy(
+                exercisePickerSelected = persistentSetOf(),
+                exercisePickerQuery = ""
+            )
         }
     }
 
@@ -362,11 +452,13 @@ internal class WorkoutSessionExercises(
                 loggingRepository.createSessionFromScratch(date, batch)
 
                 pages.invalidateCache(date)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error building session from scratch", e)
                 state.update { it.copy(errorMessage = "Failed to create session: ${e.localizedMessage}") }
             } finally {
-                state.update { it.copy(exercisePickerSelected = persistentSetOf()) }
+                clearExercisePickerSelection()
             }
         }
     }
@@ -384,6 +476,9 @@ internal class WorkoutSessionExercises(
             val oldTargetSets = oldEx?.exercise?.targetSets ?: 1
             val oldSets = oldEx?.sets.orEmpty()
             try {
+                drainToggleDbChannel()
+                if (activeInput?.value?.exerciseId == plannedExerciseId) activeInput.value = null
+                if (activeFocusTarget?.value?.exerciseId == plannedExerciseId) activeFocusTarget.value = null
                 val swap = withContext(ioDispatcher) {
                     loggingRepository.swapKeepingLogged(plannedExerciseId, newTemplateId)
                 }
@@ -391,12 +486,7 @@ internal class WorkoutSessionExercises(
                 if (swap.newPlannedExerciseId != null) {
                     // Logged sets stay on the old row; the new lift is a new row, so reload the page.
                     caches.putTemplate(newTemplateId, newTemplate)
-                    caches.clearPersonalRecords()
-                    state.update { s ->
-                        val pruned = (s.pageCache as PersistentMap<LocalDate, WorkoutPageState>)
-                            .filterKeys { it == date }.toPersistentMap()
-                        s.copy(pageCache = pruned)
-                    }
+                    pages.evictOtherPagesAndResetPrCache(date)
                     pages.invalidateCache(date)
                     swapUndoEvent.trySend(
                         SwapUndoPayload(
@@ -409,7 +499,7 @@ internal class WorkoutSessionExercises(
 
                 // The new lift has its own history and record; the old row's cache would be wrong.
                 val workoutId = state.value.pageCache[date]?.workout?.id
-                caches.clearPersonalRecords()
+                pages.evictOtherPagesAndResetPrCache(date)
                 val history = withContext(ioDispatcher) {
                     loggingRepository.getExercisesHistory(listOf(newTemplateId), date)[newTemplateId]
                         .orEmpty()
@@ -461,8 +551,7 @@ internal class WorkoutSessionExercises(
                             )
                         } else ex
                     }
-                    val persistentCache = (s.pageCache as PersistentMap<LocalDate, WorkoutPageState>)
-                        .filterKeys { it == date }.toPersistentMap()
+                    val persistentCache = s.pageCache as PersistentMap<LocalDate, WorkoutPageState>
                     s.copy(
                         pageCache = persistentCache.put(
                             date, page.copy(exercises = updatedExercises.toImmutableList())
@@ -485,6 +574,8 @@ internal class WorkoutSessionExercises(
                         originalTargetSets = oldTargetSets
                     )
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
                 pages.invalidateCache(date); state.update { it.copy(errorMessage = "Swap failed: ${e.localizedMessage}") }
@@ -516,41 +607,75 @@ internal class WorkoutSessionExercises(
                         payload.removedSets, payload.originalTargetSets
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "undoSwap failed", e)
                 dbSyncError.trySend("Undo failed — the swap stands")
             }
+            pages.evictOtherPagesAndResetPrCache(payload.date)
             pages.invalidateCache(payload.date)
         }
     }
 
     fun deleteExercise(plannedExerciseId: Long, date: LocalDate) {
         deletedExercisesQueue.addLast(plannedExerciseId to date)
+        if (activeInput?.value?.exerciseId == plannedExerciseId) activeInput.value = null
+        if (activeFocusTarget?.value?.exerciseId == plannedExerciseId) activeFocusTarget.value = null
+        var prOrCompletedRemoved = false
+        val head = deletedExercisesQueue.firstOrNull()
         state.update { s ->
             val page = s.pageCache[date]
             val newCache = if (page != null) {
+                val removed = page.exercises.firstOrNull { it.exercise.id == plannedExerciseId }
+                prOrCompletedRemoved = removed?.isPrInSession == true ||
+                    removed?.sets?.any { it.isCompleted } == true
                 val updated = page.exercises.filter { it.exercise.id != plannedExerciseId }
-                val persistentCache = (s.pageCache as PersistentMap<LocalDate, WorkoutPageState>)
-                    .filterKeys { it == date }.toPersistentMap()
-                persistentCache.put(date, page.copy(exercises = updated.toImmutableList()))
+                val newTotalVolume = updated.sumOf { ex ->
+                    ex.sets.filter { it.isCompleted }.sumOf { it.volume }
+                }
+                val persistentCache = s.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                persistentCache.put(
+                    date,
+                    page.copy(
+                        exercises = updated.toImmutableList(),
+                        totalVolume = newTotalVolume
+                    )
+                )
             } else s.pageCache
             s.copy(
                 pageCache = newCache,
-                deletedExerciseId = plannedExerciseId,
-                deletedDate = date,
-                showUndoSnackbar = true
+                deletedExerciseId = head?.first,
+                deletedDate = head?.second,
+                showUndoSnackbar = head != null
             )
         }
-        scope.launch {
+        if (prOrCompletedRemoved) {
+            pages.evictOtherPagesAndResetPrCache(date)
+        }
+        enqueueExerciseDbAction(
+            onDrop = {
+                deletedExercisesQueue.remove(plannedExerciseId to date)
+                val next = deletedExercisesQueue.firstOrNull()
+                dbSyncError.trySend("Exercise not deleted — try again")
+                state.update {
+                    it.copy(
+                        deletedExerciseId = next?.first,
+                        deletedDate = next?.second,
+                        showUndoSnackbar = next != null
+                    )
+                }
+                pages.invalidateCache(date)
+            }
+        ) {
             try {
                 loggingRepository.deleteExercise(plannedExerciseId)
-                pages.invalidateCache(date)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error deleting exercise", e)
                 deletedExercisesQueue.remove(plannedExerciseId to date)
-                val next = deletedExercisesQueue.lastOrNull()
+                val next = deletedExercisesQueue.firstOrNull()
                 dbSyncError.trySend("Exercise not deleted — try again")
                 state.update {
                     if (it.deletedExerciseId == plannedExerciseId || next == null) {
@@ -566,9 +691,16 @@ internal class WorkoutSessionExercises(
         }
     }
 
-    fun dismissUndoSnackbar() {
-        deletedExercisesQueue.removeFirstOrNull()
-        val next = deletedExercisesQueue.lastOrNull()
+    fun dismissUndoSnackbar(exerciseId: Long? = null, targetDate: LocalDate? = null) {
+        if (exerciseId != null) {
+            val idx = deletedExercisesQueue.indexOfFirst { (id, d) ->
+                id == exerciseId && (targetDate == null || d == targetDate)
+            }
+            if (idx >= 0) deletedExercisesQueue.removeAt(idx)
+        } else {
+            deletedExercisesQueue.removeFirstOrNull()
+        }
+        val next = deletedExercisesQueue.firstOrNull()
         state.update {
             it.copy(
                 showUndoSnackbar = next != null,
@@ -579,20 +711,36 @@ internal class WorkoutSessionExercises(
     }
 
     fun undoDeleteExercise(exerciseId: Long? = null, targetDate: LocalDate? = null) {
-        scope.launch {
-            val popped = if (exerciseId != null) {
-                val resolvedDate = targetDate ?: state.value.deletedDate ?: return@launch
-                deletedExercisesQueue.remove(exerciseId to resolvedDate)
-                exerciseId to resolvedDate
-            } else {
-                deletedExercisesQueue.removeFirstOrNull()
-                    ?: (state.value.deletedExerciseId to state.value.deletedDate)
-                        .takeIf { it.first != null && it.second != null }
-                        ?.let { it.first!! to it.second!! }
-                    ?: return@launch
+        val popped = if (exerciseId != null) {
+            val idx = deletedExercisesQueue.indexOfFirst { (id, d) ->
+                id == exerciseId && (targetDate == null || d == targetDate)
             }
-            val (toRestoreId, date) = popped
-            val next = deletedExercisesQueue.lastOrNull()
+            val removed = if (idx >= 0) deletedExercisesQueue.removeAt(idx) else null
+            val resolvedDate = targetDate ?: removed?.second ?: state.value.deletedDate ?: return
+            exerciseId to resolvedDate
+        } else {
+            deletedExercisesQueue.removeFirstOrNull()
+                ?: (state.value.deletedExerciseId to state.value.deletedDate)
+                    .takeIf { it.first != null && it.second != null }
+                    ?.let { it.first!! to it.second!! }
+                ?: return
+        }
+        val (toRestoreId, date) = popped
+        enqueueExerciseDbAction(
+            onDrop = {
+                val next = deletedExercisesQueue.firstOrNull()
+                dbSyncError.trySend("Undo failed — the exercise is still deleted")
+                state.update {
+                    it.copy(
+                        deletedExerciseId = next?.first,
+                        deletedDate = next?.second,
+                        showUndoSnackbar = next != null
+                    )
+                }
+                pages.invalidateCache(date)
+            }
+        ) {
+            val next = deletedExercisesQueue.firstOrNull()
             try {
                 loggingRepository.restoreExercise(toRestoreId)
                 state.update {
@@ -604,7 +752,10 @@ internal class WorkoutSessionExercises(
                         )
                     } else it
                 }
+                pages.evictOtherPagesAndResetPrCache(date)
                 pages.invalidateCache(date)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error restoring exercise", e)
                 dbSyncError.trySend("Undo failed — the exercise is still deleted")

@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.log
 import android.util.Log
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
@@ -10,6 +11,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.ProgressionEngine
@@ -25,7 +27,11 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -33,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "IronLog"
@@ -58,17 +65,31 @@ internal class WorkoutSessionFinish(
 ) {
 
     private val caches: PageSupportCaches get() = pageLoader.caches
+    private val isFinishing = AtomicBoolean(false)
 
-    fun observeNextDayTemplate() {
+    fun observeNextDayTemplate(
+        activeProgramFlow: Flow<ProgramTemplate?> = trainingProgramRepository.getActiveProgramFlow()
+    ) {
         scope.launch(ioDispatcher) {
             combine(
-                trainingProgramRepository.getActiveProgramFlow(),
+                activeProgramFlow,
                 loggingRepository.getAllCompletedWorkouts()
-            ) { program, _ -> program }.collect { program ->
-                if (program == null) return@collect
-                val nextId = loggingRepository.getNextScheduledDayId()
-                state.update { it.copy(nextDayTemplateId = nextId) }
-            }
+            ) { program, _ -> program }
+                .catch { e -> Log.e(TAG, "observeNextDayTemplate flow crashed", e) }
+                .collect { program ->
+                    if (program == null) {
+                        state.update { it.copy(nextDayTemplateId = null) }
+                        return@collect
+                    }
+                    try {
+                        val nextId = loggingRepository.getNextScheduledDayId()
+                        state.update { it.copy(nextDayTemplateId = nextId) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to resolve next scheduled day", e)
+                    }
+                }
         }
     }
 
@@ -104,13 +125,19 @@ internal class WorkoutSessionFinish(
     }
 
     fun loadAllTemplateDays() {
-        scope.launch {
-            val allPrograms = trainingProgramRepository.getAllPrograms()
-            val result = allPrograms.sortedByDescending { it.isActive }.associateWith { program -> // F3: aktivt program først
-                trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
-                    .filter { !it.isRestDay }.toImmutableList()
-            }.toImmutableMap()
-            state.update { it.copy(availableTemplatesByProgram = result) }
+        scope.launch(ioDispatcher) {
+            try {
+                val allPrograms = trainingProgramRepository.getAllPrograms()
+                val result = allPrograms.sortedByDescending { it.isActive }.associateWith { program -> // F3: aktivt program først
+                    trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
+                        .filter { !it.isRestDay }.toImmutableList()
+                }.toImmutableMap()
+                state.update { it.copy(availableTemplatesByProgram = result) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "loadAllTemplateDays failed", e)
+            }
         }
     }
 
@@ -121,220 +148,253 @@ internal class WorkoutSessionFinish(
         fatigueRating: Float?,
         bodyweightKg: Double? = null
     ) {
-        scope.launch {
-            try {
-                toggle.drainToggleDbChannel()
-                val page = state.value.pageCache[date] ?: run {
-                    Log.w(TAG, "finishWorkout: no page for $date")
-                    markSurveyFailedIfOpen()
-                    return@launch
-                }
-                val workout = page.workout ?: run {
-                    markSurveyFailedIfOpen()
-                    return@launch
-                }
-                // The session is already saved: the post-session metrics sheet may only rewrite
-                // the survey columns. A second full finish would count the same failure twice.
-                if (workout.isCompleted && state.value.sessionSummary != null) {
-                    surveySaveState.value = SurveySaveState.SAVING
-                    surveySaveState.value = if (
-                        saveSurveyOnly(
-                            date = date,
-                            sleep = sleep,
-                            stress = stress,
-                            fatigueRating = fatigueRating,
-                            bodyweightKg = bodyweightKg
-                        )
-                    ) {
-                        SurveySaveState.SAVED
+        if (!isFinishing.compareAndSet(false, true)) return
+        try {
+            val job = scope.launch {
+                try {
+                    toggle.drainToggleDbChannel()
+                    val page = state.value.pageCache[date] ?: run {
+                        Log.w(TAG, "finishWorkout: no page for $date")
+                        markSurveyFailedIfOpen()
+                        return@launch
+                    }
+                    val workout = page.workout ?: run {
+                        markSurveyFailedIfOpen()
+                        return@launch
+                    }
+                    // Completed sessions never re-run progression; only post-session survey metrics may be saved.
+                    if (workout.isCompleted) {
+                        if (state.value.sessionSummary != null && surveySaveState.value != SurveySaveState.SAVING) {
+                            surveySaveState.value = SurveySaveState.SAVING
+                            surveySaveState.value = if (
+                                saveSurveyOnly(
+                                    date = date,
+                                    sleep = sleep,
+                                    stress = stress,
+                                    fatigueRating = fatigueRating,
+                                    bodyweightKg = bodyweightKg
+                                )
+                            ) {
+                                SurveySaveState.SAVED
+                            } else {
+                                SurveySaveState.FAILED
+                            }
+                        }
+                        return@launch
+                    }
+                    val sessionStartTime = state.value.sessionStartTime
+                    val periodization = state.value.activeProgramPeriodization
+
+                    val exercisesForSummary: List<ExerciseWithSets>
+                    val progressionData: List<Pair<PlannedExercise, List<LoggedSetData>>>
+
+                    if (page.exercises.isEmpty() || page.isLoading) {
+                        val dbData = withContext(ioDispatcher) {
+                            loggingRepository.getExercisesWithSetsSync(workout.id)
+                        }
+                        exercisesForSummary = withContext(defaultDispatcher) {
+                            dbData.map { rel ->
+                                val parsedStrategy =
+                                    ProgressionStrategyParser.parseOrNull(rel.exercise.progressionStrategyJson, jsonParser)
+                                val parsedPreset =
+                                    ProgressionPreset.fromStored(rel.exercise.progressionPreset)
+                                val activeStrategy = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
+                                    adjustStrategyForBlock(it, periodization, parsedPreset)
+                                } ?: parsedStrategy
+                                ExerciseWithSets(
+                                    clientId = caches.clientIdFor(rel.exercise.id),
+                                    exercise = rel.exercise,
+                                    template = caches.template(rel.exercise.exerciseId),
+                                    sets = rel.sets.toImmutableList(),
+                                    historicalBest1RM = caches.personalRecord(
+                                        rel.exercise.workoutId, rel.exercise.exerciseId
+                                    ),
+                                    isPrInSession = false,
+                                    progressionStrategy = activeStrategy,
+                                    progressionPreset = parsedPreset
+                                )
+                            }
+                        }
+                        progressionData = dbData.map { rel ->
+                            rel.exercise to rel.sets.map { it.toLoggedSetData() }
+                        }
                     } else {
-                        SurveySaveState.FAILED
-                    }
-                    return@launch
-                }
-                val sessionStartTime = state.value.sessionStartTime
-                val periodization = state.value.activeProgramPeriodization
-
-                val exercisesForSummary: List<ExerciseWithSets>
-                val progressionData: List<Pair<PlannedExercise, List<LoggedSetData>>>
-
-                if (page.exercises.isEmpty() || page.isLoading) {
-                    val dbData = withContext(ioDispatcher) {
-                        loggingRepository.getExercisesWithSetsSync(workout.id)
-                    }
-                    exercisesForSummary = withContext(ioDispatcher) {
-                        dbData.map { rel ->
-                            val parsedStrategy =
-                                ProgressionStrategyParser.parseOrNull(rel.exercise.progressionStrategyJson, jsonParser)
-                            val parsedPreset =
-                                ProgressionPreset.fromStored(rel.exercise.progressionPreset)
-                            val activeStrategy = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
-                                adjustStrategyForBlock(it, periodization, parsedPreset)
-                            } ?: parsedStrategy
-                            ExerciseWithSets(
-                                clientId = caches.clientIdFor(rel.exercise.id),
-                                exercise = rel.exercise,
-                                template = caches.template(rel.exercise.exerciseId),
-                                sets = rel.sets.toImmutableList(),
-                                historicalBest1RM = caches.personalRecord(
-                                    rel.exercise.workoutId, rel.exercise.exerciseId
-                                ),
-                                isPrInSession = false,
-                                progressionStrategy = activeStrategy,
-                                progressionPreset = parsedPreset
-                            )
+                        exercisesForSummary = page.exercises
+                        progressionData = page.exercises.map { ex ->
+                            ex.exercise to ex.sets.map { it.toLoggedSetData() }
                         }
                     }
-                    progressionData = dbData.map { rel ->
-                        rel.exercise to rel.sets.map { it.toLoggedSetData() }
+
+                    // R4:LOGIC-001b: an empty session must not be completed — the survey would claim a
+                    // workout that has no logged work. Say why, write nothing.
+                    if (exercisesForSummary.none { ex -> ex.sets.any { it.isCompleted } }) {
+                        state.update {
+                            it.copy(
+                                showSurvey = false,
+                                errorMessage = "No sets logged — nothing to finish"
+                            )
+                        }
+                        return@launch
                     }
-                } else {
-                    exercisesForSummary = page.exercises
-                    progressionData = page.exercises.map { ex ->
-                        ex.exercise to ex.sets.map { it.toLoggedSetData() }
-                    }
-                }
 
-                // R4:LOGIC-001b: an empty session must not be completed — the survey would claim a
-                // workout that has no logged work. Say why, write nothing.
-                if (exercisesForSummary.none { ex -> ex.sets.any { it.isCompleted } }) {
-                    state.update {
-                        it.copy(
-                            showSurvey = false,
-                            errorMessage = "No sets logged — nothing to finish"
-                        )
-                    }
-                    return@launch
-                }
-
-                userPrefsRepository.clearSessionStart()
-
-                val progress = withContext(ioDispatcher) {
-                    computeProgressUpdates(
-                        dayId = workout.dayId,
-                        programId = periodization?.programId,
-                        periodization = periodization,
-                        progressionData = progressionData,
-                        nameByPlannedId = exercisesForSummary
-                            .associate { it.exercise.id to (it.template?.name ?: "Unknown") },
-                        sessionAlreadyCounted = false
-                    )
-                }
-                val targetUpdates = progress.targetUpdates
-                val nextSessionTargets = progress.nextSessionTargets
-
-                val previousSessionVolume = withContext(ioDispatcher) {
-                    workoutRepository.getPreviousSessionVolume(
-                        dayId = workout.dayId,
-                        beforeDate = workout.scheduledDate
-                    )
-                }
-
-                val previousSessionDuration = withContext(ioDispatcher) {
-                    workoutRepository.getPreviousSessionDuration(
-                        dayId = workout.dayId,
-                        beforeDate = workout.scheduledDate
-                    )
-                }
-
-                // The exclusion is stated now. It used to be carried by the fact that this
-                // workout's blockType column is still NULL right here — true, but only because
-                // markWorkoutCompleteWithSurvey runs a dozen lines BELOW. See WorkoutRepository.
-                val blockPRs: Map<Long, Double> = if (periodization != null) {
+                    val nameByPlannedId = exercisesForSummary
+                        .associate { it.exercise.id to (it.template?.name ?: "Unknown") }
                     val exerciseTemplateIds = exercisesForSummary
                         .map { it.exercise.exerciseId }
                         .distinct()
-                    workoutRepository.getBlockPRsForExercises(
-                        exerciseTemplateIds,
-                        periodization.blockType.name,
-                        excludeWorkoutId = workout.id
-                    )
-                } else emptyMap()
 
-                val summary = withContext(defaultDispatcher) {
-                    AnalyticsCalculator.calculateSessionSummary(
-                        exercises = exercisesForSummary,
-                        startTimeMillis = sessionStartTime,
-                        nowMillis = timeSource.wallClockMs(),
-                        previousSessionTonnage = previousSessionVolume,
-                        previousSessionDurationMinutes = previousSessionDuration,
-                        blockPRs = blockPRs
-                    )
-                }
-
-                loggingRepository.completeWorkoutAndProgressTargets(
-                    workoutId = workout.id,
-                    sleep = sleep,
-                    stress = stress,
-                    fatigueRating = fatigueRating,
-                    bodyweightKg = bodyweightKg,
-                    targetUpdates = targetUpdates,
-                    slotUpdates = progress.slotUpdates,
-                    durationMinutes = summary.durationMinutes.takeIf { it > 0L },
-                    blockType = periodization?.blockType?.name,
-                    weekInBlock = periodization?.weekInBlock,
-                    sessionStartedAt = summary.sessionStartedAt
-                )
-
-                // Saved; a refused service stop must not surface as "Failed to save workout".
-                toggle.stopRestTimer()
-
-                state.update { current ->
-                    val p = current.pageCache[date] ?: return@update current
-                    val persistentLabels =
-                        current.dayLabels as PersistentMap<LocalDate, DayLabel>
-                    val dayType = p.workout?.dayType ?: "Custom"
-                    p.workout?.let { w ->
-                        val updatesById = targetUpdates.associateBy { it.plannedExerciseId }
-                        val mergedExercises = p.exercises.map { exWithSets ->
-                            // targetDisplay must flip before the update lookup; rows without an
-                            // update otherwise keep the open-session form.
-                            val completed =
-                                exWithSets.copy(targetDisplay = completedSummary(exWithSets.sets))
-                            val update =
-                                updatesById[exWithSets.exercise.id] ?: return@map completed
-                            completed.copy(
-                                exercise = exWithSets.exercise.copy(
-                                    nextSessionTargetWeight = update.weight,
-                                    nextSessionTargetReps = update.reps,
-                                    nextSessionTargetRpe = update.rpe,
-                                    consecutiveFailures = update.failures
+                    val (progress, previousSessionVolume, previousSessionDuration, blockPRs) =
+                        withContext(ioDispatcher) {
+                            coroutineScope {
+                                val progressDef = async {
+                                    computeProgressUpdates(
+                                        dayId = workout.dayId,
+                                        programId = periodization?.programId,
+                                        periodization = periodization,
+                                        progressionData = progressionData,
+                                        nameByPlannedId = nameByPlannedId,
+                                        sessionAlreadyCounted = false
+                                    )
+                                }
+                                val prevVolDef = async {
+                                    workoutRepository.getPreviousSessionVolume(
+                                        dayId = workout.dayId,
+                                        beforeDate = workout.scheduledDate
+                                    )
+                                }
+                                val prevDurDef = async {
+                                    workoutRepository.getPreviousSessionDuration(
+                                        dayId = workout.dayId,
+                                        beforeDate = workout.scheduledDate
+                                    )
+                                }
+                                val blockPrsDef = async {
+                                    if (periodization != null) {
+                                        workoutRepository.getBlockPRsForExercises(
+                                            exerciseTemplateIds,
+                                            periodization.blockType.name,
+                                            excludeWorkoutId = workout.id
+                                        )
+                                    } else emptyMap()
+                                }
+                                FinishIoReads(
+                                    progress = progressDef.await(),
+                                    previousSessionVolume = prevVolDef.await(),
+                                    previousSessionDuration = prevDurDef.await(),
+                                    blockPRs = blockPrsDef.await()
                                 )
-                            )
-                        }.toImmutableList()
-                        val persistentCache =
-                            current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
-                        current.copy(
-                            pageCache = persistentCache.put(
-                                date, p.copy(
-                                    workout = w.copy(isCompleted = true),
-                                    exercises = mergedExercises
-                                )
-                            ),
-                            dayLabels = persistentLabels.put(
-                                date, DayLabel(dayType, isCompleted = true)
-                            )
+                            }
+                        }
+                    val targetUpdates = progress.targetUpdates
+                    val nextSessionTargets = progress.nextSessionTargets
+
+                    val summary = withContext(defaultDispatcher) {
+                        AnalyticsCalculator.calculateSessionSummary(
+                            exercises = exercisesForSummary,
+                            startTimeMillis = sessionStartTime,
+                            nowMillis = timeSource.wallClockMs(),
+                            previousSessionTonnage = previousSessionVolume,
+                            previousSessionDurationMinutes = previousSessionDuration,
+                            blockPRs = blockPRs
                         )
-                    } ?: current
-                }
-                state.update {
-                    it.copy(
-                        showSurvey = false,
-                        isSessionFinished = true,
-                        sessionSummary = summary,
-                        nextSessionTargets = nextSessionTargets.toImmutableList()
+                    }
+
+                    loggingRepository.completeWorkoutAndProgressTargets(
+                        workoutId = workout.id,
+                        sleep = sleep,
+                        stress = stress,
+                        fatigueRating = fatigueRating,
+                        bodyweightKg = bodyweightKg,
+                        targetUpdates = targetUpdates,
+                        slotUpdates = progress.slotUpdates,
+                        durationMinutes = summary.durationMinutes.takeIf { it > 0L },
+                        blockType = periodization?.blockType?.name,
+                        weekInBlock = periodization?.weekInBlock,
+                        sessionStartedAt = summary.sessionStartedAt
                     )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Finish workout failed", e)
-                state.update {
-                    it.copy(errorMessage = "Failed to save workout: ${e.localizedMessage}")
+
+                    // Clear persisted start only after the session write succeeds so a failed save preserves duration.
+                    try {
+                        userPrefsRepository.clearSessionStart()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Clearing session start failed after workout save", e)
+                    }
+
+                    // Saved; a refused service stop must not surface as "Failed to save workout".
+                    toggle.stopRestTimer()
+
+                    state.update { current ->
+                        val p = current.pageCache[date]
+                        val updatedBase = if (p != null && p.workout != null) {
+                            val w = p.workout
+                            val persistentLabels =
+                                current.dayLabels as PersistentMap<LocalDate, DayLabel>
+                            val dayType = w.dayType ?: "Custom"
+                            val updatesById = targetUpdates.associateBy { it.plannedExerciseId }
+                            val mergedExercises = p.exercises.map { exWithSets ->
+                                // targetDisplay must flip before the update lookup; rows without an
+                                // update otherwise keep the open-session form.
+                                val completed =
+                                    exWithSets.copy(targetDisplay = completedSummary(exWithSets.sets))
+                                val update =
+                                    updatesById[exWithSets.exercise.id] ?: return@map completed
+                                completed.copy(
+                                    exercise = exWithSets.exercise.copy(
+                                        nextSessionTargetWeight = update.weight,
+                                        nextSessionTargetReps = update.reps,
+                                        nextSessionTargetRpe = update.rpe,
+                                        consecutiveFailures = update.failures
+                                    )
+                                )
+                            }.toImmutableList()
+                            val persistentCache =
+                                current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                            current.copy(
+                                pageCache = persistentCache.put(
+                                    date, p.copy(
+                                        workout = w.copy(isCompleted = true),
+                                        exercises = mergedExercises
+                                    )
+                                ),
+                                dayLabels = persistentLabels.put(
+                                    date, DayLabel(dayType, isCompleted = true)
+                                )
+                            )
+                        } else {
+                            current
+                        }
+                        updatedBase.copy(
+                            showSurvey = false,
+                            isSessionFinished = true,
+                            sessionSummary = summary,
+                            nextSessionTargets = nextSessionTargets.toImmutableList(),
+                            sessionStartTime = 0L
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Finish workout failed", e)
+                    state.update {
+                        it.copy(errorMessage = "Failed to save workout: ${e.localizedMessage}")
+                    }
                 }
             }
+            job.invokeOnCompletion { isFinishing.set(false) }
+        } catch (t: Throwable) {
+            isFinishing.set(false)
+            throw t
         }
     }
+
+    private data class FinishIoReads(
+        val progress: ProgressUpdates,
+        val previousSessionVolume: Double?,
+        val previousSessionDuration: Long?,
+        val blockPRs: Map<Long, Double>
+    )
 
     /** What a finish writes: the row targets, the slots they belong to, and the card rows. */
     private data class ProgressUpdates(
@@ -520,12 +580,29 @@ internal class WorkoutSessionFinish(
                 val (workout, exercises) = stored
                 // The write below marks the workout complete, so an unfinished day must not reach it.
                 if (!workout.isCompleted) return@launch
-                val periodization = state.value.activeProgramPeriodization
+                val activePeriodization = state.value.activeProgramPeriodization
+                val workoutPeriodization = if (workout.blockType != null) {
+                    val blockType = BlockType.fromString(workout.blockType)
+                    val weekInBlock = (workout.weekInBlock ?: 1).coerceIn(1, blockType.maxWeeks)
+                    ProgramPeriodization(
+                        programId = workout.programId.takeIf { it > 0L }
+                            ?: activePeriodization?.programId ?: 0L,
+                        programName = activePeriodization?.programName.orEmpty(),
+                        blockType = blockType,
+                        weekInBlock = weekInBlock,
+                        currentWeek = activePeriodization?.currentWeek ?: weekInBlock,
+                        progressionScheme = activePeriodization?.progressionScheme ?: "RPE-based"
+                    )
+                } else {
+                    activePeriodization
+                }
+                val resolvedProgramId = workout.programId.takeIf { it > 0L }
+                    ?: activePeriodization?.programId
                 val progress = withContext(ioDispatcher) {
                     computeProgressUpdates(
                         dayId = workout.dayId,
-                        programId = periodization?.programId,
-                        periodization = periodization,
+                        programId = resolvedProgramId,
+                        periodization = workoutPeriodization,
                         progressionData = exercises.map { rel ->
                             rel.exercise to rel.sets.map { it.toLoggedSetData() }
                         },

@@ -11,12 +11,12 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.services.WorkoutTimerService
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "IronLog"
 
@@ -47,6 +48,10 @@ internal class WorkoutSessionToggle(
     private val startRestTimer: (Int) -> Unit,
     private val startExerciseRestTimer: (Int) -> Unit = startRestTimer,
     private val timeSource: TimeSource,
+    private val nextTempId: (() -> Long)? = null,
+    private val evictOtherPagesAndResetPrCache: (LocalDate) -> Unit = {},
+    private val exerciseRestSeconds: StateFlow<Map<Long, Int>>? = null,
+    private val loadedExerciseRestIds: Set<Long>? = null,
 ) {
 
     fun stopRestTimer() {
@@ -81,6 +86,7 @@ internal class WorkoutSessionToggle(
             var timerDuration = 0
             var timerTemplateId: Long? = null
             var startTimerChangedTo: Long? = null
+            var prAffected = false
             toggleMutex.withLock {
                 try {
                     val currentState = state.value
@@ -88,28 +94,30 @@ internal class WorkoutSessionToggle(
                     // the set id cannot be verified, and half-applying skipped the session start time.
                     val page = currentState.pageCache[date] ?: return@launch
                     val mutation = computeToggleMutationFor(
-                        page,
-                        setId,
-                        isCompleted,
-                        activeFocusTarget.value,
-                        timeSource.wallClockMs(),
-                        ::findNextTarget,
+                        page = page,
+                        setId = setId,
+                        isCompleted = isCompleted,
+                        activeFocusTarget = activeFocusTarget.value,
+                        now = timeSource.wallClockMs(),
+                        nextTempId = nextTempId,
+                        findNextTarget = ::findNextTarget,
                     )
                     if (mutation.rejectedZeroWeight) {
                         dbSyncError.trySend("Enter a weight before logging the set")
                         return@launch
                     }
                     toggledSet = mutation.exercises.flatMap { it.sets }.find { it.id == setId }
+                    val hasCompletedSetsAfterToggle =
+                        mutation.exercises.flatMap { it.sets }.any { it.isCompleted }
                     // Before the state update: observeFocusSeed would otherwise see the new page with the old target.
                     activeFocusTarget.value = mutation.focusTarget
                     state.update { state ->
                         val freshPage = state.pageCache[date] ?: return@update state
-                        val hasCompletedSets =
-                            mutation.exercises.flatMap { it.sets }.any { it.isCompleted }
                         val newSessionStartTime = when {
                             mutation.isFirstComplete && state.sessionStartTime == 0L ->
                                 timeSource.wallClockMs()
-                            mutation.didUndoSet1 && !hasCompletedSets -> 0L
+                            !isCompleted && !hasCompletedSetsAfterToggle &&
+                                freshPage.workout?.isCompleted != true -> 0L
                             else -> state.sessionStartTime
                         }
                         if (newSessionStartTime != state.sessionStartTime) {
@@ -118,12 +126,8 @@ internal class WorkoutSessionToggle(
 
                         val hadPr = freshPage.exercises.find { ex -> ex.sets.any { s -> s.id == setId } }?.isPrInSession == true
                         val hasPr = mutation.exercises.find { ex -> ex.sets.any { s -> s.id == setId } }?.isPrInSession == true
-                        val isNewPr = hasPr && !hadPr
-                        val baseCache = if (isNewPr) {
-                            (state.pageCache as PersistentMap<LocalDate, WorkoutPageState>).filterKeys { it == date }.toPersistentMap()
-                        } else {
-                            state.pageCache as PersistentMap<LocalDate, WorkoutPageState>
-                        }
+                        prAffected = hadPr || hasPr || !isCompleted
+                        val baseCache = state.pageCache as PersistentMap<LocalDate, WorkoutPageState>
                         state.copy(
                             pageCache = baseCache.put(
                                 date, freshPage.copy(
@@ -134,6 +138,7 @@ internal class WorkoutSessionToggle(
                             sessionStartTime = newSessionStartTime,
                         )
                     }
+                    if (prAffected) evictOtherPagesAndResetPrCache(date)
                     // Persisted so a process death mid-session does not lose the start time.
                     if (mutation.isFirstComplete) {
                         val startTimeToSave = state.value.sessionStartTime
@@ -142,7 +147,7 @@ internal class WorkoutSessionToggle(
                                 userPrefsRepository.saveSessionStart(startTimeToSave, date)
                             }
                         }
-                    } else if (mutation.didUndoSet1 && state.value.sessionStartTime == 0L) {
+                    } else if (!isCompleted && !hasCompletedSetsAfterToggle && startTimerChangedTo == 0L) {
                         scope.launch(ioDispatcher) {
                             userPrefsRepository.clearSessionStart()
                         }
@@ -156,13 +161,14 @@ internal class WorkoutSessionToggle(
                             timerTemplateId = mutation.exercises
                                 .firstOrNull { ex -> ex.sets.any { it.id == setId } }?.exercise?.exerciseId
                         }
-                    } else if (mutation.didUndoSet1) {
-                        if (!mutation.exercises.flatMap { it.sets }
-                                .any { it.isCompleted }) shouldStopTimer = true
+                    } else if (!hasCompletedSetsAfterToggle) {
+                        shouldStopTimer = true
                     }
                     backoffsToPersist = mutation.backoffsToPersist
                     backoffsToRemove = mutation.backoffsToRemove
                     exerciseId = backoffsToPersist.firstOrNull()?.plannedExerciseId ?: 0L
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(
                         TAG, "toggleSetCompleted mutation failed", e
@@ -187,38 +193,65 @@ internal class WorkoutSessionToggle(
                         }
                         loggingRepository.updateSetCompleted(realSetId, isCompleted)
                     } else if (isCompleted) {
+                        val key = BackoffKey(date, setId)
                         val newDeferred = CompletableDeferred<Long>()
-                        if (resolvedBackoffIds.putIfAbsent(
-                                BackoffKey(date, setId), newDeferred
-                            ) != null
-                        ) {
-                            val existing = resolvedBackoffIds[BackoffKey(date, setId)]
+                        if (resolvedBackoffIds.putIfAbsent(key, newDeferred) != null) {
+                            val existing = resolvedBackoffIds[key]
                             val resolvedId = existing?.await() ?: setId
                             if (resolvedId > 0) {
                                 loggingRepository.persistResolvedSetCompleted(resolvedId, capturedSet)
+                                activeInput.update { input ->
+                                    if (input?.setId == setId) input.copy(setId = resolvedId) else input
+                                }
                             }
                         } else {
                             try {
                                 val page = state.value.pageCache[date]
                                 val exWithSet =
                                     page?.exercises?.find { it.sets.any { s -> s.id == setId } }
-                                val targetSet = exWithSet?.sets?.find { it.id == setId }
-                                if (targetSet != null && exWithSet != null) {
+                                val targetSet = exWithSet?.sets?.find { it.id == setId } ?: capturedSet
+                                val targetExId = exWithSet?.exercise?.id ?: targetSet?.plannedExerciseId
+                                if (targetSet != null && targetExId != null && targetExId > 0L) {
                                     val newId = loggingRepository.addSetToExerciseAndReturnId(
-                                        exWithSet.exercise.id, targetSet.copy(
+                                        targetExId, targetSet.copy(
                                             id = 0L, isCompleted = true
                                         )
                                     )
                                     newDeferred.complete(newId)
+                                    if (pendingBackoffDeletes.remove(key)) {
+                                        loggingRepository.deleteSet(newId)
+                                        resolvedBackoffIds.remove(key)
+                                    } else {
+                                        state.update { current ->
+                                            val p = current.pageCache[date] ?: return@update current
+                                            val updatedExercises = p.exercises.map { ex ->
+                                                if (ex.exercise.id != targetExId) ex
+                                                else ex.copy(
+                                                    sets = ex.sets.map { s ->
+                                                        if (s.id == setId) s.copy(id = newId) else s
+                                                    }.toImmutableList()
+                                                )
+                                            }.toImmutableList()
+                                            val persistentCache =
+                                                current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                                            current.copy(
+                                                pageCache = persistentCache.put(
+                                                    date, p.copy(exercises = updatedExercises)
+                                                )
+                                            )
+                                        }
+                                        activeInput.update { input ->
+                                            if (input?.setId == setId) input.copy(setId = newId) else input
+                                        }
+                                    }
                                 } else {
-                                    newDeferred.completeExceptionally(IllegalStateException("Target set lost")); resolvedBackoffIds.remove(
-                                        BackoffKey(date, setId)
-                                    )
+                                    newDeferred.completeExceptionally(IllegalStateException("Target set lost"))
+                                    resolvedBackoffIds.remove(key)
                                 }
                             } catch (e: Exception) {
-                                newDeferred.completeExceptionally(e); resolvedBackoffIds.remove(
-                                    BackoffKey(date, setId)
-                                ); throw e
+                                newDeferred.completeExceptionally(e)
+                                resolvedBackoffIds.remove(key)
+                                throw e
                             }
                         }
                     }
@@ -229,6 +262,8 @@ internal class WorkoutSessionToggle(
                             if (d != null) {
                                 try {
                                     val resolved = d.await(); if (resolved > 0) resolved else null
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     null
                                 }
@@ -240,6 +275,9 @@ internal class WorkoutSessionToggle(
                     realIdsToRemove.forEach { realId ->
                         loggingRepository.deleteSet(realId)
                         sets.forgetResolvedBackoff(realId)
+                    }
+                    capturedPersist.forEach { tempSet ->
+                        pendingBackoffDeletes.remove(BackoffKey(date, tempSet.id))
                     }
                     val idMap = mutableMapOf<Long, Long>()
                     capturedPersist.forEach { tempSet ->
@@ -256,6 +294,8 @@ internal class WorkoutSessionToggle(
                                 if (resolvedId > 0) {
                                     idMap[tempSet.id] = resolvedId
                                 }
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.e(TAG, "Existing deferred failed in toggleSetCompleted", e)
                             }
@@ -326,6 +366,8 @@ internal class WorkoutSessionToggle(
                             ) else input
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "DB sync failed in toggleSetCompleted", e)
                     dbSyncError.trySend("Set not saved — try again")
@@ -334,7 +376,12 @@ internal class WorkoutSessionToggle(
             }
             if (shouldStartTimer) {
                 // A length chosen for this exercise wins; it must not overwrite the global default.
-                val own = timerTemplateId?.let { userPrefsRepository.getExerciseRestSeconds(it).first() }
+                val own = timerTemplateId?.let { templateId ->
+                    val cached = exerciseRestSeconds?.value?.get(templateId)
+                    if (cached != null) cached
+                    else if (loadedExerciseRestIds != null && templateId in loadedExerciseRestIds) null
+                    else userPrefsRepository.getExerciseRestSeconds(templateId).first()
+                }
                 if (own != null) startExerciseRestTimer(own) else startRestTimer(timerDuration)
             }
             if (shouldStopTimer) stopRestTimer()

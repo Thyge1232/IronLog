@@ -17,11 +17,13 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Named
 
@@ -55,6 +57,39 @@ class DefaultWorkoutPageLoader @Inject constructor(
 ) : WorkoutPageLoader {
 
     override val caches: PageSupportCaches = PageSupportCaches()
+    private val inFlightTemplates = ConcurrentHashMap<Long, CompletableDeferred<Exercise?>>()
+
+    private suspend fun fetchTemplatesCoalesced(missingIds: List<Long>): Map<Long, Exercise?> {
+        if (missingIds.isEmpty()) return emptyMap()
+        val owned = LinkedHashMap<Long, CompletableDeferred<Exercise?>>()
+        val awaiting = LinkedHashMap<Long, CompletableDeferred<Exercise?>>()
+        missingIds.distinct().forEach { id ->
+            val fresh = CompletableDeferred<Exercise?>()
+            val existing = inFlightTemplates.putIfAbsent(id, fresh)
+            if (existing == null) owned[id] = fresh else awaiting[id] = existing
+        }
+        val result = LinkedHashMap<Long, Exercise?>()
+        if (owned.isNotEmpty()) {
+            try {
+                val fetched = exerciseRepository.getExercisesByIds(owned.keys).associateBy { it.id }
+                owned.forEach { (id, deferred) ->
+                    val exercise = fetched[id]
+                    deferred.complete(exercise)
+                    if (exercise != null) result[id] = exercise
+                }
+            } catch (t: Throwable) {
+                owned.values.forEach { it.completeExceptionally(t) }
+                throw t
+            } finally {
+                owned.forEach { (id, deferred) -> inFlightTemplates.remove(id, deferred) }
+            }
+        }
+        awaiting.forEach { (id, deferred) ->
+            val exercise = deferred.await()
+            if (exercise != null) result[id] = exercise
+        }
+        return result
+    }
 
     override suspend fun load(
         date: LocalDate,
@@ -83,7 +118,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
         val fetched = coroutineScope {
             val tpl = async {
                 if (missingTplIds.isNotEmpty()) {
-                    exerciseRepository.getExercisesByIds(missingTplIds.toSet()).associateBy { it.id }
+                    fetchTemplatesCoalesced(missingTplIds)
                 } else emptyMap<Long, Exercise?>()
             }
             val hist = async {
@@ -111,7 +146,12 @@ class DefaultWorkoutPageLoader @Inject constructor(
         }
 
         caches.putTemplates(fetched.templates)
-        caches.putPersonalRecords(workout.id, fetched.personalRecords)
+        val cachedPrs = if (missingPrIds.isNotEmpty()) {
+            missingPrIds.associateWith { id -> fetched.personalRecords[id] ?: 0.0 }
+        } else {
+            fetched.personalRecords
+        }
+        caches.putPersonalRecords(workout.id, cachedPrs)
 
         PageLoadDbResult(
             workout = workout,
@@ -121,7 +161,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
             // under a page that is mid-build, and the row would render as "Unknown Exercise".
             tplSnapshot = caches.templateSnapshot() + fetched.templates,
             histSnapshot = fetched.history,
-            prSnapshot = caches.personalRecordsForWorkout(workout.id) + fetched.personalRecords,
+            prSnapshot = caches.personalRecordsForWorkout(workout.id) + cachedPrs,
             blockPrSnapshot = fetched.blockPersonalRecords
         )
     }

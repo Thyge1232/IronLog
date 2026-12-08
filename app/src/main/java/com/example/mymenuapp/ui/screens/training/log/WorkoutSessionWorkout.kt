@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.example.mymenuapp.data.models.DayLabel
-import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.LoggingRepository.CreateSessionResult
 import com.example.mymenuapp.data.repository.ProgramRepository
@@ -13,17 +12,16 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "IronLog"
 
@@ -39,15 +37,31 @@ internal class WorkoutSessionWorkout(
     private val dbSyncError: Channel<String>,
     private val weekAdvancedEvent: MutableSharedFlow<WeekAdvanceUndoPayload>,
     private val pages: WorkoutSessionPages,
+    private val activeInput: MutableStateFlow<ActiveInputTarget?>? = null,
+    private val activeFocusTarget: MutableStateFlow<FocusTarget?>? = null,
+    private val drainToggleDbChannel: suspend () -> Unit = {},
 ) {
     private fun getVolumeMultiplier(): Float =
         state.value.activeProgramPeriodization?.weekConfig?.volumeMultiplier ?: 1.0f
 
+    private fun clearInteractionIfCurrentPage(date: LocalDate) {
+        if (state.value.currentPageDate == date) {
+            activeInput?.value = null
+            activeFocusTarget?.value = null
+            state.update {
+                if (it.currentPageDate == date && it.isEditingCompletedSession) {
+                    it.copy(isEditingCompletedSession = false)
+                } else it
+            }
+        }
+    }
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> {
         return withContext(ioDispatcher) {
             try {
                 loggingRepository.getPreviousNotesForExercise(templateExerciseId, date)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to fetch previous notes for exercise $templateExerciseId", e)
                 emptyList<Pair<String, String>>()
@@ -82,6 +96,8 @@ internal class WorkoutSessionWorkout(
                     "Note saved${name?.let { " to $it" } ?: ""}"
                 }
                 notesSaved.trySend(msg)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to persist exercise notes", e)
                 // B4. Success emits "Note saved"; failure used to emit nothing at all, so a lost
@@ -97,22 +113,35 @@ internal class WorkoutSessionWorkout(
         templateDayId: Long, date: LocalDate, forceOverwrite: Boolean = false
     ) {
         scope.launch {
-            when (val result =
-                loggingRepository.createSessionFromTemplate(
-                    templateDayId, date, forceOverwrite, getVolumeMultiplier()
-                )) {
-                is CreateSessionResult.Success -> {
-                    pages.invalidateCache(date)
-
-                }
-
-                is CreateSessionResult.Conflict -> state.update {
-                    it.copy(
-                        pendingTemplateDayId = templateDayId,
-                        pendingTemplateDate = date,
-                        showTemplateOverwriteDialog = true
+            try {
+                drainToggleDbChannel()
+                when (
+                    loggingRepository.createSessionFromTemplate(
+                        templateDayId, date, forceOverwrite, getVolumeMultiplier()
                     )
+                ) {
+                    is CreateSessionResult.Success -> {
+                        clearInteractionIfCurrentPage(date)
+                        pages.invalidateCache(date)
+                    }
+
+                    is CreateSessionResult.Conflict -> state.update {
+                        it.copy(
+                            pendingTemplateDayId = templateDayId,
+                            pendingTemplateDate = date,
+                            showTemplateOverwriteDialog = true
+                        )
+                    }
+
+                    else -> state.update {
+                        it.copy(errorMessage = "Template not found")
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Create workout from template failed", e)
+                state.update { it.copy(errorMessage = "Failed to create workout: ${e.message}") }
             }
         }
     }
@@ -120,13 +149,38 @@ internal class WorkoutSessionWorkout(
     fun confirmOverwriteWorkout() {
         val dayId = state.value.pendingTemplateDayId ?: return
         val date = state.value.pendingTemplateDate ?: return
-        state.update { it.copy(showTemplateOverwriteDialog = false) }
-        scope.launch {
-            loggingRepository.createSessionFromTemplate(
-                dayId, date, forceOverwrite = true, volumeMultiplier = getVolumeMultiplier()
+        state.update {
+            it.copy(
+                showTemplateOverwriteDialog = false,
+                pendingTemplateDayId = null,
+                pendingTemplateDate = null
             )
+        }
+        scope.launch {
+            try {
+                drainToggleDbChannel()
+                when (
+                    loggingRepository.createSessionFromTemplate(
+                        dayId, date, forceOverwrite = true, volumeMultiplier = getVolumeMultiplier()
+                    )
+                ) {
+                    is CreateSessionResult.Success -> {
+                        clearInteractionIfCurrentPage(date)
+                        pages.invalidateCache(date)
+                    }
 
-            pages.invalidateCache(date)
+                    is CreateSessionResult.Conflict -> Unit
+
+                    else -> state.update {
+                        it.copy(errorMessage = "Template not found")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Confirm overwrite workout failed", e)
+                state.update { it.copy(errorMessage = "Failed to overwrite workout: ${e.message}") }
+            }
         }
     }
 
@@ -147,8 +201,13 @@ internal class WorkoutSessionWorkout(
     ) {
         scope.launch {
             try {
-                when (val result = loggingRepository.copyFullWorkout(sourceDate, targetDate, forceOverwrite)) {
-                    is LoggingRepository.CopyWorkoutResult.Success -> pages.invalidateCache(targetDate)
+                drainToggleDbChannel()
+                when (loggingRepository.copyFullWorkout(sourceDate, targetDate, forceOverwrite)) {
+                    is LoggingRepository.CopyWorkoutResult.Success -> {
+                        clearInteractionIfCurrentPage(targetDate)
+                        pages.invalidateCache(targetDate)
+                    }
+
                     is LoggingRepository.CopyWorkoutResult.Conflict -> state.update {
                         it.copy(
                             pendingCopySourceDate = sourceDate,
@@ -156,8 +215,9 @@ internal class WorkoutSessionWorkout(
                             showCopyOverwriteDialog = true
                         )
                     }
-
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Copy workout failed", e)
                 state.update { it.copy(errorMessage = "Copy failed: ${e.message}") }
@@ -168,13 +228,26 @@ internal class WorkoutSessionWorkout(
     fun confirmCopyOverwrite() {
         val source = state.value.pendingCopySourceDate ?: return
         val target = state.value.pendingCopyTargetDate ?: return
-        state.update { it.copy(showCopyOverwriteDialog = false) }
+        state.update {
+            it.copy(
+                showCopyOverwriteDialog = false,
+                pendingCopySourceDate = null,
+                pendingCopyTargetDate = null
+            )
+        }
         scope.launch {
             try {
+                drainToggleDbChannel()
                 when (loggingRepository.copyFullWorkout(source, target, forceOverwrite = true)) {
-                    is LoggingRepository.CopyWorkoutResult.Success -> pages.invalidateCache(target)
-                    is LoggingRepository.CopyWorkoutResult.Conflict -> Unit // impossible with forceOverwrite
+                    is LoggingRepository.CopyWorkoutResult.Success -> {
+                        clearInteractionIfCurrentPage(target)
+                        pages.invalidateCache(target)
+                    }
+
+                    is LoggingRepository.CopyWorkoutResult.Conflict -> Unit
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Copy overwrite failed", e)
                 state.update { it.copy(errorMessage = "Copy failed: ${e.message}") }
@@ -195,29 +268,61 @@ internal class WorkoutSessionWorkout(
     fun deleteWorkout(date: LocalDate) {
         scope.launch {
             state.update { it.copy(isDeletingWorkout = true) }
-            userPrefsRepository.clearSessionStart()
-            val workoutId = state.value.pageCache[date]?.workout?.id ?: run {
-                state.update { it.copy(isDeletingWorkout = false) }; return@launch
-            }
-            state.update { current ->
-                val persistentCache =
-                    current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
-                val prunedCache = persistentCache.filterKeys { it == date }.toPersistentMap()
-                val persistentLabels =
-                    current.dayLabels as PersistentMap<LocalDate, DayLabel>
-                current.copy(
-                    pageCache = prunedCache.put(date, WorkoutPageState.empty(date)),
-                    dayLabels = persistentLabels.remove(date),
-                    sessionStartTime = 0L
-                )
-            }
-
             try {
-                loggingRepository.deleteWorkoutCascade(workoutId)
+                drainToggleDbChannel()
+                val workout = state.value.pageCache[date]?.workout ?: return@launch
+                val workoutId = workout.id
+                val previousSessionStartTime = state.value.sessionStartTime
+                val savedStartDate = try {
+                    userPrefsRepository.getSessionStart().first()?.second
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not read session start date before delete", e)
+                    null
+                }
+                val matchesActiveSession = if (savedStartDate != null) {
+                    savedStartDate == date
+                } else {
+                    !workout.isCompleted && previousSessionStartTime > 0L
+                }
+
+                clearInteractionIfCurrentPage(date)
+                state.update { current ->
+                    val persistentCache =
+                        current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                    val persistentLabels =
+                        current.dayLabels as PersistentMap<LocalDate, DayLabel>
+                    current.copy(
+                        pageCache = persistentCache.put(date, WorkoutPageState.empty(date)),
+                        dayLabels = persistentLabels.remove(date),
+                        sessionStartTime = if (matchesActiveSession) 0L else current.sessionStartTime,
+                        isEditingCompletedSession = if (current.currentPageDate == date) false else current.isEditingCompletedSession
+                    )
+                }
+                pages.evictOtherPagesAndResetPrCache(date)
+
+                try {
+                    loggingRepository.deleteWorkoutCascade(workoutId)
+                    if (matchesActiveSession) {
+                        userPrefsRepository.clearSessionStart()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Delete workout failed", e)
+                    if (matchesActiveSession) {
+                        state.update { it.copy(sessionStartTime = previousSessionStartTime) }
+                    }
+                    // The reload can put the whole session back with no explanation, which reads as
+                    // the app having resurrected it. Say it did not delete.
+                    dbSyncError.trySend("Session not deleted — try again")
+                    pages.invalidateCache(date)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Delete workout failed", e)
-                // The reload can put the whole session back with no explanation, which reads as
-                // the app having resurrected it. Say it did not delete.
+                Log.e(TAG, "Delete workout pre-check failed", e)
                 dbSyncError.trySend("Session not deleted — try again")
                 pages.invalidateCache(date)
             } finally {
@@ -284,6 +389,8 @@ internal class WorkoutSessionWorkout(
                         newWeekInBlock = newWeekInBlock
                     )
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Week advance failed", e)
                 dbSyncError.trySend("Week not advanced — try again")
@@ -303,6 +410,8 @@ internal class WorkoutSessionWorkout(
                     weekInBlock = payload.previousWeekInBlock,
                     currentWeek = payload.previousCurrentWeek
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Week advance undo failed", e)
                 dbSyncError.trySend("Undo failed — the week stays advanced")
