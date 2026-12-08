@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ButtonDefaults
@@ -71,6 +72,8 @@ import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
@@ -103,20 +106,25 @@ fun QuickExercisePickerSheet(
     // Side 0 er "All"; muskelsiderne følger efter, så chip og side deler ét indeks.
     val pagerState = rememberPagerState(pageCount = { tabs.size + 1 })
     // SW-01: resultater kommer asynkront; land på den erstattede øvelses fane, når de findes.
-    var landedOnReplacing by remember { mutableStateOf(!isSwapMode || replacing == null) }
+    var landedOnReplacing by rememberSaveable { mutableStateOf(!isSwapMode || replacing == null) }
     val coroutineScope = rememberCoroutineScope()
-    var selectedEquipment by remember { mutableStateOf<EquipmentType?>(null) }
+    var selectedEquipmentName by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedEquipment = remember(selectedEquipmentName) {
+        selectedEquipmentName?.let { name -> EquipmentType.entries.firstOrNull { it.name == name } }
+    }
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect {
-            selectedEquipment = null
-        }
+        snapshotFlow { pagerState.currentPage }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect {
+                selectedEquipmentName = null
+            }
     }
     LaunchedEffect(tabs) {
         if (!landedOnReplacing && tabs.isNotEmpty()) {
-            pagerState.scrollToPage(
-                tabs.indexOf(replacing?.primaryMuscles?.firstOrNull()).coerceAtLeast(0) + 1
-            )
+            val idx = tabs.indexOf(replacing?.primaryMuscles?.firstOrNull())
+            pagerState.scrollToPage(if (idx >= 0) idx + 1 else 0)
             landedOnReplacing = true
         } else if (pagerState.currentPage >= tabs.size + 1 && tabs.isNotEmpty()) {
             pagerState.scrollToPage(0)
@@ -201,104 +209,18 @@ fun QuickExercisePickerSheet(
                 modifier = Modifier.padding(top = 4.dp)
             )
             if (tabs.isNotEmpty()) {
-                val muscleScrollState = rememberScrollState()
-                val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
-                val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Muscle",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .scrollAwareFadeEdges(
-                                SheetContainer,
-                                muscleCanLeft,
-                                muscleCanRight,
-                                fadeFraction = 0.08f
-                            )
-                            .horizontalScroll(muscleScrollState),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IronLogFilterChip(
-                            selected = pagerState.currentPage == 0,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-                            label = { Text("All") }
-                        )
-                        tabs.forEachIndexed { index, muscleGroup ->
-                            val isSelected = pagerState.currentPage == index + 1
-                            val label = muscleGroup.displayName()
-                            IronLogFilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    coroutineScope.launch {
-                                        pagerState.animateScrollToPage(index + 1)
-                                    }
-                                },
-                                label = { Text(label) }
-                            )
-                        }
+                PickerFilterBars(
+                    pagerState = pagerState,
+                    tabs = tabs,
+                    exercises = exercises,
+                    selectedEquipment = selectedEquipment,
+                    onSelectEquipment = { selectedEquipmentName = it?.name },
+                    isSwapMode = isSwapMode,
+                    replacing = replacing,
+                    onSelectPage = { page ->
+                        coroutineScope.launch { pagerState.animateScrollToPage(page) }
                     }
-                }
-            }
-            if (tabs.isNotEmpty()) {
-                val pageExercises = remember(pagerState.currentPage, tabs, exercises) {
-                    val page = pagerState.currentPage
-                    if (page == 0) {
-                        tabs.flatMap { exercises[it].orEmpty() }
-                    } else {
-                        tabs.getOrNull(page - 1)?.let { exercises[it] }.orEmpty()
-                    }
-                }
-                val availableEquipment = remember(pageExercises, isSwapMode, replacing) {
-                    pageExercises.filter { !isSwapMode || it.exercise.id != replacing?.id }
-                        .mapNotNull { it.exercise.equipment }.distinct()
-                        .sortedBy { it.name }
-                }
-                if (availableEquipment.isNotEmpty()) {
-                    val equipScrollState = rememberScrollState()
-                    val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
-                    val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Equipment",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .scrollAwareFadeEdges(
-                                    SheetContainer,
-                                    equipCanLeft,
-                                    equipCanRight,
-                                    fadeFraction = 0.08f
-                                )
-                                .horizontalScroll(equipScrollState),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            IronLogFilterChip(
-                                selected = selectedEquipment == null,
-                                onClick = { selectedEquipment = null },
-                                label = { Text("All") }
-                            )
-                            availableEquipment.forEach { equip ->
-                                IronLogFilterChip(
-                                    selected = selectedEquipment == equip,
-                                    onClick = {
-                                        selectedEquipment =
-                                            if (selectedEquipment == equip) null else equip
-                                    },
-                                    label = { Text(equipmentLabel(equip, null) ?: equip.name) }
-                                )
-                            }
-                        }
-                    }
-                }
+                )
             }
             if (tabs.isEmpty()) {
                 Box(
@@ -316,12 +238,13 @@ fun QuickExercisePickerSheet(
             } else {
                 HorizontalPager(
                     state = pagerState,
+                    key = { page -> if (page == 0) "ALL" else tabs.getOrNull(page - 1)?.name ?: page },
                     modifier = Modifier.weight(1f)
                 ) { page ->
                     val muscleGroup = tabs.getOrNull(page - 1)
                     val allExercises = remember(page, tabs, exercises) {
                         if (page == 0) {
-                            tabs.flatMap { exercises[it].orEmpty() }
+                            tabs.flatMap { exercises[it].orEmpty() }.distinctBy { it.exercise.id }
                         } else {
                             muscleGroup?.let { exercises[it] }.orEmpty()
                         }
@@ -405,6 +328,116 @@ fun QuickExercisePickerSheet(
                                     onClick = { onToggle(id) })
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PickerFilterBars(
+    pagerState: PagerState,
+    tabs: List<MuscleGroup>,
+    exercises: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>>,
+    selectedEquipment: EquipmentType?,
+    onSelectEquipment: (EquipmentType?) -> Unit,
+    isSwapMode: Boolean,
+    replacing: Exercise?,
+    onSelectPage: (Int) -> Unit
+) {
+    val currentPage by remember(pagerState) { derivedStateOf { pagerState.currentPage } }
+    val muscleScrollState = rememberScrollState()
+    val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
+    val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Muscle",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scrollAwareFadeEdges(
+                        SheetContainer,
+                        muscleCanLeft,
+                        muscleCanRight,
+                        fadeFraction = 0.08f
+                    )
+                    .horizontalScroll(muscleScrollState),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IronLogFilterChip(
+                    selected = currentPage == 0,
+                    onClick = { onSelectPage(0) },
+                    label = { Text("All") }
+                )
+                tabs.forEachIndexed { index, muscleGroup ->
+                    val isSelected = currentPage == index + 1
+                    val label = muscleGroup.displayName()
+                    IronLogFilterChip(
+                        selected = isSelected,
+                        onClick = { onSelectPage(index + 1) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+        val pageExercises = remember(currentPage, tabs, exercises) {
+            if (currentPage == 0) {
+                tabs.flatMap { exercises[it].orEmpty() }.distinctBy { it.exercise.id }
+            } else {
+                tabs.getOrNull(currentPage - 1)?.let { exercises[it] }.orEmpty()
+            }
+        }
+        val availableEquipment = remember(pageExercises, isSwapMode, replacing) {
+            pageExercises.filter { !isSwapMode || it.exercise.id != replacing?.id }
+                .mapNotNull { it.exercise.equipment }.distinct()
+                .sortedBy { it.name }
+        }
+        if (availableEquipment.isNotEmpty()) {
+            val equipScrollState = rememberScrollState()
+            val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
+            val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Equipment",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .scrollAwareFadeEdges(
+                            SheetContainer,
+                            equipCanLeft,
+                            equipCanRight,
+                            fadeFraction = 0.08f
+                        )
+                        .horizontalScroll(equipScrollState),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IronLogFilterChip(
+                        selected = selectedEquipment == null,
+                        onClick = { onSelectEquipment(null) },
+                        label = { Text("All") }
+                    )
+                    availableEquipment.forEach { equip ->
+                        IronLogFilterChip(
+                            selected = selectedEquipment == equip,
+                            onClick = {
+                                onSelectEquipment(if (selectedEquipment == equip) null else equip)
+                            },
+                            label = { Text(equipmentLabel(equip, null) ?: equip.name) }
+                        )
                     }
                 }
             }

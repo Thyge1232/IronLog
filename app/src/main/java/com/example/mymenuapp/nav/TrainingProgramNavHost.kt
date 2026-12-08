@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -81,7 +80,13 @@ fun TrainingProgramNavHost(
                 },
                 onCreateProgram = {
                     // ProgramList både viser eksisterende programmer og tilbyder at oprette et nyt.
-                    navController.navigate(Screen.ProgramList)
+                    navController.navigate(Screen.ProgramList) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 },
                 onCurrentDateChanged = { date ->
                     savedStateHandle["selected_exercises_date"] = date.toEpochDay()
@@ -179,7 +184,7 @@ fun TrainingProgramNavHost(
         composable<Screen.ExerciseLibrary> { backStackEntry ->
             val route = backStackEntry.toRoute<Screen.ExerciseLibrary>()
             val isBatchAddMode = route.isSelectionMode
-            var savedExerciseName by remember { mutableStateOf<String?>(null) }
+            var savedExerciseName by rememberSaveable { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) {
                 backStackEntry.savedStateHandle
                     .getStateFlow<String?>("saved_exercise_name", null)

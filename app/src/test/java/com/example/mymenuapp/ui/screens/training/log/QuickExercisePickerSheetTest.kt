@@ -259,4 +259,69 @@ class QuickExercisePickerSheetTest {
 
         assertEquals(1, created)
     }
+
+    @Test
+    fun `all tab deduplicates multi-muscle exercises without crashing`() {
+        val dip = ExerciseDao.ExerciseWithMeta(
+            exercise = Exercise(
+                id = 10L,
+                name = "Weighted Dip",
+                primaryMuscles = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS)
+            ),
+            lastWeight = null,
+            lastReps = null,
+            lastPerformedAt = null
+        )
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(
+                        MuscleGroup.CHEST to persistentListOf(dip),
+                        MuscleGroup.TRICEPS to persistentListOf(dip)
+                    ),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "dip",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onCreateExercise = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = false
+                )
+            }
+        }
+
+        compose.onNodeWithText("Weighted Dip").assertExists()
+    }
+
+    @Test
+    fun `swap mode falls back to all tab when replaced muscle group is missing`() {
+        val row = ExerciseDao.ExerciseWithMeta(
+            exercise = Exercise(id = 3L, name = "Barbell Row", primaryMuscles = listOf(MuscleGroup.BACK)),
+            lastWeight = null,
+            lastReps = null,
+            lastPerformedAt = null
+        )
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(MuscleGroup.BACK to persistentListOf(row)),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onCreateExercise = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = true,
+                    replacing = bench.exercise
+                )
+            }
+        }
+
+        compose.onNodeWithText("All").assertIsSelected()
+        compose.onNodeWithText("Back").assertIsNotSelected()
+    }
 }

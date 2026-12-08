@@ -159,11 +159,23 @@ fun ExerciseGridCard(
         }
     }
     val setReadOnly = isReadOnly && !setsEditable
-    // Numpad'ens overkant må ikke dække den aktive sæt-række; rækken beder listen scrolle sig fri (B3-05).
-    val activeSetFlow = remember(activeInputFlow) {
-        activeInputFlow.map { it?.setId }.distinctUntilChanged()
+    LaunchedEffect(isExpanded, setReadOnly) {
+        if (!isExpanded || setReadOnly) isDeleteMode = false
     }
-    val activeSetId by activeSetFlow.collectAsStateWithLifecycle(initialValue = null)
+    // Numpad'ens overkant må ikke dække den aktive sæt-række; rækken beder listen scrolle sig fri (B3-05).
+    val activeSetId = if (isExpanded) {
+        val exerciseId = item.exercise.id
+        val activeSetFlow = remember(activeInputFlow, exerciseId) {
+            activeInputFlow
+                .map { target -> target?.takeIf { it.exerciseId == exerciseId }?.setId }
+                .distinctUntilChanged()
+        }
+        activeSetFlow.collectAsStateWithLifecycle(
+            initialValue = activeInputFlow.value?.takeIf { it.exerciseId == exerciseId }?.setId
+        ).value
+    } else {
+        null
+    }
     val exerciseName = item.template?.name ?: "Exercise"
     val equipmentTag = remember(item.template?.equipment, item.template?.brand) {
         equipmentLabel(item.template?.equipment, item.template?.brand)
@@ -807,18 +819,27 @@ private const val PrBadgeBaseRatio = 17f / 20f
 
 /** PR-mærket bærer den delte 9-lappede bølge fra [DoneWavePolygon] (DS-015). */
 private val PrBadgeShape: Shape = object : Shape {
+    private var cachedSize: Size = Size.Unspecified
+    private var cachedOutline: Outline? = null
+    private val matrix = Matrix()
+
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density
     ): Outline {
         if (size.minDimension <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
-        val radius = size.minDimension / 2f * PrBadgeBaseRatio
-        val matrix = Matrix().apply {
-            setScale(radius, radius)
-            postTranslate(size.width / 2f, size.height / 2f)
+        synchronized(this) {
+            if (size == cachedSize) cachedOutline?.let { return it }
+            val radius = size.minDimension / 2f * PrBadgeBaseRatio
+            matrix.reset()
+            matrix.setScale(radius, radius)
+            matrix.postTranslate(size.width / 2f, size.height / 2f)
+            val outline = Outline.Generic(DoneWavePolygon.transformed(matrix).toPath().asComposePath())
+            cachedSize = size
+            cachedOutline = outline
+            return outline
         }
-        return Outline.Generic(DoneWavePolygon.transformed(matrix).toPath().asComposePath())
     }
 }
 

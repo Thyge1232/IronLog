@@ -289,6 +289,7 @@ fun UnifiedSetRow(
             step = weightIncrement,
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
+            interactionEnabled = isEditable,
             onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
             onTap = { onCellTap(AdjustType.WEIGHT, weightTapValue) }
         )
@@ -312,6 +313,7 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
+            interactionEnabled = isEditable,
             onTap = { onCellTap(AdjustType.REPS, repsText) }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -334,6 +336,7 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
+            interactionEnabled = isEditable,
             onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -451,7 +454,8 @@ fun SwipeAdjustCell(
     maxValue: Double = if (adjustType == AdjustType.REPS) 100.0 else 500.0,
     onCommit: (Double) -> Unit,
     onTap: () -> Unit,
-    isReadOnly: Boolean = false
+    isReadOnly: Boolean = false,
+    interactionEnabled: Boolean = !isReadOnly
 ) {
     val cellInputState by remember(activeInputFlow, setId, adjustType) {
         activeInputFlow.map { target ->
@@ -476,8 +480,14 @@ fun SwipeAdjustCell(
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
+    val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnCommit by rememberUpdatedState(onCommit)
+    val currentValueState by rememberUpdatedState(currentValue)
+    val currentStep by rememberUpdatedState(step)
+    val currentMinValue by rememberUpdatedState(minValue)
+    val currentEffectiveMax by rememberUpdatedState(effectiveMax)
+    val currentDragStepThresholdPx by rememberUpdatedState(dragStepThresholdPx)
     var rememberedValue by remember { mutableDoubleStateOf(currentValue) }
     var dragStartValue by remember { mutableDoubleStateOf(currentValue) }
     var totalDrag by remember { mutableFloatStateOf(0f) }
@@ -503,7 +513,6 @@ fun SwipeAdjustCell(
         isActive -> cellInputState.currentValue?.ifEmpty { fallbackText } ?: fallbackText
         else -> fallbackText
     }
-    val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
     val cellShape = SetCellShape
     val interactionSource = remember { MutableInteractionSource() }
     val isEmptyValue = displayText == EmptyCellValue
@@ -531,7 +540,7 @@ fun SwipeAdjustCell(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clickable(
-                enabled = !isReadOnly,
+                enabled = interactionEnabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = { currentOnTap() }
@@ -545,43 +554,55 @@ fun SwipeAdjustCell(
                     AdjustType.RPE -> "${prefix}Edit RPE, currently $displayText"
                 }
             }
-            .pointerInput(isCompleted, isReadOnly) {
-                if (isCompleted || isReadOnly) return@pointerInput
-                detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        haptic.perform(TouchRole.GRAB)
-                        val startValue = latestPlaceholderStart ?: rememberedValue
-                        dragStartValue = startValue
-                        rememberedValue = startValue
-                        totalDrag = 0f
-                        lastStep = 0
-                        isDragging = true
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        totalDrag += dragAmount.y
-                        val steps = (-totalDrag / dragStepThresholdPx).toInt()
-                        val newValue =
-                            (dragStartValue + steps * step).coerceIn(minValue, effectiveMax)
-                        if (steps != lastStep) {
-                            lastStep = steps
-                            rememberedValue = newValue
-                            haptic.perform(TouchRole.TICK)
+            .pointerInput(isCompleted, interactionEnabled) {
+                if (isCompleted || !interactionEnabled) return@pointerInput
+                try {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = {
+                            haptic.perform(TouchRole.GRAB)
+                            val startValue = latestPlaceholderStart ?: rememberedValue
+                            dragStartValue = startValue
+                            rememberedValue = startValue
+                            totalDrag = 0f
+                            lastStep = 0
+                            isDragging = true
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDrag += dragAmount.y
+                            val steps = (-totalDrag / currentDragStepThresholdPx).toInt()
+                            val newValue =
+                                (dragStartValue + steps * currentStep).coerceIn(
+                                    currentMinValue,
+                                    currentEffectiveMax
+                                )
+                            if (steps != lastStep) {
+                                lastStep = steps
+                                if (newValue != rememberedValue) {
+                                    rememberedValue = newValue
+                                    haptic.perform(TouchRole.TICK)
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            isDragging = false
+                            // Langt tryk uden træk skriver ellers pladsholderen som målt værdi (R1-BUG-01).
+                            if (lastStep != 0 && rememberedValue != dragStartValue) {
+                                currentOnCommit(rememberedValue)
+                            }
+                        },
+                        onDragCancel = {
+                            // Afbrudt træk ruller tilbage til startværdien og gemmer intet (#R4:LOGIC-021).
+                            isDragging = false
+                            totalDrag = 0f
+                            lastStep = 0
+                            rememberedValue = dragStartValue
                         }
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        // Langt tryk uden træk skriver ellers pladsholderen som målt værdi (R1-BUG-01).
-                        if (lastStep != 0) currentOnCommit(rememberedValue)
-                    },
-                    onDragCancel = {
-                        // Afbrudt træk ruller tilbage til startværdien og gemmer intet (#R4:LOGIC-021).
-                        isDragging = false
-                        totalDrag = 0f
-                        lastStep = 0
-                        rememberedValue = dragStartValue
-                    }
-                )
+                    )
+                } finally {
+                    isDragging = false
+                    rememberedValue = currentValueState
+                }
             }
             .then(cellModifier)
             .clip(cellShape)

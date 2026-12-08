@@ -256,7 +256,8 @@ fun WorkoutCalendarContent(
                         onFetchHistoryNotes = { exId -> onFetchHistoryNotes(exId, pageDate) },
                         onSetExerciseRestSeconds = onSetExerciseRestSeconds,
                         exerciseRestSeconds = exerciseRestSeconds,
-                        onEditExercise = onEditExercise
+                        onEditExercise = onEditExercise,
+                        isCurrentPage = pageDate == uiCurrentPageDate
                     )
                 }
             }

@@ -75,7 +75,10 @@ class WorkoutSessionAutoExpansionTest {
         )
     )
 
-    private fun show(expandedStates: SnapshotStateMap<String, Boolean>) {
+    private fun show(
+        expandedStates: SnapshotStateMap<String, Boolean>,
+        isCurrentPage: Boolean = true
+    ) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -98,7 +101,8 @@ class WorkoutSessionAutoExpansionTest {
                         onReorder = {},
                         onAddExercise = {},
                         expandedStates = expandedStates,
-                        onGoToToday = {}
+                        onGoToToday = {},
+                        isCurrentPage = isCurrentPage
                     )
                 }
             }
@@ -135,6 +139,17 @@ class WorkoutSessionAutoExpansionTest {
 
         compose.runOnIdle {
             assertEquals("præcis ét kort står åbent", listOf("ex_squat_1"), openCards(expandedStates))
+        }
+    }
+
+    @Test
+    fun `offscreen pager page does not auto-expand into shared expandedStates`() {
+        val expandedStates = mutableStateMapOf<String, Boolean>()
+        show(expandedStates, isCurrentPage = false)
+        compose.waitForIdle()
+
+        compose.runOnIdle {
+            assertEquals("ingen kort åbnes for en inaktiv side", emptyList<String>(), openCards(expandedStates))
         }
     }
 }

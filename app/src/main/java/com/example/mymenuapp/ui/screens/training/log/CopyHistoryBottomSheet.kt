@@ -41,6 +41,11 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private val COPY_DATE_THIS_YEAR_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+private val COPY_DATE_OTHER_YEAR_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun CopyHistoryBottomSheet(
@@ -146,7 +151,7 @@ private fun exerciseNamesLabel(stats: SessionStats?): String? {
 
 /** The row has no expandable state, so the state TalkBack needs is what a tap will do. */
 internal fun copyTargetLabel(targetDate: LocalDate?): String = targetDate?.let {
-    "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
+    "Copy to ${it.format(COPY_DATE_THIS_YEAR_FORMAT)}"
 } ?: "Copy this workout"
 
 internal fun copySheetTitle(targetDate: LocalDate?): String =
@@ -154,11 +159,13 @@ internal fun copySheetTitle(targetDate: LocalDate?): String =
 
 /** Årstallet står kun på datoen, så det kun vises når passet ikke er fra i år (#132 K-2). */
 internal fun sessionDateLabel(date: LocalDate, today: LocalDate): String = date.format(
-    DateTimeFormatter.ofPattern(
-        if (date.year == today.year) "EEE, MMM d" else "EEE, MMM d, yyyy",
-        Locale.ENGLISH
-    )
+    if (date.year == today.year) COPY_DATE_THIS_YEAR_FORMAT else COPY_DATE_OTHER_YEAR_FORMAT
 )
+
+private val COPY_DATE_THIS_YEAR_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+private val COPY_DATE_OTHER_YEAR_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
 
 @Composable
 private fun SessionRow(

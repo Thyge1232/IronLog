@@ -37,6 +37,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.flowWithLifecycle
 import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.ClipboardX
 import com.composables.icons.lucide.Lucide
@@ -58,6 +59,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+
+private val CALENDAR_SHORT_DATE_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 /** What Back closes on the calendar; `null` means Back leaves the screen. */
 internal enum class WorkoutBackAction { COMMIT_NUMPAD, CLOSE_CARD, GO_TO_TODAY }
@@ -128,22 +132,20 @@ fun WorkoutCalendarScreen(
     val rotationDays by viewModel.rotationLengthDays.collectAsStateWithLifecycle()
     val exerciseRestSeconds by viewModel.exerciseRestSeconds.collectAsStateWithLifecycle()
     val surveySaveState by viewModel.surveySaveState.collectAsStateWithLifecycle()
-    val timerState by viewModel.timerManager.timerState.collectAsStateWithLifecycle()
-    LaunchedEffect(timerState.secondsRemaining, timerState.isRunning) {
-        if (timerState.isRunning && timerState.secondsRemaining == 10) {
-            haptic.perform(TouchRole.TICK)
-        }
-    }
-
-
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel.timerManager, lifecycleOwner) {
+        viewModel.timerManager.timerState
+            .flowWithLifecycle(lifecycleOwner.lifecycle, Lifecycle.State.STARTED)
+            .map { it.isRunning && it.secondsRemaining == 10 }
+            .distinctUntilChanged()
+            .collect { atTenSeconds ->
+                if (atTenSeconds) haptic.perform(TouchRole.TICK)
+            }
+    }
+
     var firstResume by rememberSaveable { mutableStateOf(true) }
-    DisposableEffect(lifecycleOwner) {
-        viewModel.timerManager.setScreenMounted(true)
-        viewModel.timerManager.setActivityVisible(
-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        )
+    DisposableEffect(lifecycleOwner, viewModel) {
         // Observing an already resumed owner delivers one synthetic ON_RESUME; the page it
         // would reload was just loaded, so only later resumes refresh the cache.
         val observer = LifecycleEventObserver { _, event ->
@@ -153,11 +155,9 @@ fun WorkoutCalendarScreen(
                     // Holder "Copy from history" synlig, så snart der findes mindst ét afsluttet pas.
                     viewModel.loadRecentCompletedSessions()
                 }
-                Lifecycle.Event.ON_START -> viewModel.timerManager.setActivityVisible(true)
                 Lifecycle.Event.ON_STOP -> {
                     // LOGIC-026: the process may die while stopped; the typed value is committed first.
                     viewModel.onScreenStopped()
-                    viewModel.timerManager.setActivityVisible(false)
                 }
                 else -> Unit
             }
@@ -165,7 +165,6 @@ fun WorkoutCalendarScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            viewModel.timerManager.setScreenMounted(false)
         }
     }
 
@@ -318,7 +317,8 @@ fun WorkoutCalendarScreen(
 
     LaunchedEffect(Unit) {
         viewModel.scrollToToday.collect {
-            val target = PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, today).toInt()
+            val target = (PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, today).toInt())
+                .coerceIn(0, PAGER_PAGE_COUNT - 1)
             scope.launch { pagerState.animateScrollToPage(target) }
         }
     }
@@ -454,12 +454,10 @@ fun WorkoutCalendarScreen(
                 viewModel.copyWorkoutFromDate(sourceDate, target)
                 showCopyDatePicker = false
                 sheets.copyTargetEpochDay = null
-                viewModel.clearRecentCompletedSessions()
             },
             onDismiss = {
                 showCopyDatePicker = false
                 sheets.copyTargetEpochDay = null
-                viewModel.clearRecentCompletedSessions()
             }
         )
     }
@@ -470,7 +468,8 @@ fun WorkoutCalendarScreen(
             onPick = { picked ->
                 showDatePicker = false
                 val target =
-                    PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked).toInt()
+                    (PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, picked).toInt())
+                        .coerceIn(0, PAGER_PAGE_COUNT - 1)
                 scope.launch { pagerState.scrollToPage(target) }
             }
         )
@@ -492,7 +491,7 @@ fun WorkoutCalendarScreen(
         IronLogConfirmDialog(
             title = "Discard this workout?",
             body = "This deletes the exercises and logged sets for " +
-                discardDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)) + ".",
+                discardDate.format(CALENDAR_SHORT_DATE_FORMAT) + ".",
             confirmLabel = "Discard",
             onConfirm = {
                 discardPartialDate = null
@@ -527,9 +526,7 @@ fun WorkoutCalendarScreen(
         )
     }
     if (uiMeta.showCopyOverwriteDialog) {
-        val copyLabel = uiMeta.pendingCopyTargetDate?.format(
-            DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-        ) ?: "this date"
+        val copyLabel = uiMeta.pendingCopyTargetDate?.format(CALENDAR_SHORT_DATE_FORMAT) ?: "this date"
         IronLogConfirmDialog(
             title = "Replace workout?",
             body = "Replacing will delete all logged sets on $copyLabel.",
@@ -564,7 +561,7 @@ fun WorkoutCalendarScreen(
             }
         }
         if (uiMeta.isSessionFinished && uiMeta.sessionSummary != null) {
-            val sessionDate = pageToDate(pagerState.currentPage)
+            val sessionDate = currentPageDateState.value
             val sessionIsToday = sessionDate == today
             PostSessionFlashScreen(
                 summary = uiMeta.sessionSummary!!,
@@ -636,7 +633,8 @@ fun WorkoutCalendarScreen(
                     onCreateProgram = onCreateProgram,
                     onDateSelected = { selectedDate ->
                         val targetPage =
-                            PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
+                            (PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt())
+                                .coerceIn(0, PAGER_PAGE_COUNT - 1)
                         scope.launch { pagerState.animateScrollToPage(targetPage) }
                     },
                     onSelectedDateTapped = { showDatePicker = true },

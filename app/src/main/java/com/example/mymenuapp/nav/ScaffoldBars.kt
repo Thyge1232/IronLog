@@ -1,5 +1,6 @@
 package com.example.mymenuapp.nav
 
+import android.os.SystemClock
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,8 +54,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -68,6 +72,8 @@ import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /** DS-014: baren findes kun ved mindst ét logget sæt; der er ingen "log a set first"-tilstand. */
 @Composable
@@ -118,6 +124,54 @@ private const val TimerBarActionStackScale = 1.5f
 
 /** UX-004: baren bliver stående efter 0:00 og tæller op i dette vindue. */
 internal const val RestDoneWindowSeconds = 180
+
+internal fun restDoneElapsedSeconds(
+    startElapsedMs: Long?,
+    nowElapsedMs: Long = SystemClock.elapsedRealtime()
+): Int? {
+    if (startElapsedMs == null) return null
+    val deltaMs = nowElapsedMs - startElapsedMs
+    if (deltaMs < 0L) return null
+    val seconds = (deltaMs / 1000L).toInt()
+    return seconds.takeIf { it < RestDoneWindowSeconds }
+}
+
+@Composable
+internal fun TopBarTimerPill(
+    timerManager: TimerManager,
+    isNumpadOpen: Boolean
+) {
+    if (!isNumpadOpen) return
+    val timerSecondsRemaining by remember(timerManager) {
+        timerManager.timerState
+            .map { if (it.isRunning) it.secondsRemaining else null }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = timerManager.timerState.value.let { if (it.isRunning) it.secondsRemaining else null }
+    )
+    timerSecondsRemaining?.let { seconds ->
+        TimerPillBadge(seconds)
+    }
+}
+
+@Composable
+internal fun TimerPillBadge(secondsRemaining: Int) {
+    Surface(
+        shape = PillShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.padding(end = 4.dp)
+    ) {
+        Text(
+            text = formatRestTime(secondsRemaining),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
 
 internal fun formatRestDone(secondsAgo: Int): String = "+" + formatRestTime(secondsAgo)
 
@@ -493,8 +547,10 @@ private fun rememberFrameProgress(
     val progress = remember { mutableFloatStateOf(tickProgress) }
     val total by rememberUpdatedState(totalSeconds)
     val source by rememberUpdatedState(remainingMs)
-    if (!active && progress.floatValue != tickProgress) {
-        progress.floatValue = tickProgress
+    SideEffect {
+        if (!active && progress.floatValue != tickProgress) {
+            progress.floatValue = tickProgress
+        }
     }
     LaunchedEffect(active) {
         while (active) {
@@ -510,7 +566,7 @@ private fun RestTimerProgress(
     pulse: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val pulseAlpha = if (pulse) {
+    val pulseAlphaState: State<Float>? = if (pulse) {
         rememberInfiniteTransition(label = "restPulse").animateFloat(
             initialValue = 1f,
             targetValue = 0.7f,
@@ -519,14 +575,14 @@ private fun RestTimerProgress(
                 RepeatMode.Reverse
             ),
             label = "restPulseAlpha"
-        ).value
-    } else 1f
+        )
+    } else null
     val used = MaterialTheme.colorScheme.primary
     val remaining = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
     Box(
         modifier = modifier
             .height(3.dp)
-            .graphicsLayer { alpha = pulseAlpha }
+            .graphicsLayer { alpha = pulseAlphaState?.value ?: 1f }
             .drawBehind {
                 val stroke = size.height
                 val y = stroke / 2f

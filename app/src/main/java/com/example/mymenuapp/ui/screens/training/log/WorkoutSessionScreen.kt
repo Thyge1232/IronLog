@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -39,7 +39,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -84,6 +85,22 @@ sealed interface EmptyWorkoutAction {
 
 /** Fade over numpad-kanten: listen glider ud i baggrunden i stedet for et hårdt klip. */
 private val NumpadEdgeFade = 32.dp
+private val EMPTY_WORKOUT_DATE_FORMAT: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+
+private data class SessionInputProjection(
+    val hasActiveInput: Boolean,
+    val hasWarning: Boolean,
+    val activeExerciseId: Long?,
+    val activeSetId: Long?
+)
+
+private fun ActiveInputTarget?.toSessionProjection(): SessionInputProjection = SessionInputProjection(
+    hasActiveInput = this != null,
+    hasWarning = this?.let(::weightEchoWarning) != null,
+    activeExerciseId = this?.exerciseId,
+    activeSetId = this?.setId
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -110,7 +127,8 @@ fun WorkoutSessionScreen(
     expandedStates: SnapshotStateMap<String, Boolean>,
     onGoToToday: () -> Unit = {},
     onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null,
-    onEditExercise: (Long) -> Unit = {}
+    onEditExercise: (Long) -> Unit = {},
+    isCurrentPage: Boolean = true
 ) {
     val haptic = LocalHapticFeedback.current
     val exercises = remember(pageState.date) {
@@ -118,7 +136,10 @@ fun WorkoutSessionScreen(
     }
     // The drag effect outlives the page state it started with; reorder must still read fresh rows.
     val latestPageExercises by rememberUpdatedState(pageState.exercises)
-    val activeInput by activeInputFlow.collectAsStateWithLifecycle()
+    val currentOnReorder by rememberUpdatedState(onReorder)
+    val inputProjection by remember(activeInputFlow) {
+        activeInputFlow.map { it.toSessionProjection() }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = activeInputFlow.value.toSessionProjection())
     val isReadOnly = pageState.workout?.isCompleted == true
 
     // Første uafsluttede kort åbnes ved indgang; en manuel lukning bliver stående (R3:UX-004a).
@@ -126,7 +147,8 @@ fun WorkoutSessionScreen(
     // seedet venter derfor på forælderens clear ved settle i stedet for at brænde sidens ene seed.
     val seededDate = remember { mutableStateOf<LocalDate?>(null) }
     val mapEmpty = remember(expandedStates) { derivedStateOf { expandedStates.isEmpty() } }
-    LaunchedEffect(pageState.date, pageState.exercises, mapEmpty.value) {
+    LaunchedEffect(pageState.date, pageState.exercises, mapEmpty.value, isCurrentPage) {
+        if (!isCurrentPage) return@LaunchedEffect
         if (seededDate.value == pageState.date || pageState.exercises.isEmpty()) return@LaunchedEffect
         if (pageState.exercises.any { expandedStates[it.clientId] == true }) {
             // Siden har allerede et åbent kort: den er seedet, også hvis kortet lukkes igen.
@@ -151,7 +173,9 @@ fun WorkoutSessionScreen(
             .distinctUntilChanged()
             .drop(1)
             .collect { isDragging ->
-                if (!isDragging) onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
+                if (!isDragging) {
+                    currentOnReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
+                }
             }
     }
 
@@ -172,7 +196,7 @@ fun WorkoutSessionScreen(
     val numpadClearance = 16.dp
     // LX25: the pad's echo strip adds exactly NumpadEchoHeight to the room the list reserves.
     // K3-04: the weight warning adds up to two lines above the keys, so it must be reserved too.
-    val warningReserve = if (activeInput?.let(::weightEchoWarning) != null) {
+    val warningReserve = if (inputProjection.hasWarning) {
         with(LocalDensity.current) {
             MaterialTheme.typography.bodySmall.lineHeight.toDp() * 2
         } + 8.dp
@@ -189,12 +213,13 @@ fun WorkoutSessionScreen(
         pageState.exercises.associateBy { it.clientId }
     }
 
-    LaunchedEffect(activeFocusTarget) {
+    LaunchedEffect(activeFocusTarget, isCurrentPage) {
+        if (!isCurrentPage) return@LaunchedEffect
         val target = activeFocusTarget ?: return@LaunchedEffect
         // LX1: a seeded target marks its row but must not drag the screen to it — see the
         // `reveal` doc on FocusTarget. Only a target earned by logging a set opens a card.
         if (!target.reveal) return@LaunchedEffect
-        if (activeInput != null) return@LaunchedEffect
+        if (inputProjection.hasActiveInput) return@LaunchedEffect
         val targetClientId = exercises.find { it.exercise.id == target.exerciseId }?.clientId
         if (targetClientId != null && expandedStates[targetClientId] != true) {
             expandedStates.keys.forEach { key ->
@@ -211,9 +236,10 @@ fun WorkoutSessionScreen(
         }
     }
 
-    LaunchedEffect(activeInput?.exerciseId, activeInput?.setId) {
-        val input = activeInput ?: return@LaunchedEffect
-        val targetClientId = exercises.find { it.exercise.id == input.exerciseId }?.clientId
+    LaunchedEffect(inputProjection.activeExerciseId, inputProjection.activeSetId, isCurrentPage) {
+        if (!isCurrentPage) return@LaunchedEffect
+        val activeExerciseId = inputProjection.activeExerciseId ?: return@LaunchedEffect
+        val targetClientId = exercises.find { it.exercise.id == activeExerciseId }?.clientId
         if (targetClientId != null && expandedStates[targetClientId] != true) {
             expandedStates.keys.forEach { key ->
                 if (key != targetClientId) expandedStates[key] = false
@@ -221,7 +247,7 @@ fun WorkoutSessionScreen(
             expandedStates[targetClientId] = true
         }
         val index = withTimeoutOrNull(300L) {
-            snapshotFlow { exercises.indexOfFirst { it.exercise.id == input.exerciseId } }
+            snapshotFlow { exercises.indexOfFirst { it.exercise.id == activeExerciseId } }
                 .first { it != -1 }
         }
         if (index != null) {
@@ -243,22 +269,27 @@ fun WorkoutSessionScreen(
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(bottom = if (activeInput != null) numpadReserve else 0.dp)
-                        .drawWithContent {
-                            drawContent()
-                            if (activeInput != null && lazyListState.canScrollForward) {
-                                val fade = NumpadEdgeFade.toPx()
-                                // Listen slutter over pad'en; faden ligger ved dens egen bund (B3-09).
-                                val padEdge = size.height
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(Color.Transparent, screenBackground),
-                                        startY = padEdge - fade,
-                                        endY = padEdge
-                                    ),
-                                    topLeft = Offset(0f, padEdge - fade),
-                                    size = Size(size.width, fade)
-                                )
+                        .padding(bottom = if (inputProjection.hasActiveInput) numpadReserve else 0.dp)
+                        .drawWithCache {
+                            val fade = NumpadEdgeFade.toPx()
+                            // Listen slutter over pad'en; faden ligger ved dens egen bund (B3-09).
+                            val padEdge = size.height
+                            val scrimBrush = Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, screenBackground),
+                                startY = padEdge - fade,
+                                endY = padEdge
+                            )
+                            val scrimTopLeft = Offset(0f, padEdge - fade)
+                            val scrimSize = Size(size.width, fade)
+                            onDrawWithContent {
+                                drawContent()
+                                if (inputProjection.hasActiveInput && lazyListState.canScrollForward) {
+                                    drawRect(
+                                        brush = scrimBrush,
+                                        topLeft = scrimTopLeft,
+                                        size = scrimSize
+                                    )
+                                }
                             }
                         },
                     state = lazyListState,
@@ -270,7 +301,11 @@ fun WorkoutSessionScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(exercises, key = { it.clientId }, contentType = { "exercise_card" }) { item ->
+                    itemsIndexed(
+                        exercises,
+                        key = { _, item -> item.clientId },
+                        contentType = { _, _ -> "exercise_card" }
+                    ) { exerciseIndex, item ->
                         val currentItem = exerciseLookup[item.clientId] ?: item
                         val clientId = currentItem.clientId
                         val exerciseId = currentItem.exercise.id
@@ -284,21 +319,21 @@ fun WorkoutSessionScreen(
                             LaunchedEffect(isDragging) {
                                 if (isDragging) haptic.perform(TouchRole.GRAB)
                             }
-                            val exerciseIndex = exercises.indexOfFirst { it.clientId == item.clientId }
                             ExerciseGridCard(
                                 modifier = Modifier.semantics {
+                                    val exerciseLabel = currentItem.template?.name ?: "exercise"
                                     val actions = listOfNotNull(
                                         if (exerciseIndex > 0) {
-                                            CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} up") {
+                                            CustomAccessibilityAction("Move $exerciseLabel up") {
                                                 exercises.add(exerciseIndex - 1, exercises.removeAt(exerciseIndex))
-                                                onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
+                                                currentOnReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
                                                 true
                                             }
                                         } else null,
-                                        if (exerciseIndex != -1 && exerciseIndex < exercises.lastIndex) {
-                                            CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} down") {
+                                        if (exerciseIndex < exercises.lastIndex) {
+                                            CustomAccessibilityAction("Move $exerciseLabel down") {
                                                 exercises.add(exerciseIndex + 1, exercises.removeAt(exerciseIndex))
-                                                onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
+                                                currentOnReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
                                                 true
                                             }
                                         } else null
@@ -396,7 +431,7 @@ private fun EmptyWorkoutContent(
     ) {
         EmptyStateCompact(
             title = "Workout is empty",
-            subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
+            subtitle = date.format(EMPTY_WORKOUT_DATE_FORMAT),
             icon = Lucide.Dumbbell,
             actionLabel = "Add exercise",
             onAction = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
