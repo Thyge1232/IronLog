@@ -619,11 +619,13 @@ internal class WorkoutSessionExercises(
     }
 
     fun deleteExercise(plannedExerciseId: Long, date: LocalDate) {
-        deletedExercisesQueue.addLast(plannedExerciseId to date)
+        val head = synchronized(deletedExercisesQueue) {
+            deletedExercisesQueue.addLast(plannedExerciseId to date)
+            deletedExercisesQueue.firstOrNull()
+        }
         if (activeInput?.value?.exerciseId == plannedExerciseId) activeInput.value = null
         if (activeFocusTarget?.value?.exerciseId == plannedExerciseId) activeFocusTarget.value = null
         var prOrCompletedRemoved = false
-        val head = deletedExercisesQueue.firstOrNull()
         state.update { s ->
             val page = s.pageCache[date]
             val newCache = if (page != null) {
@@ -655,8 +657,10 @@ internal class WorkoutSessionExercises(
         }
         enqueueExerciseDbAction(
             onDrop = {
-                deletedExercisesQueue.remove(plannedExerciseId to date)
-                val next = deletedExercisesQueue.firstOrNull()
+                val next = synchronized(deletedExercisesQueue) {
+                    deletedExercisesQueue.remove(plannedExerciseId to date)
+                    deletedExercisesQueue.firstOrNull()
+                }
                 dbSyncError.trySend("Exercise not deleted — try again")
                 state.update {
                     it.copy(
@@ -674,8 +678,10 @@ internal class WorkoutSessionExercises(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error deleting exercise", e)
-                deletedExercisesQueue.remove(plannedExerciseId to date)
-                val next = deletedExercisesQueue.firstOrNull()
+                val next = synchronized(deletedExercisesQueue) {
+                    deletedExercisesQueue.remove(plannedExerciseId to date)
+                    deletedExercisesQueue.firstOrNull()
+                }
                 dbSyncError.trySend("Exercise not deleted — try again")
                 state.update {
                     if (it.deletedExerciseId == plannedExerciseId || next == null) {
@@ -692,15 +698,17 @@ internal class WorkoutSessionExercises(
     }
 
     fun dismissUndoSnackbar(exerciseId: Long? = null, targetDate: LocalDate? = null) {
-        if (exerciseId != null) {
-            val idx = deletedExercisesQueue.indexOfFirst { (id, d) ->
-                id == exerciseId && (targetDate == null || d == targetDate)
+        val next = synchronized(deletedExercisesQueue) {
+            if (exerciseId != null) {
+                val idx = deletedExercisesQueue.indexOfFirst { (id, d) ->
+                    id == exerciseId && (targetDate == null || d == targetDate)
+                }
+                if (idx >= 0) deletedExercisesQueue.removeAt(idx)
+            } else {
+                deletedExercisesQueue.removeFirstOrNull()
             }
-            if (idx >= 0) deletedExercisesQueue.removeAt(idx)
-        } else {
-            deletedExercisesQueue.removeFirstOrNull()
+            deletedExercisesQueue.firstOrNull()
         }
-        val next = deletedExercisesQueue.firstOrNull()
         state.update {
             it.copy(
                 showUndoSnackbar = next != null,
@@ -711,24 +719,25 @@ internal class WorkoutSessionExercises(
     }
 
     fun undoDeleteExercise(exerciseId: Long? = null, targetDate: LocalDate? = null) {
-        val popped = if (exerciseId != null) {
-            val idx = deletedExercisesQueue.indexOfFirst { (id, d) ->
-                id == exerciseId && (targetDate == null || d == targetDate)
+        val popped = synchronized(deletedExercisesQueue) {
+            if (exerciseId != null) {
+                val idx = deletedExercisesQueue.indexOfFirst { (id, d) ->
+                    id == exerciseId && (targetDate == null || d == targetDate)
+                }
+                val removed = if (idx >= 0) deletedExercisesQueue.removeAt(idx) else null
+                val resolvedDate = targetDate ?: removed?.second ?: state.value.deletedDate
+                resolvedDate?.let { exerciseId to it }
+            } else {
+                deletedExercisesQueue.removeFirstOrNull()
+                    ?: (state.value.deletedExerciseId to state.value.deletedDate)
+                        .takeIf { it.first != null && it.second != null }
+                        ?.let { it.first!! to it.second!! }
             }
-            val removed = if (idx >= 0) deletedExercisesQueue.removeAt(idx) else null
-            val resolvedDate = targetDate ?: removed?.second ?: state.value.deletedDate ?: return
-            exerciseId to resolvedDate
-        } else {
-            deletedExercisesQueue.removeFirstOrNull()
-                ?: (state.value.deletedExerciseId to state.value.deletedDate)
-                    .takeIf { it.first != null && it.second != null }
-                    ?.let { it.first!! to it.second!! }
-                ?: return
-        }
+        } ?: return
         val (toRestoreId, date) = popped
         enqueueExerciseDbAction(
             onDrop = {
-                val next = deletedExercisesQueue.firstOrNull()
+                val next = synchronized(deletedExercisesQueue) { deletedExercisesQueue.firstOrNull() }
                 dbSyncError.trySend("Undo failed — the exercise is still deleted")
                 state.update {
                     it.copy(
@@ -740,9 +749,9 @@ internal class WorkoutSessionExercises(
                 pages.invalidateCache(date)
             }
         ) {
-            val next = deletedExercisesQueue.firstOrNull()
             try {
                 loggingRepository.restoreExercise(toRestoreId)
+                val next = synchronized(deletedExercisesQueue) { deletedExercisesQueue.firstOrNull() }
                 state.update {
                     if (it.deletedExerciseId == toRestoreId || next == null) {
                         it.copy(
@@ -758,6 +767,7 @@ internal class WorkoutSessionExercises(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error restoring exercise", e)
+                val next = synchronized(deletedExercisesQueue) { deletedExercisesQueue.firstOrNull() }
                 dbSyncError.trySend("Undo failed — the exercise is still deleted")
                 state.update {
                     if (it.deletedExerciseId == toRestoreId || next == null) {
