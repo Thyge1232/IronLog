@@ -70,7 +70,8 @@ object PlannedVolumeCalculator {
                             dayName = daysById.getValue(slot.dayId).name,
                             dayId = slot.dayId,
                             slotId = slot.slotId,
-                            countedSets = counted
+                            countedSets = counted,
+                            slotUiKey = slot.slotUiKey
                         )
                     )
                 }

@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -106,9 +107,13 @@ internal fun DayTabsRow(
     var showMenu by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     // Dage fra første ikke-tomme liste animeres ikke ind (asynkron indlæsning); kun nyoprettede gør.
-    var seenDayIds by remember { mutableStateOf<Set<Long>?>(null) }
-    if (seenDayIds == null && days.isNotEmpty()) seenDayIds = days.mapTo(HashSet()) { it.id }
-    val initialDayIds = seenDayIds.orEmpty()
+    var seenDayKeys by remember { mutableStateOf<Set<Long>?>(null) }
+    LaunchedEffect(days) {
+        if (seenDayKeys == null && days.isNotEmpty()) {
+            seenDayKeys = days.mapTo(HashSet()) { it.uiKey }
+        }
+    }
+    val initialDayKeys = seenDayKeys
     Row(
         modifier = modifier
             .testTag(DayTabsRowTag)
@@ -126,16 +131,18 @@ internal fun DayTabsRow(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 days.forEachIndexed { index, day ->
-                    DayTab(
-                        day = day,
-                        isSelected = day.id == selectedDayId,
-                        animateIn = day.id !in initialDayIds,
-                        canMoveBack = index > 0,
-                        canMoveForward = index < days.lastIndex,
-                        onSelect = { onSelect(day.id) },
-                        onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
-                        onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } }
-                    )
+                    key(day.uiKey) {
+                        DayTab(
+                            day = day,
+                            isSelected = day.id == selectedDayId,
+                            animateIn = initialDayKeys != null && day.uiKey !in initialDayKeys,
+                            canMoveBack = index > 0,
+                            canMoveForward = index < days.lastIndex,
+                            onSelect = { onSelect(day.id) },
+                            onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
+                            onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } }
+                        )
+                    }
                 }
                 AddDayTab(onClick = onAddDay, showLabel = false)
             }
@@ -320,7 +327,7 @@ private fun DayTab(
     LaunchedEffect(Unit) {
         if (enter.value < 1f) enter.animateTo(1f, SpatialFastSpring)
     }
-    val background by animateColorAsState(
+    val background = animateColorAsState(
         targetValue = if (isSelected) colors.secondaryContainer else Color.Transparent,
         animationSpec = if (motion) SpatialFastColorSpring else snap(),
         label = "dayTabBackground"
@@ -342,7 +349,7 @@ private fun DayTab(
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(DayChipShape)
-            .background(background)
+            .drawBehind { drawRect(background.value) }
             .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, DayChipShape))
             .clickable(role = Role.Tab, onClick = onSelect)
             .semantics {
@@ -399,7 +406,7 @@ private fun AddDayTab(
             .clip(DayChipShape)
             .clickable(onClick = onClick)
             .then(if (showLabel) Modifier else Modifier.semantics { contentDescription = "Add day" })
-            .drawBehind {
+            .drawWithCache {
                 val stroke = 1.dp.toPx()
                 val radius = CornerRadius(24.dp.toPx())
                 val path = Path().apply {
@@ -416,7 +423,10 @@ private fun AddDayTab(
                         )
                     )
                 }
-                drawPath(path, outline, style = Stroke(width = stroke, pathEffect = dash))
+                val strokeStyle = Stroke(width = stroke, pathEffect = dash)
+                onDrawBehind {
+                    drawPath(path, outline, style = strokeStyle)
+                }
             }
             .padding(horizontal = if (showLabel) 12.dp else 0.dp),
         contentAlignment = Alignment.Center

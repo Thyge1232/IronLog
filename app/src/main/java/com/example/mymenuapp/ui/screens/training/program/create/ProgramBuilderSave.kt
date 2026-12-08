@@ -13,7 +13,8 @@ import kotlinx.serialization.json.Json
 internal data class SaveOutcome(
     val programId: Long,
     val dayIdMap: Map<Long, Long>,
-    val slotIdMap: Map<Long, Long>
+    val slotIdMap: Map<Long, Long>,
+    val savedWeightsByUiKey: Map<Long, Double?> = emptyMap()
 )
 
 // ─── SAVE (database half) ───────────────────────────────────────────────
@@ -69,6 +70,7 @@ internal class ProgramBuilderSaver(
 
         val dayIdMap = mutableMapOf<Long, Long>()
         val slotIdMap = mutableMapOf<Long, Long>()
+        val savedWeightsByUiKey = mutableMapOf<Long, Double?>()
 
         stateAtSave.days.forEachIndexed { dIndex, draftDay ->
             val realDayId = saved.second[dIndex].first
@@ -77,10 +79,11 @@ internal class ProgramBuilderSaver(
             draftDay.exercises.forEachIndexed { sIndex, draftSlot ->
                 val realSlotId = saved.second[dIndex].second.getOrNull(sIndex) ?: 0L
                 if (realSlotId > 0 && draftSlot.id != realSlotId) slotIdMap[draftSlot.id] = realSlotId
+                savedWeightsByUiKey[draftSlot.uiKey] = draftSlot.weight.toDoubleOrNull()
             }
         }
 
-        return SaveOutcome(saved.first, dayIdMap, slotIdMap)
+        return SaveOutcome(saved.first, dayIdMap, slotIdMap, savedWeightsByUiKey)
     }
 }
 
@@ -93,6 +96,29 @@ internal fun remapDays(
         id = dayIdMap[day.id] ?: day.id,
         exercises = day.exercises.map { slot ->
             slot.copy(id = slotIdMap[slot.id] ?: slot.id)
+        }.toImmutableList()
+    )
+}.toImmutableList()
+
+internal fun applySavedWeights(
+    days: List<WorkoutDayDraft>,
+    savedWeightsByUiKey: Map<Long, Double?>
+) = days.map { day ->
+    day.copy(
+        exercises = day.exercises.map { slot ->
+            if (slot.uiKey !in savedWeightsByUiKey) {
+                slot
+            } else {
+                val writtenWeight = savedWeightsByUiKey[slot.uiKey]
+                if (isSameTargetWeight(writtenWeight, slot.loadedTargetWeight)) {
+                    slot
+                } else {
+                    slot.copy(
+                        previousTargetWeight = null,
+                        loadedTargetWeight = writtenWeight
+                    )
+                }
+            }
         }.toImmutableList()
     )
 }.toImmutableList()

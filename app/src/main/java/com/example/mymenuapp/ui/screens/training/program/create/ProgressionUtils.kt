@@ -17,9 +17,13 @@ fun createBlockDefaultJsonForWeek(json: Json, reps: String, blockType: BlockType
     return json.encodeToString(ProgressionStrategy.serializer(), strategy)
 }
 
-fun createHitStandardJson(json: Json, slot: ExerciseSlotDraft): String {
+fun createHitStandardJson(
+    json: Json,
+    slot: ExerciseSlotDraft,
+    targetRpe: Float = slot.rpe.toFloatOrNull() ?: 9.0f
+): String {
     val strategy = ProgressionStrategy.RpeAuto(
-        targetRpe = 9.0f,
+        targetRpe = targetRpe,
         targetReps = slot.reps.toIntOrNull() ?: 8,
         backoffPercentage = 0.85f,
         backoffSetCount = 2,

@@ -13,7 +13,9 @@ import io.mockk.mockk
 import io.mockk.Runs
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -251,5 +253,56 @@ class TrainingProgramListViewModelTest {
 
             coVerify(exactly = 1) { repository.deleteProgram(1L) }
             assertNull(viewModel.uiState.value.showDeleteConfirmForId)
+        }
+
+    @Test
+    fun `confirming delete clears showDeleteConfirmForId synchronously before delete finishes`() =
+        runTest(testDispatcher) {
+            val gate = CompletableDeferred<Unit>()
+            coEvery { repository.deleteProgram(1L) } coAnswers { gate.await() }
+
+            viewModel.onEvent(TrainingProgramListEvent.OnRequestDeleteProgram(1L))
+            assertEquals(1L, viewModel.uiState.value.showDeleteConfirmForId)
+
+            viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(1L))
+            assertNull(viewModel.uiState.value.showDeleteConfirmForId)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { repository.deleteProgram(1L) }
+        }
+
+    @Test
+    fun `failed activation rollback restores only isActive without discarding concurrent updates`() =
+        runTest(testDispatcher) {
+            val programsFlow = MutableStateFlow(
+                listOf(
+                    summary(id = 1L, name = "Upper/Lower", isActive = false),
+                    summary(id = 2L, name = "PPL", isActive = true)
+                )
+            )
+            val gate = CompletableDeferred<Unit>()
+            every { repository.getAllProgramsDaySummary() } returns programsFlow
+            coEvery { repository.activateProgram(1L) } coAnswers {
+                gate.await()
+                throw RuntimeException("disk error")
+            }
+
+            val vm = TrainingProgramListViewModel(repository, timeSource)
+            vm.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(1L))
+
+            // Concurrent list update arrives while activateProgram is suspended
+            programsFlow.value = listOf(
+                summary(id = 1L, name = "Upper/Lower Renamed", isActive = true),
+                summary(id = 2L, name = "PPL", isActive = false)
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            val byId = vm.uiState.value.programs.associateBy { it.program.id }
+            assertEquals("Upper/Lower Renamed", byId.getValue(1L).program.name)
+            assertFalse(byId.getValue(1L).program.isActive)
+            assertTrue(byId.getValue(2L).program.isActive)
         }
 }

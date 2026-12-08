@@ -26,6 +26,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -131,10 +132,14 @@ fun MuscleTargetEditorSheet(
     val openingVisible = remember(hiddenMuscles) {
         MuscleGroup.entries.associateWith { it !in hiddenMuscles }
     }
-    val visibilityDirty = MuscleGroup.entries.any { muscle ->
-        (visibleState[muscle] ?: true) != openingVisible.getValue(muscle)
+    val isDirty by remember(openingTargets, openingVisible) {
+        derivedStateOf {
+            MuscleGroup.entries.any { muscle ->
+                (targetsState[muscle] ?: getDefaultTarget(muscle)) != openingTargets.getValue(muscle) ||
+                    (visibleState[muscle] ?: true) != openingVisible.getValue(muscle)
+            }
+        }
     }
-    val isDirty = targetsState.toMap() != openingTargets || visibilityDirty
     val currentIsDirty by rememberUpdatedState(isDirty)
     val requestDismiss = {
         if (isDirty) {
@@ -246,7 +251,11 @@ fun MuscleTargetEditorSheet(
             contentPadding = PaddingValues(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            itemsIndexed(MuscleGroup.entries, key = { _, muscle -> muscle.name }) { index, muscle ->
+            itemsIndexed(
+                MuscleGroup.entries,
+                key = { _, muscle -> muscle.name },
+                contentType = { _, _ -> "muscle_target_row" }
+            ) { index, muscle ->
                 val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
                 val effective = computeEffectiveTarget(
                     muscle, baseline, volumeMultiplier, rotationDays = rotationDays

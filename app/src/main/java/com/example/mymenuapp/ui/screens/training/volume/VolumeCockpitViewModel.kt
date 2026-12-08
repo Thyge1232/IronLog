@@ -27,15 +27,15 @@ import javax.inject.Named
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectIndexed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @HiltViewModel
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,20 +64,36 @@ class VolumeCockpitViewModel @Inject constructor(
         boundHost = host
         bindJob?.cancel()
         bindJob = viewModelScope.launch {
-            val first = host.programInputs.first().withoutEmptyDays()
-            val storedWeek = CyclePlan.cycle.getOrNull(selectedWeekIndex.value)
-            if (storedWeek == null ||
-                storedWeek.block != first.blockType ||
-                storedWeek.weekInBlock != first.weekInBlock
-            ) {
-                savedStateHandle.set(
-                    KEY_WEEK, CyclePlan.currentWeekIndex(first.blockType, first.weekInBlock) ?: 0
-                )
+            host.programInputs.collectIndexed { index, raw ->
+                val cleaned = raw.withoutEmptyDays()
+                if (index == 0) {
+                    val storedWeek = CyclePlan.cycle.getOrNull(selectedWeekIndex.value)
+                    if (storedWeek == null ||
+                        storedWeek.block != cleaned.blockType ||
+                        storedWeek.weekInBlock != cleaned.weekInBlock
+                    ) {
+                        savedStateHandle.set(
+                            KEY_WEEK,
+                            CyclePlan.currentWeekIndex(
+                                cleaned.blockType,
+                                cleaned.weekInBlock,
+                                clamp = true
+                            ) ?: 0
+                        )
+                    }
+                }
+                inputs.value = cleaned
             }
-            inputs.value = first
-            host.programInputs.drop(1).collect { inputs.value = it.withoutEmptyDays() }
         }
         bindActuals(host)
+    }
+
+    fun unbind() {
+        bindJob?.cancel()
+        bindJob = null
+        actualsJob?.cancel()
+        actualsJob = null
+        boundHost = null
     }
 
     private fun bindActuals(host: VolumeCockpitHost) {
@@ -197,36 +212,78 @@ class VolumeCockpitViewModel @Inject constructor(
         val hasTargets: Boolean get() = rows.isNotEmpty()
     }
 
-    val state: StateFlow<CockpitState?> =
-        combine(inputs, rawBaselines, selectedWeekIndex, baselinesError, actualByMuscle) {
-                inp, bases, weekIdx, hasErr, actuals ->
-            if (inp == null) return@combine null
-            withContext(defaultDispatcher) {
-                val wk = CyclePlan.cycle[weekIdx]
-                val unsorted = PlannedVolumeCalculator.computeLedger(inp, bases, wk)
-                val sorted = unsorted.sortedBy { it.muscle.displayName() } // VC-SORT: altid alfabetisk
-                val week1Rows = PlannedVolumeCalculator
-                    .computeLedger(inp, bases, CyclePlan.cycle.first())
-                val delta = computeDeltaLine(unsorted, week1Rows, CyclePlan.cycle.first())
-                CockpitState(
-                    week = wk,
-                    currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock, clamp = true),
-                    rows = sorted,
-                    inBandCount = unsorted.inBandCount(),
-                    restDaysPerRotation = inp.restDaysPerRotation,
-                    restDaysInList = inp.restDaysInList,
-                    trainingDaysPerRotation = inp.trainingDaysPerRotation,
-                    rotationDays = RotationCalculator.rotationLength(
-                        trainingDays = inp.trainingDaysPerRotation,
-                        restDaysInList = inp.restDaysInList,
-                        restDaysPerRotation = inp.restDaysPerRotation
-                    ),
-                    isAuto = inp.restDaysPerRotation < 0,
-                    delta = delta,
-                    hasError = hasErr,
-                    actualByMuscle = actuals
-                )
+    private data class Week1LedgerBundle(
+        val inputs: ProgramVolumeInputs,
+        val baselines: Map<MuscleGroup, Int>,
+        val week1Rows: List<LedgerRow>
+    )
+
+    private data class SelectedLedgerBundle(
+        val inputs: ProgramVolumeInputs,
+        val week: CycleWeek,
+        val sortedRows: List<LedgerRow>,
+        val inBandCount: Int,
+        val delta: DeltaLine?
+    )
+
+    private val week1Ledger: Flow<Week1LedgerBundle?> =
+        combine(inputs, rawBaselines) { inp, bases ->
+            if (inp == null) null else inp to bases
+        }
+            .distinctUntilChanged()
+            .map { pair ->
+                pair?.let { (inp, bases) ->
+                    Week1LedgerBundle(
+                        inputs = inp,
+                        baselines = bases,
+                        week1Rows = PlannedVolumeCalculator.computeLedger(inp, bases, CyclePlan.cycle.first())
+                    )
+                }
             }
+            .flowOn(defaultDispatcher)
+
+    private val selectedLedger: Flow<SelectedLedgerBundle?> =
+        combine(week1Ledger, selectedWeekIndex) { base, weekIdx ->
+            if (base == null) return@combine null
+            val wk = CyclePlan.cycle[weekIdx]
+            val unsorted = if (weekIdx == 0) {
+                base.week1Rows
+            } else {
+                PlannedVolumeCalculator.computeLedger(base.inputs, base.baselines, wk)
+            }
+            val sorted = unsorted.sortedBy { it.muscle.displayName() } // VC-SORT: altid alfabetisk
+            val delta = computeDeltaLine(unsorted, base.week1Rows, CyclePlan.cycle.first())
+            SelectedLedgerBundle(
+                inputs = base.inputs,
+                week = wk,
+                sortedRows = sorted,
+                inBandCount = unsorted.inBandCount(),
+                delta = delta
+            )
+        }.flowOn(defaultDispatcher)
+
+    val state: StateFlow<CockpitState?> =
+        combine(selectedLedger, baselinesError, actualByMuscle) { ledger, hasErr, actuals ->
+            if (ledger == null) return@combine null
+            val inp = ledger.inputs
+            CockpitState(
+                week = ledger.week,
+                currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock, clamp = true),
+                rows = ledger.sortedRows,
+                inBandCount = ledger.inBandCount,
+                restDaysPerRotation = inp.restDaysPerRotation,
+                restDaysInList = inp.restDaysInList,
+                trainingDaysPerRotation = inp.trainingDaysPerRotation,
+                rotationDays = RotationCalculator.rotationLength(
+                    trainingDays = inp.trainingDaysPerRotation,
+                    restDaysInList = inp.restDaysInList,
+                    restDaysPerRotation = inp.restDaysPerRotation
+                ),
+                isAuto = inp.restDaysPerRotation < 0,
+                delta = ledger.delta,
+                hasError = hasErr,
+                actualByMuscle = actuals
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     companion object {

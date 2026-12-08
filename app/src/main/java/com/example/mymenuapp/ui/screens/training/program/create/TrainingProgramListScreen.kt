@@ -163,10 +163,11 @@ fun TrainingProgramListScreen(
         }
     }
 
-    if (uiState.showDeleteConfirmForId != null) {
+    val deleteId = uiState.showDeleteConfirmForId
+    if (deleteId != null) {
         // The menu names its program but closes on Delete; the dialog carries the name onward.
         val deleteName = uiState.programs
-            .find { it.program.id == uiState.showDeleteConfirmForId }
+            .find { it.program.id == deleteId }
             ?.program?.name ?: "this program"
         IronLogConfirmDialog(
             title = "Delete program?",
@@ -174,15 +175,16 @@ fun TrainingProgramListScreen(
             confirmLabel = "Delete",
             icon = Lucide.Trash2,
             onConfirm = {
-                viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
+                viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(deleteId))
             },
             onDismiss = { viewModel.onEvent(TrainingProgramListEvent.OnDismissDeleteDialog) }
         )
     }
 
-    if (uiState.showActivateConfirmForId != null) {
+    val activateId = uiState.showActivateConfirmForId
+    if (activateId != null) {
         val activateName = uiState.programs
-            .find { it.program.id == uiState.showActivateConfirmForId }
+            .find { it.program.id == activateId }
             ?.program?.name ?: "this program"
         // Activating loses nothing, so the dialog keeps the primary tint on its confirm.
         IronLogConfirmDialog(
@@ -191,7 +193,7 @@ fun TrainingProgramListScreen(
             confirmLabel = "Switch",
             icon = Lucide.ArrowLeftRight,
             onConfirm = {
-                viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
+                viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(activateId))
             },
             onDismiss = { viewModel.onEvent(TrainingProgramListEvent.OnDismissActivateDialog) },
             destructive = false
@@ -313,7 +315,11 @@ fun TrainingProgramListScreen(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp + LocalBottomBarPadding.current),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(sortedPrograms, key = { it.program.id }) { summary ->
+                items(
+                    sortedPrograms,
+                    key = { it.program.id },
+                    contentType = { "program_card" }
+                ) { summary ->
                     ProgramCard(
                         summary = summary,
                         today = today,

@@ -24,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -58,10 +60,15 @@ fun CycleStrip(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentOnSelect by rememberUpdatedState(onSelect)
     val selectedWeek = cycle[selectedIndex]
     val compactLabel = LocalDensity.current.fontScale >= LARGE_CYCLE_LABEL_SCALE
     val barColor = MaterialTheme.colorScheme.onSurfaceVariant
     val selColor = MaterialTheme.colorScheme.primary
+    val caretPath = remember { Path() }
+    val maxMultiplier = remember(cycle) { cycle.maxOf { it.multiplier } }
+    val blockGroups = remember(cycle) { cycleBlockGroups(cycle) }
     val thumbIndex by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
         animationSpec = tween(durationMillis = 200),
@@ -77,11 +84,11 @@ fun CycleStrip(
             Canvas(
                 modifier = Modifier
                     .matchParentSize()
-                    .pointerInput(cycle.size, selectedIndex) {
+                    .pointerInput(cycle.size) {
                         detectTapGestures { off ->
                             val target = indexForX(off.x, size.width, cycle.size)
-                            if (target != selectedIndex) {
-                                onSelect(target)
+                            if (target != currentSelectedIndex) {
+                                currentOnSelect(target)
                                 haptic.perform(TouchRole.TICK)
                             }
                         }
@@ -89,22 +96,26 @@ fun CycleStrip(
                     .pointerInput(cycle.size) {
                         var last = -1
                         // Kun vandret slop starter drag; lodret drag skal videre til scroll.
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val i = indexForX(change.position.x, size.width, cycle.size)
-                            if (i != last) {
-                                last = i
-                                onSelect(i)
-                                haptic.perform(TouchRole.TICK)
+                        detectHorizontalDragGestures(
+                            onDragStart = { last = -1 },
+                            onDragEnd = { last = -1 },
+                            onDragCancel = { last = -1 },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val i = indexForX(change.position.x, size.width, cycle.size)
+                                if (i != last) {
+                                    last = i
+                                    currentOnSelect(i)
+                                    haptic.perform(TouchRole.TICK)
+                                }
                             }
-                        }
+                        )
                     }
             ) {
                 val n = cycle.size
                 val step = size.width / n
-                val maxM = cycle.maxOf { it.multiplier }
                 cycle.forEachIndexed { i, wk ->
-                    val hgt = barHeightFor(wk.multiplier, maxM, size.height)
+                    val hgt = barHeightFor(wk.multiplier, maxMultiplier, size.height)
                     val left = i * step + step * 0.18f
                     // Inaktive søjler på 0,75 alfa holder ≥3:1 mod fladen (ikke-tekst-kontrast).
                     drawRoundRect(
@@ -123,13 +134,12 @@ fun CycleStrip(
                     )
                 }
                 val tx = thumbIndex * step + step / 2f
-                val caret = Path().apply {
-                    moveTo(tx - 6.dp.toPx(), size.height * 0.86f)
-                    lineTo(tx + 6.dp.toPx(), size.height * 0.86f)
-                    lineTo(tx, size.height * 0.98f)
-                    close()
-                }
-                drawPath(caret, selColor)
+                caretPath.rewind()
+                caretPath.moveTo(tx - 6.dp.toPx(), size.height * 0.86f)
+                caretPath.lineTo(tx + 6.dp.toPx(), size.height * 0.86f)
+                caretPath.lineTo(tx, size.height * 0.98f)
+                caretPath.close()
+                drawPath(caretPath, selColor)
             }
 
             // Ugerne er tabs for TalkBack; Canvas alene kan ikke bære en tab-selector.
@@ -183,7 +193,7 @@ fun CycleStrip(
                 .fillMaxWidth()
                 .padding(top = 4.dp)
         ) {
-            cycleBlockGroups(cycle).forEach { (block, weeks) ->
+            blockGroups.forEach { (block, weeks) ->
                 Text(
                     text = block.stripCode,
                     style = MaterialTheme.typography.labelSmall,

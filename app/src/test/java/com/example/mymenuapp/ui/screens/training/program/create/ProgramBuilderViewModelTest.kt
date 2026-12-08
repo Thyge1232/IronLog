@@ -19,6 +19,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
@@ -2249,4 +2250,316 @@ class ProgramBuilderViewModelTest {
             viewModel.uiState.value.isLoading
         )
     }
+
+    @Test
+    fun `flushPendingSaveSuspend awaits saveMutex and completes even if caller job is cancelled`() =
+        runTest(testDispatcher) {
+            val firstSaveEntered = CompletableDeferred<Unit>()
+            val firstSaveRelease = CompletableDeferred<Unit>()
+            val savedNames = mutableListOf<String>()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val program: ProgramTemplate = firstArg()
+                savedNames += program.name
+                if (savedNames.size == 1) {
+                    firstSaveEntered.complete(Unit)
+                    firstSaveRelease.await()
+                }
+                val days: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>> = secondArg()
+                42L to days.mapIndexed { di, (_, slots) ->
+                    (100L + di) to slots.indices.map { si -> 200L + si }
+                }
+            }
+
+            viewModel.onProgramNameChange("First")
+            viewModel.addDay()
+            viewModel.flushPendingSave()
+            firstSaveEntered.await()
+
+            viewModel.onProgramNameChange("Second")
+            val exitJob = launch { viewModel.flushPendingSaveSuspend() }
+            runCurrent()
+            exitJob.cancel()
+
+            firstSaveRelease.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("First", "Second"), savedNames)
+            assertFalse(viewModel.uiState.value.isDirty)
+        }
+
+    @Test
+    fun `flushPendingSave falls back to detached scope when viewModelScope is already cancelled`() =
+        runTest(testDispatcher) {
+            val savedNames = mutableListOf<String>()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val program: ProgramTemplate = firstArg()
+                savedNames += program.name
+                val days: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>> = secondArg()
+                42L to days.mapIndexed { di, (_, slots) ->
+                    (100L + di) to slots.indices.map { si -> 200L + si }
+                }
+            }
+
+            viewModel.onProgramNameChange("AfterCancel")
+            viewModel.addDay()
+            viewModel.viewModelScope.cancel()
+            viewModel.flushPendingSave()
+            advanceUntilIdle()
+
+            assertEquals(listOf("AfterCancel"), savedNames)
+        }
+
+    @Test
+    fun `updateExerciseSlot syncs strategy JSON for all presets and preserves block RPE on BLOCK_DEFAULT`() =
+        runTest(testDispatcher) {
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+                Exercise(id = 1L, name = "Bench Press", preferredIncrementKg = 2.5f)
+            )
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.single().id
+            viewModel.onExercisesBatchSelected(dayId, listOf(1L))
+            advanceUntilIdle()
+            val slotId = viewModel.uiState.value.days.single().exercises.single().id
+
+            // BLOCK_DEFAULT: reps updates, block baseRpe (7.0) stays intact
+            viewModel.updateExerciseSlot(dayId, slotId, autoSave = false) {
+                it.copy(reps = "12", rpe = "9.5")
+            }
+            val blockStrategy = ProgressionStrategyParser.parseOrNull(
+                viewModel.uiState.value.days.single().exercises.single().progressionStrategyJson,
+                json
+            ) as ProgressionStrategy.RpeAuto
+            assertEquals(12, blockStrategy.targetReps)
+            assertEquals(BlockType.ACCUMULATION.weekConfig(1).baseRpe, blockStrategy.targetRpe, 0.001f)
+
+            // STRAIGHT_SETS: syncs reps and rpe
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+            viewModel.updateExerciseSlot(dayId, slotId, autoSave = false) {
+                it.copy(reps = "10", rpe = "8.5")
+            }
+            val straight = ProgressionStrategyParser.parseOrNull(
+                viewModel.uiState.value.days.single().exercises.single().progressionStrategyJson,
+                json
+            ) as ProgressionStrategy.RpeAuto
+            assertEquals(10, straight.targetReps)
+            assertEquals(8.5f, straight.targetRpe, 0.001f)
+
+            // DOUBLE_PROGRESSION: clamps maxReps >= minReps
+            viewModel.setDoubleProgressionRange(dayId, slotId, 8, 12)
+            viewModel.updateExerciseSlot(dayId, slotId, autoSave = false) {
+                it.copy(reps = "14", rpe = "8.0")
+            }
+            val dp = ProgressionStrategyParser.parseOrNull(
+                viewModel.uiState.value.days.single().exercises.single().progressionStrategyJson,
+                json
+            ) as ProgressionStrategy.DoubleProgression
+            assertEquals(14, dp.minReps)
+            assertEquals(14, dp.maxReps)
+            assertEquals(8.0f, dp.targetRpe, 0.001f)
+
+            // HIT_STANDARD: uses slot targetRpe instead of hardcoding 9.0
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.HIT_STANDARD)
+            viewModel.updateExerciseSlot(dayId, slotId, autoSave = false) {
+                it.copy(reps = "6", rpe = "8.5")
+            }
+            val hit = ProgressionStrategyParser.parseOrNull(
+                viewModel.uiState.value.days.single().exercises.single().progressionStrategyJson,
+                json
+            ) as ProgressionStrategy.RpeAuto
+            assertEquals(6, hit.targetReps)
+            assertEquals(8.5f, hit.targetRpe, 0.001f)
+        }
+
+    @Test
+    fun `onExercisesBatchSelected resolves remapped dayId when autosave completes during lookup`() =
+        runTest(testDispatcher) {
+            val lookupGate = CompletableDeferred<Unit>()
+            coEvery { exerciseRepository.getExercisesByIds(any()) } coAnswers {
+                lookupGate.await()
+                listOf(Exercise(id = 9L, name = "Squat", preferredIncrementKg = 2.5f))
+            }
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val days: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>> = secondArg()
+                42L to days.mapIndexed { di, (_, slots) ->
+                    (55L + di) to slots.indices.map { si -> 300L + si }
+                }
+            }
+
+            viewModel.onProgramNameChange("PPL")
+            viewModel.addDay()
+            val tempDayId = viewModel.uiState.value.days.single().id
+            viewModel.beginAddExercise(tempDayId)
+            viewModel.onExercisesBatchSelected(tempDayId, listOf(9L))
+
+            // Autosave remaps tempDayId -> 55L while exercise lookup is suspended
+            viewModel.flushPendingSave()
+            runCurrent()
+            assertEquals(55L, viewModel.uiState.value.days.single().id)
+
+            lookupGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.uiState.value.days.single().exercises.size)
+            assertEquals("Squat", viewModel.uiState.value.days.single().exercises.single().exerciseName)
+        }
+
+    @Test
+    fun `invalid first keystroke does not dirty state or clear isFirstKeystroke`() =
+        runTest(testDispatcher) {
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+                Exercise(id = 1L, name = "Squat")
+            )
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.single().id
+            viewModel.onExercisesBatchSelected(dayId, listOf(1L))
+            advanceUntilIdle()
+            val slotId = viewModel.uiState.value.days.single().exercises.single().id
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.SETS)
+            val beforeVersionDirty = viewModel.uiState.value.days.single().exercises.single().sets
+            viewModel.onNumpadInput("0")
+
+            assertEquals(beforeVersionDirty, viewModel.uiState.value.days.single().exercises.single().sets)
+            assertTrue(viewModel.uiState.value.activeInput!!.isFirstKeystroke)
+
+            viewModel.onNumpadInput("4")
+            assertEquals("4", viewModel.uiState.value.days.single().exercises.single().sets)
+            assertFalse(viewModel.uiState.value.activeInput!!.isFirstKeystroke)
+        }
+
+    @Test
+    fun `openVolumeCockpit and toggleDayExpanded commit active numpad input`() =
+        runTest(testDispatcher) {
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+                Exercise(id = 1L, name = "Bench")
+            )
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.single().id
+            viewModel.onExercisesBatchSelected(dayId, listOf(1L))
+            advanceUntilIdle()
+            val slotId = viewModel.uiState.value.days.single().exercises.single().id
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+            viewModel.onNumpadBackspace()
+            viewModel.openVolumeCockpit()
+
+            assertNull(viewModel.uiState.value.activeInput)
+            assertEquals("8", viewModel.uiState.value.days.single().exercises.single().reps)
+
+            viewModel.closeVolumeCockpit()
+            viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+            viewModel.onNumpadBackspace()
+            viewModel.toggleDayExpanded(dayId)
+
+            assertNull(viewModel.uiState.value.activeInput)
+            assertEquals("8", viewModel.uiState.value.days.single().exercises.single().reps)
+        }
+
+    @Test
+    fun `withBackoffCount updates sets to totalSets when backoffs reach zero and 1 otherwise`() {
+        val config = BlockType.ACCUMULATION.weekConfig(1)
+        val slot = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "1",
+            reps = "8",
+            rpe = "8.0",
+            progressionPreset = ProgressionPreset.CUSTOM,
+            progressionStrategyJson = json.encodeToString(
+                ProgressionStrategy.serializer(),
+                ProgressionStrategy.RpeAuto(
+                    targetReps = 8,
+                    targetRpe = 8.0f,
+                    backoffPercentage = 0.85f,
+                    backoffSetCount = 2
+                )
+            )
+        )
+        val withTwoBackoffs = slot.withBackoffCount(json, totalSets = 3, config = config)
+        assertEquals("1", withTwoBackoffs.sets)
+
+        val noBackoffs = slot.withBackoffCount(json, totalSets = 1, config = config)
+        assertEquals("1", noBackoffs.sets)
+        val parsed = ProgressionStrategyParser.parseOrNull(noBackoffs.progressionStrategyJson, json)
+            as ProgressionStrategy.RpeAuto
+        assertEquals(0, parsed.backoffSetCount)
+    }
+
+    @Test
+    fun `resetForNewProgram preserves baselines, targets, and hiddenMuscleGroups`() =
+        runTest(testDispatcher) {
+            every { targetRepository.getAllTargetsFlow() } returns flowOf(
+                mapOf(MuscleGroup.CHEST to 14)
+            )
+            every { userPrefsRepository.userPreferencesFlow } returns flowOf(
+                UserPreferences(
+                    startDate = null,
+                    nextWorkoutIndex = 0,
+                    hasSeenAiDisclaimer = false,
+                    hiddenMuscleGroups = setOf(MuscleGroup.CALVES)
+                )
+            )
+            val vm = ProgramBuilderViewModel(
+                json, programRepository, exerciseRepository, trainingProgramRepository,
+                loggingRepository, targetRepository, userPrefsRepository, testDispatcher, timeSource
+            )
+            advanceUntilIdle()
+
+            vm.resetForNewProgram()
+
+            assertEquals(mapOf(MuscleGroup.CHEST to 14), vm.uiState.value.muscleGroupTargetBaselines)
+            assertTrue(vm.uiState.value.muscleGroupTargets.isNotEmpty())
+            assertEquals(setOf(MuscleGroup.CALVES), vm.uiState.value.hiddenMuscleGroups)
+        }
+
+    @Test
+    fun `loadProgram clears isLoading when repository returns null`() = runTest(testDispatcher) {
+        coEvery { programRepository.getProgramById(99L) } returns null
+
+        viewModel.loadProgram(99L)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `saving a manually edited weight clears previousTargetWeight and updates loadedTargetWeight`() =
+        runTest(testDispatcher) {
+            val program = ProgramTemplate(id = 7L, name = "Upper", isDraft = false, isActive = false)
+            val day = WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0)
+            val slot = ExerciseSlot(
+                id = 5L,
+                workoutDayId = 10L,
+                exerciseId = 3L,
+                orderIndex = 0,
+                targetWeight = 82.5,
+                previousTargetWeight = 80.0,
+                progressionPreset = ProgressionPreset.NONE.name
+            )
+            coEvery { programRepository.getProgramById(7L) } returns program
+            every { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+                listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot)))
+            )
+            coEvery { exerciseRepository.getExercisesByIds(setOf(3L)) } returns listOf(
+                Exercise(id = 3L, name = "Bench")
+            )
+            coEvery { programRepository.saveFullProgram(any(), any()) } returns (7L to listOf(10L to listOf(5L)))
+
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            // Editing to "82.50" (numerically equal) preserves previousTargetWeight
+            viewModel.updateExerciseSlot(10L, 5L, autoSave = false) { it.copy(weight = "82.50") }
+            viewModel.saveProgramFinal()
+            advanceUntilIdle()
+            assertEquals(80.0, viewModel.uiState.value.days.single().exercises.single().previousTargetWeight!!, 0.0)
+
+            // Editing to "85" and saving clears previousTargetWeight and advances loadedTargetWeight
+            viewModel.updateExerciseSlot(10L, 5L, autoSave = false) { it.copy(weight = "85") }
+            viewModel.saveProgramFinal()
+            advanceUntilIdle()
+            val updated = viewModel.uiState.value.days.single().exercises.single()
+            assertNull(updated.previousTargetWeight)
+            assertEquals(85.0, updated.loadedTargetWeight!!, 0.0)
+        }
 }
