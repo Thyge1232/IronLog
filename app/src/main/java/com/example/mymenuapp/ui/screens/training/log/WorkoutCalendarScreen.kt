@@ -112,6 +112,7 @@ fun WorkoutCalendarScreen(
 ) {
     val pageCache by viewModel.pageCacheFlow.collectAsStateWithLifecycle()
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
+    val exercisePickerState by viewModel.exercisePickerStateFlow.collectAsStateWithLifecycle()
     val dayLabels by viewModel.dayLabelsFlow.collectAsStateWithLifecycle()
     val recentSessions by viewModel.recentSessionsFlow.collectAsStateWithLifecycle()
     val recentSessionSummaries by remember(viewModel) {
@@ -200,8 +201,8 @@ fun WorkoutCalendarScreen(
                 duration = SnackbarDuration.Short
             )
             when (result) {
-                SnackbarResult.ActionPerformed -> viewModel.undoDeleteExercise()
-                SnackbarResult.Dismissed -> viewModel.dismissUndoSnackbar()
+                SnackbarResult.ActionPerformed -> viewModel.undoDeleteExercise(payload.plannedExerciseId, payload.date)
+                SnackbarResult.Dismissed -> viewModel.dismissUndoSnackbar(payload.plannedExerciseId, payload.date)
             }
         }
     }
@@ -354,14 +355,14 @@ fun WorkoutCalendarScreen(
         val name = savedExerciseName ?: return@LaunchedEffect
         viewModel.loadExercisesForPicker()
         val id = withTimeoutOrNull(3_000L) {
-            snapshotFlow { uiMeta.exercisePickerResults }
+            snapshotFlow { exercisePickerState.results }
                 .first { pickerIdForSavedName(it, name) != null }
                 .let { pickerIdForSavedName(it, name) }
         }
         if (id != null) {
             // En genkørsel efter rotation må ikke vælge den samme øvelse fra igen.
             if (sheets.swappingPlannedExerciseId != null) viewModel.selectSingleExercisePicker(id)
-            else if (id !in uiMeta.exercisePickerSelected) viewModel.toggleExercisePicker(id)
+            else if (id !in exercisePickerState.selectedIds) viewModel.toggleExercisePicker(id)
             showExercisePicker = true
         }
         onConsumeSavedExercise()
@@ -369,9 +370,9 @@ fun WorkoutCalendarScreen(
 
     if (showExercisePicker) {
         QuickExercisePickerSheet(
-            exercises = uiMeta.exercisePickerResults,
-            selectedIds = uiMeta.exercisePickerSelected,
-            searchQuery = uiMeta.exercisePickerQuery,
+            exercises = exercisePickerState.results,
+            selectedIds = exercisePickerState.selectedIds,
+            searchQuery = exercisePickerState.query,
             isSwapMode = sheets.swappingPlannedExerciseId != null,
             today = today,
             replacing = sheets.swappingPlannedExerciseId?.let { swapId ->
@@ -389,7 +390,7 @@ fun WorkoutCalendarScreen(
             onConfirm = {
                 val targetDate = sheets.exerciseTargetDate ?: currentPageDateState.value
                 val swapId = sheets.swappingPlannedExerciseId
-                val selectedId = uiMeta.exercisePickerSelected.firstOrNull()
+                val selectedId = exercisePickerState.selectedIds.firstOrNull()
 
                 when (pickerWrite(swapping = swapId != null, addingToWorkout = sheets.addingToWorkout)) {
                     PickerWrite.SWAP ->
@@ -402,9 +403,9 @@ fun WorkoutCalendarScreen(
                         }
 
                     PickerWrite.ADD_TO_WORKOUT ->
-                        if (uiMeta.exercisePickerSelected.isNotEmpty()) {
+                        if (exercisePickerState.selectedIds.isNotEmpty()) {
                             viewModel.addExercisesToWorkout(
-                                exerciseIds = uiMeta.exercisePickerSelected.toList(),
+                                exerciseIds = exercisePickerState.selectedIds.toList(),
                                 date = targetDate
                             )
                         }
@@ -483,7 +484,7 @@ fun WorkoutCalendarScreen(
             rotationDays = rotationDays,
             onDismiss = { viewModel.closeTargetEditor() },
             onSaveTargets = { targets -> viewModel.saveMuscleGroupTargets(targets) },
-            onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) }
+            onSaveHiddenMuscles = { hidden -> viewModel.setHiddenMuscleGroups(hidden) }
         )
     }
     discardPartialDate?.let { epochDay ->

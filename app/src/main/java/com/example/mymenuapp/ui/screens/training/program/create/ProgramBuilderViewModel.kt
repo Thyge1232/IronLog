@@ -292,6 +292,9 @@ class ProgramBuilderViewModel @Inject constructor(
     override fun toggleMuscleVisibility(muscle: MuscleGroup) {
         viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
     }
+    override fun setHiddenMuscleGroups(hidden: Set<MuscleGroup>) {
+        viewModelScope.launch { userPrefsRepository.setHiddenMuscleGroups(hidden) }
+    }
 
     override fun setProgramWeekIndex(cycleIndex: Int) {
         val week = CyclePlan.cycle.getOrNull(cycleIndex) ?: return

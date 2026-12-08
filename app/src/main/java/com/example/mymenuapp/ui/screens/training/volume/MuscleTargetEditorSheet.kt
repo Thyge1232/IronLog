@@ -108,7 +108,8 @@ fun MuscleTargetEditorSheet(
     rotationDays: Int = RotationCalculator.DEFAULT_LENGTH_DAYS,
     onDismiss: () -> Unit,
     onSaveTargets: (Map<MuscleGroup, Int>) -> Unit,
-    onToggleVisibility: (MuscleGroup) -> Unit
+    onToggleVisibility: (MuscleGroup) -> Unit = {},
+    onSaveHiddenMuscles: ((Set<MuscleGroup>) -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
@@ -222,9 +223,18 @@ fun MuscleTargetEditorSheet(
                 primaryText = "Save all",
                 onPrimaryClick = {
                     onSaveTargets(targetsState.toMap())
-                    MuscleGroup.entries.forEach { muscle ->
-                        if ((visibleState[muscle] ?: true) == (muscle in hiddenMuscles)) {
-                            onToggleVisibility(muscle)
+                    val newHidden = MuscleGroup.entries.filterTo(mutableSetOf()) {
+                        !(visibleState[it] ?: true)
+                    }
+                    if (onSaveHiddenMuscles != null) {
+                        if (newHidden != hiddenMuscles) {
+                            onSaveHiddenMuscles(newHidden)
+                        }
+                    } else {
+                        MuscleGroup.entries.forEach { muscle ->
+                            if ((visibleState[muscle] ?: true) == (muscle in hiddenMuscles)) {
+                                onToggleVisibility(muscle)
+                            }
                         }
                     }
                     haptic.perform(TouchRole.COMMIT)
@@ -245,8 +255,8 @@ fun MuscleTargetEditorSheet(
                 .heightIn(max = 450.dp)
                 .scrollAwareFadeEdgesVertical(
                     color = SheetContainer,
-                    canScrollUp = listState.canScrollBackward,
-                    canScrollDown = listState.canScrollForward
+                    canScrollUp = { listState.canScrollBackward },
+                    canScrollDown = { listState.canScrollForward }
                 ),
             contentPadding = PaddingValues(bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)

@@ -69,6 +69,7 @@ class WorkoutCalendarScreenStateTest {
         )
         every { viewModel.pageCacheFlow } returns pageCache
         every { viewModel.uiMetaFlow } returns uiMeta
+        every { viewModel.exercisePickerStateFlow } returns MutableStateFlow(ExercisePickerState())
         every { viewModel.dayLabelsFlow } returns MutableStateFlow(
             persistentMapOf<LocalDate, DayLabel>()
         )
@@ -195,11 +196,11 @@ class WorkoutCalendarScreenStateTest {
         }
         compose.onNodeWithText("Undo").performClick()
         compose.waitForIdle()
-        verify(exactly = 1) { viewModel.undoDeleteExercise() }
+        verify(exactly = 1) { viewModel.undoDeleteExercise(100L, today) }
 
         pageCache.value = persistentMapOf<LocalDate, WorkoutPageState>(today to testPage(today))
         compose.waitForIdle()
-        verify(exactly = 1) { viewModel.undoDeleteExercise() }
+        verify(exactly = 1) { viewModel.undoDeleteExercise(100L, today) }
     }
 
     // R7:LOGIC-007 prefill

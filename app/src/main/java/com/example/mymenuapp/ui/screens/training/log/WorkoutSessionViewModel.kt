@@ -60,6 +60,7 @@ import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
@@ -171,6 +172,7 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _exerciseRestSeconds = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val exerciseRestSeconds: StateFlow<Map<Long, Int>> = _exerciseRestSeconds.asStateFlow()
     private val loadedExerciseRestIds = ConcurrentHashMap.newKeySet<Long>()
+    private val allExerciseRestLoaded = AtomicBoolean(false)
 
     /** The app's calendar day on the injected clock; the rest of the screen reads dates through it. */
     private fun today(): LocalDate = timeSource.today()
@@ -323,33 +325,15 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.setExerciseRestSeconds(exerciseTemplateId, seconds) }
     }
 
-    /** Reads only newly seen exercises' rest lengths off Main; unset ones stay absent and fall back globally. */
+    /** Observes all per-exercise rest overrides in one flow so DataStore is not queried per exercise. */
     private fun observeExerciseRestSeconds() {
         viewModelScope.launch {
-            _state
-                .map { s ->
-                    val ids = HashSet<Long>()
-                    for (page in s.pageCache.values) {
-                        for (ex in page.exercises) {
-                            ids.add(ex.exercise.exerciseId)
-                        }
-                    }
-                    ids
-                }
-                .distinctUntilChanged()
-                .flowOn(defaultDispatcher)
-                .collect { ids ->
-                    val missing = ids.filter { it !in loadedExerciseRestIds }
-                    if (missing.isEmpty()) return@collect
-                    val values = withContext(ioDispatcher) {
-                        missing.mapNotNull { id ->
-                            userPrefsRepository.getExerciseRestSeconds(id).first()?.let { id to it }
-                        }.toMap()
-                    }
-                    loadedExerciseRestIds.addAll(missing)
-                    if (values.isNotEmpty()) {
-                        _exerciseRestSeconds.update { it + values }
-                    }
+            userPrefsRepository.observeAllExerciseRestSeconds()
+                .catch { e -> Log.e(TAG, "Failed to observe exercise rest seconds", e) }
+                .collect { allRestSeconds ->
+                    allExerciseRestLoaded.set(true)
+                    loadedExerciseRestIds.addAll(allRestSeconds.keys)
+                    _exerciseRestSeconds.value = allRestSeconds
                 }
         }
     }
@@ -436,6 +420,7 @@ class WorkoutSessionViewModel @Inject constructor(
         evictOtherPagesAndResetPrCache = pages::evictOtherPagesAndResetPrCache,
         exerciseRestSeconds = exerciseRestSeconds,
         loadedExerciseRestIds = loadedExerciseRestIds,
+        allExerciseRestLoaded = allExerciseRestLoaded::get,
     )
 
     private val exercises = WorkoutSessionExercises(
@@ -511,6 +496,10 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun toggleMuscleVisibility(muscle: MuscleGroup) {
         viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
+    }
+
+    fun setHiddenMuscleGroups(hidden: Set<MuscleGroup>) {
+        viewModelScope.launch { userPrefsRepository.setHiddenMuscleGroups(hidden) }
     }
 
 

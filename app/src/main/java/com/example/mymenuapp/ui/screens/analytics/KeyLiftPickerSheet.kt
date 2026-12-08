@@ -102,8 +102,8 @@ internal fun KeyLiftPickerSheet(
                         .heightIn(max = 480.dp)
                         .scrollAwareFadeEdgesVertical(
                             color = SheetContainer,
-                            canScrollUp = listState.canScrollBackward,
-                            canScrollDown = listState.canScrollForward
+                            canScrollUp = { listState.canScrollBackward },
+                            canScrollDown = { listState.canScrollForward }
                         ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {

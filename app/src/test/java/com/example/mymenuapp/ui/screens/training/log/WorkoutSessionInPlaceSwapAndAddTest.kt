@@ -147,7 +147,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
         )
         coEvery { loggingRepository.getExercisesHistory(any(), any()) } returns emptyMap()
         coEvery { loggingRepository.getPersonalRecordsForExercises(any(), any()) } returns emptyMap()
-        coEvery { loggingRepository.restoreInPlaceSwappedExercise(existingEx.exercise) } returns listOf(401L)
+        coEvery { loggingRepository.restoreInPlaceSwappedExercise(existingEx.exercise, existingEx.sets) } returns listOf(401L)
 
         val resolvedBackoffIds = ConcurrentHashMap<BackoffKey, CompletableDeferred<Long>>()
         val exercises = WorkoutSessionExercises(
@@ -175,7 +175,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
 
         exercises.undoSwap(payload!!)
 
-        coVerify(exactly = 1) { loggingRepository.restoreInPlaceSwappedExercise(existingEx.exercise) }
+        coVerify(exactly = 1) { loggingRepository.restoreInPlaceSwappedExercise(existingEx.exercise, existingEx.sets) }
         io.mockk.verify(atLeast = 1) { pages.invalidateCache(date, any()) }
     }
 }

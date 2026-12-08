@@ -127,8 +127,8 @@ internal fun ProgressionStrategySheet(
                 .weight(1f, fill = false)
                 .scrollAwareFadeEdgesVertical(
                     color = SheetContainer,
-                    canScrollUp = scrollState.canScrollBackward,
-                    canScrollDown = scrollState.canScrollForward
+                    canScrollUp = { scrollState.canScrollBackward },
+                    canScrollDown = { scrollState.canScrollForward }
                 )
                 .verticalScroll(scrollState)
                 .padding(top = 4.dp),

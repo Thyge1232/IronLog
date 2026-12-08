@@ -74,6 +74,7 @@ class WorkoutFinishFlowTest {
             WorkoutSessionState(currentPageDate = day)
         )
         every { viewModel.uiMetaFlow } returns uiMeta
+        every { viewModel.exercisePickerStateFlow } returns MutableStateFlow(ExercisePickerState())
         every { viewModel.dayLabelsFlow } returns MutableStateFlow(
             persistentMapOf<LocalDate, DayLabel>()
         )

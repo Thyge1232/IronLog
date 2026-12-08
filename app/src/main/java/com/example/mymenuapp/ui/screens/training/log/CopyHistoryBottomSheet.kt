@@ -93,8 +93,8 @@ fun CopyHistoryBottomSheet(
                     .padding(top = 8.dp)
                     .scrollAwareFadeEdgesVertical(
                         color = SheetContainer,
-                        canScrollUp = listState.canScrollBackward,
-                        canScrollDown = listState.canScrollForward
+                        canScrollUp = { listState.canScrollBackward },
+                        canScrollDown = { listState.canScrollForward }
                     )
             ) {
                 sectioned.forEach { (header, groupSessions) ->

@@ -121,8 +121,6 @@ fun ExerciseLibraryScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val chipScrollState = rememberLazyListState()
-    val canScrollLeft by remember { derivedStateOf { chipScrollState.canScrollBackward } }
-    val canScrollRight by remember { derivedStateOf { chipScrollState.canScrollForward } }
     var showMuscleFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
@@ -315,8 +313,8 @@ fun ExerciseLibraryScreen(
                                 .testTag(ExerciseLibraryChipRowTag)
                                 .scrollAwareFadeEdges(
                                     color = MaterialTheme.colorScheme.background,
-                                    canScrollLeft = canScrollLeft,
-                                    canScrollRight = canScrollRight,
+                                    canScrollLeft = { chipScrollState.canScrollBackward },
+                                    canScrollRight = { chipScrollState.canScrollForward },
                                     fadeWidth = 24.dp
                                 )
                         ) {
@@ -504,8 +502,8 @@ fun ExerciseLibraryScreen(
                         .heightIn(max = 380.dp)
                         .scrollAwareFadeEdgesVertical(
                             color = SheetSectionContainer,
-                            canScrollUp = listState.canScrollBackward,
-                            canScrollDown = listState.canScrollForward
+                            canScrollUp = { listState.canScrollBackward },
+                            canScrollDown = { listState.canScrollForward }
                         )
                 ) {
                     item {

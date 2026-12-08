@@ -167,8 +167,8 @@ internal fun BrandPickerBottomSheet(
                         .heightIn(max = 420.dp)
                         .scrollAwareFadeEdgesVertical(
                             color = SheetSectionContainer,
-                            canScrollUp = listState.canScrollBackward,
-                            canScrollDown = listState.canScrollForward
+                            canScrollUp = { listState.canScrollBackward },
+                            canScrollDown = { listState.canScrollForward }
                         )
                 ) {
                     if (favorites.isNotEmpty()) {

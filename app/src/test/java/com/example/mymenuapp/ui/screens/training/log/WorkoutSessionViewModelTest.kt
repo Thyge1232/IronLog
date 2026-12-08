@@ -70,7 +70,7 @@ class WorkoutSessionViewModelTest {
     private val context = mockk<Context>(relaxed = true)
 
     private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
-    private val completedWorkouts = MutableStateFlow<List<PlannedWorkout>>(emptyList())
+    private val latestCompletedWorkoutId = MutableStateFlow<Long?>(null)
 
     /** Settable wall clock, so midnight can be crossed without touching the machine's clock. */
     private class AdjustableTimeSource(var wallClock: Long) : TimeSource {
@@ -122,12 +122,13 @@ class WorkoutSessionViewModelTest {
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { userPrefsRepository.getExerciseRestSeconds(any()) } returns flowOf(null)
+        every { userPrefsRepository.observeAllExerciseRestSeconds() } returns flowOf(emptyMap())
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(com.example.mymenuapp.domain.TimerState())
-        every { loggingRepository.getAllCompletedWorkouts() } returns completedWorkouts
+        every { loggingRepository.observeLatestCompletedWorkoutId() } returns latestCompletedWorkoutId
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
         viewModel = buildViewModel()
@@ -904,7 +905,7 @@ class WorkoutSessionViewModelTest {
         assertEquals(10L, viewModel.state.value.nextDayTemplateId)
 
         nextDayId = 20L
-        completedWorkouts.value = listOf(testWorkout(date = LocalDate.of(2026, 3, 4)))
+        latestCompletedWorkoutId.value = 1L
         settle()
 
         assertEquals(20L, viewModel.state.value.nextDayTemplateId)

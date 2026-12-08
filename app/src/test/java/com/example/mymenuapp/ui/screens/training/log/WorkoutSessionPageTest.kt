@@ -85,6 +85,7 @@ class WorkoutSessionPageTest {
 
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
+    private val exerciseRestSecondsFlow = MutableStateFlow<Map<Long, Int>>(emptyMap())
     private val backoffStrategy = ProgressionStrategy.RpeAuto(
         targetRpe = 8f,
         targetReps = 5,
@@ -125,12 +126,13 @@ class WorkoutSessionPageTest {
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { userPrefsRepository.getExerciseRestSeconds(any()) } returns flowOf(null)
+        every { userPrefsRepository.observeAllExerciseRestSeconds() } returns exerciseRestSecondsFlow
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(TimerState())
-        every { loggingRepository.getAllCompletedWorkouts() } returns flowOf(emptyList())
+        every { loggingRepository.observeLatestCompletedWorkoutId() } returns flowOf(null)
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
         viewModel = WorkoutSessionViewModel(
@@ -202,7 +204,7 @@ class WorkoutSessionPageTest {
     /** K3-06: the card's menu reads the exercise's own rest length through the ViewModel. */
     @Test
     fun `an exercise's saved rest time reaches the card state`() {
-        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(150)
+        exerciseRestSecondsFlow.value = mapOf(10L to 150)
         observePages()
         pageLoader.givePage(testPage(day))
 
@@ -676,7 +678,7 @@ class WorkoutSessionPageTest {
     // and stay out of the persisted default.
     @Test
     fun `an exercise's own rest time starts the foreground service without changing the default`() {
-        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(90)
+        exerciseRestSecondsFlow.value = mapOf(10L to 90)
         observePages()
         // A set must remain unlogged: after the session's last set no timer starts (LOGIC-031).
         givenPageWithTwoOpenSets()
@@ -695,7 +697,7 @@ class WorkoutSessionPageTest {
     // exercise's own length, and must not persist either.
     @Test
     fun `an exercise's own rest does not become the default for the next exercise`() {
-        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(90)
+        exerciseRestSecondsFlow.value = mapOf(10L to 90)
         observePages()
         pageLoader.givePage(
             testPage(

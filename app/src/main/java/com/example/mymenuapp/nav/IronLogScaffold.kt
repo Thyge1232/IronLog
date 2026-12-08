@@ -93,7 +93,6 @@ import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
-import com.example.mymenuapp.ui.screens.training.log.allSetsLogged
 import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
@@ -112,12 +111,6 @@ import kotlin.reflect.KClass
 private val DELETE_DIALOG_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val EMPTY_SCAFFOLD_STATE_FLOW = flowOf(ScaffoldUiState())
 private val FALSE_FLOW = flowOf(false)
-private val EMPTY_PAGE_SUMMARY_FLOW = flowOf(PageSetSummary())
-
-private data class PageSetSummary(
-    val loggedSetCount: Int = 0,
-    val everySetLogged: Boolean = false
-)
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
@@ -290,14 +283,7 @@ fun IronLogScaffold(navController: NavHostController) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
-                val currentDate = scaffoldState.currentPageDate
-                val canFinish by remember(logViewModel, currentDate) {
-                    logViewModel.pageCacheFlow
-                        .map { cache -> countLoggedSets(currentDate?.let { cache[it] }) > 0 }
-                        .distinctUntilChanged()
-                }.collectAsStateWithLifecycle(
-                    initialValue = countLoggedSets(currentDate?.let { logViewModel.pageCacheFlow.value[it] }) > 0
-                )
+                val canFinish = scaffoldState.loggedSetCount > 0
                 val header = logTopBarHeader(
                     isToday = scaffoldState.currentPageIsToday,
                     periodization = scaffoldState.activeProgramPeriodization,
@@ -414,27 +400,6 @@ private fun WorkoutBottomChrome(
     onFinishClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val currentDate = scaffoldState.currentPageDate
-    val pageSummary by remember(logViewModel, currentDate) {
-        logViewModel?.pageCacheFlow
-            ?.map { cache ->
-                val page = currentDate?.let { cache[it] }
-                PageSetSummary(
-                    loggedSetCount = countLoggedSets(page),
-                    everySetLogged = page?.allSetsLogged == true
-                )
-            }
-            ?.distinctUntilChanged()
-            ?: EMPTY_PAGE_SUMMARY_FLOW
-    }.collectAsStateWithLifecycle(
-        initialValue = logViewModel?.pageCacheFlow?.value?.let { cache ->
-            val page = currentDate?.let { cache[it] }
-            PageSetSummary(
-                loggedSetCount = countLoggedSets(page),
-                everySetLogged = page?.allSetsLogged == true
-            )
-        } ?: PageSetSummary()
-    )
     val timerState by timerManager.timerState.collectAsStateWithLifecycle()
     val restDurationFlow = remember(logViewModel, scaffoldTimerViewModel) {
         logViewModel?.uiMetaFlow
@@ -450,7 +415,7 @@ private fun WorkoutBottomChrome(
     var restDoneSecondsAgo by remember(restDoneStartElapsedMs) {
         mutableStateOf(restDoneElapsedSeconds(restDoneStartElapsedMs))
     }
-    val latestLoggedSetCount by rememberUpdatedState(pageSummary.loggedSetCount)
+    val latestLoggedSetCount by rememberUpdatedState(scaffoldState.loggedSetCount)
 
     LaunchedEffect(timerManager) {
         timerManager.onTimerFinished.collect {
@@ -477,9 +442,9 @@ private fun WorkoutBottomChrome(
             delay(1000L)
         }
     }
-    LaunchedEffect(timerState.isRunning, pageSummary.loggedSetCount) {
+    LaunchedEffect(timerState.isRunning, scaffoldState.loggedSetCount) {
         if (restDoneStartElapsedMs != null &&
-            restDoneClearedBy(timerState.isRunning, pageSummary.loggedSetCount, restDoneAtLoggedSets)
+            restDoneClearedBy(timerState.isRunning, scaffoldState.loggedSetCount, restDoneAtLoggedSets)
         ) {
             restDoneStartElapsedMs = null
             restDoneSecondsAgo = null
@@ -487,13 +452,13 @@ private fun WorkoutBottomChrome(
     }
 
     val finishBarVisible = logViewModel != null &&
-        finishBarVisible(scaffoldState.hasActiveWorkout, pageSummary.loggedSetCount, scaffoldState.isNumpadOpen)
+        finishBarVisible(scaffoldState.hasActiveWorkout, scaffoldState.loggedSetCount, scaffoldState.isNumpadOpen)
     val restMode = restBarMode(
         isRunning = timerState.isRunning,
         doneSecondsAgo = restDoneSecondsAgo,
         numpadOpen = scaffoldState.isNumpadOpen,
         sessionFinished = scaffoldState.isSessionFinished,
-        allSetsLogged = pageSummary.everySetLogged
+        allSetsLogged = scaffoldState.everySetLogged
     )
     val bottomSlot = workoutBottomSlotContent(
         restMode = restMode,
@@ -523,8 +488,8 @@ private fun WorkoutBottomChrome(
         },
         finishBar = {
             FinishWorkoutBar(
-                loggedSetCount = pageSummary.loggedSetCount,
-                allSetsLogged = pageSummary.everySetLogged,
+                loggedSetCount = scaffoldState.loggedSetCount,
+                allSetsLogged = scaffoldState.everySetLogged,
                 onFinish = onFinishClick,
                 applyNavigationPadding = !showBottomBar
             )

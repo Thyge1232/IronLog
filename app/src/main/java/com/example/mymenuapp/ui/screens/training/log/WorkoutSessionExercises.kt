@@ -589,16 +589,11 @@ internal class WorkoutSessionExercises(
                 if (payload.originalPlannedExerciseId == payload.newPlannedExerciseId) {
                     val inPlace = inPlaceSwapUndos.remove(payload.originalPlannedExerciseId)
                     if (inPlace != null) {
-                        val newSetIds = withContext(ioDispatcher) {
+                        withContext(ioDispatcher) {
                             loggingRepository.restoreInPlaceSwappedExercise(
-                                inPlace.originalPlannedExercise
+                                inPlace.originalPlannedExercise,
+                                inPlace.removedSets
                             )
-                        }
-                        if (inPlace.removedSets.isNotEmpty()) {
-                            withContext(ioDispatcher) {
-                                newSetIds.forEach { loggingRepository.deleteSet(it) }
-                                inPlace.removedSets.forEach { loggingRepository.restoreSet(it) }
-                            }
                         }
                     }
                 } else {

@@ -46,6 +46,7 @@ class WorkoutCalendarSavedExerciseTest {
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val viewModel = mockk<WorkoutSessionViewModel>(relaxed = true)
     private lateinit var uiMeta: MutableStateFlow<UiMetaSnapshot>
+    private lateinit var exercisePickerState: MutableStateFlow<ExercisePickerState>
 
     private val created = ExerciseDao.ExerciseWithMeta(
         exercise = Exercise(
@@ -67,6 +68,13 @@ class WorkoutCalendarSavedExerciseTest {
                 )
             )
         )
+        exercisePickerState = MutableStateFlow(
+            ExercisePickerState(
+                results = persistentMapOf(
+                    MuscleGroup.SHOULDERS to persistentListOf(created)
+                )
+            )
+        )
         every { timerManager.timerState } returns MutableStateFlow(TimerState())
         every { timerManager.onTimerFinished } returns MutableSharedFlow<Unit>()
         every { viewModel.timerManager } returns timerManager
@@ -77,6 +85,7 @@ class WorkoutCalendarSavedExerciseTest {
             persistentMapOf<LocalDate, WorkoutPageState>(day to WorkoutPageState.empty(day))
         )
         every { viewModel.uiMetaFlow } returns uiMeta
+        every { viewModel.exercisePickerStateFlow } returns exercisePickerState
         every { viewModel.dayLabelsFlow } returns MutableStateFlow(
             persistentMapOf<LocalDate, DayLabel>()
         )
@@ -99,6 +108,7 @@ class WorkoutCalendarSavedExerciseTest {
         every { viewModel.toggleExercisePicker(any()) } answers {
             val id = firstArg<Long>()
             uiMeta.value = uiMeta.value.copy(exercisePickerSelected = persistentSetOf(id))
+            exercisePickerState.value = exercisePickerState.value.copy(selectedIds = persistentSetOf(id))
         }
     }
 

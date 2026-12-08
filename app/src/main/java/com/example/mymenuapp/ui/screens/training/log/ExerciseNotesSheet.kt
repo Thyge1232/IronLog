@@ -235,8 +235,8 @@ fun ExerciseNotesSheet(
                                 .heightIn(max = 280.dp)
                                 .scrollAwareFadeEdgesVertical(
                                     color = SheetContainer,
-                                    canScrollUp = listState.canScrollBackward,
-                                    canScrollDown = listState.canScrollForward
+                                    canScrollUp = { listState.canScrollBackward },
+                                    canScrollDown = { listState.canScrollForward }
                                 ),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {

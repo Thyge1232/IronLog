@@ -70,12 +70,13 @@ class NextInputPrefillTest {
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { userPrefsRepository.getExerciseRestSeconds(any()) } returns flowOf(null)
+        every { userPrefsRepository.observeAllExerciseRestSeconds() } returns flowOf(emptyMap())
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { trainingProgramRepository.getActiveProgramFlow() } returns MutableStateFlow<ProgramTemplate?>(null)
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(TimerState())
-        every { loggingRepository.getAllCompletedWorkouts() } returns flowOf(emptyList())
+        every { loggingRepository.observeLatestCompletedWorkoutId() } returns flowOf(null)
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
         viewModel = WorkoutSessionViewModel(

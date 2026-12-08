@@ -59,6 +59,7 @@ class WorkoutCalendarRestoreTest {
             )
         )
         every { viewModel.uiMetaFlow } returns MutableStateFlow(initialUiMetaSnapshot(viewedDay))
+        every { viewModel.exercisePickerStateFlow } returns MutableStateFlow(ExercisePickerState())
         every { viewModel.dayLabelsFlow } returns MutableStateFlow(
             persistentMapOf<LocalDate, DayLabel>()
         )

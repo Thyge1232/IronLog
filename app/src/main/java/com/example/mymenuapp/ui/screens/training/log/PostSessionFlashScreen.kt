@@ -269,8 +269,8 @@ fun PostSessionFlashScreen(
                 .fillMaxSize()
                 .scrollAwareFadeEdgesVertical(
                     color = MaterialTheme.colorScheme.background,
-                    canScrollUp = scrollState.canScrollBackward,
-                    canScrollDown = scrollState.canScrollForward
+                    canScrollUp = { scrollState.canScrollBackward },
+                    canScrollDown = { scrollState.canScrollForward }
                 )
                 .verticalScroll(scrollState)
                 .padding(paddingValues)

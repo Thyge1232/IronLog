@@ -52,6 +52,7 @@ internal class WorkoutSessionToggle(
     private val evictOtherPagesAndResetPrCache: (LocalDate) -> Unit = {},
     private val exerciseRestSeconds: StateFlow<Map<Long, Int>>? = null,
     private val loadedExerciseRestIds: Set<Long>? = null,
+    private val allExerciseRestLoaded: (() -> Boolean)? = null,
 ) {
 
     fun stopRestTimer() {
@@ -379,7 +380,7 @@ internal class WorkoutSessionToggle(
                 val own = timerTemplateId?.let { templateId ->
                     val cached = exerciseRestSeconds?.value?.get(templateId)
                     if (cached != null) cached
-                    else if (loadedExerciseRestIds != null && templateId in loadedExerciseRestIds) null
+                    else if (allExerciseRestLoaded?.invoke() == true || (loadedExerciseRestIds != null && templateId in loadedExerciseRestIds)) null
                     else userPrefsRepository.getExerciseRestSeconds(templateId).first()
                 }
                 if (own != null) startExerciseRestTimer(own) else startRestTimer(timerDuration)

@@ -335,8 +335,8 @@ fun TemplatePickerBottomSheet(
                 .padding(top = 8.dp)
                 .scrollAwareFadeEdgesVertical(
                     color = SheetContainer,
-                    canScrollUp = listState.canScrollBackward,
-                    canScrollDown = listState.canScrollForward
+                    canScrollUp = { listState.canScrollBackward },
+                    canScrollDown = { listState.canScrollForward }
                 )
         ) {
             if (programsWithDays.values.all { it.isEmpty() }) {

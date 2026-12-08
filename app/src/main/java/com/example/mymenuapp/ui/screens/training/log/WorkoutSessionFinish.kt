@@ -73,7 +73,7 @@ internal class WorkoutSessionFinish(
         scope.launch(ioDispatcher) {
             combine(
                 activeProgramFlow,
-                loggingRepository.getAllCompletedWorkouts()
+                loggingRepository.observeLatestCompletedWorkoutId()
             ) { program, _ -> program }
                 .catch { e -> Log.e(TAG, "observeNextDayTemplate flow crashed", e) }
                 .collect { program ->

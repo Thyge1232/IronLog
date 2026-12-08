@@ -375,8 +375,8 @@ fun EditExerciseScreen(
                         .padding(innerPadding)
                         .scrollAwareFadeEdgesVertical(
                             color = MaterialTheme.colorScheme.background,
-                            canScrollUp = listState.canScrollBackward,
-                            canScrollDown = listState.canScrollForward
+                            canScrollUp = { listState.canScrollBackward },
+                            canScrollDown = { listState.canScrollForward }
                         ),
                     contentPadding = PaddingValues(
                         start = ScreenPadding,
@@ -635,8 +635,8 @@ private fun BrandSelector(
                             .heightIn(max = 380.dp)
                             .scrollAwareFadeEdgesVertical(
                                 color = SheetSectionContainer,
-                                canScrollUp = sheetListState.canScrollBackward,
-                                canScrollDown = sheetListState.canScrollForward
+                                canScrollUp = { sheetListState.canScrollBackward },
+                                canScrollDown = { sheetListState.canScrollForward }
                             ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {

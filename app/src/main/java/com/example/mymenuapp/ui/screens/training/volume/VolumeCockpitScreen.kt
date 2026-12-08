@@ -398,7 +398,7 @@ fun VolumeCockpitScreen(
             rotationDays = state?.rotationDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS,
             onDismiss = { showTargetEditor = false },
             onSaveTargets = { targets -> editorHost.saveMuscleTargets(targets) },
-            onToggleVisibility = { muscle -> editorHost.toggleMuscleVisibility(muscle) }
+            onSaveHiddenMuscles = { hidden -> editorHost.setHiddenMuscleGroups(hidden) }
         )
     }
 

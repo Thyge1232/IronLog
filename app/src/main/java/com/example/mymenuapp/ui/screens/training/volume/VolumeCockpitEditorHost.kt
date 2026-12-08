@@ -28,6 +28,11 @@ interface VolumeCockpitEditorHost {
     fun activeBlock(): BlockType? = null
     fun saveMuscleTargets(targets: Map<MuscleGroup, Int>) {}
     fun toggleMuscleVisibility(muscle: MuscleGroup) {}
+    fun setHiddenMuscleGroups(hidden: Set<MuscleGroup>) {
+        val current = hiddenMuscles()
+        (current - hidden).forEach { toggleMuscleVisibility(it) }
+        (hidden - current).forEach { toggleMuscleVisibility(it) }
+    }
 
     /** FUS-5: skriveret for (blockType, weekInBlock) via CyclePlan-indeks; CycleStrip er ren inspektion. */
     fun setProgramWeekIndex(cycleIndex: Int) {}

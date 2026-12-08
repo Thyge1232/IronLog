@@ -313,8 +313,8 @@ fun QuickExercisePickerSheet(
                                 .fillMaxSize()
                                 .scrollAwareFadeEdgesVertical(
                                     color = SheetContainer,
-                                    canScrollUp = listState.canScrollBackward,
-                                    canScrollDown = listState.canScrollForward
+                                    canScrollUp = { listState.canScrollBackward },
+                                    canScrollDown = { listState.canScrollForward }
                                 ),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -349,8 +349,6 @@ private fun PickerFilterBars(
 ) {
     val currentPage by remember(pagerState) { derivedStateOf { pagerState.currentPage } }
     val muscleScrollState = rememberScrollState()
-    val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
-    val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -366,9 +364,9 @@ private fun PickerFilterBars(
                 modifier = Modifier
                     .fillMaxWidth()
                     .scrollAwareFadeEdges(
-                        SheetContainer,
-                        muscleCanLeft,
-                        muscleCanRight,
+                        color = SheetContainer,
+                        canScrollLeft = { muscleScrollState.canScrollBackward },
+                        canScrollRight = { muscleScrollState.canScrollForward },
                         fadeFraction = 0.08f
                     )
                     .horizontalScroll(muscleScrollState),
@@ -404,8 +402,6 @@ private fun PickerFilterBars(
         }
         if (availableEquipment.isNotEmpty()) {
             val equipScrollState = rememberScrollState()
-            val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
-            val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "Equipment",
@@ -417,9 +413,9 @@ private fun PickerFilterBars(
                     modifier = Modifier
                         .fillMaxWidth()
                         .scrollAwareFadeEdges(
-                            SheetContainer,
-                            equipCanLeft,
-                            equipCanRight,
+                            color = SheetContainer,
+                            canScrollLeft = { equipScrollState.canScrollBackward },
+                            canScrollRight = { equipScrollState.canScrollForward },
                             fadeFraction = 0.08f
                         )
                         .horizontalScroll(equipScrollState),

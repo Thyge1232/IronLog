@@ -41,7 +41,8 @@ class MuscleTargetEditorSheetTest {
         rotationDays: Int = RotationCalculator.DEFAULT_LENGTH_DAYS,
         baselines: Map<MuscleGroup, Int> = mapOf(MuscleGroup.CHEST to 12),
         onDismiss: () -> Unit = {},
-        onToggleVisibility: (MuscleGroup) -> Unit = {}
+        onToggleVisibility: (MuscleGroup) -> Unit = {},
+        onSaveHiddenMuscles: ((Set<MuscleGroup>) -> Unit)? = null
     ) {
         compose.setContent {
             IronLogTheme {
@@ -53,7 +54,8 @@ class MuscleTargetEditorSheetTest {
                     rotationDays = rotationDays,
                     onDismiss = onDismiss,
                     onSaveTargets = {},
-                    onToggleVisibility = onToggleVisibility
+                    onToggleVisibility = onToggleVisibility,
+                    onSaveHiddenMuscles = onSaveHiddenMuscles
                 )
             }
         }
@@ -172,6 +174,19 @@ class MuscleTargetEditorSheetTest {
 
         compose.onNodeWithText("Save all").performClick()
         assertEquals(listOf(MuscleGroup.CHEST), toggles)
+    }
+
+    @Test
+    fun `batch visibility save emits hidden set in one call on Save all`() {
+        val batches = mutableListOf<Set<MuscleGroup>>()
+        show(onSaveHiddenMuscles = { batches += it })
+
+        compose.onNodeWithContentDescription("Hide Chest on volume bar").performClick()
+        compose.onNodeWithContentDescription("Hide Back on volume bar").performClick()
+        assertTrue("switchen må ikke gemme straks", batches.isEmpty())
+
+        compose.onNodeWithText("Save all").performClick()
+        assertEquals(listOf(setOf(MuscleGroup.CHEST, MuscleGroup.BACK)), batches)
     }
 
     @Test

@@ -133,7 +133,7 @@ internal class WorkoutSessionWorkout(
                         )
                     }
 
-                    else -> state.update {
+                    is CreateSessionResult.TemplateNotFound -> state.update {
                         it.copy(errorMessage = "Template not found")
                     }
                 }
@@ -171,7 +171,7 @@ internal class WorkoutSessionWorkout(
 
                     is CreateSessionResult.Conflict -> Unit
 
-                    else -> state.update {
+                    is CreateSessionResult.TemplateNotFound -> state.update {
                         it.copy(errorMessage = "Template not found")
                     }
                 }
