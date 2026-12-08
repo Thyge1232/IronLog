@@ -17,18 +17,19 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.RelativeStrengthTrend
-import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -38,7 +39,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -53,6 +53,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
 
@@ -71,6 +72,9 @@ internal fun fetchWeeksForWindow(startDate: LocalDate, today: LocalDate): Int =
 
 /** One e1RM point per training day in the selected period, oldest first. */
 data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
+    private val trend: E1rmTrendCalculator.Result? =
+        E1rmTrendCalculator.of(series.map { it.toDouble() })
+
     val latest: Float? get() = series.lastOrNull()
 
     /** Half against half, the AI report's own comparison (LOGIC-019); null below two points. */
@@ -78,9 +82,6 @@ data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
 
     /** A move inside the noise band is a plateau, never a gain the row can print as a number. */
     val isFlat: Boolean get() = trend?.direction == E1rmTrendCalculator.Direction.FLAT
-
-    private val trend: E1rmTrendCalculator.Result?
-        get() = E1rmTrendCalculator.of(series.map { it.toDouble() })
 }
 
 /** A pinned lift, with or without sets in the selected period: an empty row is still a row. */
@@ -99,7 +100,8 @@ data class BodyweightSheetState(
     val date: LocalDate,
     val existingKg: Double? = null,
     val latestKg: Double? = null,
-    val isResolving: Boolean = true
+    val isResolving: Boolean = true,
+    val isSaving: Boolean = false
 )
 
 data class AnalyticsUiState(
@@ -160,10 +162,6 @@ sealed class AnalyticsEvent {
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
 }
 
-private data class SelectionInfo(
-    val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate, val today: LocalDate
-)
-
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
@@ -182,8 +180,8 @@ class AnalyticsViewModel @Inject constructor(
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
     // Every chart derives its x from this; months and years use the export's calendar span (K4-01).
-    internal fun windowStart(period: ChartPeriod): LocalDate {
-        val from = chartPeriodRange(period, today()).first
+    internal fun windowStart(period: ChartPeriod, today: LocalDate = today()): LocalDate {
+        val from = chartPeriodRange(period, today).first
         return when (period) {
             ChartPeriod.LAST_4_WEEKS, ChartPeriod.LAST_12_WEEKS ->
                 from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -194,7 +192,6 @@ class AnalyticsViewModel @Inject constructor(
     }
 
 
-    private val _selectedExercise = MutableStateFlow<Long?>(null)
     private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_12_WEEKS)
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
 
@@ -204,52 +201,62 @@ class AnalyticsViewModel @Inject constructor(
     /** Bumped on resume and retry: a set logged in Log while this screen sat in the background changes key lifts. */
     private val _keyLiftRefresh = MutableStateFlow(0L)
 
-    // Skrivninger der endnu ikke er emitteret tilbage; flowet må ikke overskrive optimistiske valg.
-    private var pendingKeyLiftSaves = 0
+    // Serializes pinned key lift writes so rapid toggles never race in DataStore.
+    private val pinnedSaveChannel = Channel<Pair<Long, Set<Long>>>(Channel.CONFLATED)
+    private val latestPinnedSaveSeq = AtomicLong(0L)
+    private val completedPinnedSaveSeq = AtomicLong(0L)
+    private var loadPrsJob: Job? = null
+    private var exerciseDetailJob: Job? = null
+    private var resolveBodyweightJob: Job? = null
 
     init {
+        setupPinnedKeyLiftSaveCollector()
         setupExercisesFlow()
         setupPrHistoryFlow()
         loadPrs()
         setupPrFlow()
         setupExerciseFilterFlow()
-        setupRelativeStrengthFlow()
+        setupBodyweightTrendFlow()
         setupRpeAdherenceFlow()
         setupFrequencyFlow()
         setupKeyLiftPrFlow()
     }
 
-    // PR-07. Weigh-ins reach MAX_GAP_DAYS before the window so a left-edge session can still
-    // sit between two measurements.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun setupRelativeStrengthFlow() {
-        val selectionFlow = combine(_selectedPeriod, _selectedExercise, _today) { period, exId, today ->
-            SelectionInfo(period, exId, windowStart(period), today)
-        }.distinctUntilChanged()
-
-        selectionFlow.flatMapLatest { sel ->
-            // The window can start a month before the chip's weeks imply: fetch the actual span.
-            val pointsFlow = if (sel.exerciseId == null) {
-                flowOf(emptyList<Session1RMPoint>())
-            } else {
-                analyticsRepository.getSession1RMProgression(
-                    sel.exerciseId,
-                    fetchWeeksForWindow(sel.startDate, sel.today)
-                )
+    private fun setupPinnedKeyLiftSaveCollector() {
+        viewModelScope.launch {
+            for ((seq, ids) in pinnedSaveChannel) {
+                try {
+                    userPreferencesRepository.savePinnedKeyLiftIds(ids)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("Analytics", "Failed to save pinned key lift ids", e)
+                } finally {
+                    if (completedPinnedSaveSeq.get() < seq) {
+                        completedPinnedSaveSeq.set(seq)
+                    }
+                }
             }
-            combine(
-                pointsFlow,
-                analyticsRepository.getBodyweightInRange(
-                    sel.startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                    sel.today
-                )
-            ) { points, weighIns ->
+        }
+    }
+
+    // Lightweight weigh-in trend for the KPI tile and xBW toggle without querying 1RM progression.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupBodyweightTrendFlow() {
+        combine(_selectedPeriod, _today) { period, today ->
+            period to today
+        }.distinctUntilChanged().flatMapLatest { (period, today) ->
+            val startDate = windowStart(period, today)
+            analyticsRepository.getBodyweightInRange(
+                startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
+                today
+            ).map { weighIns ->
                 RelativeStrengthCalculator.compute(
-                    points = points,
+                    points = emptyList(),
                     weighIns = weighIns,
-                    startDate = sel.startDate,
-                    periodWeeks = sel.period.weeks,
-                    today = sel.today
+                    startDate = startDate,
+                    periodWeeks = period.weeks,
+                    today = today
                 )
             }.flowOn(defaultDispatcher)
         }.onEach { trend ->
@@ -262,7 +269,7 @@ class AnalyticsViewModel @Inject constructor(
     private fun setupRpeAdherenceFlow() {
         combine(_selectedPeriod, _today) { period, today -> period to today }
             .flatMapLatest { (period, today) ->
-                val start = windowStart(period)
+                val start = windowStart(period, today)
                 analyticsRepository.getRpeSamples(start, today)
                     .map { samples ->
                         samples.count {
@@ -280,7 +287,7 @@ class AnalyticsViewModel @Inject constructor(
     private fun setupFrequencyFlow() {
         combine(_selectedPeriod, _today) { period, today -> period to today }
             .flatMapLatest { (period, today) ->
-                val start = windowStart(period)
+                val start = windowStart(period, today)
                 analyticsRepository.getSessionsPerDay(start, today)
                     .map { byDay ->
                         TrainingFrequencyCalculator.compute(
@@ -303,9 +310,9 @@ class AnalyticsViewModel @Inject constructor(
             _selectedPeriod,
             _today,
             _keyLiftRefresh
-        ) { pinnedIds, program, period, _, _ ->
-            Triple(pinnedIds, program, period)
-        }.flatMapLatest { (pinnedIds, program, period) ->
+        ) { pinnedIds, program, period, today, _ ->
+            KeyLiftQueryKey(pinnedIds, program, period, today)
+        }.flatMapLatest { (pinnedIds, program, period, today) ->
             flow {
                 // null = aldrig konfigureret (brug programmet); emptySet = brugeren har fravalgt alle.
                 val targetIds = when {
@@ -321,7 +328,7 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
                 // Bedste faktiske løft i perioden, ikke all-time (docs/redesign/owner_decisions.md #14).
-                val since = windowStart(period)
+                val since = windowStart(period, today)
                 val periodSets = rawSets.filter { !it.date.isBefore(since) }
                 val prs = ActualRepPrCalculator.calculateAll(periodSets)
                 val prMap = prs.associateBy { it.exerciseId }
@@ -329,54 +336,55 @@ class AnalyticsViewModel @Inject constructor(
                 val scoredSets = periodSets.filter {
                     OneRMCalculator.isReliableSet(it.weight, it.reps)
                 }
-                val weighIns = analyticsRepository.getBodyweightInRange(
-                    since.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                    today()
-                ).first()
-                val sortedWeighIns = weighIns.filter { it.kg > 0f }.sortedBy { it.date }
                 val names = if (targetIds.isNotEmpty()) {
                     exerciseRepository.getExercisesByIds(targetIds).associateBy { it.id }
                 } else {
                     emptyMap()
                 }
-                val rows = targetIds.mapNotNull { id ->
-                    val topSet = prMap[id]
-                    val name = topSet?.exerciseName ?: names[id]?.name ?: return@mapNotNull null
-                    val dailyWithDates = scoredSets.filter { it.exerciseId == id }
-                        .groupBy { it.date }
-                        .entries
-                        .sortedBy { it.key }
-                        .mapNotNull { (date, sets) ->
-                            val dayMax = sets.maxOfOrNull { it.weight } ?: 0.0
-                            val nonWarmups = sets.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
-                            if (nonWarmups.isEmpty()) null
-                            else date to nonWarmups.maxOf {
-                                OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat()
+                analyticsRepository.getBodyweightInRange(
+                    since.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
+                    today
+                ).collect { weighIns ->
+                    val sortedWeighIns = weighIns.filter { it.kg > 0f }.sortedBy { it.date }
+                    val rows = targetIds.mapNotNull { id ->
+                        val topSet = prMap[id]
+                        val name = topSet?.exerciseName ?: names[id]?.name ?: return@mapNotNull null
+                        val dailyWithDates = scoredSets.filter { it.exerciseId == id }
+                            .groupBy { it.date }
+                            .entries
+                            .sortedBy { it.key }
+                            .mapNotNull { (date, sets) ->
+                                val dayMax = sets.maxOfOrNull { it.weight } ?: 0.0
+                                val nonWarmups = sets.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                                if (nonWarmups.isEmpty()) null
+                                else date to nonWarmups.maxOf {
+                                    OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat()
+                                }
                             }
+                        val daily = dailyWithDates.map { it.second }
+                        val relativeDaily = if (sortedWeighIns.isEmpty()) emptyList() else dailyWithDates.mapNotNull { (date, e1rm) ->
+                            PrCalculator.resolveBodyweightOn(date, sortedWeighIns)?.toFloat()?.let { bw -> (e1rm / bw) }
                         }
-                    val daily = dailyWithDates.map { it.second }
-                    val relativeDaily = if (sortedWeighIns.isEmpty()) emptyList() else dailyWithDates.mapNotNull { (date, e1rm) ->
-                        PrCalculator.resolveBodyweightOn(date, sortedWeighIns)?.toFloat()?.let { bw -> (e1rm / bw) }
+                        KeyLiftRow(
+                            exerciseId = id,
+                            exerciseName = name,
+                            topSet = topSet,
+                            trend = KeyLiftE1rmTrend(daily),
+                            relativeTrend = KeyLiftE1rmTrend(relativeDaily),
+                            isPr = topSet?.let { ActualRepPrCalculator.isRepPr(it, rawSets) } ?: false
+                        )
                     }
-                    KeyLiftRow(
-                        exerciseId = id,
-                        exerciseName = name,
-                        topSet = topSet,
-                        trend = KeyLiftE1rmTrend(daily),
-                        relativeTrend = KeyLiftE1rmTrend(relativeDaily),
-                        isPr = topSet?.let { ActualRepPrCalculator.isRepPr(it, rawSets) } ?: false
-                    )
+                    emit(KeyLiftSnapshot(rows = rows, activeIds = targetIds))
                 }
-
-                emit(KeyLiftSnapshot(rows = rows, activeIds = targetIds))
             }.catch { e ->
                 // Inde i flatMapLatest: en fejlet læsning dræber ikke combine, næste ændring prøver igen.
                 Log.e("Analytics", "Failed to load key lifts", e)
             }
         }.flowOn(ioDispatcher).onEach { snapshot ->
             // En igangværende skrivning er endnu ikke emitteret tilbage: bevar brugerens valg.
+            val hasPendingSave = latestPinnedSaveSeq.get() > completedPinnedSaveSeq.get()
             _uiState.update { state ->
-                if (pendingKeyLiftSaves > 0) state.copy(keyLifts = snapshot.rows)
+                if (hasPendingSave) state.copy(keyLifts = snapshot.rows)
                 else state.copy(keyLifts = snapshot.rows, pinnedKeyLiftIds = snapshot.activeIds)
             }
         }.launchIn(viewModelScope)
@@ -396,6 +404,13 @@ class AnalyticsViewModel @Inject constructor(
         return (if (firstSlotIds.isNotEmpty()) firstSlotIds else allSlots.map { it.exerciseId }.distinct())
             .toSet()
     }
+
+    private data class KeyLiftQueryKey(
+        val pinnedIds: Set<Long>?,
+        val program: com.example.mymenuapp.data.models.ProgramTemplate?,
+        val period: ChartPeriod,
+        val today: LocalDate
+    )
 
     private data class KeyLiftSnapshot(
         val rows: List<KeyLiftRow>,
@@ -485,7 +500,8 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     private fun loadPrs() {
-        viewModelScope.launch {
+        loadPrsJob?.cancel()
+        loadPrsJob = viewModelScope.launch {
             val bests = try {
                 analyticsRepository.getSetRowsForPrs()
             } catch (e: CancellationException) {
@@ -510,10 +526,10 @@ class AnalyticsViewModel @Inject constructor(
 
     // Waits on _allExercises so a PR never renders with an unresolved name.
     private fun setupPrFlow() {
-        combine(_prHistory, _selectedPeriod, _allExercises, _today) { history, period, exercises, _ ->
+        combine(_prHistory, _selectedPeriod, _allExercises, _today) { history, period, exercises, today ->
             if (exercises.isEmpty()) return@combine emptyList()
             val names = exercises.associate { it.id to it.name }
-            PrCalculator.periodBests(history.sets, since = windowStart(period), limit = PR_CARD_LIMIT)
+            PrCalculator.periodBests(history.sets, since = windowStart(period, today), limit = PR_CARD_LIMIT)
                 .mapNotNull { pr ->
                     // An exercise deleted from the library takes its records with it rather than
                     // showing a bare id.
@@ -528,7 +544,7 @@ class AnalyticsViewModel @Inject constructor(
                         )
                     }
                 }
-        }.onEach { rows ->
+        }.flowOn(defaultDispatcher).onEach { rows ->
             _uiState.update { it.copy(recentPrs = rows) }
         }.launchIn(viewModelScope)
     }
@@ -546,23 +562,16 @@ class AnalyticsViewModel @Inject constructor(
                     val frequencies = withContext(ioDispatcher) {
                         analyticsRepository.getExercisesUsedInPeriod(start, end)
                     }
-                    emit(all to frequencies)
+                    val freqMap = frequencies.toMap()
+                    val enriched = all.map { it.copy(sessionCount = freqMap[it.id] ?: 0) }
+                        .sortedWith(
+                            compareByDescending<ExerciseOption> { it.sessionCount }
+                                .thenByDescending { it.hasHistory }
+                                .thenBy { it.name }
+                        )
+                    emit(enriched)
                 }
-            }.onEach { (all, frequencies) ->
-                val freqMap = frequencies.toMap()
-                // Frequency first so the lifts actually being trained sit at the top, then name,
-                // so the tail of untrained exercises is alphabetical rather than in whatever
-                // order the library query returned.
-                val enriched = all.map { it.copy(sessionCount = freqMap[it.id] ?: 0) }
-                    .sortedWith(compareByDescending<ExerciseOption> { it.sessionCount }
-                        .thenByDescending { it.hasHistory }.thenBy { it.name })
-
-                val current = _selectedExercise.value
-                val newSelection = current?.takeIf { id -> enriched.any { it.id == id } }
-                    ?: enriched.firstOrNull()?.id
-                if (newSelection != _selectedExercise.value) {
-                    _selectedExercise.value = newSelection
-                }
+            }.flowOn(defaultDispatcher).onEach { enriched ->
                 // Whole library, not filtered by period: a lift trained outside the period must stay selectable.
                 _uiState.update { it.copy(availableExercises = enriched) }
             }.launchIn(viewModelScope)
@@ -598,18 +607,8 @@ class AnalyticsViewModel @Inject constructor(
                 else state.pinnedKeyLiftIds - exerciseId
             )
         }.pinnedKeyLiftIds
-        pendingKeyLiftSaves++
-        viewModelScope.launch {
-            try {
-                userPreferencesRepository.savePinnedKeyLiftIds(updated)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("Analytics", "Failed to save pinned key lift ids", e)
-            } finally {
-                pendingKeyLiftSaves--
-            }
-        }
+        val seq = latestPinnedSaveSeq.incrementAndGet()
+        pinnedSaveChannel.trySend(seq to updated)
     }
 
     /** Opens on today: a weigh-in belongs to the day it was taken, never to a future one. */
@@ -632,7 +631,8 @@ class AnalyticsViewModel @Inject constructor(
     // Only the date still on screen may receive the result: a fast double-step must not
     // paint yesterday's value onto today.
     private fun resolveBodyweight(date: LocalDate) {
-        viewModelScope.launch(ioDispatcher) {
+        resolveBodyweightJob?.cancel()
+        resolveBodyweightJob = viewModelScope.launch(ioDispatcher) {
             try {
                 val existing = analyticsRepository.getBodyweightOn(date)
                 val latest = analyticsRepository.getLatestWeighIn(today())?.kg?.toDouble()
@@ -661,15 +661,22 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     fun dismissBodyweightSheet() {
+        resolveBodyweightJob?.cancel()
         _uiState.update { it.copy(bodyweightSheet = null) }
     }
 
     fun logBodyweight(weightKg: Double) {
         val sheet = _uiState.value.bodyweightSheet ?: return
-        if (sheet.isResolving || sheet.date.isAfter(today())) return
+        if (sheet.isResolving || sheet.isSaving || sheet.date.isAfter(today())) return
+        _uiState.update { state ->
+            state.bodyweightSheet?.let { current ->
+                state.copy(bodyweightSheet = current.copy(isSaving = true))
+            } ?: state
+        }
         viewModelScope.launch(ioDispatcher) {
             try {
                 analyticsRepository.logBodyweight(sheet.date, weightKg)
+                _keyLiftRefresh.update { it + 1 }
                 _uiState.update {
                     it.copy(
                         bodyweightSheet = null,
@@ -680,6 +687,12 @@ class AnalyticsViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to log bodyweight", e)
+                _uiState.update { state ->
+                    state.copy(
+                        bodyweightSheet = state.bodyweightSheet?.copy(isSaving = false),
+                        bodyweightConfirmation = "Could not save bodyweight. Please try again."
+                    )
+                }
             }
         }
     }
@@ -691,7 +704,8 @@ class AnalyticsViewModel @Inject constructor(
     /** Opens the per-exercise sheet at once with the name, then fills it from the full set history. */
     fun openExerciseDetail(exerciseId: Long, exerciseName: String) {
         _uiState.update { it.copy(exerciseDetail = ExerciseDetailState(exerciseId, exerciseName)) }
-        viewModelScope.launch(ioDispatcher) {
+        exerciseDetailJob?.cancel()
+        exerciseDetailJob = viewModelScope.launch(ioDispatcher) {
             val detail = try {
                 val sets = analyticsRepository.getRawPrSetsForExercises(listOf(exerciseId))
                 val program = trainingProgramRepository.getActiveProgramFlow().first()
@@ -721,6 +735,7 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     fun dismissExerciseDetail() {
+        exerciseDetailJob?.cancel()
         _uiState.update { it.copy(exerciseDetail = null) }
     }
 
@@ -744,7 +759,6 @@ class AnalyticsViewModel @Inject constructor(
         // Reached from the screen's ON_RESUME: a session finished in Log the same day must show here.
         if (sameDay) _keyLiftRefresh.update { it + 1 }
         loadPrs()
-        loadAvailableExercises()
     }
 
     private fun today(): LocalDate =

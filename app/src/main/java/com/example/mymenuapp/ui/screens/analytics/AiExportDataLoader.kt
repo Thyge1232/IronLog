@@ -74,8 +74,12 @@ internal class AiExportDataLoader(
     ): AiExportLoadResult = coroutineScope {
         // One report window: the summary, set log and strength trend all read this pair.
         val (windowStart, windowEnd) = range
-        val aggregates = analyticsRepository.getCompletedWorkoutsAggregated(windowStart, windowEnd)
-        val allBaseIds = aggregates.flatMap { it.exercises }.map { it.exercise.exerciseId }.toSet()
+        val aggregates = withContext(ioDispatcher) {
+            analyticsRepository.getCompletedWorkoutsAggregated(windowStart, windowEnd)
+        }
+        val allBaseIds = withContext(defaultDispatcher) {
+            aggregates.flatMap { it.exercises }.map { it.exercise.exerciseId }.toSet()
+        }
 
         val now = currentDateProvider()
         val frequencyEnd = windowEnd
@@ -85,62 +89,65 @@ internal class AiExportDataLoader(
         val frequencyStart = minOf(windowStart, now.minusWeeks(8))
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-        val exerciseLookupDeferred = async { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
-        val savedIdsDeferred = async { userPrefsRepository.getAiSelectedExercises().first() }
+        val exerciseLookupDeferred = async(ioDispatcher) { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
+        val savedIdsDeferred = async(ioDispatcher) { userPrefsRepository.getAiSelectedExercises().first() }
         val frequencyDeferred = async(ioDispatcher) { analyticsRepository.getCompletedWorkoutDatesInRange(frequencyStart, frequencyEnd) }
         val activeProgramDeferred = async(ioDispatcher) { trainingProgramRepository.getActiveProgramFlow().first() }
         val baselineTargetsDeferred = async(ioDispatcher) { targetRepository.getAllTargetsFlow().first() }
 
         val exerciseLookup = exerciseLookupDeferred.await()
-        val sessionCountMap = mutableMapOf<Long, Int>()
-        aggregates.forEach { w ->
-            w.exercises
-                .filter { ex -> ex.sets.any { set -> set.isCompleted } }
+        val (availableOptions, workoutsForUi) = withContext(defaultDispatcher) {
+            val sessionCountMap = mutableMapOf<Long, Int>()
+            aggregates.forEach { w ->
+                w.exercises
+                    .filter { ex -> ex.sets.any { set -> set.isCompleted } }
+                    .map { it.exercise.exerciseId }
+                    .distinct()
+                    .forEach { id ->
+                        sessionCountMap[id] = (sessionCountMap[id] ?: 0) + 1
+                    }
+            }
+
+            val options = aggregates
+                .flatMap { it.exercises }
                 .map { it.exercise.exerciseId }
                 .distinct()
-                .forEach { id ->
-                    sessionCountMap[id] = (sessionCountMap[id] ?: 0) + 1
-                }
-        }
-
-        val availableOptions = aggregates
-            .flatMap { it.exercises }
-            .map { it.exercise.exerciseId }
-            .distinct()
-            .mapNotNull { exId ->
-                val ex = exerciseLookup[exId] ?: return@mapNotNull null
-                ExerciseOption(
-                    id = exId,
-                    name = ex.name,
-                    sessionCount = sessionCountMap[exId] ?: 0,
-                    equipment = ex.equipment?.name,
-                    brand = ex.brand
-                )
-            }
-            .groupBy { Triple(it.name, it.equipment, it.brand) }
-            .map { (_, group) ->
-                ExerciseOption(
-                    id = group.maxByOrNull { it.sessionCount }?.id ?: group.first().id,
-                    name = group.first().name,
-                    sessionCount = group.sumOf { it.sessionCount },
-                    equipment = group.first().equipment,
-                    brand = group.first().brand
-                )
-            }
-            .sortedBy { it.name }
-
-        val workoutsForUi = aggregates.map { aggregate ->
-            WorkoutWithExercisesAndSetsManual(
-                workout = aggregate.workout,
-                exercises = aggregate.exercises.map { exAgg ->
-                    ExerciseWithSetsManual(
-                        exercise = exAgg.exercise,
-                        exerciseName = exerciseLookup[exAgg.exercise.exerciseId]
-                            ?.displayName() ?: "Exercise",
-                        sets = exAgg.sets
+                .mapNotNull { exId ->
+                    val ex = exerciseLookup[exId] ?: return@mapNotNull null
+                    ExerciseOption(
+                        id = exId,
+                        name = ex.name,
+                        sessionCount = sessionCountMap[exId] ?: 0,
+                        equipment = ex.equipment?.name,
+                        brand = ex.brand
                     )
                 }
-            )
+                .groupBy { Triple(it.name, it.equipment, it.brand) }
+                .map { (_, group) ->
+                    ExerciseOption(
+                        id = group.maxByOrNull { it.sessionCount }?.id ?: group.first().id,
+                        name = group.first().name,
+                        sessionCount = group.sumOf { it.sessionCount },
+                        equipment = group.first().equipment,
+                        brand = group.first().brand
+                    )
+                }
+                .sortedBy { it.name }
+
+            val workouts = aggregates.map { aggregate ->
+                WorkoutWithExercisesAndSetsManual(
+                    workout = aggregate.workout,
+                    exercises = aggregate.exercises.map { exAgg ->
+                        ExerciseWithSetsManual(
+                            exercise = exAgg.exercise,
+                            exerciseName = exerciseLookup[exAgg.exercise.exerciseId]
+                                ?.displayName() ?: "Exercise",
+                            sets = exAgg.sets
+                        )
+                    }
+                )
+            }
+            options to workouts
         }
 
         // Rotation slicing matches the app's balance measure; ISO weeks is the fallback
@@ -210,26 +217,31 @@ internal class AiExportDataLoader(
         // Same start and end as the totals above, so the trend section cannot describe a
         // different period than the rest of the report.
         val extendedTrendData = if (validSavedIds.isNotEmpty()) {
-            analyticsRepository.getExtended1RMTrendData(validSavedIds, windowStart, windowEnd)
+            withContext(ioDispatcher) {
+                analyticsRepository.getExtended1RMTrendData(validSavedIds, windowStart, windowEnd)
+            }
         } else null
 
         val extendedFrequencyDays = frequencyDeferred.await()
 
         // Pad missing weeks so an absent week counts as zero instead of shifting the average.
-        val groupedDays = extendedFrequencyDays.groupBy { d ->
-            val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
-            val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-            weekYear * 100 + week
-        }
-        val paddedFrequencyWeeks = mutableMapOf<Int, List<LocalDate>>()
-        // frequencyStart is already the Monday the first row starts on.
-        var currentDate = frequencyStart
-        while (!currentDate.isAfter(frequencyEnd)) {
-            val weekYear = currentDate.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
-            val week = currentDate.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-            val key = weekYear * 100 + week
-            paddedFrequencyWeeks[key] = groupedDays[key] ?: emptyList()
-            currentDate = currentDate.plusWeeks(1)
+        val paddedFrequencyWeeks = withContext(defaultDispatcher) {
+            val groupedDays = extendedFrequencyDays.groupBy { d ->
+                val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+                val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                weekYear * 100 + week
+            }
+            val padded = mutableMapOf<Int, List<LocalDate>>()
+            // frequencyStart is already the Monday the first row starts on.
+            var currentDate = frequencyStart
+            while (!currentDate.isAfter(frequencyEnd)) {
+                val weekYear = currentDate.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+                val week = currentDate.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                val key = weekYear * 100 + week
+                padded[key] = groupedDays[key] ?: emptyList()
+                currentDate = currentDate.plusWeeks(1)
+            }
+            padded
         }
 
         val activeProgram = activeProgramDeferred.await()

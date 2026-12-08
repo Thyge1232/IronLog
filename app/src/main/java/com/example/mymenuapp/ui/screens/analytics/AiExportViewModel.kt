@@ -26,7 +26,9 @@ import com.example.mymenuapp.domain.ai.MetricType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +78,7 @@ class AiExportViewModel @Inject constructor(
     private var latestExtendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
     private var fetchJob: Job? = null
     private var generateJob: Job? = null
+    private var lastLoadedRange: Pair<LocalDate, LocalDate>? = null
     internal var lastImportUndo: AiImportUndo? = null
     private var presetExerciseIds: Set<Long>? = null
     /** The export the lifter asked for before consenting; run once after the dialog is accepted. */
@@ -149,7 +152,9 @@ class AiExportViewModel @Inject constructor(
                     val resolved = range ?: getDefaultDateRange()
                     savedStateHandle["from_epoch_day"] = resolved.first.toEpochDay()
                     savedStateHandle["to_epoch_day"] = resolved.second.toEpochDay()
-                    loadData(resolved, isUserInitiated = true)   // #3
+                    if (resolved != lastLoadedRange) {
+                        loadData(resolved, isUserInitiated = true)
+                    }
                 }
         }
     }
@@ -161,8 +166,14 @@ class AiExportViewModel @Inject constructor(
     }
 
     fun updateConfig(block: (ExportConfig) -> ExportConfig) {
+        val previousRange = _uiState.value.config.dateRange
         _uiState.update { it.copy(config = block(it.config)) }
-        scheduleGeneration()
+        if (_uiState.value.config.dateRange != previousRange) {
+            generateJob?.cancel()
+            _uiState.update { it.copy(isGenerating = false) }
+        } else {
+            scheduleGeneration()
+        }
     }
     // ----------------------------------------------------------------------
     // PRIVACY GUARD
@@ -208,10 +219,9 @@ class AiExportViewModel @Inject constructor(
     // "Select" promises to extend, never to replace (owner_decisions 2026-08-13); the count is logged exercises.
     fun selectActiveExercises() {
         presetExerciseIds = null
-        val activeIds = _uiState.value.workouts
-            .flatMap { it.exercises }
-            .filter { ex -> ex.sets.any { it.isCompleted } } // Only logged sets count.
-            .map { it.exercise.exerciseId }
+        val activeIds = _uiState.value.availableExercises
+            .filter { it.sessionCount > 0 }
+            .map { it.id }
             .toSet()
 
         val merged = _uiState.value.config.strengthTrendExerciseIds + activeIds
@@ -250,9 +260,12 @@ class AiExportViewModel @Inject constructor(
 
     public override fun onCleared() {
         super.onCleared()
-        runCatching {
-            File(context.cacheDir, "ironlog_prompt_latest.txt").delete()
-            File(context.cacheDir, "exports").deleteRecursively()
+        val cacheDir = context.cacheDir
+        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
+            runCatching {
+                File(cacheDir, "ironlog_prompt_latest.txt").delete()
+                File(cacheDir, "exports").deleteRecursively()
+            }
         }
     }
 
@@ -260,52 +273,71 @@ class AiExportViewModel @Inject constructor(
         range: Pair<LocalDate, LocalDate>,
         isUserInitiated: Boolean = false,
         prefillFromKeyLifts: Boolean = false,
-    ) {   // #3
+    ) {
         fetchJob?.cancel()
+        lastLoadedRange = range
         fetchJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            try {
-                val data = dataLoader.load(
-                    range = range,
-                    currentDateProvider = ::today,
-                    presetExerciseIds = { presetExerciseIds },
+            performLoad(
+                range = range,
+                isUserInitiated = isUserInitiated,
+                prefillFromKeyLifts = prefillFromKeyLifts,
+                triggerGeneration = true,
+            )
+        }
+    }
+
+    private suspend fun performLoad(
+        range: Pair<LocalDate, LocalDate>,
+        isUserInitiated: Boolean,
+        prefillFromKeyLifts: Boolean,
+        triggerGeneration: Boolean,
+    ) {
+        lastLoadedRange = range
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        try {
+            val data = dataLoader.load(
+                range = range,
+                currentDateProvider = ::today,
+                presetExerciseIds = { presetExerciseIds },
+            )
+            latestExtendedTrendData = data.extendedTrendData
+            // Only the first load: a list the user clears later stays empty (#86a).
+            val trendIds = if (prefillFromKeyLifts && data.savedIds.isEmpty()) {
+                userPrefsRepository.getPinnedKeyLiftIds().first().orEmpty()
+            } else data.savedIds
+            _uiState.update { it.copy(
+                workouts = data.workouts,
+                availableExercises = data.availableExercises,
+                weeklyVolumeSummary = data.weeklyVolume,
+                activeProgramContext = data.programContext,
+                muscleTargets = data.effectiveTargets,
+                baselineTargets = data.baselineTargets,
+                orphanExerciseNames = data.orphanNames,
+                config = it.config.copy(strengthTrendExerciseIds = trendIds, dateRange = range),
+                isLoading = false
+            )}
+            if (isUserInitiated && data.droppedTrendCount > 0) {
+                _events.trySend(
+                    ExportEvent.ShowInfo("${data.droppedTrendCount} trend exercise(s) have no data in this period — still selected, remove via ×")
                 )
-                latestExtendedTrendData = data.extendedTrendData
-                // Only the first load: a list the user clears later stays empty (#86a).
-                val trendIds = if (prefillFromKeyLifts && data.savedIds.isEmpty()) {
-                    userPrefsRepository.getPinnedKeyLiftIds().first().orEmpty()
-                } else data.savedIds
-                _uiState.update { it.copy(
-                    workouts = data.workouts,
-                    availableExercises = data.availableExercises,
-                    weeklyVolumeSummary = data.weeklyVolume,
-                    activeProgramContext = data.programContext,
-                    muscleTargets = data.effectiveTargets,
-                    baselineTargets = data.baselineTargets,
-                    orphanExerciseNames = data.orphanNames,
-                    config = it.config.copy(strengthTrendExerciseIds = trendIds, dateRange = range),
-                    isLoading = false
-                )}
-                if (isUserInitiated && data.droppedTrendCount > 0) {
-                    _events.trySend(
-                        ExportEvent.ShowInfo("${data.droppedTrendCount} trend exercise(s) have no data in this period — still selected, remove via ×")
-                    )
-                }
-                scheduleGeneration()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("AiExport", "Data loading failed", e)
-                _uiState.update { it.copy(isLoading = false, errorMessage = e.message) }
             }
+            if (triggerGeneration) {
+                scheduleGeneration()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastLoadedRange = null
+            Log.e("AiExport", "Data loading failed", e)
+            _uiState.update { it.copy(isLoading = false, errorMessage = e.message) }
         }
     }
 
     private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(ioDispatcher) {
-        // A completed workout with no planned exercise arrives as one LEFT JOIN row with null ids;
-        // it has no name and would otherwise export as `Ex0`.
+        // A completed workout with no planned exercise or no logged set arrives as a LEFT JOIN row
+        // with null ids; skip both so phantom/empty rows are never written to CSV.
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
-            .filter { it.exerciseId != null }
+            .filter { it.exerciseId != null && it.setId != null }
         val allBaseIds = allRows.mapNotNull { it.baseExerciseId }.toSet()
         val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
             .associate { it.id to it.displayName() }
@@ -466,15 +498,37 @@ class AiExportViewModel @Inject constructor(
                 config = if (movedRange != null) it.config.copy(dateRange = movedRange) else it.config
             )
         }
+        if (movedRange != null) {
+            generateJob?.cancel()
+            _uiState.update { it.copy(isGenerating = false) }
+        }
         return true
     }
 
     /** The day and prompt are recomputed when the export runs, not only when the screen opened. */
     private suspend fun refreshForExport(rebuildPrompt: Boolean) {
-        refreshToday()
-        if (!rebuildPrompt || _uiState.value.workouts.isEmpty()) return
+        val dayMoved = refreshToday()
+        if (!rebuildPrompt) return
+        val currentRange = _uiState.value.config.dateRange ?: getDefaultDateRange()
+        val needsReload = currentRange != lastLoadedRange
+        if (needsReload || (dayMoved && fetchJob?.isActive == true)) {
+            fetchJob?.cancel()
+            generateJob?.cancel()
+            savedStateHandle["from_epoch_day"] = currentRange.first.toEpochDay()
+            savedStateHandle["to_epoch_day"] = currentRange.second.toEpochDay()
+            performLoad(
+                range = currentRange,
+                isUserInitiated = false,
+                prefillFromKeyLifts = false,
+                triggerGeneration = false,
+            )
+        } else {
+            fetchJob?.join()
+        }
+        if (_uiState.value.workouts.isEmpty()) return
+        generateJob?.cancel()
         val (prompt, tokens) = withContext(defaultDispatcher) { buildPrompt() }
-        _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens) }
+        _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens, isGenerating = false) }
         writePromptToCache(prompt)
     }
 

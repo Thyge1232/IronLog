@@ -579,18 +579,28 @@ class ExerciseLibraryViewModelTest {
             )
         }
 
-    // ── e1RM-badge (L49) ────────────────────────────────────────────
+    // ── e1RM-badge (L49, on-demand via openBrandPicker) ────────────
+
+    private fun brandGroup(vararg variants: ExerciseWithMeta) = ExerciseListItem.VariantGroup(
+        groupKey = "${variants.first().exercise.name.lowercase(java.util.Locale.ENGLISH)}_${variants.first().exercise.equipment?.name}",
+        name = variants.first().exercise.name,
+        equipment = variants.first().exercise.equipment,
+        variants = variants.toList()
+    )
 
     @Test
     fun `the best reliable set wins over a lighter latest back-off set`() = runTest(testDispatcher) {
+        val bench = meta(1L, "Bench Press", lastWeight = 80.0, lastReps = 5)
         setUp(
-            exercises = listOf(meta(1L, "Bench Press", lastWeight = 80.0, lastReps = 5)),
+            exercises = listOf(bench),
             rawSets = listOf(
                 RawPrSet(1L, "Bench Press", weight = 100.0, reps = 3, rpe = 9f, date = LocalDate.of(2026, 10, 20)),
                 RawPrSet(1L, "Bench Press", weight = 80.0, reps = 5, rpe = 8f, date = LocalDate.of(2026, 10, 27))
             )
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.openBrandPicker(brandGroup(bench))
         advanceUntilIdle()
 
         // 100 kg x 3 @9 = 109.1; the old lastWeight/lastReps path (80 x 5, no RPE) reads 90.0.
@@ -599,13 +609,16 @@ class ExerciseLibraryViewModelTest {
 
     @Test
     fun `rpe on the set changes the e1RM exactly as estimate1RM does`() = runTest(testDispatcher) {
+        val bench = meta(1L, "Bench Press")
         setUp(
-            exercises = listOf(meta(1L, "Bench Press")),
+            exercises = listOf(bench),
             rawSets = listOf(
                 RawPrSet(1L, "Bench Press", weight = 100.0, reps = 5, rpe = 9.5f, date = LocalDate.of(2026, 10, 27))
             )
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.openBrandPicker(brandGroup(bench))
         advanceUntilIdle()
 
         // 100 kg x 5 @9.5 = 100 / (1.0278 - 0.0278 * 5.5) = 114.3; a missing RPE (DEFAULT_RPE 8) reads 120.0.
@@ -614,13 +627,16 @@ class ExerciseLibraryViewModelTest {
 
     @Test
     fun `a set without rpe is scored as a working set, not a max effort`() = runTest(testDispatcher) {
+        val bench = meta(1L, "Bench Press")
         setUp(
-            exercises = listOf(meta(1L, "Bench Press")),
+            exercises = listOf(bench),
             rawSets = listOf(
                 RawPrSet(1L, "Bench Press", weight = 100.0, reps = 5, rpe = null, date = LocalDate.of(2026, 10, 27))
             )
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.openBrandPicker(brandGroup(bench))
         advanceUntilIdle()
 
         // 100 kg x 5 with no RPE = DEFAULT_RPE 8 -> 5 + 2 effective reps = 120.0; a max effort reads 112.5.
@@ -628,9 +644,17 @@ class ExerciseLibraryViewModelTest {
     }
 
     @Test
-    fun `all exercises' e1RM is read in one query`() = runTest(testDispatcher) {
-        setUp(listOf(meta(1L, "Bench Press"), meta(2L, "Squat", muscle = MuscleGroup.QUADS)))
+    fun `brand variants e1RM is read on-demand when opening the brand picker`() = runTest(testDispatcher) {
+        val v1 = meta(1L, "Chest Press", brand = "Gym80")
+        val v2 = meta(2L, "Chest Press", brand = "Hammer")
+        val other = meta(3L, "Squat", muscle = MuscleGroup.QUADS)
+        setUp(listOf(v1, v2, other))
         backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { analyticsRepository.getRawPrSetsForExercises(any()) }
+
+        viewModel.openBrandPicker(brandGroup(v1, v2))
         advanceUntilIdle()
 
         coVerify(exactly = 1) { analyticsRepository.getRawPrSetsForExercises(listOf(1L, 2L)) }
@@ -638,8 +662,11 @@ class ExerciseLibraryViewModelTest {
 
     @Test
     fun `an exercise without a logged set has no e1RM badge value`() = runTest(testDispatcher) {
-        setUp(listOf(meta(1L, "Bench Press")))
+        val bench = meta(1L, "Bench Press")
+        setUp(listOf(bench))
         backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.openBrandPicker(brandGroup(bench))
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.e1RmByExerciseId.isEmpty())
@@ -647,14 +674,17 @@ class ExerciseLibraryViewModelTest {
 
     @Test
     fun `an exercise without reliable sets has no e1RM badge value`() = runTest(testDispatcher) {
+        val bench = meta(1L, "Bench Press", lastWeight = 60.0, lastReps = 15)
         setUp(
-            exercises = listOf(meta(1L, "Bench Press", lastWeight = 60.0, lastReps = 15)),
+            exercises = listOf(bench),
             rawSets = listOf(
                 RawPrSet(1L, "Bench Press", weight = 60.0, reps = 15, rpe = 9f, date = LocalDate.of(2026, 10, 20)),
                 RawPrSet(1L, "Bench Press", weight = 0.0, reps = 5, rpe = 9f, date = LocalDate.of(2026, 10, 27))
             )
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        viewModel.openBrandPicker(brandGroup(bench))
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.e1RmByExerciseId.isEmpty())

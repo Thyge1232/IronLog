@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.backup
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -35,11 +34,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -147,28 +145,6 @@ private const val BACKUP_COVERAGE =
 private const val RESTORE_REPLACES =
     "All workouts, sets, programs, exercises, muscle targets and settings on this phone are replaced"
 
-private data class PendingRestore(
-    val uri: Uri,
-    val fileName: String,
-    val exportedAtLabel: String?
-)
-
-/** STATE-09: a recreate must keep the file the owner already picked. */
-private val PendingRestoreSaver = Saver<PendingRestore?, ArrayList<String>>(
-    save = { pending ->
-        pending?.let {
-            arrayListOf(it.uri.toString(), it.fileName, it.exportedAtLabel.orEmpty())
-        }
-    },
-    restore = { saved ->
-        PendingRestore(
-            uri = Uri.parse(saved[0]),
-            fileName = saved[1],
-            exportedAtLabel = saved[2].ifBlank { null }
-        )
-    }
-)
-
 private val PreRestoreCopySaver = Saver<PreRestoreCopy?, ArrayList<String>>(
     save = { copy -> copy?.let { arrayListOf(it.fileName, it.exportedAtMillis.toString()) } },
     restore = { saved -> PreRestoreCopy(saved[0], saved[1].toLong()) }
@@ -185,32 +161,20 @@ fun BackupScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val clockMillis = nowMillis ?: uiState.nowMillis
-    var pendingRestore by rememberSaveable(stateSaver = PendingRestoreSaver) {
-        mutableStateOf<PendingRestore?>(null)
-    }
     var pendingPreRestoreCopy by rememberSaveable(stateSaver = PreRestoreCopySaver) {
         mutableStateOf<PreRestoreCopy?>(null)
     }
 
-    val scope = rememberCoroutineScope()
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { viewModel.onBackupUri(it) }
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val fileName = viewModel.pickedFileName(uri).ifBlank {
-                    uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: uri.toString()
-                }
-                pendingRestore = PendingRestore(uri, fileName, restoreExportedAtLabel(fileName))
-            }
-        }
-    }
+    ) { uri -> viewModel.onRestoreFilePicked(uri) }
 
-    LaunchedEffect(Unit) {
+    LifecycleResumeEffect(Unit) {
         viewModel.refreshNow()
+        onPauseOrDispose { }
     }
 
     LaunchedEffect(uiState.message) {
@@ -220,16 +184,13 @@ fun BackupScreen(
         }
     }
 
-    val restoreToConfirm = pendingRestore
+    val restoreToConfirm = uiState.pendingRestore
     if (restoreToConfirm != null) {
         RestoreConfirmDialog(
             fileName = restoreToConfirm.fileName,
             exportedAtLabel = restoreToConfirm.exportedAtLabel,
-            onConfirm = {
-                pendingRestore = null
-                viewModel.onRestoreUri(restoreToConfirm.uri)
-            },
-            onDismiss = { pendingRestore = null }
+            onConfirm = { viewModel.confirmPendingRestore() },
+            onDismiss = { viewModel.dismissPendingRestore() }
         )
     }
 
@@ -293,7 +254,8 @@ fun BackupScreen(
                 )
                 IronLogPrimaryButton(
                     onClick = {
-                        val now = Instant.ofEpochMilli(clockMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+                        val freshMillis = nowMillis ?: viewModel.refreshNow().takeIf { it > 0L } ?: clockMillis
+                        val now = Instant.ofEpochMilli(freshMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
                         backupLauncher.launch(backupFileName(now))
                     },
                     enabled = !uiState.isWorking,

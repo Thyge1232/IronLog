@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.backup
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.BackupRepository
@@ -14,6 +15,7 @@ import com.example.mymenuapp.domain.TimeSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,13 +41,20 @@ internal fun backupTooNewMessage(fileDbVersion: Int, appDbVersion: Int): String 
     appDbVersion
 )
 
+data class PendingRestore(
+    val uri: Uri,
+    val fileName: String,
+    val exportedAtLabel: String?
+)
+
 @HiltViewModel
 class BackupViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val userPrefsRepository: UserPreferencesRepository,
     private val timeSource: TimeSource,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
     data class UiState(
         val isWorking: Boolean = false,
@@ -53,10 +62,17 @@ class BackupViewModel @Inject constructor(
         val preRestoreCopies: List<PreRestoreCopy> = emptyList(),
         val lastBackupAt: Long? = null,
         val lastBackupSizeBytes: Long? = null,
-        val nowMillis: Long = 0L
+        val nowMillis: Long = 0L,
+        val pendingRestore: PendingRestore? = null
     )
-    private val _uiState = MutableStateFlow(UiState(nowMillis = timeSource.wallClockMs()))
+    private val _uiState = MutableStateFlow(
+        UiState(
+            nowMillis = timeSource.wallClockMs(),
+            pendingRestore = restoredPendingRestore()
+        )
+    )
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+    private var resolveRestoreFileJob: Job? = null
 
     init {
         refreshPreRestoreCopies()
@@ -71,39 +87,89 @@ class BackupViewModel @Inject constructor(
     }
 
     fun onBackupUri(uri: Uri?) {
-        if (uri == null) return
+        if (uri == null || _uiState.value.isWorking) return
+        _uiState.update { it.copy(isWorking = true, message = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isWorking = true, message = null) }
-            backupRepository.exportBackup(uri)
-                .onSuccess {
-                    // B2. Stamped only on success, and only here. A failed export that still
-                    // moved the date would be worse than no date at all — the Data card exists
-                    // to say when the history was last actually safe.
-                    userPrefsRepository.setLastBackupAt(timeSource.wallClockMs())
-                    userPrefsRepository.setLastBackupSizeBytes(writtenSizeBytes(uri) ?: 0L)
-                    _uiState.update { it.copy(isWorking = false, message = "Backup complete") }
-                }
-                .onFailure { e ->
-                    val message =
-                        if (e is BackupVerificationException) BACKUP_NOT_VERIFIED
-                        else "Backup failed: ${e.message}"
-                    _uiState.update { it.copy(isWorking = false, message = message) }
-                }
+            try {
+                backupRepository.exportBackup(uri)
+                    .onSuccess {
+                        // B2. Stamped only on success, and only here. A failed export that still
+                        // moved the date would be worse than no date at all — the Data card exists
+                        // to say when the history was last actually safe.
+                        val now = timeSource.wallClockMs()
+                        userPrefsRepository.setLastBackupAt(now)
+                        userPrefsRepository.setLastBackupSizeBytes(writtenSizeBytes(uri) ?: 0L)
+                        _uiState.update {
+                            it.copy(
+                                isWorking = false,
+                                nowMillis = now,
+                                message = "Backup complete"
+                            )
+                        }
+                    }
+                    .onFailure { e ->
+                        val message =
+                            if (e is BackupVerificationException) BACKUP_NOT_VERIFIED
+                            else "Backup failed: ${e.message}"
+                        _uiState.update { it.copy(isWorking = false, message = message) }
+                    }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isWorking = false) }
+                throw e
+            }
         }
     }
 
+    fun onRestoreFilePicked(uri: Uri?) {
+        if (uri == null || _uiState.value.isWorking) return
+        resolveRestoreFileJob?.cancel()
+        resolveRestoreFileJob = viewModelScope.launch {
+            val fileName = pickedFileName(uri).ifBlank {
+                uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: uri.toString()
+            }
+            val pending = PendingRestore(uri, fileName, restoreExportedAtLabel(fileName))
+            persistPendingRestore(pending)
+            _uiState.update { it.copy(pendingRestore = pending) }
+        }
+    }
+
+    fun confirmPendingRestore() {
+        val pending = _uiState.value.pendingRestore ?: return
+        persistPendingRestore(null)
+        _uiState.update { it.copy(pendingRestore = null) }
+        onRestoreUri(pending.uri)
+    }
+
+    fun dismissPendingRestore() {
+        resolveRestoreFileJob?.cancel()
+        persistPendingRestore(null)
+        _uiState.update { it.copy(pendingRestore = null) }
+    }
+
     fun onRestoreUri(uri: Uri?) {
-        if (uri == null) return
+        if (uri == null || _uiState.value.isWorking) return
+        persistPendingRestore(null)
+        _uiState.update { it.copy(isWorking = true, message = null, pendingRestore = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isWorking = true, message = null) }
-            applyRestoreResult(backupRepository.importBackup(uri))
+            try {
+                applyRestoreResult(backupRepository.importBackup(uri))
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isWorking = false) }
+                throw e
+            }
         }
     }
 
     fun restorePreRestoreCopy(fileName: String) {
+        if (_uiState.value.isWorking) return
+        _uiState.update { it.copy(isWorking = true, message = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isWorking = true, message = null) }
-            applyRestoreResult(backupRepository.importPreRestoreCopy(fileName))
+            try {
+                applyRestoreResult(backupRepository.importPreRestoreCopy(fileName))
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isWorking = false) }
+                throw e
+            }
         }
     }
 
@@ -129,8 +195,10 @@ class BackupViewModel @Inject constructor(
     }
 
     /** Re-reads the injected clock so the age label follows a screen that stays open. */
-    fun refreshNow() {
-        _uiState.update { it.copy(nowMillis = timeSource.wallClockMs()) }
+    fun refreshNow(): Long {
+        val now = timeSource.wallClockMs()
+        _uiState.update { it.copy(nowMillis = now) }
+        return now
     }
 
     // The provider can be remote; keep the binder call off Main.
@@ -163,5 +231,30 @@ class BackupViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private fun persistPendingRestore(pending: PendingRestore?) {
+        if (pending == null) {
+            savedStateHandle.remove<String>(KEY_PENDING_RESTORE_URI)
+            savedStateHandle.remove<String>(KEY_PENDING_RESTORE_NAME)
+            savedStateHandle.remove<String>(KEY_PENDING_RESTORE_EXPORTED_AT)
+        } else {
+            savedStateHandle[KEY_PENDING_RESTORE_URI] = pending.uri.toString()
+            savedStateHandle[KEY_PENDING_RESTORE_NAME] = pending.fileName
+            savedStateHandle[KEY_PENDING_RESTORE_EXPORTED_AT] = pending.exportedAtLabel.orEmpty()
+        }
+    }
+
+    private fun restoredPendingRestore(): PendingRestore? {
+        val uriStr = savedStateHandle.get<String>(KEY_PENDING_RESTORE_URI) ?: return null
+        val fileName = savedStateHandle.get<String>(KEY_PENDING_RESTORE_NAME) ?: return null
+        val exportedAt = savedStateHandle.get<String>(KEY_PENDING_RESTORE_EXPORTED_AT)?.ifBlank { null }
+        return PendingRestore(Uri.parse(uriStr), fileName, exportedAt)
+    }
+
+    private companion object {
+        const val KEY_PENDING_RESTORE_URI = "pending_restore_uri"
+        const val KEY_PENDING_RESTORE_NAME = "pending_restore_name"
+        const val KEY_PENDING_RESTORE_EXPORTED_AT = "pending_restore_exported_at"
     }
 }

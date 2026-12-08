@@ -21,6 +21,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
@@ -704,9 +705,15 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `refreshToday reloads the library names behind the exercise picker`() {
+    fun `library flow reactively updates exercise picker names without redundant refreshToday query`() {
         coEvery { analyticsRepository.getAllUsedExerciseIds() } returns listOf(1L)
-        var exercises = listOf(com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press"))
+        val bench = com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press")
+        val incline = com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Incline Press")
+        val libraryFlow = MutableStateFlow(
+            listOf(com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(bench, null, null))
+        )
+        every { exerciseRepository.allExercisesWithPerformance } returns libraryFlow
+        var exercises = listOf(bench)
         coEvery { exerciseRepository.getExercisesByIds(any()) } coAnswers { exercises }
 
         val vm = createVm()
@@ -715,13 +722,19 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
         assertEquals("Bench Press", vm.uiState.value.availableExercises.single().name)
 
-        exercises = listOf(com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Incline Press"))
-        vm.refreshToday()
+        exercises = listOf(incline)
+        libraryFlow.value = listOf(
+            com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(incline, null, null)
+        )
         dispatcher.scheduler.runCurrent()
         dispatcher.scheduler.advanceTimeBy(301)
         dispatcher.scheduler.runCurrent()
 
         assertEquals("Incline Press", vm.uiState.value.availableExercises.single().name)
+
+        vm.refreshToday()
+        dispatcher.scheduler.runCurrent()
+        coVerify(exactly = 0) { exerciseRepository.getAllExercisesWithPerformance() }
     }
 
     @Test
@@ -797,6 +810,7 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(2, vm.uiState.value.relativeStrength.weighInY.size)
+        verify(exactly = 0) { analyticsRepository.getSession1RMProgression(any(), any()) }
     }
 
     @Test
@@ -964,6 +978,28 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertNotNull(vm.uiState.value)
+        assertFalse(vm.uiState.value.bodyweightSheet!!.isSaving)
+        assertEquals("Could not save bodyweight. Please try again.", vm.uiState.value.bodyweightConfirmation)
+    }
+
+    @Test
+    fun `logBodyweight ignores duplicate taps while saving`() {
+        val gate = CompletableDeferred<Unit>()
+        coEvery { analyticsRepository.logBodyweight(any(), any()) } coAnswers { gate.await() }
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+        vm.logBodyweight(82.0)
+        vm.logBodyweight(83.0)
+
+        assertTrue(vm.uiState.value.bodyweightSheet!!.isSaving)
+        gate.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { analyticsRepository.logBodyweight(today, 82.0) }
+        coVerify(exactly = 0) { analyticsRepository.logBodyweight(today, 83.0) }
     }
 
     @Test

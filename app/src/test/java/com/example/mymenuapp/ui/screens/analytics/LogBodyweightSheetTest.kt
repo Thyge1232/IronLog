@@ -1,5 +1,8 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -146,5 +149,43 @@ class LogBodyweightSheetTest {
         showSheet()
         compose.onNodeWithText("Today, 20 Oct").performClick()
         compose.onNodeWithText("OK").assertIsDisplayed()
+    }
+
+    @Test
+    fun `out of range or blank input disables save and shows range error`() {
+        showSheet()
+
+        compose.onNodeWithText("82.4").performTextReplacement("10")
+        compose.onNodeWithText("Enter a weight between 20 and 300 kg").assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+
+        compose.onNodeWithText("10").performTextReplacement("")
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `resolving to a day without weigh-in repopulates text instead of staying blank`() {
+        var resolving by mutableStateOf(true)
+        var currentDate by mutableStateOf(today.minusDays(1))
+        compose.setContent {
+            IronLogTheme {
+                LogBodyweightSheet(
+                    date = currentDate,
+                    today = today,
+                    existingKg = null,
+                    latestKg = 82.4,
+                    isResolving = resolving,
+                    onDateChange = {},
+                    onDismiss = {},
+                    onSave = {}
+                )
+            }
+        }
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+
+        resolving = false
+        compose.waitForIdle()
+
+        compose.onNodeWithText("82.4").assertIsDisplayed()
     }
 }

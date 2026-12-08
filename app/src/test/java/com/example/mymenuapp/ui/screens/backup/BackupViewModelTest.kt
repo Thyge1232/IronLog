@@ -15,6 +15,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -211,5 +212,46 @@ class BackupViewModelTest {
     @Test
     fun `the age label clock comes from the injected time source`() {
         assertEquals(1_755_400_000_000L, viewModel.uiState.value.nowMillis)
+    }
+
+    @Test
+    fun `concurrent backup and restore calls are ignored while working`() {
+        val gate = CompletableDeferred<Result<Unit>>()
+        coEvery { backupRepository.exportBackup(uri) } coAnswers { gate.await() }
+
+        viewModel.onBackupUri(uri)
+        viewModel.onBackupUri(uri)
+        viewModel.onRestoreUri(uri)
+        viewModel.restorePreRestoreCopy("copy.json")
+
+        assertEquals(true, viewModel.uiState.value.isWorking)
+        gate.complete(Result.success(Unit))
+
+        coVerify(exactly = 1) { backupRepository.exportBackup(uri) }
+        coVerify(exactly = 0) { backupRepository.importBackup(any()) }
+        coVerify(exactly = 0) { backupRepository.importPreRestoreCopy(any()) }
+        assertEquals(false, viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `successful backup refreshes nowMillis to current wall clock`() {
+        var now = 1_755_400_000_000L
+        val movingClock = object : TimeSource {
+            override fun elapsedRealtimeMs() = 0L
+            override fun wallClockMs() = now
+        }
+        val vm = BackupViewModel(
+            backupRepository,
+            userPrefsRepository,
+            movingClock,
+            testDispatcher,
+            context
+        )
+        coEvery { backupRepository.exportBackup(uri) } returns Result.success(Unit)
+
+        now += 60_000L
+        vm.onBackupUri(uri)
+
+        assertEquals(1_755_400_060_000L, vm.uiState.value.nowMillis)
     }
 }

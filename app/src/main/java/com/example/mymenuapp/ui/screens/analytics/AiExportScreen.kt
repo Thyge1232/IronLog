@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,6 +90,7 @@ import java.time.LocalDate
 
 
 internal val METRIC_TYPES = MetricType.entries
+private val StudioTabLabels = listOf("Prompt Export", "Import AI Coaching")
 
 // design-rules:allow GRID-4dp — 6dp lodret er tavlens tab-pille (R6:UI-008b).
 private val StudioTabPillVerticalPadding = 6.dp
@@ -106,6 +108,7 @@ fun AiExportScreen(
 
     // The picker sheet draws in its own window, so it hosts its own snackbar; single removal uses this one.
     val pickerSnackbarHostState = remember { SnackbarHostState() }
+    val isExercisePickerVisible by rememberUpdatedState(uiState.isExercisePickerVisible)
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
@@ -130,7 +133,8 @@ fun AiExportScreen(
             when (event) {
                 is ExportEvent.ShowInfo -> snackbarHostState.showSnackbar(event.message)
                 is ExportEvent.ShowUndo -> {
-                    val result = snackbarHostState.showSnackbar(
+                    val host = if (isExercisePickerVisible) pickerSnackbarHostState else snackbarHostState
+                    val result = host.showSnackbar(
                         message = event.message,
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Long
@@ -186,7 +190,6 @@ fun AiExportScreen(
         onShowFullPrompt = { showFullPrompt = true },
         onExportCsv = {
             if (uiState.hasAcceptedPrivacy && !csvDisclosureSeen) {
-                csvDisclosureSeen = true
                 showCsvDisclosure = true
             } else {
                 viewModel.onShareCsvClicked()
@@ -255,6 +258,7 @@ fun AiExportScreen(
             body = csvDisclosure(),
             confirmLabel = "Continue",
             onConfirm = {
+                csvDisclosureSeen = true
                 showCsvDisclosure = false
                 viewModel.onShareCsvClicked()
             },
@@ -491,7 +495,7 @@ private fun StudioTabSelector(
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        listOf("Prompt Export", "Import AI Coaching").forEachIndexed { index, label ->
+        StudioTabLabels.forEachIndexed { index, label ->
             val selected = selectedTab == index
             val shape = segmentShape(index, 2)
             Row(

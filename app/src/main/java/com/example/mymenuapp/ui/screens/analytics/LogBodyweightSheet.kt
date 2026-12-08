@@ -1,13 +1,19 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.theme.DialogShape
@@ -66,6 +72,9 @@ import kotlin.math.roundToLong
 
 /** Startvægt, når hverken datoen eller historikken har en vejning; stepperne justerer derfra. */
 private const val DEFAULT_BODYWEIGHT_KG = 80.0
+private const val MIN_BODYWEIGHT_KG = 20.0
+private const val MAX_BODYWEIGHT_KG = 300.0
+private val BODYWEIGHT_INPUT_REGEX = Regex("""\d{0,3}(\.\d{0,2})?""")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,18 +87,23 @@ fun LogBodyweightSheet(
     existingKg: Double? = null,
     latestKg: Double? = null,
     isResolving: Boolean = false,
+    isSaving: Boolean = false,
     onDateChange: (days: Int) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     // A logged value is shown, not replaced by the neutral start; stepping away resets it.
-    var weightKg by rememberSaveable(date, existingKg, latestKg) {
+    var weightKg by rememberSaveable(date, existingKg, latestKg, isResolving) {
         mutableDoubleStateOf(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG)
     }
-    var textInput by rememberSaveable(date, existingKg, latestKg) {
+    var textInput by rememberSaveable(date, existingKg, latestKg, isResolving) {
         mutableStateOf(if (isResolving) "" else formatComputedKg(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG))
     }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    val replacesExisting = existingKg != null && abs(weightKg - existingKg) > 0.049
+    val parsedInput = textInput.replace(',', '.').toDoubleOrNull()
+    val isInputValid = parsedInput != null && parsedInput in MIN_BODYWEIGHT_KG..MAX_BODYWEIGHT_KG
+    val showRangeError = !isResolving && textInput.isNotBlank() && !isInputValid
+    val effectiveKg = parsedInput?.takeIf { it in MIN_BODYWEIGHT_KG..MAX_BODYWEIGHT_KG } ?: weightKg
+    val replacesExisting = existingKg != null && abs(effectiveKg - existingKg) > 0.049
     val latestSummary = when {
         existingKg != null -> "Logged ${formatComputedKg(existingKg)} kg on this day"
         latestKg == null && date == today -> "Not logged today"
@@ -118,12 +132,14 @@ fun LogBodyweightSheet(
             IronLogSheetFooter(
                 primaryText = if (replacesExisting) "Overwrite" else "Save",
                 onPrimaryClick = {
+                    val validKg = parsedInput?.takeIf { it in MIN_BODYWEIGHT_KG..MAX_BODYWEIGHT_KG }
+                        ?: return@IronLogSheetFooter
                     haptic.perform(TouchRole.COMMIT)
-                    onSave(weightKg)
+                    onSave(validKg)
                 },
                 secondaryText = "Cancel",
                 onSecondaryClick = onDismiss,
-                primaryEnabled = !isResolving
+                primaryEnabled = !isResolving && !isSaving && isInputValid
             )
         }
     ) {
@@ -214,10 +230,10 @@ fun LogBodyweightSheet(
                             value = textInput,
                             onValueChange = { input ->
                                 val sanitized = input.replace(',', '.')
-                                if (sanitized.isEmpty() || sanitized.matches(Regex("""\d{0,3}(\.\d{0,2})?"""))) {
+                                if (sanitized.isEmpty() || sanitized.matches(BODYWEIGHT_INPUT_REGEX)) {
                                     textInput = input
                                     sanitized.toDoubleOrNull()?.let { parsed ->
-                                        if (parsed in 20.0..300.0) {
+                                        if (parsed in MIN_BODYWEIGHT_KG..MAX_BODYWEIGHT_KG) {
                                             weightKg = parsed
                                         }
                                     }
@@ -235,8 +251,18 @@ fun LogBodyweightSheet(
                                     modifier = Modifier.padding(end = 8.dp)
                                 )
                             },
-                            enabled = !isResolving,
+                            isError = showRangeError,
+                            enabled = !isResolving && !isSaving,
                             singleLine = true
+                        )
+                    }
+
+                    if (showRangeError) {
+                        Text(
+                            text = "Enter a weight between 20 and 300 kg",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
                         )
                     }
 
@@ -253,12 +279,12 @@ fun LogBodyweightSheet(
                             IronLogTertiaryButton(
                                 onClick = {
                                     weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
-                                    if (weightKg < 20.0) weightKg = 20.0
-                                    if (weightKg > 300.0) weightKg = 300.0
+                                    if (weightKg < MIN_BODYWEIGHT_KG) weightKg = MIN_BODYWEIGHT_KG
+                                    if (weightKg > MAX_BODYWEIGHT_KG) weightKg = MAX_BODYWEIGHT_KG
                                     textInput = formatComputedKg(weightKg)
                                     haptic.perform(TouchRole.TICK)
                                 },
-                                enabled = !isResolving,
+                                enabled = !isResolving && !isSaving,
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics { contentDescription = description },
@@ -293,46 +319,74 @@ fun LogBodyweightSheet(
         }
     }
     if (showDatePicker) {
-        val draft = rememberDatePickerState(initialSelectedDateMillis = dateToPickerMillis(date))
-        DatePickerDialog(
-            onDismissRequest = {
-                haptic.perform(TouchRole.TICK)
-                showDatePicker = false
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        draft.selectedDateMillis?.let { ms ->
-                            val picked = pickerMillisToDate(ms)
-                            if (!picked.isAfter(today)) {
-                                val diff = ChronoUnit.DAYS.between(date, picked).toInt()
-                                if (diff != 0) {
-                                    onDateChange(diff)
+        val context = LocalContext.current
+        val configuration = LocalConfiguration.current
+        val englishConfiguration = remember(configuration) {
+            Configuration(configuration).apply { setLocale(Locale.ENGLISH) }
+        }
+        val englishContext = remember(context, englishConfiguration) {
+            context.createConfigurationContext(englishConfiguration)
+        }
+        val todayMillis = dateToPickerMillis(today)
+        val selectableDates = remember(todayMillis, today.year) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= todayMillis
+                override fun isSelectableYear(year: Int): Boolean = year <= today.year
+            }
+        }
+        val draft = rememberDatePickerState(
+            initialSelectedDateMillis = dateToPickerMillis(date),
+            selectableDates = selectableDates
+        )
+        CompositionLocalProvider(
+            LocalConfiguration provides englishConfiguration,
+            LocalContext provides englishContext
+        ) {
+            DatePickerDialog(
+                onDismissRequest = {
+                    haptic.perform(TouchRole.TICK)
+                    showDatePicker = false
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            draft.selectedDateMillis?.let { ms ->
+                                val picked = pickerMillisToDate(ms)
+                                if (!picked.isAfter(today)) {
+                                    val diff = ChronoUnit.DAYS.between(date, picked).toInt()
+                                    if (diff != 0) {
+                                        onDateChange(diff)
+                                    }
                                 }
                             }
-                        }
-                        showDatePicker = false
-                    },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                            showDatePicker = false
+                        },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    ) {
+                        Text("OK", fontWeight = FontWeight(650))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            showDatePicker = false
+                        },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    ) {
+                        Text("Cancel")
+                    }
+                },
+                shape = DialogShape
+            ) {
+                CompositionLocalProvider(
+                    LocalConfiguration provides englishConfiguration,
+                    LocalContext provides englishContext
                 ) {
-                    Text("OK", fontWeight = FontWeight(650))
+                    DatePicker(state = draft)
                 }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        showDatePicker = false
-                    },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("Cancel")
-                }
-            },
-            shape = DialogShape
-        ) {
-            DatePicker(state = draft)
+            }
         }
     }
 }

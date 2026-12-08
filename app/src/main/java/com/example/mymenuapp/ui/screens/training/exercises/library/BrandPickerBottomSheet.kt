@@ -105,17 +105,20 @@ internal fun BrandPickerBottomSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     var query by rememberSaveable { mutableStateOf("") }
-    val variants = if (query.isBlank()) {
-        group.variants
-    } else {
-        group.variants.filter {
-            brandDisplayName(it.exercise.brand).contains(query.trim(), ignoreCase = true)
+    val (variants, favorites, others) = remember(group.variants, query, favoriteIds) {
+        val filtered = if (query.isBlank()) {
+            group.variants
+        } else {
+            val trimmed = query.trim()
+            group.variants.filter {
+                brandDisplayName(it.exercise.brand).contains(trimmed, ignoreCase = true)
+            }
         }
+        val (favs, rest) = filtered.partition { it.exercise.id in favoriteIds }
+        Triple(filtered, favs, rest)
     }
 
     val modeHint = brandPickerModeHint(isSingleSelect = isSingleSelect, isSelecting = isSelecting)
-    val favorites = variants.filter { it.exercise.id in favoriteIds }
-    val others = variants.filterNot { it.exercise.id in favoriteIds }
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,

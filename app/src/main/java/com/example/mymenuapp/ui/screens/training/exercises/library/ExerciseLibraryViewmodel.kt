@@ -24,6 +24,7 @@ import com.example.mymenuapp.ui.screens.analytics.nextRotationSlot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,8 +81,7 @@ data class ExerciseLibraryUiState(
     val favoriteIds: Set<Long> = emptySet(),
     /** Bedste e1RM over alle pålidelige sæt (all-time) inden for [OneRMCalculator]s reps-loft. */
     val e1RmByExerciseId: Map<Long, Double> = emptyMap(),
-    val totalExerciseCountByMuscle: Map<MuscleGroup, Int> = emptyMap(),
-    val activeBrandPickerGroup: ExerciseListItem.VariantGroup? = null
+    val totalExerciseCountByMuscle: Map<MuscleGroup, Int> = emptyMap()
 )
 
 @HiltViewModel
@@ -97,12 +97,8 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
-    private data class LibraryData(
-        val exercises: List<ExerciseWithMeta> = emptyList(),
-        val e1RmByExerciseId: Map<Long, Double> = emptyMap()
-    )
-
-    private val _libraryData = MutableStateFlow(LibraryData())
+    private val _exercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
+    private val _e1RmByExerciseId = MutableStateFlow<Map<Long, Double>>(emptyMap())
     private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
     private val _searchQuery = MutableStateFlow(savedStateHandle.get<String>("search_query") ?: "")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -143,13 +139,12 @@ class ExerciseLibraryViewModel @Inject constructor(
     val activeBrandPickerGroup: StateFlow<ExerciseListItem.VariantGroup?> = _activeBrandPickerGroup.asStateFlow()
 
     private var observeExercisesJob: Job? = null
+    private var brandE1rmJob: Job? = null
+    private var exerciseDetailJob: Job? = null
 
     init {
         viewModelScope.launch {
             userPrefsRepository.getFavoriteExerciseIds().collect { _favoriteIds.value = it }
-        }
-        viewModelScope.launch {
-            _searchQuery.collect { savedStateHandle["search_query"] = it }
         }
         viewModelScope.launch {
             savedStateHandle.getStateFlow<Long?>("created_exercise_id", null)
@@ -159,21 +154,6 @@ class ExerciseLibraryViewModel @Inject constructor(
                         savedStateHandle.remove<Long>("created_exercise_id")
                     }
                 }
-        }
-        viewModelScope.launch {
-            _filterMuscle.collect { savedStateHandle["filter_muscle"] = it?.name }
-        }
-        viewModelScope.launch {
-            _filterEquipmentType.collect { savedStateHandle["filter_equipment_type"] = it?.name }
-        }
-        viewModelScope.launch {
-            _filterFavoritesOnly.collect { savedStateHandle["filter_favorites_only"] = it }
-        }
-        viewModelScope.launch {
-            _selectionMode.collect { savedStateHandle["selection_mode"] = it }
-        }
-        viewModelScope.launch {
-            _selectedIds.collect { savedStateHandle["selected_ids"] = it.toLongArray() }
         }
         loadExercises()
     }
@@ -190,23 +170,7 @@ class ExerciseLibraryViewModel @Inject constructor(
                     _hasInitialLoadCompleted.value = true
                 }
                 .collect { exercises ->
-                    // e1RM-mærket er tillæg: fejler opslaget, vises biblioteket uden mærker i stedet for at crashe.
-                    val rawSets = if (exercises.isEmpty()) emptyList() else try {
-                        analyticsRepository.getRawPrSetsForExercises(exercises.map { it.exercise.id })
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.e("ExerciseLibrary", "Failed to load e1RM badges", e)
-                        emptyList()
-                    }
-                    // Bedste e1RM over alle pålidelige sæt (all-time); samme RPE-regel som Progress' key lifts.
-                    val e1RmByExerciseId = rawSets
-                        .filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
-                        .groupBy { it.exerciseId }
-                        .mapValues { (_, sets) ->
-                            sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
-                        }
-                    _libraryData.value = LibraryData(exercises, e1RmByExerciseId)
+                    _exercises.value = exercises
                     _loadFailed.value = false
                     _hasInitialLoadCompleted.value = true
                 }
@@ -218,23 +182,47 @@ class ExerciseLibraryViewModel @Inject constructor(
     }
 
     fun setFavoritesOnlyFilter(enabled: Boolean) {
+        savedStateHandle["filter_favorites_only"] = enabled
         _filterFavoritesOnly.value = enabled
     }
 
     fun openBrandPicker(group: ExerciseListItem.VariantGroup) {
         _activeBrandPickerGroup.value = group
+        val ids = group.variants.map { it.exercise.id }.distinct()
+        if (ids.isEmpty()) return
+        brandE1rmJob?.cancel()
+        brandE1rmJob = viewModelScope.launch(ioDispatcher) {
+            // e1RM-mærket hentes on-demand ved åbning af brand-vælgeren; fejl viser arket uden mærker.
+            val rawSets = try {
+                analyticsRepository.getRawPrSetsForExercises(ids)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ExerciseLibrary", "Failed to load e1RM badges", e)
+                emptyList()
+            }
+            val computed = rawSets
+                .filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
+                .groupBy { it.exerciseId }
+                .mapValues { (_, sets) ->
+                    sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                }
+            _e1RmByExerciseId.update { current -> current - ids.toSet() + computed }
+        }
     }
 
     fun closeBrandPicker() {
+        brandE1rmJob?.cancel()
         _activeBrandPickerGroup.value = null
     }
 
     /** Åbner detaljearket med det samme og fylder det fra historikken (UX-022). */
     fun openExerciseDetail(exerciseId: Long) {
-        val name = _libraryData.value.exercises
+        val name = _exercises.value
             .firstOrNull { it.exercise.id == exerciseId }?.exercise?.name.orEmpty()
         _exerciseDetail.value = ExerciseDetailState(exerciseId, name)
-        viewModelScope.launch(ioDispatcher) {
+        exerciseDetailJob?.cancel()
+        exerciseDetailJob = viewModelScope.launch(ioDispatcher) {
             val detail = try {
                 val sets = analyticsRepository.getRawPrSetsForExercises(listOf(exerciseId))
                 val program = trainingProgramRepository.getActiveProgramFlow().first()
@@ -256,6 +244,7 @@ class ExerciseLibraryViewModel @Inject constructor(
     }
 
     fun dismissExerciseDetail() {
+        exerciseDetailJob?.cancel()
         _exerciseDetail.value = null
     }
 
@@ -264,15 +253,23 @@ class ExerciseLibraryViewModel @Inject constructor(
         .first
         .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
+    private fun updateSelectedIds(transform: (Set<Long>) -> Set<Long>) {
+        val updated = transform(_selectedIds.value)
+        _selectedIds.value = updated
+        savedStateHandle["selected_ids"] = updated.toLongArray()
+    }
+
     fun startSelectionWithItem(id: Long) {
+        savedStateHandle["selection_mode"] = true
         _selectionMode.value = true
-        _selectedIds.update { it + id }
+        updateSelectedIds { it + id }
     }
 
     fun toggleSelectionMode(enabled: Boolean) {
+        savedStateHandle["selection_mode"] = enabled
         _selectionMode.value = enabled
         if (!enabled) {
-            _selectedIds.value = emptySet()
+            updateSelectedIds { emptySet() }
         }
     }
 
@@ -287,24 +284,24 @@ class ExerciseLibraryViewModel @Inject constructor(
     /** Vælger den nyoprettede eller dublet-opdaterede øvelse direkte i valgtilstand (CACHE-06). */
     fun onCreatedExerciseResult(createdId: Long?) {
         if (createdId != null && _selectionMode.value) {
-            _selectedIds.update { it + createdId }
+            updateSelectedIds { it + createdId }
         }
     }
 
     fun onReturnedFromCreate(createdId: Long?) = onCreatedExerciseResult(createdId)
 
     fun toggleExerciseSelection(id: Long) {
-        _selectedIds.update { current ->
+        updateSelectedIds { current ->
             if (id in current) current - id else current + id
         }
     }
 
     /** Sletter straks (#125.3); Undo-snackbaren gendanner rækken, historikken og programpladserne. */
     fun deleteExercise(exerciseId: Long) {
-        val name = _libraryData.value.exercises
+        val name = _exercises.value
             .firstOrNull { it.exercise.id == exerciseId }?.exercise?.name.orEmpty()
         // A deleted row must not stay selected: the batch bar would count a row that is gone.
-        _selectedIds.update { it - exerciseId }
+        updateSelectedIds { it - exerciseId }
         viewModelScope.launch {
             try {
                 exerciseRepository.softDeleteExercise(exerciseId)
@@ -315,13 +312,12 @@ class ExerciseLibraryViewModel @Inject constructor(
                 Log.e("ExerciseLibrary", "Failed to delete exercise", e)
                 _errorMessage.value = "Failed to delete: ${e.message}"
             }
-            loadExercises()
         }
     }
 
     /** Editoren sletter selv og sender id og navn tilbage, så biblioteket kan vise Undo (#125.3). */
     fun onExerciseDeletedFromEditor(exerciseId: Long, name: String) {
-        _selectedIds.update { it - exerciseId }
+        updateSelectedIds { it - exerciseId }
         _deletedExercise.value = LibraryDeleteRequest(exerciseId, name)
     }
 
@@ -338,7 +334,6 @@ class ExerciseLibraryViewModel @Inject constructor(
                 Log.e("ExerciseLibrary", "Failed to restore exercise", e)
                 _errorMessage.value = "Failed to undo: ${e.message}"
             }
-            loadExercises()
         }
     }
 
@@ -353,25 +348,28 @@ class ExerciseLibraryViewModel @Inject constructor(
     }
 
     fun onSearchQueryChanged(query: String) {
+        savedStateHandle["search_query"] = query
         _searchQuery.value = query
     }
 
     fun setMuscleFilter(muscle: MuscleGroup?) {
+        savedStateHandle["filter_muscle"] = muscle?.name
         _filterMuscle.value = muscle
     }
 
     fun setEquipmentTypeFilter(equipment: EquipmentType?) {
+        savedStateHandle["filter_equipment_type"] = equipment?.name
         _filterEquipmentType.value = equipment
     }
 
+    @OptIn(FlowPreview::class)
     private val baseUiState: Flow<ExerciseLibraryUiState> = combine(
-        _libraryData,
-        _searchQuery.debounce(300),
+        _exercises,
+        _searchQuery.debounce { if (it.isEmpty()) 0L else 300L },
         _filterMuscle,
         _filterEquipmentType,
         _hasInitialLoadCompleted
-    ) { library, query, muscle, equip, hasLoaded ->
-        val exercises = library.exercises
+    ) { exercises, query, muscle, equip, hasLoaded ->
         val filtered = exercises
             .filter { meta ->
                 val matchesSearch = query.isBlank() || run {
@@ -427,7 +425,6 @@ class ExerciseLibraryViewModel @Inject constructor(
             filterMuscle = muscle,
             filterEquipmentType = equip,
             isLoading = !hasLoaded,
-            e1RmByExerciseId = library.e1RmByExerciseId,
             totalExerciseCountByMuscle = totalExerciseCountByMuscle
         )
     }
@@ -436,8 +433,9 @@ class ExerciseLibraryViewModel @Inject constructor(
         baseUiState,
         _favoriteIds,
         _filterFavoritesOnly,
-        _loadFailed
-    ) { base, fav, favOnly, loadFailed ->
+        _loadFailed,
+        _e1RmByExerciseId
+    ) { base, fav, favOnly, loadFailed, e1RmByExerciseId ->
         var grouped = base.groupedExercises
         if (favOnly) {
             grouped = grouped.mapValues { (_, items) ->
@@ -464,7 +462,8 @@ class ExerciseLibraryViewModel @Inject constructor(
             groupedExercises = resorted,
             favoriteIds = fav,
             filterFavoritesOnly = favOnly,
-            loadFailed = loadFailed
+            loadFailed = loadFailed,
+            e1RmByExerciseId = e1RmByExerciseId
         )
     }
         .flowOn(defaultDispatcher)

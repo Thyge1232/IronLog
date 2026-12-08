@@ -897,6 +897,7 @@ class AiExportViewModelTest {
 
         viewModel.applySelectedActions()
 
+        coVerify(exactly = 0) { workoutDao.updatePlannedExercise(any()) }
         coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
     }
 
@@ -906,14 +907,21 @@ class AiExportViewModelTest {
 
         parseAndApplyAdjustTarget()
 
-        coVerify { workoutDao.updateOpenPlannedExerciseWeightForDay(7L, 5L, 100.0) }
-        coVerify { workoutDao.updateOpenPlannedExerciseRepsForDay(7L, 5L, 6) }
-        coVerify { workoutDao.updateOpenPlannedExerciseRpeForDay(7L, 5L, 8.0f) }
+        coVerify {
+            workoutDao.updatePlannedExercise(
+                match {
+                    it.id == 11L &&
+                        it.targetWeight == 100.0 &&
+                        it.targetReps == 6 &&
+                        it.targetRpe == 8.0f
+                }
+            )
+        }
         coVerify { programDao.updateSlotWeightDirect(21L, 100.0) }
         coVerify { programDao.updateSlotRepsDirect(21L, 6) }
         coVerify { programDao.updateSlotRpeDirect(21L, 8.0f) }
-        // Snapshot before the writes, then a fresh read in the apply step; only day 5 is ever asked for.
-        coVerify(exactly = 2) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) }
+        // Snapshot reads open rows once and reuses matched rows inside the transaction; only day 5 is asked for.
+        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) }
         coVerify(exactly = 0) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(any(), 6L) }
         coVerify(exactly = 2) { programDao.getSlotById(21L) }
         coVerify(exactly = 0) { programDao.getSlotById(22L) }
@@ -924,16 +932,28 @@ class AiExportViewModelTest {
     @Test
     fun `an adjust target writes the open workout's unfinished sets`() {
         stubAdjustTargetImport()
+        val openSet = SetInput(
+            id = 51L,
+            plannedExerciseId = 11L,
+            setNumber = 1,
+            reps = 5,
+            rpe = 7.0f,
+            weight = 90.0,
+            volume = 450.0,
+            estimated1RM = 0.0
+        )
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns listOf(openSet)
 
         parseAndApplyAdjustTarget()
 
         coVerify {
-            workoutDao.updateOpenSetInputsForDay(
-                exerciseId = 7L,
-                dayId = 5L,
+            workoutDao.updateSetPrescription(
+                id = 51L,
                 weight = 100.0,
                 reps = 6,
                 rpe = 8.0f,
+                volume = any(),
+                estimated1RM = any(),
                 now = any()
             )
         }
@@ -944,6 +964,17 @@ class AiExportViewModelTest {
         stubAdjustTargetImport()
         coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns
             listOf(openPlannedExercise.copy(targetRpe = null))
+        val openSet = SetInput(
+            id = 52L,
+            plannedExerciseId = 11L,
+            setNumber = 1,
+            reps = 5,
+            rpe = null,
+            weight = 90.0,
+            volume = 450.0,
+            estimated1RM = 0.0
+        )
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns listOf(openSet)
 
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetWeightKg":100.0}]}"""
@@ -952,12 +983,13 @@ class AiExportViewModelTest {
         viewModel.applySelectedActions()
 
         coVerify {
-            workoutDao.updateOpenSetInputsForDay(
-                exerciseId = 7L,
-                dayId = 5L,
+            workoutDao.updateSetPrescription(
+                id = 52L,
                 weight = 100.0,
                 reps = 5,
                 rpe = 7.0f,
+                volume = any(),
+                estimated1RM = any(),
                 now = any()
             )
         }
@@ -966,6 +998,17 @@ class AiExportViewModelTest {
     @Test
     fun `an rpe-only target leaves the open sets' weight for coalesce`() {
         stubAdjustTargetImport()
+        val openSet = SetInput(
+            id = 53L,
+            plannedExerciseId = 11L,
+            setNumber = 1,
+            reps = 5,
+            rpe = 7.0f,
+            weight = 90.0,
+            volume = 450.0,
+            estimated1RM = 0.0
+        )
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns listOf(openSet)
 
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetRpe":8.0}]}"""
@@ -974,12 +1017,13 @@ class AiExportViewModelTest {
         viewModel.applySelectedActions()
 
         coVerify {
-            workoutDao.updateOpenSetInputsForDay(
-                exerciseId = 7L,
-                dayId = 5L,
-                weight = null,
+            workoutDao.updateSetPrescription(
+                id = 53L,
+                weight = 90.0,
                 reps = 5,
                 rpe = 8.0f,
+                volume = any(),
+                estimated1RM = any(),
                 now = any()
             )
         }
@@ -990,6 +1034,17 @@ class AiExportViewModelTest {
         stubAdjustTargetImport()
         coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns
             listOf(openPlannedExercise.copy(targetRpe = 6.5f))
+        val openSet = SetInput(
+            id = 54L,
+            plannedExerciseId = 11L,
+            setNumber = 1,
+            reps = 5,
+            rpe = 7.0f,
+            weight = 90.0,
+            volume = 450.0,
+            estimated1RM = 0.0
+        )
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns listOf(openSet)
 
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetWeightKg":100.0}]}"""
@@ -998,12 +1053,13 @@ class AiExportViewModelTest {
         viewModel.applySelectedActions()
 
         coVerify {
-            workoutDao.updateOpenSetInputsForDay(
-                exerciseId = 7L,
-                dayId = 5L,
+            workoutDao.updateSetPrescription(
+                id = 54L,
                 weight = 100.0,
                 reps = 5,
                 rpe = 6.5f,
+                volume = any(),
+                estimated1RM = any(),
                 now = any()
             )
         }
@@ -1011,7 +1067,9 @@ class AiExportViewModelTest {
 
     @Test
     fun `a swap turns every open row of the day into the new lift`() {
-        stubSwapImport(extraOpenRow = openPlannedExercise.copy(id = 14L, targetWeight = 140.0))
+        stubSwapImport(
+            extraOpenRow = openPlannedExercise.copy(id = 14L, workoutId = 101L, targetWeight = 140.0)
+        )
 
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"SWAP_EXERCISE","day":"Day 1","currentExercise":"Back Squat","replacementExercise":"Front Squat"}]}"""
@@ -1201,10 +1259,17 @@ class AiExportViewModelTest {
 
         parseAndApplyDayScopedAdjustTarget()
 
-        coVerify { workoutDao.updateOpenPlannedExerciseWeightForDay(7L, 6L, 100.0) }
-        coVerify { workoutDao.updateOpenPlannedExerciseRepsForDay(7L, 6L, 6) }
-        coVerify { workoutDao.updateOpenPlannedExerciseRpeForDay(7L, 6L, 8.0f) }
-        coVerify(exactly = 1) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
+        coVerify(exactly = 1) {
+            workoutDao.updatePlannedExercise(
+                match {
+                    it.id == 12L &&
+                        it.targetWeight == 100.0 &&
+                        it.targetReps == 6 &&
+                        it.targetRpe == 8.0f
+                }
+            )
+        }
+        coVerify(exactly = 0) { workoutDao.updatePlannedExercise(match { it.id == 11L }) }
         coVerify { programDao.updateSlotWeightDirect(22L, 100.0) }
         coVerify { programDao.updateSlotRepsDirect(22L, 6) }
         coVerify { programDao.updateSlotRpeDirect(22L, 8.0f) }
@@ -1238,6 +1303,7 @@ class AiExportViewModelTest {
         viewModel.applySelectedActions()
 
         assertTrue(viewModel.uiState.value.parsedPatch!!.actions.isEmpty())
+        coVerify(exactly = 0) { workoutDao.updatePlannedExercise(any()) }
         coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
         coVerify(exactly = 0) { programDao.updateSlotWeightDirect(any(), any()) }
         coVerify(exactly = 0) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
@@ -1573,6 +1639,75 @@ class AiExportViewModelTest {
         assertEquals(12, rowStrategy.maxReps)
         assertEquals(8.0f, rowStrategy.targetRpe, 0.001f)
     }
+
+    @Test
+    fun `adjust target on duplicate same-exercise slots only touches the matched occurrence`() {
+        val secondSlot = slot.copy(id = 25L, orderIndex = 2, targetWeight = 70.0)
+        val firstRow = openPlannedExercise.copy(id = 11L, workoutId = 100L, order = 0, targetWeight = 90.0)
+        val secondRow = openPlannedExercise.copy(id = 15L, workoutId = 100L, order = 2, targetWeight = 70.0)
+        val secondSet = SetInput(
+            id = 61L,
+            plannedExerciseId = 15L,
+            setNumber = 1,
+            reps = 5,
+            rpe = 7.0f,
+            weight = 70.0,
+            volume = 350.0,
+            estimated1RM = 0.0
+        )
+        val firstSet = secondSet.copy(id = 60L, plannedExerciseId = 11L, weight = 90.0)
+        val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns
+            flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot, secondSlot))))
+        coEvery { programDao.getSlotsForDay(5L) } returns listOf(slot, secondSlot)
+        coEvery { programDao.getSlotById(25L) } returns secondSlot
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns
+            listOf(secondRow, firstRow)
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns listOf(firstSet)
+        coEvery { workoutDao.getSetsForExerciseDirect(15L) } returns listOf(secondSet)
+
+        val action = ValidatedAiAction.AdjustTarget(
+            id = "a1",
+            exerciseId = 7L,
+            exerciseName = "Bench Press",
+            dayId = 5L,
+            dayName = "Day 1",
+            slotId = 25L,
+            currentTargetWeight = 70.0,
+            newTargetWeight = 75.0,
+            currentTargetReps = 5,
+            newTargetReps = 6,
+            currentTargetRpe = 7.0f,
+            newTargetRpe = 8.0f,
+            reason = null
+        )
+
+        lateinit var undo: AiImportUndo
+        kotlinx.coroutines.test.runTest(testDispatcher) {
+            undo = viewModel.patchHandler.applyActions(listOf(action))
+        }
+
+        assertEquals(setOf(15L), undo.plannedExercises.keys)
+        assertEquals(setOf(15L), undo.touchedSets.keys)
+        coVerify(exactly = 1) { workoutDao.updatePlannedExercise(match { it.id == 15L && it.targetWeight == 75.0 }) }
+        coVerify(exactly = 0) { workoutDao.updatePlannedExercise(match { it.id == 11L }) }
+        coVerify(exactly = 1) { workoutDao.updateSetPrescription(id = 61L, weight = 75.0, reps = 6, rpe = 8.0f, volume = any(), estimated1RM = any(), now = any()) }
+        coVerify(exactly = 0) { workoutDao.updateSetPrescription(60L, any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `failed undo restores lastImportUndo and clears isImporting`() {
+        stubAdjustTargetImport()
+        parseAndApplyAdjustTarget()
+        coEvery { db.withTransaction<Any?>(any()) } throws IllegalStateException("disk full")
+
+        viewModel.undoLastImport()
+
+        assertFalse(viewModel.uiState.value.isImporting)
+        assertTrue(viewModel.lastImportUndo != null)
+        assertTrue(viewModel.uiState.value.errorMessage?.contains("disk full") == true)
+    }
 }
 
 /** R2-SEC-02: kun CSV-eksporten i `cacheDir/exports` er eksponeret via file_paths.xml.
@@ -1760,5 +1895,24 @@ class AiExportCsvFileProviderTest {
 
         assertFalse("prompt cache must be deleted on cleared", prompt.exists())
         assertFalse("exports directory must be deleted on cleared", exportsDir.exists())
+    }
+
+    @Test
+    fun `CSV export skips LEFT JOIN rows without a logged set`() {
+        val emptySetRow = loggedSet.copy(
+            workoutId = 2L,
+            setId = null,
+            setNumber = null,
+            weight = null,
+            reps = null,
+            setCompleted = null
+        )
+        every { analyticsRepository.exportWorkoutDataFlow(any(), any(), any()) } returns
+            flowOf(listOf(emptySetRow, loggedSet))
+
+        viewModel.onShareCsvClicked()
+
+        val csv = File(File(context.cacheDir, "exports"), "ironlog_export_latest.csv")
+        assertEquals(2, csv.readLines().size)
     }
 }

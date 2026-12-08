@@ -12,6 +12,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -128,7 +129,9 @@ internal fun ExerciseDetailSheet(
                                     maxLines = 1
                                 )
                                 if (plotSeries.size >= 2) {
-                                    val trend = E1rmTrendCalculator.of(plotSeries.map { it.toDouble() })
+                                    val trend = remember(plotSeries) {
+                                        E1rmTrendCalculator.of(plotSeries.map { it.toDouble() })
+                                    }
                                     if (trend != null) {
                                         val isFlat = trend.direction == E1rmTrendCalculator.Direction.FLAT
                                         val plotDelta = trend.delta.toFloat()

@@ -82,7 +82,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
             (item as? ExerciseListItem.VariantGroup)?.variants?.size ?: 0
         }
         val hasFilter = uiState.hasActiveFilter()
-        stickyHeader(key = muscleGroup) {
+        stickyHeader(key = muscleGroup, contentType = "header") {
             MuscleGroupHeader(
                 title = muscleGroup.displayName(),
                 filteredCount = rowItems.size,
@@ -97,6 +97,12 @@ internal fun LazyListScope.exerciseLibraryGroups(
                 when (item) {
                     is ExerciseListItem.Single -> "${muscleGroup.name}_${item.meta.exercise.id}"
                     is ExerciseListItem.VariantGroup -> "${muscleGroup.name}_${item.groupKey}"
+                }
+            },
+            contentType = { _, item ->
+                when (item) {
+                    is ExerciseListItem.Single -> "single"
+                    is ExerciseListItem.VariantGroup -> "variant_group"
                 }
             }
         ) { index, item ->

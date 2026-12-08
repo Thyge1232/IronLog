@@ -43,6 +43,18 @@ class AiExportCsvTest {
         assertTrue(lines.single().startsWith("2026-03-11,Bench Press,"))
     }
 
+    @Test
+    fun `a planned exercise without logged sets writes no csv row`() {
+        val noSet = workoutJoinRow(
+            workoutId = 9L,
+            date = LocalDate.of(2026, 3, 12),
+            exerciseId = 22L,
+            baseExerciseId = 3L
+        ).copy(setId = null, setNumber = null, weight = null, reps = null)
+
+        assertNull(buildCsvLine(noSet, mapOf(3L to "Bench Press"), emptyMap()))
+    }
+
     // K3:SEC-02
     @Test
     fun `a formula character at the start of a field is neutralised`() {
