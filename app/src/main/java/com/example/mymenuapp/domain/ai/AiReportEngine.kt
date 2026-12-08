@@ -127,11 +127,15 @@ class AiReportEngine @Inject constructor(
         progressionStrategyJson: String?,
         exerciseTargetRpe: Float?,
         setNumber: Int
-    ): Float = ProgressionEngine.targetRpeForSet(
-        strategy = parseStrategy(progressionStrategyJson),
-        topSetTargetRpe = resolveTargetRpe(progressionStrategyJson, exerciseTargetRpe),
-        setNumber = setNumber
-    )
+    ): Float {
+        val parsed = ProgressionStrategyParser.parseOrNull(progressionStrategyJson, jsonParser)
+        val topSetTargetRpe = ProgressionStrategyParser.targetRpe(parsed) ?: exerciseTargetRpe ?: 8.0f
+        return ProgressionEngine.targetRpeForSet(
+            strategy = parsed as? ProgressionStrategy.RpeAuto,
+            topSetTargetRpe = topSetTargetRpe,
+            setNumber = setNumber
+        )
+    }
 
     /** Widened by 1/sqrt(n) for few sessions per side; floored at [E1rmTrendCalculator.NOISE_BAND_PERCENT]. */
     fun noiseBandPercent(edge: Int): Double = E1rmTrendCalculator.bandPercent(edge)
@@ -274,6 +278,7 @@ class AiReportEngine @Inject constructor(
                 val year = key / 100
                 val week = key % 100
                 val rpeInfo = data.avgRpe?.let { " (Avg RPE: ${formatRpe(it)})" } ?: ""
+                val rowMultiplier = multiplierForWindow(key, data)
                 // Union of both roles: a muscle trained only as a secondary would otherwise
                 // vanish from the week entirely, and the model would read that as untrained.
                 val muscles = (data.muscleVolumes.keys + data.secondaryVolumes.keys)
@@ -292,7 +297,7 @@ class AiReportEngine @Inject constructor(
                             computeEffectiveTarget(
                                 muscle = muscle,
                                 baseline = it,
-                                volumeMultiplier = multiplierForWindow(key, data),
+                                volumeMultiplier = rowMultiplier,
                                 rotationDays = data.windowDays
                             )
                         }
@@ -480,10 +485,6 @@ class AiReportEngine @Inject constructor(
                     return (daysElapsed - daysTrained).coerceAtLeast(0)
                 }
 
-                val totalSessions = sortedWeeks.values.sumOf { it.size }
-                val totalRestDays = sortedWeeks.entries.sumOf { (key, days) ->
-                    restDaysIn(key, days)
-                }
                 sortedWeeks.toList().takeLast(maxDetailWeeks).forEach { (key, days) ->
                     val year = key / 100
                     val week = key % 100
@@ -595,14 +596,21 @@ class AiReportEngine @Inject constructor(
     private fun frozenVolumeMultiplier(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         window: ClosedRange<LocalDate>
-    ): Float? = workouts
-        .filter { it.workout.scheduledDate in window }
-        .sortedByDescending { it.workout.scheduledDate }
-        .firstNotNullOfOrNull { w ->
-            val week = w.workout.weekInBlock ?: return@firstNotNullOfOrNull null
-            val raw = w.workout.blockType ?: return@firstNotNullOfOrNull null
-            BlockType.fromString(raw).weekConfig(week).volumeMultiplier
+    ): Float? {
+        var bestDate: LocalDate? = null
+        var bestMultiplier: Float? = null
+        for (w in workouts) {
+            val date = w.workout.scheduledDate
+            if (date !in window) continue
+            val week = w.workout.weekInBlock ?: continue
+            val raw = w.workout.blockType ?: continue
+            if (bestDate == null || date > bestDate) {
+                bestDate = date
+                bestMultiplier = BlockType.fromString(raw).weekConfig(week).volumeMultiplier
+            }
         }
+        return bestMultiplier
+    }
 
     private fun appendStrengthTrendSection(
         builder: StringBuilder,
@@ -662,6 +670,18 @@ class AiReportEngine @Inject constructor(
                 "> Not trended (no session in the last $TREND_RECENCY_DAYS days): ${stale.sorted().joinToString(", ")}"
             )
         }
+        val rpeLoggedExerciseDates: Set<Pair<Long, LocalDate>> = buildSet {
+            workouts.forEach { w ->
+                val date = w.workout.scheduledDate
+                w.exercises.forEach { ex ->
+                    val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
+                    val loggedSets = ex.sets.filter { isLoggedSet(it, exMax) }
+                    if (loggedSets.isNotEmpty() && loggedSets.all { it.rpe != null }) {
+                        add(ex.exercise.exerciseId to date)
+                    }
+                }
+            }
+        }
         // Sorted by display name, which now carries the brand — so the two Leg Presses land next
         // to each other and the reader can see they are different machines rather than one
         // exercise whose numbers jump. Insertion order put them anywhere.
@@ -687,12 +707,8 @@ class AiReportEngine @Inject constructor(
                 val pct = trend.percent
 
                 // An e1RM with RPE at one endpoint and without it at the other is not a like-for-like move.
-                val isFirstLogged = firstWindow.any {
-                    isRpeLoggedForExerciseOnDate(workouts, exId, it.key)
-                }
-                val isLastLogged = lastWindow.any {
-                    isRpeLoggedForExerciseOnDate(workouts, exId, it.key)
-                }
+                val isFirstLogged = firstWindow.any { (exId to it.key) in rpeLoggedExerciseDates }
+                val isLastLogged = lastWindow.any { (exId to it.key) in rpeLoggedExerciseDates }
 
                 val consistencyFlag = if (isFirstLogged != isLastLogged) {
                     " [MIXED RPE SOURCES: Compare with caution]"
@@ -730,21 +746,6 @@ class AiReportEngine @Inject constructor(
             }
         }
         builder.appendLine()
-    }
-
-    private fun isRpeLoggedForExerciseOnDate(
-        workouts: List<WorkoutWithExercisesAndSetsManual>,
-        exerciseId: Long,
-        date: LocalDate
-    ): Boolean {
-        return workouts.any { w ->
-            w.workout.scheduledDate == date &&
-                    w.exercises.any { ex ->
-                        if (ex.exercise.exerciseId != exerciseId) return@any false
-                        val completedSets = ex.sets.filter { it.isCompleted }
-                        completedSets.isNotEmpty() && completedSets.all { it.rpe != null }
-                    }
-        }
     }
 
     private fun appendDataQualitySection(
@@ -806,6 +807,10 @@ class AiReportEngine @Inject constructor(
                 .toInt()
                 .coerceAtLeast(1)
             val weeksWithData = workouts
+                .filter { w ->
+                    w.workout.scheduledDate in rangeStart..rangeEnd &&
+                        w.exercises.any { ex -> ex.sets.any { it.isCompleted } }
+                }
                 .map { it.workout.scheduledDate }
                 .distinctBy { d ->
                     d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +

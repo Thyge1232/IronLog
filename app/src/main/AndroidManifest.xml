@@ -39,6 +39,9 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Rest timer countdown notification during a workout" />
         </service>
+        <receiver
+            android:name=".services.WorkoutTimerActionReceiver"
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

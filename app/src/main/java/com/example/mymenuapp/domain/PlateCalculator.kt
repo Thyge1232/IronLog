@@ -10,9 +10,14 @@ object PlateCalculator {
 
     private val PLATE_SIZES_KG = listOf(20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
     private const val EPSILON = 1e-9
+    private const val MAX_TOTAL_KG = 2000.0
 
     fun calculate(totalKg: Double, baseWeightKg: Double = BAR_KG): PlateBreakdown {
-        if (totalKg <= baseWeightKg) return PlateBreakdown(emptyList(), 0.0)
+        if (!totalKg.isFinite() || !baseWeightKg.isFinite() ||
+            baseWeightKg < 0.0 || totalKg > MAX_TOTAL_KG || totalKg <= baseWeightKg
+        ) {
+            return PlateBreakdown(emptyList(), 0.0)
+        }
 
         var remainingPerSideKg = (totalKg - baseWeightKg) / 2.0
         val plates = buildList {

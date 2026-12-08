@@ -72,7 +72,7 @@ interface ProgramDao {
 
     @Transaction
     @Query("SELECT * FROM workout_day_templates WHERE id = :dayId")
-    suspend fun getWorkoutDayWithSlotsSync(dayId: Long): WorkoutDayWithSlots
+    suspend fun getWorkoutDayWithSlotsSync(dayId: Long): WorkoutDayWithSlots?
 
     @Query("SELECT * FROM exercise_slots WHERE workoutDayId = :dayId ORDER BY orderIndex ASC")
     suspend fun getSlotsForDaySync(dayId: Long): List<ExerciseSlot>
@@ -127,6 +127,20 @@ interface ProgramDao {
 
     @Update
     suspend fun updateProgram(program: ProgramTemplate)
+
+    @Query(
+        """
+        UPDATE program_templates
+        SET blockType = :blockType, weekInBlock = :weekInBlock, currentWeek = :currentWeek
+        WHERE id = :id
+        """
+    )
+    suspend fun advanceProgramToWeek(
+        id: Long,
+        blockType: String,
+        weekInBlock: Int,
+        currentWeek: Int
+    )
 
     @Insert
     suspend fun insertDay(day: WorkoutDayTemplate): Long

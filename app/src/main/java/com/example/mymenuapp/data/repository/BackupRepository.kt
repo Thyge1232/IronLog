@@ -10,6 +10,8 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TimerManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -62,16 +64,19 @@ class BackupRepository internal constructor(
         this.timerManager = timerManager
     }
     private val backupDao by lazy { db.backupDao() }
+    private val ioMutex = Mutex()
 
     private val currentDbVersion: Int get() = db.openHelper.readableDatabase.version
 
     suspend fun exportBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
-        runCatchingCancellable {
-            val text = json.encodeToString(BackupPayload.serializer(), buildPayload())
-            // BK-01: "wt" truncates; "w" leaves the tail of a longer previous export.
-            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                ?: error("Cannot open output stream")
-            verifyWritten(uri, text)
+        ioMutex.withLock {
+            runCatchingCancellable {
+                val text = json.encodeToString(BackupPayload.serializer(), buildPayload())
+                // BK-01: "wt" truncates; "w" leaves the tail of a longer previous export.
+                context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                    ?: error("Cannot open output stream")
+                verifyWritten(uri, text)
+            }
         }
     }
 
@@ -107,10 +112,12 @@ class BackupRepository internal constructor(
     }
 
     suspend fun importBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
-        runCatchingCancellable {
-            val text = context.contentResolver.openInputStream(uri)?.use { readBounded(it) }
-                ?: error("Cannot open input stream")
-            importDecoded(json.decodeFromString(BackupPayload.serializer(), text))
+        ioMutex.withLock {
+            runCatchingCancellable {
+                val text = context.contentResolver.openInputStream(uri)?.use { readBounded(it) }
+                    ?: error("Cannot open input stream")
+                importDecoded(json.decodeFromString(BackupPayload.serializer(), text))
+            }
         }
     }
 
@@ -136,11 +143,13 @@ class BackupRepository internal constructor(
     }
 
     suspend fun importPreRestoreCopy(fileName: String): Result<Unit> = withContext(ioDispatcher) {
-        runCatchingCancellable {
-            val file = preRestoreFile(fileName)
-            if (!file.isFile) throw BackupVerificationException("the pre-restore copy $fileName is missing")
-            file.inputStream().use { input ->
-                importDecoded(json.decodeFromString(BackupPayload.serializer(), readBounded(input)))
+        ioMutex.withLock {
+            runCatchingCancellable {
+                val file = preRestoreFile(fileName)
+                if (!file.isFile) throw BackupVerificationException("the pre-restore copy $fileName is missing")
+                file.inputStream().use { input ->
+                    importDecoded(json.decodeFromString(BackupPayload.serializer(), readBounded(input)))
+                }
             }
         }
     }

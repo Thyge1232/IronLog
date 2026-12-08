@@ -1,34 +1,48 @@
 package com.example.mymenuapp.domain
 
 import com.example.mymenuapp.data.local.RawPrSet
+import java.time.LocalDate
 
 object ActualRepPrCalculator {
 
     /** Laveste rep-tal vinder, derefter tungeste vægt; kun sæt inden for den fælles gyldighedsregel. */
     fun calculate(sets: List<RawPrSet>): ActualRepPr? {
-        val reliable = sets.filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
-        if (reliable.isEmpty()) return null
-        val dayMaxByDate = reliable.groupBy { it.exerciseId to it.date }
-            .mapValues { (_, daySets) -> daySets.maxOf { it.weight } }
-        val validSets = reliable.filterNot { set ->
-            val dayMax = dayMaxByDate[set.exerciseId to set.date] ?: set.weight
-            HardSetConstants.isWarmup(set.weight, dayMax)
+        if (sets.isEmpty()) return null
+        val dayMaxByKey = HashMap<Pair<Long, LocalDate>, Double>()
+        for (set in sets) {
+            if (!OneRMCalculator.isReliableSet(set.weight, set.reps)) continue
+            val key = set.exerciseId to set.date
+            val prev = dayMaxByKey[key]
+            if (prev == null || set.weight > prev) {
+                dayMaxByKey[key] = set.weight
+            }
         }
-        if (validSets.isEmpty()) return null
+        if (dayMaxByKey.isEmpty()) return null
 
-        val minReps = validSets.minOf { it.reps }
-        val candidateSets = validSets.filter { it.reps == minReps }
-        val bestSet = candidateSets.maxWithOrNull(
-            compareBy<RawPrSet> { it.weight }.thenBy { it.date }
-        ) ?: return null
-
+        var bestSet: RawPrSet? = null
+        for (set in sets) {
+            if (!OneRMCalculator.isReliableSet(set.weight, set.reps)) continue
+            val dayMax = dayMaxByKey[set.exerciseId to set.date] ?: set.weight
+            if (HardSetConstants.isWarmup(set.weight, dayMax)) continue
+            val current = bestSet
+            if (current == null ||
+                set.reps < current.reps ||
+                (set.reps == current.reps && (
+                    set.weight > current.weight ||
+                        (set.weight == current.weight && set.date > current.date)
+                    ))
+            ) {
+                bestSet = set
+            }
+        }
+        val winner = bestSet ?: return null
         return ActualRepPr(
-            exerciseId = bestSet.exerciseId,
-            exerciseName = bestSet.exerciseName,
-            weightKg = bestSet.weight,
-            reps = bestSet.reps,
-            rpe = bestSet.rpe,
-            date = bestSet.date
+            exerciseId = winner.exerciseId,
+            exerciseName = winner.exerciseName,
+            weightKg = winner.weight,
+            reps = winner.reps,
+            rpe = winner.rpe,
+            date = winner.date
         )
     }
 
@@ -43,11 +57,16 @@ object ActualRepPrCalculator {
 
     /** #137: rep-rekord = intet sæt med mindst lige så mange reps var tungere, eller lige så tungt før; kræver historik før (#86g). */
     fun isRepPr(top: ActualRepPr, history: List<RawPrSet>): Boolean {
-        val own = history.filter { it.exerciseId == top.exerciseId }
-        if (own.none { it.date.isBefore(top.date) }) return false
-        return own.none { s ->
-            s.reps >= top.reps &&
+        var hasPrior = false
+        for (s in history) {
+            if (s.exerciseId != top.exerciseId) continue
+            if (s.date.isBefore(top.date)) hasPrior = true
+            if (s.reps >= top.reps &&
                 (s.weight > top.weightKg || (s.weight == top.weightKg && s.date.isBefore(top.date)))
+            ) {
+                return false
+            }
         }
+        return hasPrior
     }
 }

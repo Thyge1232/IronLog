@@ -455,4 +455,19 @@ class PrCalculatorTest {
         assertTrue("equal is no record", !PrCalculator.isNewPr(110.0, 110.0))
         assertTrue("nothing earlier to beat", !PrCalculator.isNewPr(110.0, 0.0))
     }
+
+    @Test
+    fun `zero bodyweight on SetRow falls back to weigh-ins`() {
+        val weighIns = listOf(BodyweightReading(day(8), 80.0f))
+        val prs = PrCalculator.findPrs(
+            sets = listOf(
+                best(bench, 1, 100.0, 5),
+                SetRow(bench, day(8), weight = 160.0, reps = 5, rpe = 8f, bodyweightKg = 0.0)
+            ),
+            weighIns = weighIns
+        )
+
+        assertEquals(80.0, prs.single().bodyweightKg!!, 0.001)
+        assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
+    }
 }

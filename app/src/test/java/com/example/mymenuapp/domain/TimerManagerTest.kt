@@ -419,4 +419,51 @@ class TimerManagerTest {
         assertEquals(0, manager.timerState.value.secondsRemaining)
         assertFalse(manager.timerState.value.isRunning)
     }
+
+    @Test
+    fun `stopping clears deadlineElapsedMs so hasExpired stays false after elapsed passes old deadline`() = runTest {
+        val time = FakeTimeSource(elapsed = 0L)
+        val manager = timerManager(time)
+        manager.startTimer(60)
+        manager.stopTimer()
+
+        time.elapsed = 120_000L
+
+        assertEquals(0L, manager.deadline)
+        assertFalse(manager.hasExpired())
+    }
+
+    @Test
+    fun `non-positive seconds stop in startTimer and no-op in addTime`() = runTest {
+        val time = FakeTimeSource(elapsed = 0L)
+        val manager = timerManager(time)
+        manager.startTimer(60)
+
+        manager.addTime(0)
+        manager.addTime(-30)
+        assertEquals(60, manager.timerState.value.secondsRemaining)
+        assertEquals(60, manager.timerState.value.totalSeconds)
+
+        manager.startTimer(0)
+        assertFalse(manager.timerState.value.isRunning)
+        assertEquals(0, manager.timerState.value.secondsRemaining)
+    }
+
+    @Test
+    fun `startTimer before delayed init read wins over stale saved deadline`() = runTest {
+        val time = FakeTimeSource(elapsed = 0L, wallClock = 1_700_000_000_000L)
+        val savedFlow = kotlinx.coroutines.flow.MutableSharedFlow<Long?>()
+        every { userPrefs.getTimerDeadline() } returns savedFlow
+        coEvery { userPrefs.saveTimerDeadline(any()) } just Runs
+        coEvery { userPrefs.clearTimerDeadline() } just Runs
+
+        val manager = TimerManager(userPrefs, time, UnconfinedTestDispatcher(testScheduler))
+        manager.startTimer(90)
+        savedFlow.emit(1_700_000_030_000L)
+
+        assertTrue(manager.timerState.value.isRunning)
+        assertEquals(90, manager.timerState.value.secondsRemaining)
+        assertEquals(90_000L, manager.deadline)
+        manager.stopTimer()
+    }
 }

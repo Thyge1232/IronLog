@@ -96,4 +96,14 @@ class OneRMCalculatorTest {
         val load = OneRMCalculator.estimateLoad(target1RM = 100.0, targetReps = 5, targetRpe = null)
         assertEquals(88.88, load, 0.001)
     }
+
+    @Test
+    fun `non-finite inputs are rejected cleanly`() {
+        assertFalse(OneRMCalculator.isReliableSet(Double.NaN, 5))
+        assertFalse(OneRMCalculator.isReliableSet(Double.POSITIVE_INFINITY, 5))
+        assertEquals(0.0, OneRMCalculator.estimate1RM(Double.NaN, 5), 0.0)
+        assertEquals(0.0, OneRMCalculator.estimate1RM(Double.POSITIVE_INFINITY, 5), 0.0)
+        assertEquals(0.0, OneRMCalculator.estimateLoad(Double.NaN, 5), 0.0)
+        assertEquals(0.0, OneRMCalculator.estimateLoad(Double.POSITIVE_INFINITY, 5), 0.0)
+    }
 }

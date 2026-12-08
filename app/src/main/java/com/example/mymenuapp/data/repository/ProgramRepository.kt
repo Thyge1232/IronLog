@@ -73,6 +73,9 @@ class ProgramRepository @Inject constructor(
         program: ProgramTemplate,
         daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
     ): Pair<Long, List<Pair<Long, List<Long>>>> {
+        if (program.isActive) {
+            programDao.clearAllActive()
+        }
         val programId = programDao.insertProgram(program.copy(id = 0))
         val dayIds = daysWithSlots.map { (day, slots) ->
             val dayId = programDao.insertDay(day.copy(id = 0, programId = programId))
@@ -100,7 +103,7 @@ class ProgramRepository @Inject constructor(
                     dayId = dayId,
                     sets = slot.targetSets,
                     rpe = slot.targetRpe ?: 8.0f,
-                    json = slot.progressionStrategyJson.orEmpty(),
+                    json = slot.progressionStrategyJson,
                     now = now
                 )
             }
@@ -128,12 +131,11 @@ class ProgramRepository @Inject constructor(
         currentWeek: Int
     ): Unit = withContext(ioDispatcher) {
         db.withTransaction {
-            programDao.updateProgram(
-                program.copy(
-                    blockType = blockType.name,
-                    weekInBlock = weekInBlock,
-                    currentWeek = currentWeek
-                )
+            programDao.advanceProgramToWeek(
+                id = program.id,
+                blockType = blockType.name,
+                weekInBlock = weekInBlock,
+                currentWeek = currentWeek
             )
             val config = blockType.weekConfig(weekInBlock)
             val updatedDaysWithSlots = mutableListOf<Pair<Long, List<ExerciseSlot>>>()

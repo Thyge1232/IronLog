@@ -44,10 +44,10 @@ internal fun BackupPayload.withZeroIdsNormalized(): BackupPayload {
             )
         },
         workouts = workouts.mapIndexed { i, row ->
-            val isFreeSession = row.programId == 0L && row.dayId == 0L
+            val isFreeSession = row.dayId == 0L && row.dayType == null
             row.copy(
                 id = row.id.renumbered(workoutIds, i),
-                programId = if (isFreeSession) 0L else row.programId.redirect(0L, firstProgramId),
+                programId = if (isFreeSession) row.programId else row.programId.redirect(0L, firstProgramId),
                 dayId = if (isFreeSession) 0L else row.dayId.redirect(0L, firstDayId)
             )
         },

@@ -18,6 +18,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
@@ -77,7 +78,7 @@ class UserPreferencesRepository @Inject constructor(
 
     val askedNotificationPermission: Flow<Boolean> = prefsData.map { prefs ->
         prefs[ASKED_NOTIFICATION_PERMISSION_KEY] ?: false
-    }
+    }.distinctUntilChanged()
 
     suspend fun setAskedNotificationPermission(asked: Boolean) {
         dataStore.edit { prefs ->
@@ -88,7 +89,7 @@ class UserPreferencesRepository @Inject constructor(
     private val lastBackupAtKey = longPreferencesKey("last_backup_at")
 
     // B2: wall-clock millis of the last successful JSON backup; null means never.
-    val lastBackupAt: Flow<Long?> = prefsData.map { prefs -> prefs[lastBackupAtKey] }
+    val lastBackupAt: Flow<Long?> = prefsData.map { prefs -> prefs[lastBackupAtKey] }.distinctUntilChanged()
 
     suspend fun setLastBackupAt(epochMillis: Long) {
         dataStore.edit { prefs -> prefs[lastBackupAtKey] = epochMillis }
@@ -97,7 +98,8 @@ class UserPreferencesRepository @Inject constructor(
     private val lastBackupSizeBytesKey = longPreferencesKey("last_backup_size_bytes")
 
     // B12-05: size of the file the last verified export wrote; 0 when the provider cannot report it.
-    val lastBackupSizeBytes: Flow<Long?> = prefsData.map { prefs -> prefs[lastBackupSizeBytesKey] }
+    val lastBackupSizeBytes: Flow<Long?> =
+        prefsData.map { prefs -> prefs[lastBackupSizeBytesKey] }.distinctUntilChanged()
 
     suspend fun setLastBackupSizeBytes(bytes: Long) {
         dataStore.edit { prefs -> prefs[lastBackupSizeBytesKey] = bytes }
@@ -125,7 +127,7 @@ class UserPreferencesRepository @Inject constructor(
             hiddenMuscleGroups = hiddenMuscles,
             lastBackupAt = preferences[lastBackupAtKey]
         )
-    }
+    }.distinctUntilChanged()
 
     suspend fun exportSnapshot(): PreferencesSnapshot =
         dataStore.data.first().let { p ->
@@ -194,6 +196,7 @@ class UserPreferencesRepository @Inject constructor(
             p.remove(TIMER_DEADLINE_KEY)
             // The undo snapshot points at row ids from the database that was just replaced.
             p.remove(AI_IMPORT_UNDO_KEY)
+            p[DATA_SEEDED_KEY] = true
         }
     }
 
@@ -209,7 +212,7 @@ class UserPreferencesRepository @Inject constructor(
         val date = prefs[SESSION_START_DATE_KEY]
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         if (time != null && date != null) time to date else null
-    }
+    }.distinctUntilChanged()
     suspend fun clearSessionStart() {
         dataStore.edit { prefs ->
             prefs.remove(SESSION_START_TIME_KEY)
@@ -224,7 +227,7 @@ class UserPreferencesRepository @Inject constructor(
 
     fun getTimerDeadline(): Flow<Long?> = prefsData.map { prefs ->
         prefs[TIMER_DEADLINE_KEY]
-    }
+    }.distinctUntilChanged()
 
     suspend fun clearTimerDeadline() {
         dataStore.edit { prefs ->
@@ -233,12 +236,12 @@ class UserPreferencesRepository @Inject constructor(
     }
     fun getAiSelectedExercises(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
-    }
+    }.distinctUntilChanged()
 
     /** Null means the key was never written; an empty set means the user cleared every lift. */
     fun getPinnedKeyLiftIds(): Flow<Set<Long>?> = prefsData.map { prefs ->
         prefs[PINNED_KEY_LIFT_IDS]?.mapNotNull { it.toLongOrNull() }?.toSet()
-    }
+    }.distinctUntilChanged()
 
     suspend fun savePinnedKeyLiftIds(ids: Set<Long>) {
         dataStore.edit { prefs ->
@@ -255,6 +258,12 @@ class UserPreferencesRepository @Inject constructor(
                 current + muscle.name
             }
             prefs[HIDDEN_MUSCLE_GROUPS_KEY] = newSet
+        }
+    }
+
+    suspend fun setHiddenMuscleGroups(hidden: Set<MuscleGroup>) {
+        dataStore.edit { prefs ->
+            prefs[HIDDEN_MUSCLE_GROUPS_KEY] = hidden.map { it.name }.toSet()
         }
     }
 
@@ -284,7 +293,8 @@ class UserPreferencesRepository @Inject constructor(
 
 
     /** The last AI import's undo snapshot as JSON; null once undone, dismissed or never made. */
-    val aiImportUndoJson: Flow<String?> = prefsData.map { prefs -> prefs[AI_IMPORT_UNDO_KEY] }
+    val aiImportUndoJson: Flow<String?> =
+        prefsData.map { prefs -> prefs[AI_IMPORT_UNDO_KEY] }.distinctUntilChanged()
 
     suspend fun saveAiImportUndoJson(json: String) {
         dataStore.edit { prefs -> prefs[AI_IMPORT_UNDO_KEY] = json }
@@ -305,7 +315,16 @@ class UserPreferencesRepository @Inject constructor(
 
     /** Rest length chosen for one exercise; null falls back to the global [setRestTimerSeconds]. */
     fun getExerciseRestSeconds(exerciseId: Long): Flow<Int?> =
-        prefsData.map { prefs -> prefs[exerciseRestKey(exerciseId)] }
+        prefsData.map { prefs -> prefs[exerciseRestKey(exerciseId)] }.distinctUntilChanged()
+
+    /** All per-exercise rest overrides in one map so callers avoid opening a flow per exercise. */
+    fun observeAllExerciseRestSeconds(): Flow<Map<Long, Int>> = prefsData.map { prefs ->
+        prefs.asMap().entries.mapNotNull { (key, value) ->
+            val name = key.name
+            if (!name.startsWith(EXERCISE_REST_PREFIX) || value !is Int) return@mapNotNull null
+            name.removePrefix(EXERCISE_REST_PREFIX).toLongOrNull()?.let { it to value }
+        }.toMap()
+    }.distinctUntilChanged()
 
     suspend fun setExerciseRestSeconds(exerciseId: Long, seconds: Int) {
         dataStore.edit { prefs -> prefs[exerciseRestKey(exerciseId)] = seconds.coerceIn(30, 600) }
@@ -329,7 +348,7 @@ class UserPreferencesRepository @Inject constructor(
     }
     fun getFavoriteExerciseIds(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[FAVORITE_EXERCISES_KEY]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
-    }
+    }.distinctUntilChanged()
     suspend fun toggleFavoriteExercise(id: Long) {
         dataStore.edit { prefs ->
             val current = prefs[FAVORITE_EXERCISES_KEY] ?: emptySet()

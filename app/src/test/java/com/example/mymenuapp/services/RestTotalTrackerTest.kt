@@ -1,42 +1,70 @@
 package com.example.mymenuapp.services
 
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.TimerManager
+import io.mockk.Runs
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** R7:LOGIC-001: the notification's denominator must follow +30s from the app, not only its own button. */
+/** R7:LOGIC-001: totalSeconds on TimerManager is the single source of truth for notification progress. */
 class RestTotalTrackerTest {
+
+    private class FakeClock(var nowMs: Long = 0L) : TimeSource {
+        override fun elapsedRealtimeMs(): Long = nowMs
+        override fun wallClockMs(): Long = nowMs
+    }
+
+    private fun timerManager(clock: FakeClock = FakeClock()): TimerManager {
+        val prefs = mockk<UserPreferencesRepository>()
+        every { prefs.getTimerDeadline() } returns flowOf(null)
+        coEvery { prefs.saveTimerDeadline(any()) } just Runs
+        coEvery { prefs.clearTimerDeadline() } just Runs
+        return TimerManager(prefs, clock, UnconfinedTestDispatcher())
+    }
 
     // R7:LOGIC-001
     @Test
     fun `a plus thirty while running raises the total the progress divides by`() {
-        val tracker = RestTotalTracker()
-        tracker.start(120)
+        val clock = FakeClock()
+        val manager = timerManager(clock)
+        manager.startTimer(120)
 
-        assertEquals(120, tracker.onRunning(deadlineMs = 1_000L))
-        assertEquals(150, tracker.onRunning(deadlineMs = 31_000L))
-        assertEquals("a normal tick does not add again", 150, tracker.onRunning(deadlineMs = 31_000L))
+        assertEquals(120, manager.timerState.value.totalSeconds)
+        manager.addTime(ADD_30_SECONDS)
+        assertEquals(150, manager.timerState.value.totalSeconds)
+        clock.nowMs = 1_000L
+        manager.tick()
+        assertEquals("a normal tick does not add again", 150, manager.timerState.value.totalSeconds)
     }
 
     @Test
     fun `plus thirty after rest over becomes a fresh thirty second rest`() {
-        val tracker = RestTotalTracker()
-        tracker.start(120)
-        tracker.onRunning(deadlineMs = 1_000L)
+        val clock = FakeClock()
+        val manager = timerManager(clock)
+        manager.startTimer(120)
+        clock.nowMs = 120_000L
+        manager.tick()
 
-        tracker.start(ADD_30_SECONDS)
-        tracker.onRunning(deadlineMs = 124_000L)
+        manager.addTime(ADD_30_SECONDS)
 
-        assertEquals(30, tracker.total())
+        assertEquals(30, manager.timerState.value.totalSeconds)
     }
 
     @Test
     fun `a new rest resets the total instead of inheriting the old one`() {
-        val tracker = RestTotalTracker()
-        tracker.start(180)
-        tracker.onRunning(deadlineMs = 1_000L)
+        val manager = timerManager()
+        manager.startTimer(180)
+        manager.addTime(ADD_30_SECONDS)
 
-        tracker.start(60)
+        manager.startTimer(60)
 
-        assertEquals(60, tracker.onRunning(deadlineMs = 200_000L))
+        assertEquals(60, manager.timerState.value.totalSeconds)
     }
 }

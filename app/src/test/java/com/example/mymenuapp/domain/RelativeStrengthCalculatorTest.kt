@@ -275,4 +275,42 @@ class RelativeStrengthCalculatorTest {
         val ys = result.ratioSegments.flatMap { it.y }
         assertEquals(ys.min() to ys.max(), result.ratioRange)
     }
+
+    @Test
+    fun `carried-forward ratio points after the last weigh-in appear in ratioSegments without extending bodyweight`() {
+        val result = compute(
+            points = listOf(
+                point(start.plusDays(2), 160f),
+                point(start.plusDays(6), 168f),
+                point(start.plusDays(11), 176f)
+            ),
+            weighIns = listOf(weighIn(0, 80f), weighIn(6, 84f))
+        )
+
+        assertEquals(listOf(0f, 6f), result.bodyweightSegments.single().x)
+        assertEquals(listOf(2f, 6f, 11f), result.ratioSegments.single().x)
+        assertEquals(176f / 84f, result.latestRatio!!, 0.0001f)
+    }
+
+    @Test
+    fun `yearly mode groups early and late dates in the same month onto one x index with mid-month startDate`() {
+        val midMonthStart = LocalDate.of(2025, 1, 15)
+        val result = RelativeStrengthCalculator.compute(
+            points = listOf(
+                point(LocalDate.of(2025, 2, 2), 160f),
+                point(LocalDate.of(2025, 2, 25), 170f)
+            ),
+            weighIns = listOf(
+                BodyweightReading(LocalDate.of(2025, 2, 2), 80f),
+                BodyweightReading(LocalDate.of(2025, 2, 25), 84f)
+            ),
+            startDate = midMonthStart,
+            periodWeeks = 52,
+            today = LocalDate.of(2025, 3, 20)
+        )
+
+        assertEquals(listOf(1f), result.weighInX)
+        assertEquals(listOf(82f), result.weighInY)
+        assertEquals(listOf(1f), result.ratioSegments.single().x)
+    }
 }

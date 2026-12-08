@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.Exercise
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,9 +21,9 @@ class ExerciseRepository @Inject constructor(
     }
 
     val allExercisesWithPerformance: Flow<List<ExerciseDao.ExerciseWithMeta>> =
-        exerciseDao.observeAllExercisesWithLastPerformance()
+        exerciseDao.observeAllExercisesWithLastPerformance().distinctUntilChanged()
 
-    val allExercises: Flow<List<Exercise>> = exerciseDao.getAllExercises()
+    val allExercises: Flow<List<Exercise>> = exerciseDao.getAllExercises().distinctUntilChanged()
 
     suspend fun getExercisesByIds(ids: Set<Long>): List<Exercise> =
         exerciseDao.getExercisesByIds(ids)

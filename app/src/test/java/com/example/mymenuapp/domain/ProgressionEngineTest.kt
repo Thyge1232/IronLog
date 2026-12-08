@@ -893,4 +893,66 @@ class ProgressionEngineTest {
             )
         }
     }
+
+    @Test
+    fun `double progression heavier than prescribed anchors progression on lifted weight`() {
+        val topOfRangeSets = listOf(
+            set(1, weight = 105.0, reps = 12, rpe = 8.0f),
+            set(2, weight = 105.0, reps = 12, rpe = 8.0f)
+        )
+        val topTarget = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = topOfRangeSets,
+            prescribedWeight = 100.0,
+            targetSets = 2
+        )
+        assertEquals(107.5, topTarget.weight, 1e-9)
+        assertEquals(8, topTarget.reps)
+
+        val midRangeSets = listOf(
+            set(1, weight = 105.0, reps = 10, rpe = 8.0f),
+            set(2, weight = 105.0, reps = 10, rpe = 8.0f)
+        )
+        val midTarget = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = midRangeSets,
+            prescribedWeight = 100.0,
+            targetSets = 2
+        )
+        assertEquals(105.0, midTarget.weight, 1e-9)
+        assertEquals(11, midTarget.reps)
+
+        val overshootSets = listOf(
+            set(1, weight = 105.0, reps = 10, rpe = 9.5f),
+            set(2, weight = 105.0, reps = 10, rpe = 9.5f)
+        )
+        val overshootTarget = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = overshootSets,
+            prescribedWeight = 100.0,
+            targetSets = 2
+        )
+        assertEquals(100.0, overshootTarget.weight, 1e-9)
+        assertEquals(10, overshootTarget.reps)
+    }
+
+    @Test
+    fun `bodyweight HOLD or REGRESS with zero anchor returns zero instead of smallest increment`() {
+        val holdSets = listOf(set(1, weight = 0.0, reps = 8, rpe = 9.0f))
+        val holdTarget = ProgressionEngine.calculateNextSessionTarget(
+            strategy = defaultStrategy,
+            sets = holdSets,
+            prescribedWeight = null
+        )
+        assertEquals(0.0, holdTarget.weight, 0.0)
+
+        val regressSets = listOf(set(1, weight = 0.0, reps = 5, rpe = 9.5f))
+        val regressTarget = ProgressionEngine.calculateNextSessionTarget(
+            strategy = defaultStrategy,
+            sets = regressSets,
+            failureStreak = 1,
+            prescribedWeight = null
+        )
+        assertEquals(0.0, regressTarget.weight, 0.0)
+    }
 }

@@ -91,7 +91,7 @@ interface ExerciseDao {
         """
         SELECT COUNT(*) FROM set_inputs si
         JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
-        WHERE pe.exerciseId = :exerciseId AND si.isCompleted = 1
+        WHERE pe.exerciseId = :exerciseId AND si.isCompleted = 1 AND pe.isDeleted = 0
         """
     )
     suspend fun getCompletedSetCount(exerciseId: Long): Int

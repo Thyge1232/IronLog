@@ -56,7 +56,7 @@ object RotationCalculator {
     ): RotationWindow {
         val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
 
-        val boundaries = boundaryDates(sessions, length)
+        val boundaries = boundaryDates(sessions.filter { !it.date.isAfter(today) }, length)
 
         if (boundaries.isEmpty()) {
             // No sessions at all — fall back to a rolling window ending today.
@@ -112,7 +112,9 @@ object RotationCalculator {
         sessions: List<RotationSession>,
         length: Int = Int.MAX_VALUE
     ): List<LocalDate> {
-        val ordered = sessions.sortedBy { it.date }
+        val ordered = sessions.sortedWith(
+            compareBy<RotationSession> { it.date }.thenBy { it.orderIndex }
+        )
         return ordered.indices
             .filter { i ->
                 i == 0 ||
@@ -120,6 +122,7 @@ object RotationCalculator {
                     ChronoUnit.DAYS.between(ordered[i - 1].date, ordered[i].date) >= length
             }
             .map { ordered[it].date }
+            .distinct()
     }
 
     /** The rotation that [date] falls inside for calendar browsing. */
@@ -133,16 +136,17 @@ object RotationCalculator {
         today: LocalDate = timeSource?.today() ?: LocalDate.now()
     ): RotationRange {
         val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
-        val boundaries = boundaryDates(sessions, length)
+        val boundaries = boundaryDates(sessions.filter { !it.date.isAfter(today) }, length)
         val startIndex = boundaries.indexOfLast { !it.isAfter(date) }
 
         // Fall back to rolling window if nearest boundary is missing or exceeds rotation length.
         val start = boundaries.getOrNull(startIndex)
         if (start == null || ChronoUnit.DAYS.between(start, date) >= length) {
-            val rollingStart = date.minusDays((length - 1).toLong())
+            val effectiveEnd = minOf(date, today)
+            val rollingStart = effectiveEnd.minusDays((length - 1).toLong())
             return RotationRange(
                 start = rollingStart,
-                end = minOf(date, today),
+                end = effectiveEnd,
                 lengthDays = length,
                 anchored = false,
                 isCurrent = !date.isBefore(today)

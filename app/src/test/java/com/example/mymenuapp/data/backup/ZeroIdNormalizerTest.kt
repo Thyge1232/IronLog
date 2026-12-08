@@ -122,11 +122,25 @@ class ZeroIdNormalizerTest {
     }
 
     @Test
+    fun `a free session attached to a program keeps its 0 dayId sentinel`() {
+        val payload = BackupPayload(
+            programs = listOf(program(4L)),
+            days = listOf(day(id = 0L, programId = 4L), day(id = 7L, programId = 4L)),
+            workouts = listOf(workout(id = 2L, programId = 4L, dayId = 0L, dayType = null))
+        )
+
+        val fixed = payload.withZeroIdsNormalized()
+
+        assertEquals(4L, fixed.workouts.single().programId)
+        assertEquals(0L, fixed.workouts.single().dayId)
+    }
+
+    @Test
     fun `an id-0 day carries its slots and workouts with it`() {
         val payload = BackupPayload(
             days = listOf(day(id = 0L, programId = 1L), day(id = 7L, programId = 1L)),
             slots = listOf(slot(id = 1L, exerciseId = 5L, workoutDayId = 0L)),
-            workouts = listOf(workout(id = 2L, programId = 1L, dayId = 0L))
+            workouts = listOf(workout(id = 2L, programId = 1L, dayId = 0L, dayType = "d0"))
         )
 
         val fixed = payload.withZeroIdsNormalized()
@@ -219,10 +233,10 @@ class ZeroIdNormalizerTest {
             orderIndex = 1, targetSets = 3, targetReps = 8
         )
 
-    private fun workout(id: Long, programId: Long, dayId: Long) =
+    private fun workout(id: Long, programId: Long, dayId: Long, dayType: String? = null) =
         PlannedWorkout(
             id = id, scheduledDate = LocalDate.of(2026, 8, 12),
-            programId = programId, dayId = dayId, dayType = null
+            programId = programId, dayId = dayId, dayType = dayType
         )
 
     private fun plannedExercise(id: Long, exerciseId: Long, workoutId: Long = 1L) =
