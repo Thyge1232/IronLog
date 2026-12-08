@@ -3,8 +3,8 @@ package com.example.mymenuapp.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.forEachGesture
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -236,7 +236,6 @@ internal fun RepeatablePressBox(
     content: @Composable BoxScope.() -> Unit
 ) {
     var pressed by remember { mutableStateOf(false) }
-    var repeated by remember { mutableStateOf(false) }
     val currentOnStep by rememberUpdatedState(onStep)
     val haptic = LocalHapticFeedback.current
     val shape = pressedShape ?: PillShape
@@ -252,10 +251,12 @@ internal fun RepeatablePressBox(
             )
             .pointerInput(enabled, initialDelayMs, repeatDelayMs) {
                 coroutineScope {
-                    forEachGesture {
+                    val repeatScope = this
+                    awaitEachGesture {
+                        var repeated = false
                         // Started by the gesture itself: a loop that waits for a recomposition
                         // would not repeat a hold until the frame after the press.
-                        val repeats = launch(start = CoroutineStart.LAZY) {
+                        val repeats = repeatScope.launch(start = CoroutineStart.LAZY) {
                             delay(initialDelayMs)
                             var first = true
                             while (isActive) {
@@ -267,22 +268,19 @@ internal fun RepeatablePressBox(
                             }
                         }
                         try {
-                            awaitPointerEventScope {
-                                awaitFirstDown(requireUnconsumed = false)
-                                if (!enabled) {
-                                    haptic.perform(TouchRole.REJECT)
-                                    waitForUpOrCancellation()
-                                    return@awaitPointerEventScope
-                                }
-                                repeated = false
-                                pressed = true
-                                repeats.start()
-                                val up = waitForUpOrCancellation()
-                                repeats.cancel()
-                                if (up != null && !repeated) {
-                                    currentOnStep()
-                                    haptic.perform(TouchRole.TICK)
-                                }
+                            awaitFirstDown(requireUnconsumed = false)
+                            if (!enabled) {
+                                haptic.perform(TouchRole.REJECT)
+                                waitForUpOrCancellation()
+                                return@awaitEachGesture
+                            }
+                            pressed = true
+                            repeats.start()
+                            val up = waitForUpOrCancellation()
+                            repeats.cancel()
+                            if (up != null && !repeated) {
+                                currentOnStep()
+                                haptic.perform(TouchRole.TICK)
                             }
                         } finally {
                             // finally, not a line after the await: a key change on `pointerInput`

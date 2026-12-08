@@ -26,7 +26,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,8 +44,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 
 /** Fra denne skriftskala stables footerknapper lodret. */
 internal const val StackedFooterFontScale = 1.5f
@@ -54,7 +53,10 @@ internal const val StackedFooterFontScale = 1.5f
 /** Gulvet for knaplabels følger ikke skriftskalaen, så autoSize har plads at krympe i. */
 @Composable
 internal fun buttonLabelMinFontSize(): TextUnit =
-    (MaterialTheme.typography.labelMedium.fontSize.value / LocalDensity.current.fontScale).sp
+    ironLogScaleIndependentFloor(
+        floorDp = MaterialTheme.typography.labelMedium.fontSize.value,
+        max = MaterialTheme.typography.labelLarge.fontSize
+    )
 
 /** Den ene sekundære knapstil: primaryContainer-flade, TextBlue-skrift. */
 @Composable

@@ -2,10 +2,9 @@ package com.example.mymenuapp.ui.components
 
 import android.content.Context
 import android.graphics.Matrix
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +17,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -45,6 +44,7 @@ import androidx.graphics.shapes.toPath
 import androidx.graphics.shapes.transformed
 import com.example.mymenuapp.ui.theme.SpatialFastSpring
 import com.example.mymenuapp.ui.theme.motionEnabled
+import com.example.mymenuapp.ui.theme.readAnimatorDurationScale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -56,6 +56,7 @@ private const val PlannedSizeRatio = 40f / 56f
 private const val ActiveSizeRatio = 48f / 56f
 private const val ShapeRadiusRatio = 0.4f
 private const val ShapeStrokeRatio = 0.05f
+private val ShapeStroke = Stroke(width = ShapeStrokeRatio / ShapeRadiusRatio)
 
 private const val ActiveAmplitude = 0.07f
 internal const val DoneWaveAmplitude = 0.09f
@@ -120,12 +121,7 @@ internal fun statusAnimationEnabled(animatorDurationScale: Float): Boolean =
     animatorDurationScale > 0f
 
 /** Læses ved hvert statusskift, så en ændring i systemindstillingen virker uden genstart. */
-internal fun systemAnimationScale(context: Context): Float =
-    Settings.Global.getFloat(
-        context.contentResolver,
-        Settings.Global.ANIMATOR_DURATION_SCALE,
-        1f
-    )
+internal fun systemAnimationScale(context: Context): Float = readAnimatorDurationScale(context)
 
 /** Et statusskift; `animate = false` betyder, at formen skifter i samme frame (#L55). */
 internal data class StatusMorph(val from: SetStatus, val to: SetStatus, val animate: Boolean)
@@ -173,15 +169,13 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
     val progress = remember { Animatable(1f) }
     val tickProgress = remember { Animatable(1f) }
     val motionOn = motionEnabled()
-    val context = LocalContext.current
-    LaunchedEffect(status, context) {
+    LaunchedEffect(status) {
         val morph = statusMorph(
             from = to,
             target = status,
-            animationsEnabled = statusAnimationEnabled(systemAnimationScale(context))
+            animationsEnabled = motionOn
         ) ?: return@LaunchedEffect
         from = morph.from
-        to = morph.to
         if (shouldDrawTick(morph, motionOn)) {
             tickProgress.snapTo(0f)
             launch { tickProgress.animateTo(1f, SpatialFastSpring) }
@@ -190,8 +184,10 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
         }
         if (morph.animate) {
             progress.snapTo(0f)
+            to = morph.to
             progress.animateTo(1f, SpatialFastSpring)
         } else {
+            to = morph.to
             progress.snapTo(1f)
         }
     }
@@ -209,31 +205,71 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
     fun tickColor(status: SetStatus): Color =
         if (status == SetStatus.Done) scheme.tertiary else scheme.tertiary.copy(alpha = 0f)
 
+    val fromRing = ringColor(from)
+    val toRing = ringColor(to)
+    val fromFill = fillColor(from)
+    val toFill = fillColor(to)
+    val fromTick = tickColor(from)
+    val toTick = tickColor(to)
+    val fromRatio = from.sizeRatio()
+    val toRatio = to.sizeRatio()
+
     val morph = remember(from, to) { Morph(from.polygon(), to.polygon()) }
-    val path = remember(morph, progress.value) { morph.toPath(progress.value).asComposePath() }
-    val ring = lerpColor(ringColor(from), ringColor(to), progress.value)
-    val fill = lerpColor(fillColor(from), fillColor(to), progress.value)
-    val tick = lerpColor(tickColor(from), tickColor(to), progress.value)
+    val androidPath = remember { android.graphics.Path() }
+    val composePath = remember(androidPath) { androidPath.asComposePath() }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val ratio = lerpFloat(from.sizeRatio(), to.sizeRatio(), progress.value)
-            val radius = size.minDimension * ShapeRadiusRatio * ratio
-            val stroke = size.minDimension * ShapeStrokeRatio * ratio / radius
-            withTransform({
-                translate(center.x, center.y)
-                scale(radius, radius, Offset.Zero)
-            }) {
-                drawPath(path, fill)
-                drawPath(path, ring, style = Stroke(width = stroke))
-            }
-        }
-        Canvas(Modifier.size(SetStatusCheckGlyphSize)) {
-            drawPath(
-                path = trimmedCheckPath(setStatusCheckPath(size.minDimension), tickProgress.value),
-                color = tick,
-                style = setStatusCheckStroke(this)
-            )
-        }
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    onDrawBehind {
+                        if (size.minDimension <= 0f) return@onDrawBehind
+                        val p = progress.value
+                        val ratio = lerpFloat(fromRatio, toRatio, p)
+                        val radius = size.minDimension * ShapeRadiusRatio * ratio
+                        if (radius <= 0f) return@onDrawBehind
+                        androidPath.rewind()
+                        morph.toPath(p, androidPath)
+                        val fill = lerpColor(fromFill, toFill, p)
+                        val ring = lerpColor(fromRing, toRing, p)
+                        withTransform({
+                            translate(center.x, center.y)
+                            scale(radius, radius, Offset.Zero)
+                        }) {
+                            if (fill.alpha > 0f) drawPath(composePath, fill)
+                            drawPath(composePath, ring, style = ShapeStroke)
+                        }
+                    }
+                }
+        )
+        Spacer(
+            Modifier
+                .size(SetStatusCheckGlyphSize)
+                .drawWithCache {
+                    if (size.minDimension <= 0f) return@drawWithCache onDrawBehind {}
+                    val fullCheckPath = setStatusCheckPath(size.minDimension)
+                    val pathMeasure = PathMeasure().apply { setPath(fullCheckPath, false) }
+                    val segmentPath = Path()
+                    val checkStroke = setStatusCheckStroke(this)
+                    onDrawBehind {
+                        val tick = lerpColor(fromTick, toTick, progress.value)
+                        if (tick.alpha <= 0f) return@onDrawBehind
+                        val fraction = tickProgress.value.coerceIn(0f, 1f)
+                        val pathToDraw = if (fraction >= 1f) {
+                            fullCheckPath
+                        } else {
+                            segmentPath.rewind()
+                            pathMeasure.getSegment(0f, pathMeasure.length * fraction, segmentPath, true)
+                            segmentPath
+                        }
+                        drawPath(
+                            path = pathToDraw,
+                            color = tick,
+                            style = checkStroke
+                        )
+                    }
+                }
+        )
     }
 }

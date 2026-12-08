@@ -172,6 +172,55 @@ class CustomNumpadTest {
     }
 
     @Test
+    fun `echoWarning vises ogsaa naar echoLabel og onCancel begge er null`() {
+        show(
+            NumpadConfig(
+                echoLabel = null,
+                echoValue = null,
+                echoContext = null,
+                echoWarning = WEIGHT_ECHO_WARNING,
+                onCancel = null,
+                onKeyPress = {},
+                onBackspace = {}
+            )
+        )
+
+        compose.onNodeWithText(WEIGHT_ECHO_WARNING).assertIsDisplayed()
+        compose.onNodeWithText("1").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 2.0f)
+    fun `echoContext mases ikke til nul bredde ved fontScale 2_0`() {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = density.density, fontScale = 2.0f)
+            ) {
+                IronLogTheme {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        CustomNumpad(
+                            config = defaultConfig().copy(
+                                echoValue = "102.5",
+                                echoContext = "Bench Press · Set 2",
+                                onCancel = {}
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        val contextBounds = compose
+            .onNodeWithText("Bench Press · Set 2", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue(
+            "echoContext maa ikke mases til 0dp ved stor skrift, maalte ${contextBounds.width}",
+            contextBounds.width >= 48.dp
+        )
+    }
+
+    @Test
     fun `the warning ink keeps 4_5 to 1 on the pad surface in light mode`() =
         assertWarningContrast(dark = false)
 

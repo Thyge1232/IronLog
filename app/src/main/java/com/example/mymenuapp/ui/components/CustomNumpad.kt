@@ -20,10 +20,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,6 +54,7 @@ import com.example.mymenuapp.ui.theme.signalPalette
 enum class NumpadKeyRole { DIGIT, BACKSPACE, STEP, NEXT, DONE }
 
 private val NumpadKeyGap = 8.dp
+private val NumpadContextMinWidth = 72.dp
 
 /** Fire tasterækker plus kant. Overlays reserverer denne + [NumpadEchoHeight]; 640dp viser stadig én sæt-række (#R3:UX-001a). */
 val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 4 + 32.dp
@@ -106,130 +109,253 @@ fun CustomNumpad(
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp)
         ) {
-            // Cancel står fast i stribens forkant, væk fra taltastaturet og backspace-kolonnen (B3-06).
-            if (config.echoLabel != null || config.onCancel != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = NumpadEchoHeight),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    config.onCancel?.let { cancel ->
-                        NumpadCancelAction(label = config.cancelLabel, onClick = cancel)
-                    }
-                    if (config.echoLabel != null) {
-                        Text(
-                            text = config.echoLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight(650),
-                            maxLines = 1
-                        )
-                        Text(
-                            // Em dash when nothing is typed, so the strip keeps its height under the thumb.
-                            text = config.echoValue?.ifEmpty { "—" } ?: "—",
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            // A typed number is never wrapped or clipped: it steps down a size
-                            // instead, so large text keeps the value whole inside the strip.
-                            softWrap = false,
-                            overflow = TextOverflow.Visible,
-                            autoSize = TextAutoSize.StepBased(
-                                // Eet trin ned ad typografiskalaen, ikke en raa sp-vaerdi.
-                                minFontSize = MaterialTheme.typography.headlineSmall.fontSize,
-                                maxFontSize = MaterialTheme.typography.displayLarge.fontSize
-                            )
-                        )
-                        if (config.echoContext != null) {
-                            Text(
-                                text = config.echoContext,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(NumpadKeyGap))
-                config.echoWarning?.let { warning ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = NumpadKeyGap),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Lucide.TriangleAlert,
-                            contentDescription = null,
-                            tint = numpadWarningColor(),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = warning,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = numpadWarningColor(),
-                            maxLines = 2
-                        )
-                    }
-                }
-            }
+            NumpadEchoStrip(
+                echoLabel = config.echoLabel,
+                echoValue = config.echoValue,
+                echoContext = config.echoContext,
+                echoWarning = config.echoWarning,
+                cancelLabel = config.cancelLabel,
+                onCancel = config.onCancel
+            )
 
-            NumpadKeyGrid(config)
+            NumpadKeyGrid(
+                decimalSeparatorEnabled = config.decimalSeparatorEnabled,
+                contextStepAdd = config.contextStepAdd,
+                contextStepSub = config.contextStepSub,
+                showNextButton = config.showNextButton,
+                showDoneButton = config.showDoneButton,
+                nextLabel = config.nextLabel,
+                doneLabel = config.doneLabel,
+                onKeyPress = config.onKeyPress,
+                onBackspace = config.onBackspace,
+                onContextAdd = config.onContextAdd,
+                onContextSub = config.onContextSub,
+                onNext = config.onNext,
+                onDone = config.onDone
+            )
         }
     }
 }
 
 @Composable
-private fun NumpadKeyGrid(config: NumpadConfig) {
+private fun NumpadEchoStrip(
+    echoLabel: String?,
+    echoValue: String?,
+    echoContext: String?,
+    echoWarning: String?,
+    cancelLabel: String,
+    onCancel: (() -> Unit)?
+) {
+    // Cancel står fast i stribens forkant, væk fra taltastaturet og backspace-kolonnen (B3-06).
+    if (echoLabel != null || onCancel != null) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = NumpadEchoHeight),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            onCancel?.let { cancel ->
+                NumpadCancelAction(label = cancelLabel, onClick = cancel)
+            }
+            if (echoLabel != null) {
+                Text(
+                    text = echoLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight(650),
+                    maxLines = 1
+                )
+                if (echoContext != null) {
+                    NumpadValueAndContext(
+                        echoValue = echoValue,
+                        echoContext = echoContext,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    NumpadEchoValueText(
+                        echoValue = echoValue,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(NumpadKeyGap))
+    }
+    echoWarning?.let { warning ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = NumpadKeyGap),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Lucide.TriangleAlert,
+                contentDescription = null,
+                tint = numpadWarningColor(),
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = warning,
+                style = MaterialTheme.typography.bodySmall,
+                color = numpadWarningColor(),
+                maxLines = 2
+            )
+        }
+    }
+}
+
+@Composable
+private fun NumpadEchoValueText(
+    echoValue: String?,
+    modifier: Modifier = Modifier
+) {
+    val maxFontSize = MaterialTheme.typography.displayLarge.fontSize
+    val minFontSize = ironLogScaleIndependentFloor(
+        floorDp = MaterialTheme.typography.headlineSmall.fontSize.value,
+        max = maxFontSize
+    )
+    Text(
+        // Em dash when nothing is typed, so the strip keeps its height under the thumb.
+        text = echoValue?.ifEmpty { "—" } ?: "—",
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.displayLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Visible,
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = minFontSize,
+            maxFontSize = maxFontSize
+        )
+    )
+}
+
+/** Giver værdien dens naturlige bredde, men reserverer plads så konteksten ikke mases til 0 dp ved stor skrift. */
+@Composable
+private fun NumpadValueAndContext(
+    echoValue: String?,
+    echoContext: String,
+    modifier: Modifier = Modifier
+) {
+    Layout(
+        modifier = modifier,
+        content = {
+            NumpadEchoValueText(echoValue = echoValue)
+            Text(
+                text = echoContext,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End
+            )
+        }
+    ) { measurables, constraints ->
+        val gapPx = NumpadKeyGap.roundToPx()
+        val childBase = constraints.copy(minWidth = 0, minHeight = 0)
+        if (!constraints.hasBoundedWidth) {
+            val valuePlaceable = measurables[0].measure(childBase)
+            val contextPlaceable = measurables[1].measure(childBase)
+            val width = valuePlaceable.width + gapPx + contextPlaceable.width
+            val height = maxOf(valuePlaceable.height, contextPlaceable.height, constraints.minHeight)
+            return@Layout layout(width, height) {
+                valuePlaceable.placeRelative(0, Alignment.CenterVertically.align(valuePlaceable.height, height))
+                contextPlaceable.placeRelative(
+                    valuePlaceable.width + gapPx,
+                    Alignment.CenterVertically.align(contextPlaceable.height, height)
+                )
+            }
+        }
+        val avail = (constraints.maxWidth - gapPx).coerceAtLeast(0)
+        val desiredContextPx = measurables[1].maxIntrinsicWidth(constraints.maxHeight)
+        val reservedContextPx = desiredContextPx.coerceAtMost(
+            minOf(NumpadContextMinWidth.roundToPx(), avail / 2)
+        )
+        val maxValuePx = (avail - reservedContextPx).coerceAtLeast(0)
+        val valuePlaceable = measurables[0].measure(childBase.copy(maxWidth = maxValuePx))
+        val contextWidth = (avail - valuePlaceable.width).coerceAtLeast(0)
+        val contextPlaceable = measurables[1].measure(
+            childBase.copy(minWidth = contextWidth, maxWidth = contextWidth)
+        )
+        val height = maxOf(valuePlaceable.height, contextPlaceable.height, constraints.minHeight)
+            .coerceAtMost(constraints.maxHeight)
+        layout(constraints.maxWidth, height) {
+            valuePlaceable.placeRelative(0, Alignment.CenterVertically.align(valuePlaceable.height, height))
+            contextPlaceable.placeRelative(
+                valuePlaceable.width + gapPx,
+                Alignment.CenterVertically.align(contextPlaceable.height, height)
+            )
+        }
+    }
+}
+
+@Composable
+private fun NumpadKeyGrid(
+    decimalSeparatorEnabled: Boolean,
+    contextStepAdd: String?,
+    contextStepSub: String?,
+    showNextButton: Boolean,
+    showDoneButton: Boolean,
+    nextLabel: String,
+    doneLabel: String,
+    onKeyPress: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onContextAdd: (() -> Unit)?,
+    onContextSub: (() -> Unit)?,
+    onNext: (() -> Unit)?,
+    onDone: (() -> Unit)?
+) {
+    val onSubClick = remember(onContextSub) { { onContextSub?.invoke() } }
+    val onAddClick = remember(onContextAdd) { { onContextAdd?.invoke() } }
+    val onNextClick = remember(onNext) { { onNext?.invoke() } }
+    val onDoneClick = remember(onDone) { { onDone?.invoke() } }
     // UI-006: the two step keys share the fourth column, so they cannot be hit by mistake for
     // each other, and the cell above Done is backspace — never a key that silently adds weight.
     Column(verticalArrangement = Arrangement.spacedBy(NumpadKeyGap)) {
         NumpadKeyRow {
-            DigitKey("7", config)
-            DigitKey("8", config)
-            DigitKey("9", config)
-            StepKey(config.contextStepSub) { config.onContextSub?.invoke() }
+            DigitKey("7", onKeyPress)
+            DigitKey("8", onKeyPress)
+            DigitKey("9", onKeyPress)
+            StepKey(contextStepSub, onSubClick)
         }
         NumpadKeyRow {
-            DigitKey("4", config)
-            DigitKey("5", config)
-            DigitKey("6", config)
-            StepKey(config.contextStepAdd) { config.onContextAdd?.invoke() }
+            DigitKey("4", onKeyPress)
+            DigitKey("5", onKeyPress)
+            DigitKey("6", onKeyPress)
+            StepKey(contextStepAdd, onAddClick)
         }
         NumpadKeyRow {
-            DigitKey("1", config)
-            DigitKey("2", config)
-            DigitKey("3", config)
+            DigitKey("1", onKeyPress)
+            DigitKey("2", onKeyPress)
+            DigitKey("3", onKeyPress)
             NumpadButton(
                 modifier = Modifier.weight(1f),
                 role = NumpadKeyRole.BACKSPACE,
                 contentLabel = "Backspace",
-                icon = Lucide.Delete
-            ) { config.onBackspace() }
+                icon = Lucide.Delete,
+                onClick = onBackspace
+            )
         }
         NumpadKeyRow {
-            if (config.showNextButton) {
+            if (showNextButton) {
                 NumpadButton(
-                    text = config.nextLabel,
+                    text = nextLabel,
                     modifier = Modifier.weight(1f),
-                    role = NumpadKeyRole.NEXT
-                ) { config.onNext?.invoke() }
+                    role = NumpadKeyRole.NEXT,
+                    onClick = onNextClick
+                )
             } else NumpadKeySpacer()
-            DigitKey("0", config)
-            if (config.decimalSeparatorEnabled) DigitKey(".", config) else NumpadKeySpacer()
-            if (config.showDoneButton) {
+            DigitKey("0", onKeyPress)
+            if (decimalSeparatorEnabled) DigitKey(".", onKeyPress) else NumpadKeySpacer()
+            if (showDoneButton) {
                 NumpadButton(
-                    text = config.doneLabel,
+                    text = doneLabel,
                     modifier = Modifier.weight(1f),
-                    role = NumpadKeyRole.DONE
-                ) { config.onDone?.invoke() }
+                    role = NumpadKeyRole.DONE,
+                    onClick = onDoneClick
+                )
             } else NumpadKeySpacer()
         }
     }
@@ -260,8 +386,9 @@ private fun NumpadKeyRow(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-private fun RowScope.DigitKey(key: String, config: NumpadConfig) {
-    NumpadButton(text = key, modifier = Modifier.weight(1f)) { config.onKeyPress(key) }
+private fun RowScope.DigitKey(key: String, onKeyPress: (String) -> Unit) {
+    val onClick = remember(key, onKeyPress) { { onKeyPress(key) } }
+    NumpadButton(text = key, modifier = Modifier.weight(1f), onClick = onClick)
 }
 
 @Composable

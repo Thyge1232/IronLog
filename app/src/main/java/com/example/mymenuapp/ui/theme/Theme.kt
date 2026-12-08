@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -405,16 +407,24 @@ val TextBlue: Color
 @Composable
 fun Modifier.footerTopEdge(): Modifier {
     val color = MaterialTheme.colorScheme.outline
-    return this.drawWithContent {
-        drawContent()
-        val stroke = 1.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(0f, stroke / 2f),
-            end = Offset(size.width, stroke / 2f),
-            strokeWidth = stroke
-        )
+    val edgeModifier = remember(color) {
+        Modifier.drawWithCache {
+            val stroke = 1.dp.toPx()
+            val y = stroke / 2f
+            val start = Offset(0f, y)
+            val end = Offset(size.width, y)
+            onDrawWithContent {
+                drawContent()
+                drawLine(
+                    color = color,
+                    start = start,
+                    end = end,
+                    strokeWidth = stroke
+                )
+            }
+        }
     }
+    return this.then(edgeModifier)
 }
 
 
@@ -472,6 +482,17 @@ internal val LocalIsDarkTheme = compositionLocalOf<Boolean?> { null }
 private val isDark: Boolean
     @Composable get() = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
 
+internal fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        val next = current.baseContext
+        if (next === current) return null
+        current = next
+    }
+    return current as? Activity
+}
+
 @Composable
 fun IronLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -479,18 +500,22 @@ fun IronLogTheme(
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val typography = remember(darkTheme) { ironLogTypography(if (darkTheme) -25 else 0) }
+    val motionEnabled = LocalMotionEnabled.current ?: rememberMotionEnabled()
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
+            val window = view.context.findActivity()?.window ?: return@SideEffect
             window.statusBarColor = colorScheme.surface.toArgb()
             WindowCompat.getInsetsController(window, view)
                 .isAppearanceLightStatusBars = !darkTheme
         }
     }
 
-    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides darkTheme,
+        LocalMotionEnabled provides motionEnabled
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,

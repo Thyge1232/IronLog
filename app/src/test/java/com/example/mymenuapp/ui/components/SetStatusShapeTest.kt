@@ -1,7 +1,11 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,5 +34,36 @@ class SetStatusShapeTest {
         assertTrue("top klippes: $top < 0", top >= 0f)
         assertTrue("hoejre kant klippes: $right > $glyphPx", right <= glyphPx)
         assertTrue("bund klippes: $bottom > $glyphPx", bottom <= glyphPx)
+    }
+
+    @Test
+    fun `clipShape returnerer rektangel ved nul-dimension uden at kaste`() {
+        val zeroSizes = listOf(Size.Zero, Size(0f, 56f), Size(56f, 0f))
+        SetStatus.entries.forEach { status ->
+            zeroSizes.forEach { size ->
+                val outline = status.clipShape().createOutline(size, LayoutDirection.Ltr, density)
+                assertTrue(
+                    "$status med $size skal give Outline.Rectangle, var $outline",
+                    outline is Outline.Rectangle
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `reduceret bevaegelse slaar baade morph og flueben-animation fra`() {
+        val morph = requireNotNull(
+            statusMorph(from = SetStatus.Active, target = SetStatus.Done, animationsEnabled = false)
+        )
+        assertFalse(morph.animate)
+        assertFalse(shouldDrawTick(morph, motionEnabled = false))
+        assertFalse(shouldDrawTick(morph, motionEnabled = true))
+
+        val animated = requireNotNull(
+            statusMorph(from = SetStatus.Active, target = SetStatus.Done, animationsEnabled = true)
+        )
+        assertTrue(animated.animate)
+        assertTrue(shouldDrawTick(animated, motionEnabled = true))
+        assertFalse(shouldDrawTick(animated, motionEnabled = false))
     }
 }
