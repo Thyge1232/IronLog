@@ -162,11 +162,6 @@ internal fun sessionDateLabel(date: LocalDate, today: LocalDate): String = date.
     if (date.year == today.year) COPY_DATE_THIS_YEAR_FORMAT else COPY_DATE_OTHER_YEAR_FORMAT
 )
 
-private val COPY_DATE_THIS_YEAR_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-private val COPY_DATE_OTHER_YEAR_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
-
 @Composable
 private fun SessionRow(
     session: PlannedWorkout,
