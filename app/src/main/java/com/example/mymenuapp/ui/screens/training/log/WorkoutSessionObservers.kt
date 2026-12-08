@@ -33,16 +33,19 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEmpty
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -90,6 +93,7 @@ internal class WorkoutSessionObservers(
     private val muscleVolumes: MutableStateFlow<ImmutableList<MuscleVolume>>,
     private val hiddenMuscleGroups: MutableStateFlow<Set<MuscleGroup>>,
     private val reactiveToday: MutableStateFlow<LocalDate>,
+    private val onRolloverPageDate: (previousDate: LocalDate, newDate: LocalDate) -> Unit = { _, _ -> },
 ) {
     // Excludes empty training days (BUG-12); falls back to raw days when tests stub only getWorkoutDaysForProgram.
     private fun observeProgramDays(programId: Long): Flow<Pair<List<WorkoutDayTemplate>, Int>> =
@@ -150,6 +154,8 @@ internal class WorkoutSessionObservers(
                         if (safeUpdates.isNotEmpty()) loggingRepository.updateExerciseOrders(
                             safeUpdates
                         )
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.e(TAG, "Reorder persist failed", e)
                     }
@@ -197,25 +203,39 @@ internal class WorkoutSessionObservers(
             }
         }
 
+        val activeProgramFlow = trainingProgramRepository.getActiveProgramFlow()
+            .onEmpty { emit(null) }
+            .catch { e ->
+                Log.e(TAG, "ActiveProgram flow crashed", e)
+                emit(null)
+            }
+            .flowOn(ioDispatcher)
+            .shareIn(scope, SharingStarted.Eagerly, replay = 1)
+
+        val rotationWindowAndStats = MutableStateFlow<Pair<RotationRange?, Map<MuscleGroup, Int>>>(
+            rotationWindow.value to muscleStats.value
+        )
+
         // 4. Next Scheduled Day
         scope.launch {
             val nextId = loggingRepository.getNextScheduledDayId()
             state.update { it.copy(nextDayTemplateId = nextId) }
         }
 
-        // 5. Initial Preload
+        // 5. Initial Preload (wait for initial program emission so the first page builds with periodization)
         scope.launch {
             pages.preloadCompletedDayTypes()
-            val todayDate = today()
-            pages.preloadDates(setOf(todayDate))
+            state.first { it.programStatusKnown }
+            val targetDate = state.value.currentPageDate
+            pages.preloadDates(setOf(targetDate))
             delay(300)
-            val weekStart = todayDate.with(DayOfWeek.MONDAY)
+            val weekStart = state.value.currentPageDate.with(DayOfWeek.MONDAY)
             val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }.toSet()
             pages.preloadDates(weekDates)
         }
 
         // 6. Observe Next Day Template
-        finish.observeNextDayTemplate()
+        finish.observeNextDayTemplate(activeProgramFlow)
 
         // 7. Muscle Group Target Baselines
         scope.launch {
@@ -246,14 +266,16 @@ internal class WorkoutSessionObservers(
         scope.launch {
             combine(
                 state.map { it.currentPageDate }.distinctUntilChanged(),
-                trainingProgramRepository.getActiveProgramFlow()
+                activeProgramFlow
             ) { pageDate, program -> pageDate to program }
                 .flatMapLatest { (pageDate, program) ->
                     if (program == null) {
                         // No program means no rotation to speak of; keep the calendar week.
-                        rotationWindow.value = null
                         val weekStart = pageDate.with(DayOfWeek.MONDAY)
                         analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
+                            .map { statsList ->
+                                null to statsList.associateBy({ it.muscleGroup }, { it.hardSets })
+                            }
                     } else {
                         combine(
                             observeProgramDays(program.id),
@@ -279,23 +301,29 @@ internal class WorkoutSessionObservers(
                                 today = currentToday
                             )
                         }.distinctUntilChanged().flatMapLatest { window ->
-                            rotationWindow.value = window
                             analyticsRepository.getMuscleVolume(window.start, window.end)
+                                .map { statsList ->
+                                    window to statsList.associateBy({ it.muscleGroup }, { it.hardSets })
+                                }
                         }
                     }
-                        .catch { e ->
-                            Log.e(TAG, "MuscleVolume flow crashed", e); emit(emptyList())
-                        }
-                        .map { statsList ->
-                            statsList.associateBy({ it.muscleGroup }, { it.hardSets })
-                        }.flowOn(ioDispatcher)
-                }.collect { statsMap -> muscleStats.value = statsMap }
+                }
+                .flowOn(ioDispatcher)
+                .catch { e ->
+                    Log.e(TAG, "MuscleVolume flow crashed", e)
+                    emit(null to emptyMap())
+                }
+                .collect { (window, statsMap) ->
+                    rotationWindowAndStats.value = window to statsMap
+                    rotationWindow.value = window
+                    muscleStats.value = statsMap
+                }
         }
 
         // 11. Muscle Volumes (Filtered)
         scope.launch {
             combine(
-                muscleStats,
+                rotationWindowAndStats,
                 state.map { it.muscleGroupTargetBaselines }.distinctUntilChanged(),
                 state.map { it.activeProgramPeriodization }.distinctUntilChanged(),
                 hiddenMuscleGroups,
@@ -305,19 +333,7 @@ internal class WorkoutSessionObservers(
                     st.pageCache[st.currentPageDate]?.let(::musclesWithDayVolume)
                         ?: emptySet()
                 }.distinctUntilChanged(),
-                rotationWindow
-            ) { values ->
-                @Suppress("UNCHECKED_CAST")
-                val statsMap = values[0] as Map<MuscleGroup, Int>
-                @Suppress("UNCHECKED_CAST")
-                val baselines = values[1] as Map<MuscleGroup, Int>
-                val periodization = values[2] as ProgramPeriodization?
-                @Suppress("UNCHECKED_CAST")
-                val hidden = values[3] as Set<MuscleGroup>
-                @Suppress("UNCHECKED_CAST")
-                val dayMuscles = values[4] as Set<MuscleGroup>
-                val window = values[5] as RotationRange?
-
+            ) { (window, statsMap), baselines, periodization, hidden, dayMuscles ->
                 val isAuto =
                     periodization?.weekConfig?.volumeMultiplier?.let { it != 1.0f } ?: false
                 // The weekly target expressed over this rotation, so the bar compares like with
@@ -348,10 +364,14 @@ internal class WorkoutSessionObservers(
         }
 
         scope.launch {
-            trainingProgramRepository.getActiveProgramFlow()
-                .catch { e -> Log.e(TAG, "ActiveProgram flow crashed", e) }.flowOn(ioDispatcher)
+            activeProgramFlow
                 .distinctUntilChanged { old, new ->
-                    old?.name == new?.name && old?.blockType == new?.blockType && old?.currentWeek == new?.currentWeek && old?.weekInBlock == new?.weekInBlock
+                    old?.id == new?.id &&
+                        old?.name == new?.name &&
+                        old?.blockType == new?.blockType &&
+                        old?.currentWeek == new?.currentWeek &&
+                        old?.weekInBlock == new?.weekInBlock &&
+                        old?.progressionScheme == new?.progressionScheme
                 }.collect { program ->
                     val periodization = program?.let {
                         val blockType = BlockType.fromString(it.blockType)
@@ -372,14 +392,16 @@ internal class WorkoutSessionObservers(
 
 
         scope.launch {
-            state.map { it.activeProgramPeriodization }.distinctUntilChanged().drop(1)
-                .collect { periodization ->
-                    if (periodization != null) {
-                        val visibleDates = pages.getCurrentVisibleDates()
-                        visibleDates.forEach { date ->
-                            if (state.value.pageCache.containsKey(date)) {
-                                pages.invalidateCache(date, visibleDates)
-                            }
+            state.filter { it.programStatusKnown }
+                .map { it.activeProgramPeriodization }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    val visibleDates = pages.getCurrentVisibleDates()
+                    pages.dropPagesOutside(visibleDates)
+                    visibleDates.forEach { date ->
+                        if (state.value.pageCache.containsKey(date)) {
+                            pages.invalidateCache(date, visibleDates)
                         }
                     }
                 }
@@ -398,7 +420,7 @@ internal class WorkoutSessionObservers(
                         flowOf(0 to 0)
                     } else {
                         combine(
-                            trainingProgramRepository.getActiveProgramFlow(),
+                            activeProgramFlow,
                             observeProgramDays(periodization.programId),
                             analyticsRepository.getCompletedSessionDays(
                                 programId = periodization.programId,
@@ -442,9 +464,15 @@ internal class WorkoutSessionObservers(
             reactiveToday.collect { currentToday ->
                 val prev = previousToday
                 previousToday = currentToday
-                if (currentToday != prev) {
+                if (currentToday != prev && state.value.currentPageDate == prev) {
+                    onRolloverPageDate(prev, currentToday)
                     state.update {
-                        if (it.currentPageDate == prev) it.copy(currentPageDate = currentToday) else it
+                        if (it.currentPageDate == prev) {
+                            it.copy(
+                                currentPageDate = currentToday,
+                                isEditingCompletedSession = false
+                            )
+                        } else it
                     }
                 }
             }

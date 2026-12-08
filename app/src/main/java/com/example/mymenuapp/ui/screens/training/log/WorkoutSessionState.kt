@@ -107,7 +107,17 @@ data class WeekAdvanceUndoPayload(
 
 @Immutable
 data class DeletedExerciseInfo(
-    val exercise: ExerciseWithSets?, val index: Int, val date: LocalDate
+    val exercise: ExerciseWithSets?,
+    val index: Int,
+    val date: LocalDate,
+    val plannedExerciseId: Long = exercise?.exercise?.id ?: 0L
+)
+
+@Immutable
+data class ExercisePickerState(
+    val query: String = "",
+    val results: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>> = persistentMapOf(),
+    val selectedIds: ImmutableSet<Long> = persistentSetOf()
 )
 
 @Immutable
@@ -155,7 +165,9 @@ data class ScaffoldUiState(
     /** Owner #35: an expanded card hides the bottom bar, date strip and muscle bar. */
     val isExerciseCardExpanded: Boolean = false,
     /** #92e: numpaden dækker bunden; afslut-baren skjules. */
-    val isNumpadOpen: Boolean = false
+    val isNumpadOpen: Boolean = false,
+    val loggedSetCount: Int = 0,
+    val everySetLogged: Boolean = false
 ) {
     /** PSM-12 (A): no session-editing action while the report is up; asserted by JVM test. */
     val canEditSets: Boolean get() = isCurrentPageCompleted && !isSessionFinished

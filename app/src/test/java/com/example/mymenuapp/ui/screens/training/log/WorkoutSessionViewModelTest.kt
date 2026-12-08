@@ -472,20 +472,25 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
-    fun `a four-digit weight steps without a thousands separator`() {
-        activateWeightInput("1000")
+    fun `steppers clamp weight, reps, and RPE to valid bounds and format without thousands separator`() {
+        activateWeightInput("499")
         viewModel.onContextAdd()
-        assertEquals("1002.5", viewModel.activeInput.value!!.currentValue)
-        viewModel.onContextSub()
-        assertEquals("1000", viewModel.activeInput.value!!.currentValue)
+        assertEquals("500", viewModel.activeInput.value!!.currentValue)
 
-        // A re-tap on the open cell keeps its digits, so the cell is closed before the next value.
         viewModel.clearActiveInput()
-        activateWeightInput("1000.5")
-        viewModel.onContextAdd()
-        assertEquals("1003", viewModel.activeInput.value!!.currentValue)
+        viewModel.setActiveInput(1L, 10L, AdjustType.REPS, "1")
         viewModel.onContextSub()
-        assertEquals("1000.5", viewModel.activeInput.value!!.currentValue)
+        assertEquals("1", viewModel.activeInput.value!!.currentValue)
+
+        viewModel.clearActiveInput()
+        viewModel.setActiveInput(1L, 10L, AdjustType.RPE, "1")
+        viewModel.onContextSub()
+        assertEquals("1", viewModel.activeInput.value!!.currentValue)
+        viewModel.setActiveInput(1L, 10L, AdjustType.RPE, "10")
+        viewModel.onContextAdd()
+        assertEquals("10", viewModel.activeInput.value!!.currentValue)
+
+        assertEquals("1002.5", displayedText(1002.5, AdjustType.WEIGHT))
     }
 
     @Test
@@ -605,7 +610,7 @@ class WorkoutSessionViewModelTest {
         val sets = viewModel.state.value.pageCache[day]!!.exercises.single().sets
         assertEquals("1000 kg is an echo error: the row keeps its weight", 900.0, sets.first { it.id == 1000L }.weight, 0.001)
         assertEquals(450.5, sets.first { it.id == 1001L }.weight, 0.001)
-        coVerify { loggingRepository.updateSetAtomically(1000L, 900.0, any(), any()) }
+        coVerify(exactly = 0) { loggingRepository.updateSetAtomically(1000L, any(), any(), any()) }
         coVerify { loggingRepository.updateSetAtomically(1001L, 450.5, any(), any()) }
     }
 
@@ -1796,5 +1801,88 @@ class WorkoutSessionViewModelTest {
         settle()
 
         assertEquals(LocalDate.of(2026, 10, 28), viewModel.state.value.currentPageDate)
+    }
+
+    @Test
+    fun `scaffoldUiState exposes loggedSetCount and everySetLogged from the current page`() {
+        val day = LocalDate.of(2026, 10, 28)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = true),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+        collectors.launch { viewModel.scaffoldUiState.collect {} }
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        assertEquals(1, viewModel.scaffoldUiState.value.loggedSetCount)
+        assertFalse(viewModel.scaffoldUiState.value.everySetLogged)
+
+        viewModel.toggleSetCompleted(1001L, isCompleted = true, date = day)
+        settle()
+
+        assertEquals(2, viewModel.scaffoldUiState.value.loggedSetCount)
+        assertTrue(viewModel.scaffoldUiState.value.everySetLogged)
+    }
+
+    @Test
+    fun `filterExercisePicker updates query synchronously and clearExercisePickerSelection resets query`() {
+        stubPickerLibrary(exercise(1L, "Bench Press"))
+        collectors.launch { viewModel.exercisePickerStateFlow.collect {} }
+        settle()
+
+        viewModel.filterExercisePicker("ben")
+
+        assertEquals("ben", viewModel.state.value.exercisePickerQuery)
+        assertEquals("ben", viewModel.exercisePickerStateFlow.value.query)
+
+        viewModel.clearExercisePickerSelection()
+        settle()
+
+        assertEquals("", viewModel.state.value.exercisePickerQuery)
+        assertEquals("", viewModel.exercisePickerStateFlow.value.query)
+    }
+
+    @Test
+    fun `undoDeleteExercise matches by exerciseId and date without FIFO-LIFO desync`() {
+        val date = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                date,
+                exercises = listOf(
+                    testExercise(plannedId = 100L, name = "Bench Press", sets = listOf(testSet(id = 1000L))),
+                    testExercise(plannedId = 200L, name = "Squat", sets = listOf(testSet(id = 2000L)))
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(date))
+        settle()
+
+        val events = mutableListOf<DeletedExerciseInfo>()
+        collectors.launch { viewModel.exerciseDeletedEvent.collect { events.add(it) } }
+        settle()
+
+        viewModel.deleteExercise(100L, date)
+        viewModel.deleteExercise(200L, date)
+        settle()
+
+        assertEquals(listOf(100L, 200L), events.map { it.plannedExerciseId })
+        assertEquals(100L, viewModel.state.value.deletedExerciseId)
+
+        viewModel.undoDeleteExercise(exerciseId = 200L, date = date)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.restoreExercise(200L) }
+        assertEquals(100L, viewModel.state.value.deletedExerciseId)
+        assertTrue(viewModel.state.value.showUndoSnackbar)
     }
 }

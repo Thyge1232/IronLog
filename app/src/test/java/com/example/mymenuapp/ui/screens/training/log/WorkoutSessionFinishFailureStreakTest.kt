@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -16,6 +17,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -313,5 +315,200 @@ class WorkoutSessionFinishFailureStreakTest {
             ),
             progressionPreset = ProgressionPreset.CUSTOM
         )
+    }
+
+    @Test
+    fun `double tapping finishWorkout drops the second call via CAS without calling saveSurveyOnly`() {
+        val gate = CompletableDeferred<Unit>()
+        coEvery {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        } coAnswers { gate.await() }
+
+        val state = MutableStateFlow(
+            WorkoutSessionState(
+                currentPageDate = day,
+                sessionStartTime = 1_699_999_000_000L,
+                pageCache = persistentMapOf(day to testPage(day, exercises = listOf(doubleProgressionExercise())))
+            )
+        )
+        val testDispatcher = UnconfinedTestDispatcher()
+        val finish = WorkoutSessionFinish(
+            state = state,
+            scope = CoroutineScope(testDispatcher),
+            ioDispatcher = testDispatcher,
+            defaultDispatcher = testDispatcher,
+            pageLoader = FakeWorkoutPageLoader(),
+            loggingRepository = loggingRepository,
+            userPrefsRepository = userPrefsRepository,
+            workoutRepository = workoutRepository,
+            programRepository = programRepository,
+            trainingProgramRepository = trainingProgramRepository,
+            jsonParser = jsonParser,
+            toggle = toggle,
+            timeSource = timeSource,
+            surveySaveState = MutableStateFlow(SurveySaveState.IDLE)
+        )
+
+        finish.finishWorkout(day, sleep = 8, stress = 2, fatigueRating = 5f)
+        finish.finishWorkout(day, sleep = null, stress = null, fatigueRating = null)
+        gate.complete(Unit)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+        assertEquals(0L, state.value.sessionStartTime)
+    }
+
+    @Test
+    fun `finishWorkout on an already completed workout without summary never reruns progression`() {
+        val state = MutableStateFlow(
+            WorkoutSessionState(
+                currentPageDate = day,
+                sessionSummary = null,
+                pageCache = persistentMapOf(
+                    day to testPage(day, exercises = listOf(doubleProgressionExercise()), isCompleted = true)
+                )
+            )
+        )
+        val testDispatcher = UnconfinedTestDispatcher()
+        val finish = WorkoutSessionFinish(
+            state = state,
+            scope = CoroutineScope(testDispatcher),
+            ioDispatcher = testDispatcher,
+            defaultDispatcher = testDispatcher,
+            pageLoader = FakeWorkoutPageLoader(),
+            loggingRepository = loggingRepository,
+            userPrefsRepository = userPrefsRepository,
+            workoutRepository = workoutRepository,
+            programRepository = programRepository,
+            trainingProgramRepository = trainingProgramRepository,
+            jsonParser = jsonParser,
+            toggle = toggle,
+            timeSource = timeSource,
+            surveySaveState = MutableStateFlow(SurveySaveState.IDLE)
+        )
+
+        finish.finishWorkout(day, sleep = null, stress = null, fatigueRating = null)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 0) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+    }
+
+    @Test
+    fun `failing completeWorkoutAndProgressTargets preserves persisted sessionStart`() {
+        coEvery {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        } throws IllegalStateException("disk full")
+
+        val state = MutableStateFlow(
+            WorkoutSessionState(
+                currentPageDate = day,
+                sessionStartTime = 1_699_999_000_000L,
+                pageCache = persistentMapOf(day to testPage(day, exercises = listOf(doubleProgressionExercise())))
+            )
+        )
+        val testDispatcher = UnconfinedTestDispatcher()
+        val finish = WorkoutSessionFinish(
+            state = state,
+            scope = CoroutineScope(testDispatcher),
+            ioDispatcher = testDispatcher,
+            defaultDispatcher = testDispatcher,
+            pageLoader = FakeWorkoutPageLoader(),
+            loggingRepository = loggingRepository,
+            userPrefsRepository = userPrefsRepository,
+            workoutRepository = workoutRepository,
+            programRepository = programRepository,
+            trainingProgramRepository = trainingProgramRepository,
+            jsonParser = jsonParser,
+            toggle = toggle,
+            timeSource = timeSource,
+            surveySaveState = MutableStateFlow(SurveySaveState.IDLE)
+        )
+
+        finish.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 5f)
+        testDispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 0) { userPrefsRepository.clearSessionStart() }
+        assertEquals(1_699_999_000_000L, state.value.sessionStartTime)
+    }
+
+    @Test
+    fun `recalculateTargetsForCompletedWorkout uses workout blockType instead of current program block`() {
+        val storedWorkout = testWorkout(id = 42L, date = day, isCompleted = true).copy(
+            blockType = BlockType.ACCUMULATION.name,
+            weekInBlock = 1
+        )
+        val blockDefaultEx = regressedExercise().copy(
+            progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name,
+            consecutiveFailures = 0
+        )
+        val logged = regressedSet().copy(reps = 8, rpe = 8.0f)
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns storedWorkout
+        coEvery { loggingRepository.getExercisesWithSetsSync(42L) } returns listOf(
+            PlannedExerciseWithSets(blockDefaultEx, listOf(logged))
+        )
+
+        val state = MutableStateFlow(
+            WorkoutSessionState(
+                currentPageDate = day,
+                activeProgramPeriodization = ProgramPeriodization(
+                    programId = 1L,
+                    programName = "Prog",
+                    blockType = BlockType.PEAK,
+                    weekInBlock = 2,
+                    currentWeek = 10,
+                    progressionScheme = "RPE"
+                )
+            )
+        )
+        val testDispatcher = UnconfinedTestDispatcher()
+        val finish = WorkoutSessionFinish(
+            state = state,
+            scope = CoroutineScope(testDispatcher),
+            ioDispatcher = testDispatcher,
+            defaultDispatcher = testDispatcher,
+            pageLoader = FakeWorkoutPageLoader(),
+            loggingRepository = loggingRepository,
+            userPrefsRepository = userPrefsRepository,
+            workoutRepository = workoutRepository,
+            programRepository = programRepository,
+            trainingProgramRepository = trainingProgramRepository,
+            jsonParser = jsonParser,
+            toggle = toggle,
+            timeSource = timeSource,
+            surveySaveState = MutableStateFlow(SurveySaveState.IDLE)
+        )
+
+        finish.recalculateTargetsForCompletedWorkout(day)
+        testDispatcher.scheduler.runCurrent()
+
+        val written = mutableListOf<List<LoggingRepository.TargetUpdate>>()
+        coVerify(exactly = 1) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = 42L,
+                sleep = any(),
+                stress = any(),
+                fatigueRating = any(),
+                bodyweightKg = any(),
+                targetUpdates = capture(written),
+                slotUpdates = any(),
+                durationMinutes = any(),
+                blockType = BlockType.ACCUMULATION.name,
+                weekInBlock = 1,
+                sessionStartedAt = any()
+            )
+        }
+        assertEquals(BlockType.ACCUMULATION.weekConfig(1).baseRpe, written.single().single().rpe)
     }
 }

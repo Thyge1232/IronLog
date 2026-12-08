@@ -21,14 +21,19 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -300,5 +305,71 @@ class WorkoutSessionObserversTest {
         reactiveToday.value = nextDay.plusDays(1)
         settle()
         assertEquals(day.minusDays(5), state.value.currentPageDate)
+    }
+
+    @Test
+    fun `invalidateCache keeps loadGenerations monotonic so stale load cannot overwrite fresh page and cleans stale keys via channel`() {
+        val firstLoadGate = CompletableDeferred<WorkoutPageState>()
+        var loadCall = 0
+        val stalePage = testPage(day, exercises = listOf(testExercise(name = "Stale Exercise")))
+        val freshPage = testPage(day, exercises = listOf(testExercise(name = "Fresh Exercise")))
+        val customLoader = object : WorkoutPageLoader {
+            override val caches = PageSupportCaches()
+            override suspend fun load(date: LocalDate, periodization: ProgramPeriodization?): WorkoutPageState {
+                val call = ++loadCall
+                return if (call == 1) {
+                    withContext(NonCancellable) { firstLoadGate.await() }
+                } else {
+                    freshPage
+                }
+            }
+        }
+        val state = MutableStateFlow(WorkoutSessionState(currentPageDate = day))
+        val resolved = ConcurrentHashMap<BackoffKey, CompletableDeferred<Long>>()
+        val pendingDeletes = ConcurrentHashMap.newKeySet<BackoffKey>()
+        val toggleDbChannel = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+        val staleKey = BackoffKey(day, -1L)
+        val freshKey = BackoffKey(day, -2L)
+        resolved[staleKey] = CompletableDeferred(10L)
+        pendingDeletes.add(staleKey)
+
+        val pages = WorkoutSessionPages(
+            state = state,
+            scope = scope,
+            ioDispatcher = testDispatcher,
+            defaultDispatcher = testDispatcher,
+            pageLoader = customLoader,
+            analyticsRepository = analyticsRepository,
+            reactiveToday = MutableStateFlow(day),
+            today = { day },
+            resolvedBackoffIds = resolved,
+            pendingBackoffDeletes = pendingDeletes,
+            toggleDbChannel = toggleDbChannel,
+        )
+
+        pages.preloadDates(setOf(day))
+        settle()
+        pages.invalidateCache(day, setOf(day))
+        settle()
+
+        // A key added after invalidateCache must survive the queued cleanup of stale keys.
+        resolved[freshKey] = CompletableDeferred(20L)
+        val queuedCleanup = toggleDbChannel.tryReceive().getOrNull()
+        assertTrue("invalidateCache must enqueue backoff cleanup via toggleDbChannel", queuedCleanup != null)
+        // Run the queued cleanup as the consumer loop would.
+        kotlinx.coroutines.runBlocking { queuedCleanup!!.invoke() }
+        assertFalse("stale key must be removed", resolved.containsKey(staleKey))
+        assertFalse("stale pending delete must be removed", pendingDeletes.contains(staleKey))
+        assertTrue("fresh key added after invalidateCache must survive", resolved.containsKey(freshKey))
+
+        // Now let the stale first load finish after the fresh load has already landed.
+        firstLoadGate.complete(stalePage)
+        settle()
+
+        assertEquals(
+            "stale load must not overwrite fresh page",
+            "Fresh Exercise",
+            state.value.pageCache[day]?.exercises?.single()?.template?.name
+        )
     }
 }

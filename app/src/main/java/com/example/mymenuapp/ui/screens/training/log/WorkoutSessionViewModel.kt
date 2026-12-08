@@ -31,7 +31,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,12 +48,14 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -169,6 +170,7 @@ class WorkoutSessionViewModel @Inject constructor(
     /** K3-06: the rest length chosen per exercise, read from prefs so the card's menu can mark it. */
     private val _exerciseRestSeconds = MutableStateFlow<Map<Long, Int>>(emptyMap())
     val exerciseRestSeconds: StateFlow<Map<Long, Int>> = _exerciseRestSeconds.asStateFlow()
+    private val loadedExerciseRestIds = ConcurrentHashMap.newKeySet<Long>()
 
     /** The app's calendar day on the injected clock; the rest of the screen reads dates through it. */
     private fun today(): LocalDate = timeSource.today()
@@ -179,12 +181,43 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private val _exerciseCardExpanded = MutableStateFlow(false)
 
-    // Third stream, so editing changes re-emit the scaffold state.
+    private data class CurrentPageScaffoldProjection(
+        val currentPageDate: LocalDate,
+        val hasWorkout: Boolean = false,
+        val hasExercises: Boolean = false,
+        val isCompleted: Boolean = false,
+        val dayType: String? = null,
+        val loggedSetCount: Int = 0,
+        val everySetLogged: Boolean = false,
+        val periodization: ProgramPeriodization? = null,
+    )
+
+    // Projects only scalar fields of currentPage so edits to other pages or set weights never re-emit.
     val scaffoldUiState: StateFlow<ScaffoldUiState> =
         combine(
-            _state.map { it.currentPageDate }.distinctUntilChanged(),
-            _state.map { it.pageCache to it.activeProgramPeriodization }
-                .distinctUntilChanged(),
+            _state.map { s ->
+                val page = s.pageCache[s.currentPageDate]
+                var loggedCount = 0
+                var totalCount = 0
+                if (page != null) {
+                    for (ex in page.exercises) {
+                        for (set in ex.sets) {
+                            totalCount++
+                            if (set.isCompleted) loggedCount++
+                        }
+                    }
+                }
+                CurrentPageScaffoldProjection(
+                    currentPageDate = s.currentPageDate,
+                    hasWorkout = page?.workout != null,
+                    hasExercises = page?.exercises?.isNotEmpty() == true,
+                    isCompleted = page?.workout?.isCompleted == true,
+                    dayType = page?.workout?.dayType,
+                    loggedSetCount = loggedCount,
+                    everySetLogged = totalCount > 0 && loggedCount == totalCount,
+                    periodization = s.activeProgramPeriodization
+                )
+            }.distinctUntilChanged(),
             // PSM-12 rides along on the editing stream; both change on the same transition.
             _state.map { it.isEditingCompletedSession to it.isSessionFinished }
                 .distinctUntilChanged(),
@@ -192,23 +225,23 @@ class WorkoutSessionViewModel @Inject constructor(
             combine(_exerciseCardExpanded, _activeInput.map { it != null }.distinctUntilChanged()) { expanded, numpad ->
                 expanded to numpad
             }
-        ) { currentPageDate, (cache, periodization), (editing, finished), today, (expanded, numpadOpen) ->
-            val page = cache[currentPageDate]
+        ) { proj, (editing, finished), today, (expanded, numpadOpen) ->
             ScaffoldUiState(
-                hasActiveWorkout = page != null && page.workout != null &&
-                    !page.workout.isCompleted && page.exercises.isNotEmpty() &&
-                    !currentPageDate.isAfter(today),
-                hasUncompletedWorkout = page?.workout != null && !page.workout.isCompleted,
-                activeProgramPeriodization = periodization,
-                isCurrentPageCompleted = page?.workout?.isCompleted == true,
+                hasActiveWorkout = proj.hasWorkout && !proj.isCompleted &&
+                    proj.hasExercises && !proj.currentPageDate.isAfter(today),
+                hasUncompletedWorkout = proj.hasWorkout && !proj.isCompleted,
+                activeProgramPeriodization = proj.periodization,
+                isCurrentPageCompleted = proj.isCompleted,
                 isEditingCompletedSession = editing,
                 isSessionFinished = finished,
-                currentPageDate = currentPageDate,
-                currentPageIsToday = currentPageDate == today,
+                currentPageDate = proj.currentPageDate,
+                currentPageIsToday = proj.currentPageDate == today,
                 // Top bar reads the page's own dayType: today's session is not completed yet.
-                currentPageDayType = page?.workout?.dayType,
+                currentPageDayType = proj.dayType,
                 isExerciseCardExpanded = expanded,
-                isNumpadOpen = numpadOpen
+                isNumpadOpen = numpadOpen,
+                loggedSetCount = proj.loggedSetCount,
+                everySetLogged = proj.everySetLogged
             )
         }.distinctUntilChanged().stateIn(
             scope = viewModelScope,
@@ -255,6 +288,18 @@ class WorkoutSessionViewModel @Inject constructor(
         initialValue = initialUiMetaSnapshot(today())
     )
 
+    val exercisePickerStateFlow: StateFlow<ExercisePickerState> = _state.map { s ->
+        ExercisePickerState(
+            query = s.exercisePickerQuery,
+            results = s.exercisePickerResults,
+            selectedIds = s.exercisePickerSelected
+        )
+    }.distinctUntilChanged().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ExercisePickerState()
+    )
+
 
 
 
@@ -273,26 +318,38 @@ class WorkoutSessionViewModel @Inject constructor(
     fun startExerciseRestTimer(seconds: Int) = startRestTimerService(seconds)
 
     fun setExerciseRestSeconds(exerciseTemplateId: Long, seconds: Int) {
+        loadedExerciseRestIds.add(exerciseTemplateId)
         _exerciseRestSeconds.update { it + (exerciseTemplateId to seconds) }
         viewModelScope.launch { userPrefsRepository.setExerciseRestSeconds(exerciseTemplateId, seconds) }
     }
 
-    /** Reads each visible exercise's own rest length; unset ones stay absent and fall back globally. */
+    /** Reads only newly seen exercises' rest lengths off Main; unset ones stay absent and fall back globally. */
     private fun observeExerciseRestSeconds() {
         viewModelScope.launch {
             _state
                 .map { s ->
-                    s.pageCache.values
-                        .flatMap { it.exercises }
-                        .map { it.exercise.exerciseId }
-                        .distinct()
+                    val ids = HashSet<Long>()
+                    for (page in s.pageCache.values) {
+                        for (ex in page.exercises) {
+                            ids.add(ex.exercise.exerciseId)
+                        }
+                    }
+                    ids
                 }
                 .distinctUntilChanged()
+                .flowOn(defaultDispatcher)
                 .collect { ids ->
-                    val values = ids.mapNotNull { id ->
-                        userPrefsRepository.getExerciseRestSeconds(id).first()?.let { id to it }
-                    }.toMap()
-                    _exerciseRestSeconds.update { it + values }
+                    val missing = ids.filter { it !in loadedExerciseRestIds }
+                    if (missing.isEmpty()) return@collect
+                    val values = withContext(ioDispatcher) {
+                        missing.mapNotNull { id ->
+                            userPrefsRepository.getExerciseRestSeconds(id).first()?.let { id to it }
+                        }.toMap()
+                    }
+                    loadedExerciseRestIds.addAll(missing)
+                    if (values.isNotEmpty()) {
+                        _exerciseRestSeconds.update { it + values }
+                    }
                 }
         }
     }
@@ -348,22 +405,7 @@ class WorkoutSessionViewModel @Inject constructor(
         analyticsRepository = analyticsRepository, reactiveToday = _reactiveToday,
         today = ::today, resolvedBackoffIds = resolvedBackoffIds,
         pendingBackoffDeletes = pendingBackoffDeletes,
-    )
-
-    private val exercises = WorkoutSessionExercises(
-        state = _state, scope = viewModelScope, ioDispatcher = ioDispatcher,
-        loggingRepository = loggingRepository, exerciseRepository = exerciseRepository,
-        trainingProgramRepository = trainingProgramRepository, pageLoader = pageLoader,
-        reorderChannel = _reorderChannel, dbSyncError = _dbSyncError,
-        swapUndoEvent = _swapUndoEvent, nextTempId = ::nextTempId, pages = pages,
-        resolvedBackoffIds = resolvedBackoffIds,
-    )
-
-    private val workout = WorkoutSessionWorkout(
-        state = _state, scope = viewModelScope, ioDispatcher = ioDispatcher, context = context,
-        loggingRepository = loggingRepository, userPrefsRepository = userPrefsRepository,
-        programRepository = programRepository, notesSaved = _notesSaved,
-        dbSyncError = _dbSyncError, weekAdvancedEvent = _weekAdvancedEvent, pages = pages,
+        toggleDbChannel = toggleDbChannel,
     )
 
     private val sets = WorkoutSessionSets(
@@ -374,6 +416,10 @@ class WorkoutSessionViewModel @Inject constructor(
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
         dbSyncError = _dbSyncError, setDeletedEvent = _setDeletedEvent,
         nextTempId = ::nextTempId, invalidateCache = ::invalidateCache,
+        evictOtherPagesAndResetPrCache = pages::evictOtherPagesAndResetPrCache,
+        clearSessionStart = {
+            viewModelScope.launch(ioDispatcher) { userPrefsRepository.clearSessionStart() }
+        },
     )
 
     private val toggle = WorkoutSessionToggle(
@@ -386,6 +432,31 @@ class WorkoutSessionViewModel @Inject constructor(
         invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
         sets = sets, startRestTimer = { seconds -> startRestTimer(seconds) },
         startExerciseRestTimer = ::startExerciseRestTimer, timeSource = timeSource,
+        nextTempId = ::nextTempId,
+        evictOtherPagesAndResetPrCache = pages::evictOtherPagesAndResetPrCache,
+        exerciseRestSeconds = exerciseRestSeconds,
+        loadedExerciseRestIds = loadedExerciseRestIds,
+    )
+
+    private val exercises = WorkoutSessionExercises(
+        state = _state, scope = viewModelScope, ioDispatcher = ioDispatcher,
+        loggingRepository = loggingRepository, exerciseRepository = exerciseRepository,
+        trainingProgramRepository = trainingProgramRepository, pageLoader = pageLoader,
+        reorderChannel = _reorderChannel, dbSyncError = _dbSyncError,
+        swapUndoEvent = _swapUndoEvent, nextTempId = ::nextTempId, pages = pages,
+        resolvedBackoffIds = resolvedBackoffIds, defaultDispatcher = defaultDispatcher,
+        activeInput = _activeInput, activeFocusTarget = _activeFocusTarget,
+        toggleDbChannel = toggleDbChannel,
+        drainToggleDbChannel = toggle::drainToggleDbChannel,
+    )
+
+    private val workout = WorkoutSessionWorkout(
+        state = _state, scope = viewModelScope, ioDispatcher = ioDispatcher, context = context,
+        loggingRepository = loggingRepository, userPrefsRepository = userPrefsRepository,
+        programRepository = programRepository, notesSaved = _notesSaved,
+        dbSyncError = _dbSyncError, weekAdvancedEvent = _weekAdvancedEvent, pages = pages,
+        activeInput = _activeInput, activeFocusTarget = _activeFocusTarget,
+        drainToggleDbChannel = toggle::drainToggleDbChannel,
     )
 
     private val input = WorkoutSessionInput(
@@ -412,6 +483,11 @@ class WorkoutSessionViewModel @Inject constructor(
         dbSyncError = _dbSyncError, rotationWindow = _rotationWindow, muscleStats = _muscleStats,
         muscleVolumes = _muscleVolumes, hiddenMuscleGroups = _hiddenMuscleGroups,
         reactiveToday = _reactiveToday,
+        onRolloverPageDate = { previousDate, newDate ->
+            if (_activeInput.value != null) input.commitActiveInput(previousDate)
+            _activeFocusTarget.value = null
+            savedStateHandle[KEY_PAGE_DATE] = newDate.toEpochDay()
+        },
     )
 
     init {
@@ -470,6 +546,8 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 targetRepository.saveTargets(targets)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save targets", e)
                 // B4, and this one has already happened. CLAUDE.md rule 21: "Save All appeared to
@@ -535,9 +613,7 @@ class WorkoutSessionViewModel @Inject constructor(
     fun setActiveInput(exerciseId: Long, setId: Long, type: AdjustType, initialValue: String) =
         input.setActiveInput(exerciseId, setId, type, initialValue)
 
-    fun clearExercisePickerSelection() {
-        _state.update { it.copy(exercisePickerSelected = persistentSetOf()) }
-    }
+    fun clearExercisePickerSelection() = exercises.clearExercisePickerSelection()
 
     fun loadRecentCompletedSessions() = finish.loadRecentCompletedSessions()
 
@@ -599,7 +675,6 @@ class WorkoutSessionViewModel @Inject constructor(
                 Log.e(TAG, "onResume drain failed; cached pages left untouched", e)
                 return@launch
             }
-            _state.update { it.copy(dayLabels = persistentMapOf()) }
             refreshCalendarDates()
             val sessionStart = userPrefsRepository.getSessionStart().first()
             val sixHoursInMs = 6 * 60 * 60 * 1000L
@@ -650,7 +725,8 @@ class WorkoutSessionViewModel @Inject constructor(
         if (_state.value.errorMessage != null) _state.update { it.copy(errorMessage = null) }
     }
 
-    fun dismissUndoSnackbar() = exercises.dismissUndoSnackbar()
+    fun dismissUndoSnackbar(exerciseId: Long? = null, date: LocalDate? = null) =
+        exercises.dismissUndoSnackbar(exerciseId, date)
 
 
 
@@ -728,12 +804,18 @@ class WorkoutSessionViewModel @Inject constructor(
         val pageExercises = _state.value.pageCache[date]?.exercises.orEmpty()
         val index = pageExercises.indexOfFirst { it.exercise.id == plannedExerciseId }
         _exerciseDeletedEvent.trySend(
-            DeletedExerciseInfo(exercise = pageExercises.getOrNull(index), index = index, date = date)
+            DeletedExerciseInfo(
+                exercise = pageExercises.getOrNull(index),
+                index = index,
+                date = date,
+                plannedExerciseId = plannedExerciseId
+            )
         )
         exercises.deleteExercise(plannedExerciseId, date)
     }
 
-    fun undoDeleteExercise() = exercises.undoDeleteExercise()
+    fun undoDeleteExercise(exerciseId: Long? = null, date: LocalDate? = null) =
+        exercises.undoDeleteExercise(exerciseId, date)
 
     private fun invalidateCache(
         date: LocalDate, visibleDates: Set<LocalDate> = getCurrentVisibleDates()

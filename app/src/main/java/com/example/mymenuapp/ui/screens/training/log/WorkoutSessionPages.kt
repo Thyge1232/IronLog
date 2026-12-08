@@ -6,21 +6,21 @@ import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.coroutineContext
 
 private const val TAG = "IronLog"
 
@@ -36,10 +36,28 @@ internal class WorkoutSessionPages(
     private val today: () -> LocalDate,
     private val resolvedBackoffIds: ConcurrentHashMap<BackoffKey, CompletableDeferred<Long>>,
     private val pendingBackoffDeletes: MutableSet<BackoffKey>,
+    private val toggleDbChannel: Channel<suspend () -> Unit>? = null,
 ) {
     private val loadGenerations = ConcurrentHashMap<LocalDate, AtomicLong>()
     private val pageJobs = ConcurrentHashMap<LocalDate, Job>()
     private val caches: PageSupportCaches get() = pageLoader.caches
+
+    private fun enqueueBackoffCleanup(date: LocalDate) {
+        val staleResolved = resolvedBackoffIds.entries
+            .filter { it.key.date == date }
+            .map { it.key to it.value }
+        val stalePending = pendingBackoffDeletes.filter { it.date == date }.toSet()
+        if (staleResolved.isEmpty() && stalePending.isEmpty()) return
+        val cleanup: suspend () -> Unit = {
+            staleResolved.forEach { (key, deferred) -> resolvedBackoffIds.remove(key, deferred) }
+            stalePending.forEach { key -> pendingBackoffDeletes.remove(key) }
+        }
+        val queued = toggleDbChannel?.trySend(cleanup)?.isSuccess == true
+        if (!queued) {
+            staleResolved.forEach { (key, deferred) -> resolvedBackoffIds.remove(key, deferred) }
+            stalePending.forEach { key -> pendingBackoffDeletes.remove(key) }
+        }
+    }
 
     fun preloadCompletedDayTypes() {
         scope.launch(ioDispatcher) {
@@ -48,8 +66,8 @@ internal class WorkoutSessionPages(
             val end = today.plusDays(45)
             val newLabels = analyticsRepository.getDayLabelsInRange(start, end)
             state.update { current ->
-                val persistentLabels = current.dayLabels as PersistentMap<LocalDate, DayLabel>
-                current.copy(dayLabels = persistentLabels.putAll(newLabels))
+                val outsideWindow = current.dayLabels.filterKeys { it.isBefore(start) || it.isAfter(end) }
+                current.copy(dayLabels = (outsideWindow + newLabels).toPersistentMap())
             }
         }
     }
@@ -58,7 +76,11 @@ internal class WorkoutSessionPages(
 
     fun preloadDates(visibleDates: Set<LocalDate>) {
         val today = reactiveToday.value
-        val protectedDates = visibleDates + setOf(today, today.minusDays(1), today.plusDays(1))
+        val current = state.value.currentPageDate
+        val protectedDates = visibleDates + setOf(
+            today, today.minusDays(1), today.plusDays(1),
+            current, current.minusDays(1), current.plusDays(1)
+        )
         scope.launch(ioDispatcher) {
             val rangeStart = visibleDates.minOrNull() ?: return@launch
             val rangeEnd = visibleDates.maxOrNull() ?: return@launch
@@ -87,37 +109,33 @@ internal class WorkoutSessionPages(
         }
     }
 
-    /** Generation counter per date: a slower load must lose to a newer one, or a fast swipe writes day 3 over day 5.
-     *  Evicts [loadGenerations], [resolvedBackoffIds], [pendingBackoffDeletes], [pageJobs] with the date. */
+    /** Generation counter per date: monotonic so a stale load can never match a reset counter. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun loadPageForDate(date: LocalDate, visibleDates: Set<LocalDate> = emptySet()) {
         val thisLoadId = loadGenerations.computeIfAbsent(date) { AtomicLong(0L) }.incrementAndGet()
         pageJobs[date]?.cancel()
         pageJobs[date] = scope.launch {
-            val existingPage = state.value.pageCache[date]
-            if (existingPage == null) {
-                var evictedKeys: List<LocalDate> = emptyList()
-                state.update { s ->
-                    val (newCache, evicted) = addPageToCacheLimited(
-                        s.pageCache, date, WorkoutPageState.loading(date),
-                        visibleDates, today()
-                    )
-                    evictedKeys = evicted
-                    s.copy(pageCache = newCache)
-                }
-                evictedKeys.forEach { evictedDate ->
-                    loadGenerations.remove(evictedDate)
-                    resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
-                    pendingBackoffDeletes.removeAll { it.date == evictedDate }
-                    pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
-                }
-            }
+            val currentJob = coroutineContext[Job]
+            var shouldPrune = false
             try {
+                val existingPage = state.value.pageCache[date]
+                if (existingPage == null) {
+                    var evictedKeys: List<LocalDate> = emptyList()
+                    state.update { s ->
+                        val (newCache, evicted) = addPageToCacheLimited(
+                            s.pageCache, date, WorkoutPageState.loading(date),
+                            visibleDates, today()
+                        )
+                        evictedKeys = evicted
+                        s.copy(pageCache = newCache)
+                    }
+                    evictedKeys.forEach { evictedDate ->
+                        enqueueBackoffCleanup(evictedDate)
+                        pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
+                    }
+                }
                 val pageState = pageLoader.load(date, state.value.activeProgramPeriodization)
 
-                // ═══════════════════════════════════════════════════════
-                // STATE UPDATE
-                // ═══════════════════════════════════════════════════════
                 if (loadGenerations[date]?.get() == thisLoadId) {
                     var evictedKeys: List<LocalDate> = emptyList()
                     state.update { s ->
@@ -128,14 +146,10 @@ internal class WorkoutSessionPages(
                         s.copy(pageCache = newCache).withLabelFrom(date, pageState.workout)
                     }
                     evictedKeys.forEach { evictedDate ->
-                        loadGenerations.remove(evictedDate)
-                        resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
-                        pendingBackoffDeletes.removeAll { it.date == evictedDate }
+                        enqueueBackoffCleanup(evictedDate)
                         pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
                     }
-                    if (state.value.pageCache.size > 25 || caches.parsedStrategyCount() > 100) {
-                        scope.launch(defaultDispatcher) { pruneSupportCaches() }
-                    }
+                    shouldPrune = state.value.pageCache.size > 25 || caches.parsedStrategyCount() > 100
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -157,17 +171,24 @@ internal class WorkoutSessionPages(
                         }
                     }
                     evictedKeys.forEach { evictedDate ->
-                        loadGenerations.remove(evictedDate)
-                        resolvedBackoffIds.keys.removeAll { it.date == evictedDate }
-                        pendingBackoffDeletes.removeAll { it.date == evictedDate }
+                        enqueueBackoffCleanup(evictedDate)
                         pageJobs[evictedDate]?.cancel(); pageJobs.remove(evictedDate)
                     }
-                    if (state.value.pageCache.size > 25 || caches.parsedStrategyCount() > 100) {
-                        scope.launch(defaultDispatcher) { pruneSupportCaches() }
-                    }
+                    shouldPrune = state.value.pageCache.size > 25 || caches.parsedStrategyCount() > 100
+                }
+            } finally {
+                if (currentJob != null) pageJobs.remove(date, currentJob)
+                if (shouldPrune) {
+                    scope.launch(defaultDispatcher) { pruneSupportCaches() }
                 }
             }
         }
+    }
+
+    /** Clears cached PRs and drops every cached page outside [keepDate]. Call outside `state.update`. */
+    fun evictOtherPagesAndResetPrCache(keepDate: LocalDate) {
+        caches.clearPersonalRecords()
+        dropPagesOutside(setOf(keepDate))
     }
 
     /** The screen cannot reach a page outside one swipe; the loader rebuilds it on the next preload. */
@@ -182,9 +203,7 @@ internal class WorkoutSessionPages(
         }
         dropped.forEach { date ->
             pageJobs[date]?.cancel(); pageJobs.remove(date)
-            loadGenerations.remove(date)
-            resolvedBackoffIds.keys.removeAll { it.date == date }
-            pendingBackoffDeletes.removeAll { it.date == date }
+            enqueueBackoffCleanup(date)
         }
     }
 
@@ -201,8 +220,6 @@ internal class WorkoutSessionPages(
                 it.exercise.progressionStrategyJson
             }.toSet()
         )
-        val cachedDates = state.value.pageCache.keys
-        loadGenerations.keys.removeAll { it !in cachedDates }
     }
 
     /** The page can add or refresh a label; an empty page has no day type, so it must not erase one. */
@@ -218,9 +235,8 @@ internal class WorkoutSessionPages(
     fun invalidateCache(
         date: LocalDate, visibleDates: Set<LocalDate> = getCurrentVisibleDates()
     ) {
-        pageJobs[date]?.cancel(); loadGenerations.remove(date)
-        resolvedBackoffIds.keys.removeAll { it.date == date }
-        pendingBackoffDeletes.removeAll { it.date == date }
+        pageJobs[date]?.cancel()
+        enqueueBackoffCleanup(date)
         state.update { current ->
             val existing = current.pageCache[date]
             val persistentCache = current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
