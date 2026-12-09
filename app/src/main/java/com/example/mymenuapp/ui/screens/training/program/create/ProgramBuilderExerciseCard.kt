@@ -5,6 +5,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -13,12 +14,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -51,7 +54,6 @@ import com.example.mymenuapp.ui.components.equipmentBrandText
 import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.ProgressionPresetTag
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatPercent
@@ -62,8 +64,8 @@ import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
-import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -238,6 +240,11 @@ internal fun ExerciseSlotCard(
                 returnToEdit = true
                 showStrategySheet = true
             },
+            onSwitchToCustom = {
+                showEditSheet = false
+                returnToEdit = true
+                showCustomConfig = true
+            },
             onEditNotes = {
                 showEditSheet = false
                 showNotesSheet = true
@@ -332,14 +339,6 @@ private fun slotCardShape(index: Int, count: Int): Shape = RoundedCornerShape(
     bottomEnd = if (index == count - 1) 20.dp else 6.dp
 )
 
-// Felt-celler har 24dp-ender — DESIGN.md §Spacing & radius.
-private fun fieldCellShape(index: Int, count: Int): Shape = RoundedCornerShape(
-    topStart = if (index == 0) 24.dp else 6.dp,
-    bottomStart = if (index == 0) 24.dp else 6.dp,
-    topEnd = if (index == count - 1) 24.dp else 6.dp,
-    bottomEnd = if (index == count - 1) 24.dp else 6.dp
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ExerciseSlotEditSheet(
@@ -354,6 +353,7 @@ private fun ExerciseSlotEditSheet(
     onSwipeStep: (SlotField, Int) -> Unit,
     onShowSetsInfo: () -> Unit,
     onEditPreset: () -> Unit,
+    onSwitchToCustom: () -> Unit,
     onEditNotes: () -> Unit,
     onRemove: () -> Unit
 ) {
@@ -389,7 +389,7 @@ private fun ExerciseSlotEditSheet(
                 onClose = onDismiss,
                 closeContentDescription = "Close ${slot.exerciseName}"
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = slot.exerciseName,
                         style = MaterialTheme.typography.headlineMedium,
@@ -397,50 +397,67 @@ private fun ExerciseSlotEditSheet(
                     )
                     SheetContextLines(dayName, equipmentText(slot))
                 }
-            }
-        },
-        footer = {
-            IronLogTertiaryButton(
-                onClick = {
-                    haptic.perform(TouchRole.REJECT)
-                    onRemove()
-                },
-                height = PrimaryActionHeight,
-                shape = PillShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.error
-                ),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = "Remove from day",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
+                IconButton(
+                    onClick = {
+                        haptic.perform(TouchRole.REJECT)
+                        onRemove()
+                    },
+                    modifier = Modifier.size(SecondaryActionHeight)
+                ) {
+                    Icon(
+                        imageVector = Lucide.Trash2,
+                        contentDescription = "Remove from day",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     ) {
+        val inputCellShape = MaterialTheme.shapes.medium
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ProgressionButton(preset = slot.progressionPreset, onClick = onEditPreset)
-            // #35-teksten kan ikke stå i en kvart bredde, så den låste celle fylder rækken.
+            // #35-teksten kan ikke stå i en kvart bredde, så den låste celle fylder rækken;
+            // forklaring og "Switch to Custom"-handling står direkte under den (UX-09).
             if (setsLocked) {
-                SheetFieldCell(
-                    label = "Sets",
-                    value = lockedSetsValue,
-                    shape = fieldCellShape(0, 1),
-                    locked = true,
-                    onClick = onShowSetsInfo,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SheetFieldCell(
+                        label = "Sets",
+                        value = lockedSetsValue,
+                        shape = inputCellShape,
+                        locked = true,
+                        onClick = onShowSetsInfo,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (backoffCount != null && backoffCount > 0) {
+                        Text(
+                            text = setsFollowText(slot.progressionPreset, blockLabel, backoffCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onSwitchToCustom()
+                            },
+                            modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                            contentPadding = PaddingValues(horizontal = 0.dp)
+                        ) {
+                            Text(
+                                text = "Switch to Custom",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                val fieldCount = if (setsLocked) 3 else 4
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!setsLocked) {
                     SheetFieldCell(
                         label = "Sets",
                         value = slot.sets,
-                        shape = fieldCellShape(0, fieldCount),
+                        shape = inputCellShape,
                         onClick = { onCellTap(SlotField.SETS) },
                         onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) },
                         modifier = Modifier.weight(1f)
@@ -449,7 +466,7 @@ private fun ExerciseSlotEditSheet(
                 SheetFieldCell(
                     label = "Reps",
                     value = repsCellText(slot, nextSessionReps),
-                    shape = fieldCellShape(if (setsLocked) 0 else 1, fieldCount),
+                    shape = inputCellShape,
                     onClick = { onCellTap(SlotField.REPS) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) },
                     modifier = Modifier.weight(1f)
@@ -457,7 +474,7 @@ private fun ExerciseSlotEditSheet(
                 SheetFieldCell(
                     label = "kg",
                     value = slot.weight.ifEmpty { "-" },
-                    shape = fieldCellShape(if (setsLocked) 1 else 2, fieldCount),
+                    shape = inputCellShape,
                     placeholder = slot.weight.isEmpty(),
                     onClick = { onCellTap(SlotField.WEIGHT) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) },
@@ -466,7 +483,7 @@ private fun ExerciseSlotEditSheet(
                 SheetFieldCell(
                     label = "RPE",
                     value = slot.rpe,
-                    shape = fieldCellShape(if (setsLocked) 2 else 3, fieldCount),
+                    shape = inputCellShape,
                     onClick = { onCellTap(SlotField.RPE) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) },
                     modifier = Modifier.weight(1f)
@@ -475,13 +492,6 @@ private fun ExerciseSlotEditSheet(
             updatedByWorkoutLine(slot.previousTargetWeight, slot.weight.toDoubleOrNull())?.let { line ->
                 Text(
                     text = line,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (setsLocked && backoffCount != null && backoffCount > 0) {
-                Text(
-                    text = setsFollowText(slot.progressionPreset, blockLabel, backoffCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
