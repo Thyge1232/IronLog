@@ -16,10 +16,12 @@ import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.data.seed.ExerciseSeedData
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
+import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
@@ -2708,4 +2710,74 @@ class ProgramBuilderViewModelTest {
 
             coVerify(exactly = 1) { userPrefsRepository.setExerciseRestSeconds(12L, 150) }
         }
+
+    @Test
+    fun `applyStarterSplit populates days and BLOCK_DEFAULT slots with block baseRpe`() =
+        runTest(testDispatcher) {
+            every { exerciseRepository.allExercises } returns flowOf(ExerciseSeedData.allTemplates)
+            viewModel.updatePeriodization(BlockType.INTENSIFICATION, "RPE-based", weekInBlock = 2)
+
+            viewModel.applyStarterSplit(StarterSplitId.UPPER_LOWER_4D)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value
+            assertEquals("Upper / Lower 4d", state.programName)
+            assertEquals(listOf("Upper A", "Lower A", "Upper B", "Lower B"), state.days.map { it.name })
+            assertEquals(state.days.first().id, state.expandedDayId)
+            assertTrue(state.canSave)
+            assertTrue(state.isDirty)
+            assertTrue(viewModel.canUndo.value)
+
+            val expectedRpe = BlockType.INTENSIFICATION.weekConfig(2).baseRpe
+            state.days.flatMap { it.exercises }.forEach { slot ->
+                assertEquals(ProgressionPreset.BLOCK_DEFAULT, slot.progressionPreset)
+                assertEquals("8.5", slot.rpe)
+                val parsed = ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson, json)
+                    as ProgressionStrategy.RpeAuto
+                assertEquals(expectedRpe, parsed.targetRpe, 0.001f)
+            }
+        }
+
+    @Test
+    fun `applyStarterSplit preserves custom programName and can be undone back to empty`() =
+        runTest(testDispatcher) {
+            every { exerciseRepository.allExercises } returns flowOf(ExerciseSeedData.allTemplates)
+            viewModel.onProgramNameChange("My Custom Split")
+
+            viewModel.applyStarterSplit(StarterSplitId.FULL_BODY_3D)
+            advanceUntilIdle()
+
+            assertEquals("My Custom Split", viewModel.uiState.value.programName)
+            assertEquals(3, viewModel.uiState.value.days.size)
+
+            viewModel.undo()
+
+            assertEquals("My Custom Split", viewModel.uiState.value.programName)
+            assertTrue(viewModel.uiState.value.days.isEmpty())
+        }
+
+    @Test
+    fun `applyStarterSplit is ignored when days already exist`() = runTest(testDispatcher) {
+        every { exerciseRepository.allExercises } returns flowOf(ExerciseSeedData.allTemplates)
+        viewModel.addDay()
+
+        viewModel.applyStarterSplit(StarterSplitId.PPL_6D)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Day 1"), viewModel.uiState.value.days.map { it.name })
+    }
+
+    @Test
+    fun `applyStarterSplit skips deleted exercises without failing`() = runTest(testDispatcher) {
+        every { exerciseRepository.allExercises } returns flowOf(listOf(ExerciseSeedData.barbellSquat))
+
+        viewModel.applyStarterSplit(StarterSplitId.FULL_BODY_3D)
+        advanceUntilIdle()
+
+        val days = viewModel.uiState.value.days
+        assertEquals(3, days.size)
+        assertEquals(listOf("Barbell Back Squat"), days[0].exercises.map { it.exerciseName })
+        assertTrue(days[1].exercises.isEmpty())
+        assertTrue(days[2].exercises.isEmpty())
+    }
 }

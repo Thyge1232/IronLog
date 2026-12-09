@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,7 +34,8 @@ data class TrainingProgramListUiState(
     // P-13: samme mønster som de to ovenfor — dialogen ejes af state, ikke af
     // rækken. Selve tekstfeltets indhold hører derimod i dialog-composablen:
     // det er transient redigeringstilstand, ikke skærmtilstand.
-    val showRenameForId: Long? = null
+    val showRenameForId: Long? = null,
+    val isCreatingStarter: Boolean = false
 )
 
 sealed class TrainingProgramListEffect {
@@ -224,6 +226,30 @@ class TrainingProgramListViewModel @Inject constructor(
                     }
                 }
             }
+            is TrainingProgramListEvent.OnCreateFromStarterSplit -> {
+                if (_uiState.value.isCreatingStarter) return
+                _uiState.update { it.copy(isCreatingStarter = true) }
+                viewModelScope.launch {
+                    try {
+                        val activate = _uiState.value.programs.none { it.program.isActive }
+                        val newId = programRepository.createProgramFromStarterSplit(
+                            splitId = event.splitId,
+                            activate = activate
+                        )
+                        _effect.send(TrainingProgramListEffect.NavigateToEdit(newId))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _effect.send(
+                            TrainingProgramListEffect.ShowError(
+                                "Failed to create starter program. Check storage."
+                            )
+                        )
+                    } finally {
+                        _uiState.update { it.copy(isCreatingStarter = false) }
+                    }
+                }
+            }
         }
     }
 }
@@ -241,4 +267,5 @@ sealed class TrainingProgramListEvent {
     data class OnConfirmRenameProgram(val programId: Long, val newName: String) : TrainingProgramListEvent()
     object OnDismissRenameDialog : TrainingProgramListEvent()
     data class OnDuplicateProgram(val programId: Long) : TrainingProgramListEvent()
+    data class OnCreateFromStarterSplit(val splitId: StarterSplitId) : TrainingProgramListEvent()
 }

@@ -2,13 +2,14 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
-import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.ArrowLeftRight
 import com.composables.icons.lucide.CaseSensitive
-import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.Trash2
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,6 +64,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -77,6 +79,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.StarterSplitSpec
+import com.example.mymenuapp.domain.StarterSplits
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.industrialSectionCardColor
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -148,6 +152,7 @@ internal fun programSplitPreview(dayNames: String?): String? {
 
 // Testhåndtag: FAB-testen måler kortets flade mod FAB'ens ramme.
 internal const val ProgramCardTestTagPrefix = "program-card-"
+internal const val StarterSplitCardTagPrefix = "starter-split-card-"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -299,15 +304,47 @@ fun TrainingProgramListScreen(
                     .padding(innerPadding)
             )
         } else if (uiState.programs.isEmpty()) {
-            EmptyStateCompact(
-                title = "No programs created",
-                icon = Icons.Default.FitnessCenter,
-                actionLabel = "Create program",
-                onAction = onCreateNewProgram,
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-            )
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + LocalBottomBarPadding.current),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(key = "empty_header", contentType = "empty_state") {
+                    EmptyStateCompact(
+                        title = "No programs created",
+                        icon = Icons.Default.FitnessCenter,
+                        actionLabel = "Create program",
+                        onAction = onCreateNewProgram
+                    )
+                }
+                item(key = "starter_section_title", contentType = "section_title") {
+                    Text(
+                        text = "Quick start templates",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .padding(horizontal = ScreenPadding)
+                            .semantics { heading() }
+                    )
+                }
+                items(
+                    items = StarterSplits.all,
+                    key = { it.id.name },
+                    contentType = { "starter_card" }
+                ) { split ->
+                    StarterSplitCard(
+                        split = split,
+                        enabled = !uiState.isCreatingStarter,
+                        onClick = {
+                            viewModel.onEvent(
+                                TrainingProgramListEvent.OnCreateFromStarterSplit(split.id)
+                            )
+                        }
+                    )
+                }
+            }
         } else {
             val sortedPrograms = remember(uiState.programs) {
                 val (active, unsortedInactive) = uiState.programs.partition { it.program.isActive }
@@ -711,6 +748,55 @@ private fun ProgramOverflowMenuButton(
                     onDelete()
                     onMenuDismiss()
                 }
+            )
+        }
+    }
+}
+
+@Composable
+private fun StarterSplitCard(
+    split: StarterSplitSpec,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    IndustrialSectionCard(
+        modifier = Modifier
+            .padding(horizontal = ScreenPadding)
+            .testTag("$StarterSplitCardTagPrefix${split.id.name}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = SecondaryActionHeight)
+                .clickable(enabled = enabled, role = Role.Button) {
+                    haptic.perform(TouchRole.COMMIT)
+                    onClick()
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = split.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = split.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = Lucide.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
         }
     }

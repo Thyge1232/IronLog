@@ -2,11 +2,16 @@ package com.example.mymenuapp.data.repository
 
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.seed.ExerciseSeedData
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.TimeSource
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -17,6 +22,7 @@ import io.mockk.slot
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -31,6 +37,7 @@ class ProgramRepositoryTest {
 
     private val programDao = mockk<ProgramDao>(relaxed = true)
     private val workoutDao = mockk<WorkoutDao>(relaxed = true)
+    private val exerciseDao = mockk<ExerciseDao>(relaxed = true)
     private val db = mockk<AppDatabase>(relaxed = true)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -49,7 +56,10 @@ class ProgramRepositoryTest {
             secondArg<suspend () -> Any?>().invoke()
         }
         every { programDao.getAllPrograms() } returns storedPrograms
-        repository = ProgramRepository(programDao, workoutDao, db, json, testDispatcher, fakeTimeSource)
+        every { exerciseDao.getAllExercises() } returns flowOf(emptyList())
+        repository = ProgramRepository(
+            programDao, workoutDao, db, json, testDispatcher, fakeTimeSource, exerciseDao
+        )
     }
 
     @After
@@ -423,5 +433,62 @@ class ProgramRepositoryTest {
 
         assertNull(result)
         coVerify(exactly = 0) { programDao.insertProgram(any()) }
+    }
+
+    @Test
+    fun `createProgramFromStarterSplit matches exercises by name with BLOCK_DEFAULT and baseRpe`() = runTest {
+        every { exerciseDao.getAllExercises() } returns flowOf(ExerciseSeedData.allTemplates)
+        val insertedProgram = slot<ProgramTemplate>()
+        val insertedDays = mutableListOf<WorkoutDayTemplate>()
+        val insertedSlots = mutableListOf<List<ExerciseSlot>>()
+        coEvery { programDao.insertProgram(capture(insertedProgram)) } returns 77L
+        coEvery { programDao.insertDay(capture(insertedDays)) } returnsMany listOf(701L, 702L, 703L)
+        coEvery { programDao.insertSlots(capture(insertedSlots)) } returns listOf(1L)
+
+        val newId = repository.createProgramFromStarterSplit(
+            splitId = StarterSplitId.FULL_BODY_3D,
+            activate = true
+        )
+
+        assertEquals(77L, newId)
+        coVerify(exactly = 1) { programDao.clearAllActive() }
+        assertEquals("Full Body 3d", insertedProgram.captured.name)
+        assertTrue(insertedProgram.captured.isActive)
+        assertEquals(BlockType.ACCUMULATION.name, insertedProgram.captured.blockType)
+        assertEquals(1, insertedProgram.captured.weekInBlock)
+        assertEquals(listOf("Full Body A", "Full Body B", "Full Body C"), insertedDays.map { it.name })
+        assertEquals(3, insertedSlots.size)
+
+        val expectedBaseRpe = BlockType.ACCUMULATION.weekConfig(1).baseRpe
+        insertedSlots.flatten().forEach { slot ->
+            assertEquals(ProgressionPreset.BLOCK_DEFAULT.name, slot.progressionPreset)
+            assertEquals(expectedBaseRpe, slot.targetRpe!!, 0.001f)
+            assertEquals(1, slot.targetSets)
+        }
+    }
+
+    @Test
+    fun `createProgramFromStarterSplit skips deleted exercises without failing`() = runTest {
+        every { exerciseDao.getAllExercises() } returns flowOf(
+            listOf(ExerciseSeedData.benchPress)
+        )
+        val insertedDays = mutableListOf<WorkoutDayTemplate>()
+        val insertedSlots = mutableListOf<List<ExerciseSlot>>()
+        coEvery { programDao.insertProgram(any()) } returns 88L
+        coEvery { programDao.insertDay(capture(insertedDays)) } returnsMany listOf(801L, 802L, 803L)
+        coEvery { programDao.insertSlots(capture(insertedSlots)) } returns listOf(1L)
+
+        val newId = repository.createProgramFromStarterSplit(
+            splitId = StarterSplitId.FULL_BODY_3D,
+            activate = false
+        )
+
+        assertEquals(88L, newId)
+        assertEquals(3, insertedDays.size)
+        // Only Full Body A contains Flat Barbell Bench Press; its orderIndex must be re-indexed to 0.
+        assertEquals(1, insertedSlots.size)
+        val benchSlot = insertedSlots.single().single()
+        assertEquals(ExerciseSeedData.benchPress.id, benchSlot.exerciseId)
+        assertEquals(0, benchSlot.orderIndex)
     }
 }

@@ -18,6 +18,8 @@ import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.StarterSplitId
+import com.example.mymenuapp.domain.StarterSplits
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.domain.volume.CyclePlan
@@ -196,6 +198,7 @@ class ProgramBuilderViewModel @Inject constructor(
     private var autoSaveJob: Job? = null
     private var loadJob: Job? = null
     private var activeFlushJob: Job? = null
+    private var starterApplyJob: Job? = null
 
     private val saveMutex = Mutex()
 
@@ -408,6 +411,7 @@ class ProgramBuilderViewModel @Inject constructor(
         programDeletedDuringEdit = false
         loadJob?.cancel()
         autoSaveJob?.cancel()
+        starterApplyJob?.cancel()
         clearUndo()
         _deleteConfirmDayId.value = null
         _pendingRpeCustom.value = null
@@ -645,6 +649,7 @@ class ProgramBuilderViewModel @Inject constructor(
         // A load must not inherit the previous draft's pending write, undo or open questions.
         loadJob?.cancel()
         autoSaveJob?.cancel()
+        starterApplyJob?.cancel()
         clearUndo()
         editVersion = 0L
         savedVersion = 0L
@@ -904,6 +909,75 @@ class ProgramBuilderViewModel @Inject constructor(
             )
         }
         triggerAutoSave()
+    }
+
+    fun applyStarterSplit(splitId: StarterSplitId) {
+        numpad.commitActiveInput()
+        if (_uiState.value.days.isNotEmpty() || starterApplyJob?.isActive == true) return
+        starterApplyJob = viewModelScope.launch {
+            try {
+                val spec = StarterSplits.byId(splitId)
+                val exercises = exerciseRepository.allExercises.first()
+                val currentState = _uiState.value
+                if (currentState.days.isNotEmpty()) return@launch
+                val resolvedDays = StarterSplits.resolveSplitDays(
+                    spec = spec,
+                    exercises = exercises,
+                    nameOf = { it.name },
+                    incrementOf = { it.preferredIncrementKg },
+                    isUnbranded = { it.brand == null },
+                    idOf = { it.id },
+                    blockType = currentState.blockType,
+                    weekInBlock = currentState.weekInBlock
+                )
+                val newDays = resolvedDays.map { day ->
+                    val slots = day.slots.map { slot ->
+                        val ex = slot.exercise
+                        ExerciseSlotDraft(
+                            exerciseId = ex.id,
+                            exerciseName = ex.name,
+                            brand = ex.brand,
+                            equipment = ex.equipment?.name,
+                            sets = slot.resolvedTargetSets.toString(),
+                            reps = slot.targetReps.toString(),
+                            rpe = "%.1f".format(Locale.US, slot.strategy.targetRpe),
+                            progressionStrategyJson = json.encodeToString(
+                                ProgressionStrategy.serializer(),
+                                slot.strategy
+                            ),
+                            progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
+                            preferredIncrementKg = ex.preferredIncrementKg,
+                            primaryMuscles = ex.primaryMuscles
+                        )
+                    }.toImmutableList()
+                    WorkoutDayDraft(
+                        name = day.name,
+                        isRestDay = false,
+                        exercises = slots
+                    )
+                }.toImmutableList()
+                pushUndo()
+                editVersion++
+                _uiState.update { state ->
+                    val nextName = state.programName.ifBlank { spec.programName }
+                    state.copy(
+                        programName = nextName,
+                        days = newDays,
+                        expandedDayId = newDays.firstOrNull()?.id,
+                        isDirty = true,
+                        canSave = evaluateCanSave(nextName, newDays)
+                    )
+                }
+                triggerAutoSave()
+                _snackbarEvent.emit(BuilderSnackbar("${spec.title} applied", withUndo = true))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _snackbarEvent.emit(
+                    BuilderSnackbar("Could not apply starter split. Check storage.")
+                )
+            }
+        }
     }
 
     fun duplicateDay(dayId: Long) {
