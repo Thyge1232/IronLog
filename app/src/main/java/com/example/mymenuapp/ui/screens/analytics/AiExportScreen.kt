@@ -5,8 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,22 +12,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -53,14 +45,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -75,9 +66,9 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogSegmentedControl
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -90,10 +81,7 @@ import java.time.LocalDate
 
 
 internal val METRIC_TYPES = MetricType.entries
-private val StudioTabLabels = listOf("Prompt Export", "Import AI Coaching")
-
-// design-rules:allow GRID-4dp — 6dp lodret er tavlens tab-pille (R6:UI-008b).
-private val StudioTabPillVerticalPadding = 6.dp
+private val StudioTabLabels = listOf("Export", "Import")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -245,7 +233,8 @@ fun AiExportScreen(
         IronLogConfirmDialog(
             title = if (isCsv) "Export CSV" else "Export prompt",
             body = if (isCsv) csvDisclosure() else promptDisclosure(uiState.config),
-            confirmLabel = "Continue",
+            confirmLabel = if (isCsv) "Export CSV" else "Copy prompt",
+            icon = Icons.Default.Shield,
             onConfirm = { viewModel.acceptPrivacy() },
             onDismiss = { viewModel.dismissPrivacyDialog() },
             destructive = false
@@ -256,7 +245,8 @@ fun AiExportScreen(
         IronLogConfirmDialog(
             title = "Export CSV",
             body = csvDisclosure(),
-            confirmLabel = "Continue",
+            confirmLabel = "Export CSV",
+            icon = Icons.Default.Shield,
             onConfirm = {
                 csvDisclosureSeen = true
                 showCsvDisclosure = false
@@ -268,15 +258,29 @@ fun AiExportScreen(
     }
 }
 
-/** The consent names the sections the prompt actually carries, built from the same toggles. */
+/** The consent names the sections the prompt actually carries, grouped into up to 3 lines. */
 internal fun promptDisclosure(config: ExportConfig): String {
-    val parts = buildList {
+    val workouts = buildList {
         add(granularityDisclosure(config.granularity))
-        MetricType.entries
-            .filter { it in config.includedMetrics }
-            .forEach { add(metricDisclosure(it)) }
+        if (MetricType.Volume in config.includedMetrics) add(metricDisclosure(MetricType.Volume))
     }
-    return "Copies to the clipboard: ${parts.joinToString(", ")}."
+    val trendsAndNotes = listOf(MetricType.Strength_Trend, MetricType.Notes)
+        .filter { it in config.includedMetrics }
+        .map(::metricDisclosure)
+    val programAndRecovery = listOf(MetricType.Program_CTX, MetricType.Recovery)
+        .filter { it in config.includedMetrics }
+        .map(::metricDisclosure)
+
+    val groups = buildList {
+        add("• Workouts: ${workouts.joinToString(", ")}")
+        if (trendsAndNotes.isNotEmpty()) {
+            add("• Trends & notes: ${trendsAndNotes.joinToString(", ")}")
+        }
+        if (programAndRecovery.isNotEmpty()) {
+            add("• Program & recovery: ${programAndRecovery.joinToString(", ")}")
+        }
+    }
+    return "Copies to the clipboard:\n${groups.joinToString("\n")}"
 }
 
 /** The CSV ignores the metric toggles: every logged set and its session context is written. */
@@ -323,6 +327,8 @@ fun AiExportScreenContent(
 ) {
     val haptic = LocalHapticFeedback.current
     var selectedStudioTab by rememberSaveable { mutableStateOf(initialTab) }
+    val importPatchActions = uiState.parsedPatch?.actions.orEmpty()
+    val hasImportBottomBar = selectedStudioTab == 1 && importPatchActions.isNotEmpty()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -330,7 +336,7 @@ fun AiExportScreenContent(
             IronLogSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier.padding(
-                    bottom = if (selectedStudioTab == 0) 16.dp else 16.dp + LocalBottomBarPadding.current
+                    bottom = if (selectedStudioTab == 0 || hasImportBottomBar) 16.dp else 16.dp + LocalBottomBarPadding.current
                 )
             )
         },
@@ -343,10 +349,7 @@ fun AiExportScreenContent(
                 )
                 StudioTabSelector(
                     selectedTab = selectedStudioTab,
-                    onSelect = {
-                        haptic.perform(TouchRole.TICK)
-                        selectedStudioTab = it
-                    }
+                    onSelect = { selectedStudioTab = it }
                 )
                 AnimatedVisibility(
                     visible = uiState.isLoading,
@@ -379,6 +382,22 @@ fun AiExportScreenContent(
                         onChatGpt()
                     }
                 )
+            } else if (hasImportBottomBar) {
+                val selectedCount = importPatchActions.count { it.id in uiState.selectedActionIds }
+                ImportApplyBar(
+                    statusText = if (uiState.isImporting) {
+                        ImportingStatusLabel
+                    } else {
+                        applySummary(selectedCount, importPatchActions.size)
+                    },
+                    selectedCount = selectedCount,
+                    isImporting = uiState.isImporting,
+                    enabled = !uiState.isImporting && !uiState.isAnalyzing && selectedCount > 0,
+                    onApplyActions = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onApplyActions()
+                    }
+                )
             }
         }
     ) { innerPadding ->
@@ -391,7 +410,7 @@ fun AiExportScreenContent(
                     start = ScreenPadding,
                     top = ScreenPadding,
                     end = ScreenPadding,
-                    bottom = 32.dp + LocalBottomBarPadding.current
+                    bottom = if (hasImportBottomBar) 16.dp else 32.dp + LocalBottomBarPadding.current
                 ),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
@@ -401,7 +420,6 @@ fun AiExportScreenContent(
                         onImportTextChanged = onImportTextChanged,
                         onParseClick = onParseClick,
                         onToggleAction = onToggleAction,
-                        onApplyActions = onApplyActions,
                         onUndoImport = onUndoImport,
                         onDismissImportConfirmation = onDismissImportConfirmation
                     )
@@ -486,62 +504,17 @@ private fun StudioTabSelector(
     selectedTab: Int,
     onSelect: (Int) -> Unit
 ) {
-    Row(
+    IronLogSegmentedControl(
+        items = StudioTabLabels.indices.toList(),
+        selected = selectedTab,
+        onSelect = onSelect,
+        label = { StudioTabLabels[it] },
+        equalWidth = true,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding)
             .padding(bottom = 12.dp)
-            .selectableGroup()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        StudioTabLabels.forEachIndexed { index, label ->
-            val selected = selectedTab == index
-            val shape = segmentShape(index, 2)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .heightIn(min = SecondaryActionHeight)
-                    .then(
-                        if (selected) {
-                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
-                        } else {
-                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
-                        }
-                    )
-                    .clip(shape)
-                    .selectable(
-                        selected = selected,
-                        role = Role.Tab,
-                        onClick = { onSelect(index) }
-                    )
-                    .padding(vertical = StudioTabPillVerticalPadding, horizontal = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 2,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
+    )
 }
 
 @Composable
@@ -609,6 +582,28 @@ private fun PromptStatusRow(
     }
 }
 
+@Composable
+private fun AiStudioBottomBarSurface(content: @Composable () -> Unit) {
+    val appBarPadding = LocalBottomBarPadding.current
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .padding(bottom = appBarPadding)
+            .fillMaxWidth()
+            .footerTopEdge()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (appBarPadding > 0.dp) Modifier else Modifier.navigationBarsPadding())
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            content()
+        }
+    }
+}
+
 /** Two actions, one row: a 188 dp footer pushed the export list down to a sliver. */
 @Composable
 private fun PromptExportBar(
@@ -618,29 +613,22 @@ private fun PromptExportBar(
     onGemini: () -> Unit,
     onChatGpt: () -> Unit
 ) {
-    val appBarPadding = LocalBottomBarPadding.current
     var openInMenuExpanded by remember { mutableStateOf(false) }
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 8.dp,
-        modifier = Modifier
-            .padding(bottom = appBarPadding)
-            .fillMaxWidth()
-            .footerTopEdge()
-    ) {
+    val copyLabel = if (LocalDensity.current.fontScale >= 1.5f) "Copy" else "Copy prompt"
+    val barPadding = PaddingValues(horizontal = 12.dp)
+    AiStudioBottomBarSurface {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (appBarPadding > 0.dp) Modifier else Modifier.navigationBarsPadding())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IronLogPrimaryButton(
-                text = "Copy prompt",
+                text = copyLabel,
                 onClick = onCopyPrompt,
                 enabled = enabled,
+                height = PrimaryActionHeight,
                 shape = PillShape,
+                contentPadding = barPadding,
                 modifier = Modifier.weight(1f)
             )
             Box(modifier = Modifier.weight(1f)) {
@@ -650,6 +638,7 @@ private fun PromptExportBar(
                     enabled = enabled,
                     // Same height as the primary: a 48 dp pill beside a 56 dp one reads as a mistake.
                     height = PrimaryActionHeight,
+                    contentPadding = barPadding,
                     modifier = Modifier.fillMaxWidth()
                 )
                 IronLogOverflowMenu(
@@ -684,12 +673,41 @@ private fun PromptExportBar(
     }
 }
 
-private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCornerShape(
-    topStart = if (index == 0) PillShape.topStart else IronLogCompactShape.topStart,
-    topEnd = if (index == count - 1) PillShape.topEnd else IronLogCompactShape.topEnd,
-    bottomEnd = if (index == count - 1) PillShape.bottomEnd else IronLogCompactShape.bottomEnd,
-    bottomStart = if (index == 0) PillShape.bottomStart else IronLogCompactShape.bottomStart
-)
+@Composable
+private fun ImportApplyBar(
+    statusText: String,
+    selectedCount: Int,
+    isImporting: Boolean,
+    enabled: Boolean,
+    onApplyActions: () -> Unit
+) {
+    AiStudioBottomBarSurface {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            IronLogPrimaryButton(
+                // The label stays put while importing: a swap to "Applying..." takes
+                // the action off screen exactly when the thumb is already on it.
+                text = "Apply Selected ($selectedCount)",
+                onClick = onApplyActions,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics {
+                        if (isImporting) stateDescription = "Applying"
+                    }
+            )
+        }
+    }
+}
 
 private const val PromptLongThreshold = 1_500
 

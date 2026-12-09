@@ -40,6 +40,10 @@ class BackupTooNewException(val fileDbVersion: Int, val appDbVersion: Int) :
 /** A safety copy kept from before a restore; [fileName] is what [BackupRepository.importPreRestoreCopy] accepts. */
 data class PreRestoreCopy(val fileName: String, val exportedAtMillis: Long)
 
+data class BackupCounts(val workouts: Int, val programs: Int)
+
+data class RestorePreviewCounts(val backup: BackupCounts, val onPhone: BackupCounts)
+
 @Singleton
 class BackupRepository internal constructor(
     private val context: Context,
@@ -109,6 +113,28 @@ class BackupRepository internal constructor(
         }
         runCatching { json.decodeFromString(BackupPayload.serializer(), readBack) }
             .onFailure { throw BackupVerificationException("the file could not be decoded: ${it.message}") }
+    }
+
+    suspend fun previewRestoreCounts(uri: Uri): RestorePreviewCounts? = withContext(ioDispatcher) {
+        runCatchingCancellable {
+            val text = context.contentResolver.openInputStream(uri)?.use { readBounded(it) }
+                ?: return@runCatchingCancellable null
+            val payload = json.decodeFromString(BackupPayload.serializer(), text)
+            if (payload.hasNoContent()) return@runCatchingCancellable null
+            val onPhone = db.withTransaction {
+                BackupCounts(
+                    workouts = backupDao.getAllWorkouts().size,
+                    programs = backupDao.getAllPrograms().size
+                )
+            }
+            RestorePreviewCounts(
+                backup = BackupCounts(
+                    workouts = payload.workouts.size,
+                    programs = payload.programs.size
+                ),
+                onPhone = onPhone
+            )
+        }.getOrNull()
     }
 
     suspend fun importBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {

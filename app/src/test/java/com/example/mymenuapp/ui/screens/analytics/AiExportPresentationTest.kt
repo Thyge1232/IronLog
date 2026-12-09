@@ -28,13 +28,13 @@ class AiExportPresentationTest {
     }
 
     @Test
-    fun `three sessions are called a thin basis`() {
+    fun `three sessions warn of limited data for trends`() {
         assertEquals(
-            "Sep 28 – Oct 4, 2026 · 3 sessions · thin basis",
+            "Sep 28 – Oct 4, 2026 · 3 sessions · Limited data for trends",
             periodSummary(LocalDate.of(2026, 9, 28), LocalDate.of(2026, 10, 4), 3)
         )
         assertEquals(
-            "Sep 28 – Oct 4, 2026 · 1 session · thin basis",
+            "Sep 28 – Oct 4, 2026 · 1 session · Limited data for trends",
             periodSummary(LocalDate.of(2026, 9, 28), LocalDate.of(2026, 10, 4), 1)
         )
     }

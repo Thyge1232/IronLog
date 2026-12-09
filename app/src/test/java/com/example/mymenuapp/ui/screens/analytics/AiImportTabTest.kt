@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -17,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.domain.ai.ValidatedAiPatch
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,8 +84,9 @@ class AiImportTabTest {
     fun `an empty prompt keeps analyze disabled and hides the format behind a toggle`() {
         setImport(AiExportUiState(today = today))
 
+        compose.onNodeWithText("Paste & Analyze").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithText("Analyze").assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText("Paste the AI's full reply")
+        compose.onNodeWithText("Paste the AI's full reply — we automatically extract the program changes")
             .assertIsDisplayed()
         // A pasted reply is prose, not JSON; the raw example is a developer aid, not an instruction.
         compose.onAllNodesWithText("Deload bench", substring = true).assertCountEquals(0)
@@ -123,10 +126,17 @@ class AiImportTabTest {
         )
 
         compose.onNodeWithText("1 of 2 adjustments selected").assertExists()
-        compose.onNodeWithText("Apply Selected (1)").assertExists().assertIsEnabled()
+        compose.onNodeWithText("Apply Selected (1)").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithText(ImportingStatusLabel).assertDoesNotExist()
-        compose.onNodeWithText("Weight · −2.5 kg").assertExists()
-        compose.onNodeWithText("Before 125 kg → After 122.5 kg").assertExists()
+        compose.onNodeWithText("Weight · 125 → 122.5 kg (−2.5 kg)").assertExists()
+        compose.onNodeWithText("Sets · 3 → 4 (+1 set)").assertExists()
+
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val applyBounds = compose.onNodeWithText("Apply Selected (1)").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Sticky Apply Selected skal være synlig i bunden (bottom=${applyBounds.bottom}, root=${root.bottom})",
+            applyBounds.bottom <= root.bottom
+        )
     }
 
     @Test
@@ -160,7 +170,7 @@ class AiImportTabTest {
     }
 
     @Test
-    fun `the pasted field collapses once a patch is parsed`() {
+    fun `the pasted field collapses to a one-line status bar once a patch is parsed and expands on replace`() {
         setImport(
             AiExportUiState(
                 today = today,
@@ -170,8 +180,20 @@ class AiImportTabTest {
             )
         )
 
-        val height = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot().height
-        assertTrue("the collapsed field is ${height.value}dp tall, expected at most 72dp", height <= 72.dp)
+        compose.onNodeWithText("AI coaching parsed · 2 adjustments").assertIsDisplayed()
+        compose.onNodeWithText("Replace").assertIsDisplayed()
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+
+        compose.onNodeWithText("Replace").performClick()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun `target direction reflects reductions and progressions`() {
+        val deload = patch.actions.first() as ValidatedAiAction.AdjustTarget
+        val progress = deload.copy(currentTargetWeight = 100.0, newTargetWeight = 102.5)
+        assertEquals(DiffDirection.DOWN, targetDirection(deload))
+        assertEquals(DiffDirection.UP, targetDirection(progress))
     }
 
     @Test

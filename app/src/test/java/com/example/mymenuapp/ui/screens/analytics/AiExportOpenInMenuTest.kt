@@ -107,4 +107,14 @@ class AiExportOpenInMenuTest {
 
         assertEquals(1, csvClicks)
     }
+
+    @Test
+    fun `short segmented tabs switch between Export and Import`() {
+        setExportSurface()
+
+        compose.onNodeWithText("Export").assertIsDisplayed()
+        compose.onNodeWithText("Import").assertIsDisplayed().performClick()
+
+        compose.onNodeWithText("Paste & Analyze").assertIsDisplayed()
+    }
 }

@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,10 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -25,12 +30,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ListFilter
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
@@ -66,10 +74,10 @@ internal fun AiExportExercisePickerSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.ListFilter,
-                closeContentDescription = "Close exercise filter"
+                closeContentDescription = "Close trend exercises"
             ) {
                 Text(
-                    text = "Exercise filter",
+                    text = "Trend exercises",
                     modifier = Modifier.semantics { heading() }
                 )
             }
@@ -111,7 +119,7 @@ internal fun AiExportExercisePickerSheet(
                         modifier = Modifier.heightIn(min = SecondaryActionHeight),
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     ) {
                         Text("Clear all", style = MaterialTheme.typography.labelLarge)
@@ -154,6 +162,8 @@ internal fun AiExportExercisePickerSheet(
                                 selected = isSelected,
                                 onClick = { onToggle(ex.id, !isSelected) },
                                 role = Role.Checkbox,
+                                leading = { PickerSelectionCircle(selected = isSelected) },
+                                showTrailingCheck = false,
                                 supportingText = listOfNotNull(ex.equipment?.let(::equipmentFullName), brandDisplayName(ex.brand).takeIf { it.isNotBlank() }, usage)
                                     .joinToString(" · ").ifEmpty { null }
                             ) {
@@ -184,6 +194,36 @@ internal fun AiExportExercisePickerSheet(
             },
             onDismiss = { confirmClearAll = false },
             destructive = true
+        )
+    }
+}
+
+internal const val AiPickerSelectionIndicatorTag = "ai-picker-selection-indicator"
+
+@Composable
+private fun PickerSelectionCircle(selected: Boolean) {
+    if (selected) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .testTag(AiPickerSelectionIndicatorTag),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Lucide.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                .testTag(AiPickerSelectionIndicatorTag)
         )
     }
 }

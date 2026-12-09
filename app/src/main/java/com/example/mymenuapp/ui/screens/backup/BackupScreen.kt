@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -41,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -57,14 +60,12 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.training.log.BackupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAgeDays
-import com.example.mymenuapp.ui.theme.DestructiveFill
+import com.example.mymenuapp.ui.screens.training.log.backupStatusColor
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
-import com.example.mymenuapp.ui.theme.OnDestructiveFill
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.WarningIndicator
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Upload
@@ -189,6 +190,9 @@ fun BackupScreen(
         RestoreConfirmDialog(
             fileName = restoreToConfirm.fileName,
             exportedAtLabel = restoreToConfirm.exportedAtLabel,
+            backupWorkoutCount = restoreToConfirm.backupWorkoutCount,
+            backupProgramCount = restoreToConfirm.backupProgramCount,
+            phoneWorkoutCount = restoreToConfirm.phoneWorkoutCount,
             onConfirm = { viewModel.confirmPendingRestore() },
             onDismiss = { viewModel.dismissPendingRestore() }
         )
@@ -272,9 +276,9 @@ fun BackupScreen(
             }
 
             BackupCard(
-                icon = Lucide.TriangleAlert,
-                iconBackground = DestructiveFill,
-                iconTint = OnDestructiveFill,
+                icon = Icons.Default.History,
+                iconBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
+                iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 title = "Restore",
                 subtitle = "Replaces all data on this phone"
             ) {
@@ -307,10 +311,15 @@ fun BackupScreen(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                     Text(
-                        text = "Pre-restore copies",
+                        text = "Automatic safety snapshots",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Saved automatically before every restore (keeps the last 3).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     uiState.preRestoreCopies.forEach { copy ->
                         Row(
@@ -351,6 +360,9 @@ fun BackupScreen(
 internal fun RestoreConfirmDialog(
     fileName: String,
     exportedAtLabel: String?,
+    backupWorkoutCount: Int? = null,
+    backupProgramCount: Int? = null,
+    phoneWorkoutCount: Int? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -359,15 +371,34 @@ internal fun RestoreConfirmDialog(
     } else {
         "File: $fileName"
     }
+    val countsSection = listOfNotNull(
+        if (backupWorkoutCount != null && backupProgramCount != null) {
+            "Backup: ${countLabel(backupWorkoutCount, "workout")} · ${countLabel(backupProgramCount, "program")}"
+        } else null,
+        phoneWorkoutCount?.let { "On this phone: ${countLabel(it, "workout")}" }
+    ).joinToString("\n").takeIf { it.isNotEmpty() }
+    val body = buildString {
+        append(source)
+        if (countsSection != null) {
+            append("\n")
+            append(countsSection)
+        }
+        append("\n\n")
+        append(RESTORE_REPLACES)
+        append(" with the data in the backup file. A copy of the current data is saved first.")
+    }
     IronLogConfirmDialog(
         title = "Restore from file?",
-        body = "$source\n\n$RESTORE_REPLACES with the data in the backup file. A copy of the current data is saved first.",
+        body = body,
         confirmLabel = "Restore",
         icon = Lucide.TriangleAlert,
         onConfirm = onConfirm,
         onDismiss = onDismiss
     )
 }
+
+private fun countLabel(count: Int, singular: String): String =
+    if (count == 1) "1 $singular" else "$count ${singular}s"
 
 @Composable
 internal fun PreRestoreConfirmDialog(
@@ -389,15 +420,11 @@ internal fun PreRestoreConfirmDialog(
 @Composable
 private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long) {
     val age = backupAge(lastBackupAt, nowMillis)
-    val valueColor = when (age) {
-        BackupAge.RECENT -> MaterialTheme.colorScheme.onSurface
-        else -> WarningIndicator
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
+    val valueColor = backupStatusColor(age)
+    val stackVertically = LocalDensity.current.fontScale >= 1.5f
+
+    val lastBackupBlock: @Composable (Modifier) -> Unit = { m ->
+        Column(modifier = m) {
             Text(
                 text = "Last backup",
                 style = MaterialTheme.typography.labelSmall,
@@ -423,7 +450,9 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
                 )
             }
         }
-        Column(modifier = Modifier.weight(1f)) {
+    }
+    val sizeBlock: @Composable (Modifier) -> Unit = { m ->
+        Column(modifier = m) {
             Text(
                 text = "Size",
                 style = MaterialTheme.typography.labelSmall,
@@ -437,6 +466,24 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+
+    if (stackVertically) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            lastBackupBlock(Modifier.fillMaxWidth())
+            sizeBlock(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            lastBackupBlock(Modifier.weight(1f))
+            sizeBlock(Modifier.weight(1f))
         }
     }
 }
