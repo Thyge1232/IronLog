@@ -234,6 +234,17 @@ class AnalyticsRepositoryTest {
         coVerify(exactly = 0) { workoutDao.insertWorkout(any()) }
     }
 
+    @Test
+    fun `deleteBodyweight clears the date inside a transaction`() = runTest {
+        val testDate = LocalDate.of(2026, 8, 28)
+        coEvery { analyticsDao.clearBodyweightOn(testDate) } returns Unit
+
+        repository.deleteBodyweight(testDate)
+
+        coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+        coVerify(exactly = 1) { analyticsDao.clearBodyweightOn(testDate) }
+    }
+
     // ── LEFT JOIN uden planlagt øvelse ───────────────────────────────
 
     @Test

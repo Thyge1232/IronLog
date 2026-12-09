@@ -9,10 +9,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -187,5 +190,48 @@ class LogBodyweightSheetTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("82.4").assertIsDisplayed()
+    }
+
+    @Test
+    fun `bodyweight sheet renders 7d trend, recent weigh-ins, edit jump, delete, undo, and unlock hint`() {
+        var movedDays: Int? = null
+        var deletedDate: LocalDate? = null
+        var undone = false
+        val history = listOf(
+            BodyweightReading(today.minusDays(2), 83.0f),
+            BodyweightReading(today.minusDays(1), 82.6f),
+            BodyweightReading(today, 82.4f)
+        )
+        compose.setContent {
+            IronLogTheme {
+                LogBodyweightSheet(
+                    date = today,
+                    today = today,
+                    existingKg = 82.4,
+                    latestKg = 82.4,
+                    history = history,
+                    lastDeleted = BodyweightReading(today.minusDays(3), 83.2f),
+                    unlockHint = "Log a weigh-in to unlock ×BW relative strength",
+                    onDateChange = { movedDays = it },
+                    onDeleteEntry = { deletedDate = it },
+                    onUndoDelete = { undone = true },
+                    onDismiss = {},
+                    onSave = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Log a weigh-in to unlock ×BW relative strength").assertIsDisplayed()
+        compose.onNodeWithText("Bodyweight · 7d trend").assertIsDisplayed()
+        compose.onNodeWithText("Recent weigh-ins").assertIsDisplayed()
+
+        compose.onNodeWithText("Undo").performClick()
+        assertTrue(undone)
+
+        compose.onNodeWithContentDescription("Delete weigh-in for 19 Oct").performScrollTo().performClick()
+        assertEquals(today.minusDays(1), deletedDate)
+
+        compose.onNodeWithText("Yesterday, 19 Oct").performScrollTo().performClick()
+        assertEquals(-1, movedDays)
     }
 }

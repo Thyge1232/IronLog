@@ -31,6 +31,7 @@ class CoachExportRangeTest {
         assertEquals(today.minusWeeks(12) to today, chartPeriodRange(ChartPeriod.LAST_12_WEEKS, today))
         assertEquals(today.minusMonths(6) to today, chartPeriodRange(ChartPeriod.LAST_6_MONTHS, today))
         assertEquals(today.minusYears(1) to today, chartPeriodRange(ChartPeriod.LAST_YEAR, today))
+        assertEquals(ALL_HISTORY_START_DATE to today, chartPeriodRange(ChartPeriod.ALL, today))
     }
 
     @Test
@@ -39,6 +40,7 @@ class CoachExportRangeTest {
         assertEquals("12 weeks", chartPeriodSpanLabel(ChartPeriod.LAST_12_WEEKS))
         assertEquals("6 months", chartPeriodSpanLabel(ChartPeriod.LAST_6_MONTHS))
         assertEquals("1 year", chartPeriodSpanLabel(ChartPeriod.LAST_YEAR))
+        assertEquals("all time", chartPeriodSpanLabel(ChartPeriod.ALL))
     }
 
     @Test

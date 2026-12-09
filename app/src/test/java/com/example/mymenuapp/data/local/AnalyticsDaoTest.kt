@@ -350,4 +350,37 @@ class AnalyticsDaoTest {
 
         assertEquals(setOf(1, 2), sets.map { it.setNumber }.toSet())
     }
+
+    @Test
+    fun `clearBodyweightOn removes weigh-in without deleting completed workout`() = runTest {
+        val targetDate = LocalDate.of(2026, 3, 14)
+        val otherDate = LocalDate.of(2026, 3, 15)
+        val workoutId = db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = targetDate,
+                programId = 1L,
+                dayId = 1L,
+                dayType = "PUSH",
+                bodyweightKg = 82.4,
+                isCompleted = true
+            )
+        )
+        db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = otherDate,
+                programId = 0L,
+                dayId = 0L,
+                dayType = "REST",
+                bodyweightKg = 82.0,
+                isCompleted = false
+            )
+        )
+
+        dao.clearBodyweightOn(targetDate)
+
+        assertNull(dao.getBodyweightOn(targetDate))
+        assertEquals(82.0, dao.getBodyweightOn(otherDate) ?: 0.0, 0.001)
+        assertEquals(true, db.workoutDao().getAnyWorkoutForDate(targetDate)?.isCompleted)
+        assertEquals(workoutId, db.workoutDao().getAnyWorkoutForDate(targetDate)?.id)
+    }
 }

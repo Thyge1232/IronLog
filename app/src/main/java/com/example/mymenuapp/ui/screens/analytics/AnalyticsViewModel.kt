@@ -8,8 +8,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
-import com.example.mymenuapp.domain.ActualRepPr
-import com.example.mymenuapp.domain.ActualRepPrCalculator
+import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
@@ -63,8 +62,11 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
     LAST_4_WEEKS(4, "4W"),
     LAST_12_WEEKS(12, "12W"),
     LAST_6_MONTHS(26, "6M"),
-    LAST_YEAR(52, "1Y")
+    LAST_YEAR(52, "1Y"),
+    ALL(0, "All")
 }
+
+internal val ALL_HISTORY_START_DATE: LocalDate = LocalDate.of(2000, 1, 1)
 
 /** Weeks a 1RM fetch must span to reach [startDate]; the window can start before the chip's weeks. */
 internal fun fetchWeeksForWindow(startDate: LocalDate, today: LocalDate): Int =
@@ -101,7 +103,10 @@ data class BodyweightSheetState(
     val existingKg: Double? = null,
     val latestKg: Double? = null,
     val isResolving: Boolean = true,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    val history: List<BodyweightReading> = emptyList(),
+    val lastDeleted: BodyweightReading? = null,
+    val unlockHint: String? = null
 )
 
 data class AnalyticsUiState(
@@ -187,7 +192,7 @@ class AnalyticsViewModel @Inject constructor(
                 from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             // The yearly ratio chart plots a month index, so its left edge is the month's first day.
             ChartPeriod.LAST_YEAR -> from.withDayOfMonth(1)
-            ChartPeriod.LAST_6_MONTHS -> from
+            ChartPeriod.LAST_6_MONTHS, ChartPeriod.ALL -> from
         }
     }
 
@@ -290,9 +295,14 @@ class AnalyticsViewModel @Inject constructor(
                 val start = windowStart(period, today)
                 analyticsRepository.getSessionsPerDay(start, today)
                     .map { byDay ->
+                        val effectiveStart = if (period == ChartPeriod.ALL) {
+                            byDay.keys.minOrNull()?.let { minOf(it, today) } ?: today
+                        } else {
+                            start
+                        }
                         TrainingFrequencyCalculator.compute(
                             sessionsByDay = byDay,
-                            start = start,
+                            start = effectiveStart,
                             today = today
                         )
                     }
@@ -612,9 +622,14 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     /** Opens on today: a weigh-in belongs to the day it was taken, never to a future one. */
-    fun openBodyweightSheet() {
+    fun openBodyweightSheet() = openBodyweightSheetInternal(unlockHint = null)
+
+    fun openBodyweightSheetWithHint(unlockHint: String) =
+        openBodyweightSheetInternal(unlockHint = unlockHint)
+
+    private fun openBodyweightSheetInternal(unlockHint: String?) {
         val date = today()
-        _uiState.update { it.copy(bodyweightSheet = BodyweightSheetState(date)) }
+        _uiState.update { it.copy(bodyweightSheet = BodyweightSheetState(date = date, unlockHint = unlockHint)) }
         resolveBodyweight(date)
     }
 
@@ -634,8 +649,13 @@ class AnalyticsViewModel @Inject constructor(
         resolveBodyweightJob?.cancel()
         resolveBodyweightJob = viewModelScope.launch(ioDispatcher) {
             try {
+                val now = today()
                 val existing = analyticsRepository.getBodyweightOn(date)
-                val latest = analyticsRepository.getLatestWeighIn(today())?.kg?.toDouble()
+                val latest = analyticsRepository.getLatestWeighIn(now)?.kg?.toDouble()
+                val history = analyticsRepository.getBodyweightInRange(ALL_HISTORY_START_DATE, now)
+                    .first()
+                    .filter { it.kg > 0f }
+                    .sortedBy { it.date }
                 _uiState.update { state ->
                     val sheet = state.bodyweightSheet
                     if (sheet == null || sheet.date != date) state
@@ -643,7 +663,8 @@ class AnalyticsViewModel @Inject constructor(
                         bodyweightSheet = sheet.copy(
                             existingKg = existing,
                             latestKg = latest,
-                            isResolving = false
+                            isResolving = false,
+                            history = history
                         )
                     )
                 }
@@ -655,6 +676,81 @@ class AnalyticsViewModel @Inject constructor(
                     val sheet = state.bodyweightSheet
                     if (sheet == null || sheet.date != date) state
                     else state.copy(bodyweightSheet = sheet.copy(isResolving = false))
+                }
+            }
+        }
+    }
+
+    fun deleteBodyweight(date: LocalDate) {
+        val sheet = _uiState.value.bodyweightSheet ?: return
+        if (sheet.isResolving || sheet.isSaving) return
+        mutateBodyweightSheet(
+            fallbackDate = sheet.date,
+            errorMessage = "Could not delete bodyweight. Please try again."
+        ) {
+            val previousKg = sheet.history.lastOrNull { it.date == date }?.kg
+                ?: analyticsRepository.getBodyweightOn(date)?.toFloat()
+            analyticsRepository.deleteBodyweight(date)
+            previousKg?.let { BodyweightReading(date, it) }
+        }
+    }
+
+    fun undoDeleteBodyweight() {
+        val sheet = _uiState.value.bodyweightSheet ?: return
+        val deleted = sheet.lastDeleted ?: return
+        if (sheet.isSaving) return
+        mutateBodyweightSheet(
+            fallbackDate = sheet.date,
+            errorMessage = "Could not restore bodyweight. Please try again."
+        ) {
+            analyticsRepository.logBodyweight(deleted.date, deleted.kg.toDouble())
+            null
+        }
+    }
+
+    private fun mutateBodyweightSheet(
+        fallbackDate: LocalDate,
+        errorMessage: String,
+        mutation: suspend () -> BodyweightReading?
+    ) {
+        _uiState.update { state ->
+            state.bodyweightSheet?.let { current ->
+                state.copy(bodyweightSheet = current.copy(isSaving = true))
+            } ?: state
+        }
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val nextDeleted = mutation()
+                val now = today()
+                val currentDate = _uiState.value.bodyweightSheet?.date ?: fallbackDate
+                val existing = analyticsRepository.getBodyweightOn(currentDate)
+                val latest = analyticsRepository.getLatestWeighIn(now)?.kg?.toDouble()
+                val history = analyticsRepository.getBodyweightInRange(ALL_HISTORY_START_DATE, now)
+                    .first()
+                    .filter { it.kg > 0f }
+                    .sortedBy { it.date }
+                _keyLiftRefresh.update { it + 1 }
+                _uiState.update { state ->
+                    val current = state.bodyweightSheet ?: return@update state
+                    state.copy(
+                        bodyweightSheet = current.copy(
+                            existingKg = existing,
+                            latestKg = latest,
+                            isSaving = false,
+                            history = history,
+                            lastDeleted = nextDeleted
+                        )
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", errorMessage, e)
+                _uiState.update { state ->
+                    state.copy(
+                        bodyweightSheet = state.bodyweightSheet?.copy(isSaving = false),
+                        bodyweightConfirmation = errorMessage
+                    )
                 }
             }
         }
