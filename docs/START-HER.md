@@ -9,7 +9,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og
 - **Udført i runden (#141–#142):** Komplet kodebase-audit (~225 filer) + 6 disjunkte swarm-spor rettede alle verificerede bugs/Flow-/Compose-optimeringer; `#142` (skills/docs-modernisering) lukket og godkendt af ejer; `tools/open-items.sh` udvidet til også at scanne aktive undermapper.
 - **Åbent / Næste:**
   1. Push efterfølgende lokale commit til `origin/main` når ejeren ønsker det, og byg/installér `assembleProfile` på telefonen ved lejlighed.
-  2. Ejer-review venter stadig på tidligere `[AUTO-BESLUTTET]`-poster (#101, #118, #119, #124, #132) + telefon-godkendelse af `#132`–`#140`-goldens.
+  2. Telefon-godkendelse af `#132`–`#140`-goldens (alle `[AUTO-BESLUTTET]`-poster i `owner_decisions.md` er lukket 2026-12-09).
   3. Næste Room-migration (v46): fjern redundant `index_planned_exercises_workoutId` (`PlannedExercise.kt:18`, dækket af `(workoutId, order)`).
 
 ## Faste fælder

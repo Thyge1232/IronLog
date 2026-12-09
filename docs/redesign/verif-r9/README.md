@@ -22,7 +22,7 @@ P1: LOGIC-001, LOGIC-002, LOGIC-003, UX-001, A11Y-001 sandt nu; LOGIC-004 er eje
 
 Øvrige tal med `tal: Orkestrator måler` i registrene er ikke målt; de er P2/P3 og måles af Orkestratoren, når deres bølge briefes.
 
-## Ejerkonflikter — afgjort [AUTO-BESLUTTET — kræver ejer-review] (#28/#71; `owner_decisions.md` #124)
+## Ejerkonflikter — afgjort [LUKKET 2026-12-09 — ejer godkendt] (#28/#71; `owner_decisions.md` #124)
 
 - **A1 LOGIC-004:** #76 står (deload tæller 0 hårde sæt; cockpittet forklarer). Byg kun: Todays muskelbar viser samme forklaring i deload-uger. Prio P1 → P2.
 - **A2 LOGIC-005:** #77 står (planlagte sæt skaleres ikke). Byg kun cockpitteksten "Planned sets follow back-offs, not the multiplier".
