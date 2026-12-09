@@ -152,18 +152,61 @@ class ProgramBuilderExerciseCardTest {
         compose.onNodeWithText("3 × 5 · 140 kg @8", useUnmergedTree = true).assertExists()
     }
 
-    // R9:DS-012 (#125.3): sletning sker straks; Undo i builderens snackbar er fortrydelsen, ikke en dialog.
+    // R9:DS-012 (#125.3) & UX-09: sletning sker straks fra header-ikonet med 48dp touch target; ingen bund-CTA.
     @Test
-    fun `removing an exercise from the edit sheet takes effect without a confirmation`() {
+    fun `removing an exercise from the edit sheet header takes effect without a confirmation`() {
         var removed = 0
         showCard(onRemove = { removed++ })
 
         compose.onNode(hasText("Squat · Barbell", substring = true) and hasClickAction()).performClick()
-        compose.onNodeWithText("Remove from day").performClick()
+        compose.waitForIdle()
+
+        val removeNode = compose.onNodeWithContentDescription("Remove from day")
+        val removeBounds = removeNode.getUnclippedBoundsInRoot()
+        assertTrue(
+            "slet-ikonet skal have mindst 48dp touch target",
+            (removeBounds.right.value - removeBounds.left.value) >= 48f &&
+                (removeBounds.bottom.value - removeBounds.top.value) >= 48f
+        )
+        val progressionTop = compose.onNodeWithText("Progression", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().top.value
+        assertTrue("slet-ikonet skal sidde i headeren over Progression", removeBounds.bottom.value <= progressionTop)
+        compose.onNodeWithText("Remove from day").assertDoesNotExist()
+
+        removeNode.performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Delete exercise?").assertDoesNotExist()
         assertEquals(1, removed)
+    }
+
+    // UX-09: forklaring + "Switch to Custom" står direkte under låst Sets (før Reps/kg/RPE),
+    // og Reps/kg/RPE er adskilte input-fliser med 8dp mellemrum.
+    @Test
+    fun `locked sets hint and Switch to Custom sit above separated Reps kg RPE fields`() {
+        val backoffJson = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        showCard(slot.copy(progressionStrategyJson = backoffJson))
+
+        compose.onNode(hasText("Squat · Barbell", substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+
+        val setsBounds = compose.onNodeWithContentDescription("Sets", substring = true).getUnclippedBoundsInRoot()
+        val hintBounds = compose.onNodeWithText("Sets follow the block", substring = true).getUnclippedBoundsInRoot()
+        val switchBounds = compose.onNodeWithText("Switch to Custom").getUnclippedBoundsInRoot()
+        val repsBounds = compose.onNodeWithContentDescription("Reps", substring = true).getUnclippedBoundsInRoot()
+        val kgBounds = compose.onNodeWithContentDescription("kg", substring = true).getUnclippedBoundsInRoot()
+        val rpeBounds = compose.onNodeWithContentDescription("RPE", substring = true).getUnclippedBoundsInRoot()
+
+        assertTrue("forklaringen skal stå under Sets", hintBounds.top.value >= setsBounds.bottom.value)
+        assertTrue("Switch to Custom skal stå under forklaringen", switchBounds.top.value >= hintBounds.bottom.value)
+        assertTrue("Switch to Custom skal stå over Reps", repsBounds.top.value >= switchBounds.bottom.value)
+        assertEquals("Reps og kg skal have 8dp mellemrum", 8f, kgBounds.left.value - repsBounds.right.value, 0.5f)
+        assertEquals("kg og RPE skal have 8dp mellemrum", 8f, rpeBounds.left.value - kgBounds.right.value, 0.5f)
+
+        compose.onNodeWithText("Switch to Custom").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("independent of the block", useUnmergedTree = true).assertExists()
     }
 
     private fun assertOnGrid(value: Float, what: String) {
