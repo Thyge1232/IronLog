@@ -4,6 +4,7 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -332,4 +333,50 @@ class TrainingProgramListViewModelTest {
             (effect as TrainingProgramListEffect.ShowError).message
         )
     }
+
+    @Test
+    fun `creating from starter split in empty list activates it and navigates to builder`() =
+        runTest(testDispatcher) {
+            every { repository.getAllProgramsDaySummary() } returns flowOf(emptyList())
+            coEvery {
+                programRepository.createProgramFromStarterSplit(
+                    splitId = StarterSplitId.UPPER_LOWER_4D,
+                    activate = true
+                )
+            } returns 55L
+            val vm = TrainingProgramListViewModel(repository, programRepository, timeSource)
+
+            vm.onEvent(TrainingProgramListEvent.OnCreateFromStarterSplit(StarterSplitId.UPPER_LOWER_4D))
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                programRepository.createProgramFromStarterSplit(
+                    splitId = StarterSplitId.UPPER_LOWER_4D,
+                    activate = true
+                )
+            }
+            val effect = vm.effect.first()
+            assertEquals(55L, (effect as TrainingProgramListEffect.NavigateToEdit).programId)
+            assertFalse(vm.uiState.value.isCreatingStarter)
+        }
+
+    @Test
+    fun `starter split creation failure emits error and resets loading flag`() =
+        runTest(testDispatcher) {
+            every { repository.getAllProgramsDaySummary() } returns flowOf(emptyList())
+            coEvery {
+                programRepository.createProgramFromStarterSplit(any(), any(), any(), any())
+            } throws RuntimeException("disk full")
+            val vm = TrainingProgramListViewModel(repository, programRepository, timeSource)
+
+            vm.onEvent(TrainingProgramListEvent.OnCreateFromStarterSplit(StarterSplitId.FULL_BODY_3D))
+            advanceUntilIdle()
+
+            val effect = vm.effect.first()
+            assertEquals(
+                "Failed to create starter program. Check storage.",
+                (effect as TrainingProgramListEffect.ShowError).message
+            )
+            assertFalse(vm.uiState.value.isCreatingStarter)
+        }
 }

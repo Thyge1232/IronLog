@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -27,7 +28,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.volume.CycleWeek
+import com.example.mymenuapp.ui.screens.training.program.create.AddFirstDayButtonTag
+import com.example.mymenuapp.ui.screens.training.program.create.BuilderStarterPresetTagPrefix
 import com.example.mymenuapp.ui.screens.training.program.create.DayTabsRow
 import com.example.mymenuapp.ui.screens.training.program.create.DayTabsRowTag
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
@@ -248,6 +252,40 @@ class ProgramBuilderScreenshotTest {
     fun `program builder empty state offers a single add day action`() {
         showBuilder(emptyState)
         compose.onAllNodesWithText("Add day").assertCountEquals(1)
+    }
+
+    @Test
+    fun `program builder empty state exposes Add first day and starter split presets`() {
+        var addedDays = 0
+        var chosenSplit: StarterSplitId? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProgramBuilderContent(
+                        uiState = emptyState,
+                        canUndo = false,
+                        deleteConfirmDayId = null,
+                        jsonParser = Json { ignoreUnknownKeys = true },
+                        snackbarHostState = SnackbarHostState(),
+                        today = today,
+                        actions = ProgramBuilderActions(onAddDay = { addedDays++ }),
+                        onApplyStarterSplit = { chosenSplit = it }
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithTag(AddFirstDayButtonTag).assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("${BuilderStarterPresetTagPrefix}${StarterSplitId.PPL_6D.name}")
+            .assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Full Body 3d").assertExists()
+        compose.onNodeWithText("Upper/Lower 4d").assertExists()
+
+        compose.onNodeWithText("Add first day").performClick()
+        compose.onNodeWithText("PPL 6d").performClick()
+
+        assertEquals(1, addedDays)
+        assertEquals(StarterSplitId.PPL_6D, chosenSplit)
     }
 
     @Test

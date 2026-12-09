@@ -2,6 +2,7 @@ package com.example.mymenuapp.data.repository
 
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.ExerciseSlot
@@ -10,9 +11,13 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.BlockWeekSync
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.StarterSplitId
+import com.example.mymenuapp.domain.StarterSplits
 import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -29,7 +34,8 @@ class ProgramRepository @Inject constructor(
     private val timeSource: TimeSource = object : TimeSource {
         override fun elapsedRealtimeMs(): Long = 0L
         override fun wallClockMs(): Long = System.currentTimeMillis()
-    }
+    },
+    private val exerciseDao: ExerciseDao = db.exerciseDao()
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
 
@@ -224,6 +230,66 @@ class ProgramRepository @Inject constructor(
                 }
             }
             newProgramId
+        }
+    }
+
+    /** Creates and persists a starter split by matching seeded/existing exercises by name. */
+    suspend fun createProgramFromStarterSplit(
+        splitId: StarterSplitId,
+        activate: Boolean = true,
+        blockType: BlockType = BlockType.ACCUMULATION,
+        weekInBlock: Int = 1
+    ): Long = withContext(ioDispatcher) {
+        db.withTransaction {
+            val spec = StarterSplits.byId(splitId)
+            val safeWeek = weekInBlock.coerceIn(1, blockType.maxWeeks)
+            val exercises = exerciseDao.getAllExercises().first()
+            val resolvedDays = StarterSplits.resolveSplitDays(
+                spec = spec,
+                exercises = exercises,
+                nameOf = { it.name },
+                incrementOf = { it.preferredIncrementKg },
+                isUnbranded = { it.brand == null },
+                idOf = { it.id },
+                blockType = blockType,
+                weekInBlock = safeWeek
+            )
+            val program = ProgramTemplate(
+                name = spec.programName,
+                isActive = activate,
+                isDraft = false,
+                blockType = blockType.name,
+                weekInBlock = safeWeek,
+                currentWeek = 1,
+                progressionScheme = "RPE-based",
+                createdAt = timeSource.wallClockMs(),
+                restDaysPerRotation = -1
+            )
+            val daysWithSlots = resolvedDays.mapIndexed { dayIndex, day ->
+                val dayTemplate = WorkoutDayTemplate(
+                    programId = 0L,
+                    name = day.name,
+                    orderIndex = dayIndex,
+                    isRestDay = false
+                )
+                val slots = day.slots.mapIndexed { slotIndex, slot ->
+                    ExerciseSlot(
+                        workoutDayId = 0L,
+                        exerciseId = slot.exercise.id,
+                        orderIndex = slotIndex,
+                        targetSets = slot.resolvedTargetSets,
+                        targetReps = slot.targetReps,
+                        targetRpe = slot.strategy.targetRpe,
+                        progressionStrategyJson = json.encodeToString(
+                            ProgressionStrategy.serializer(),
+                            slot.strategy
+                        ),
+                        progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+                    )
+                }
+                dayTemplate to slots
+            }
+            insertProgram(program, daysWithSlots).first
         }
     }
 }

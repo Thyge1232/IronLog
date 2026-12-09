@@ -14,8 +14,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +59,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,6 +67,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.StarterSplitId
+import com.example.mymenuapp.domain.StarterSplits
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.EmptyStateCompact
@@ -71,6 +77,8 @@ import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.fmtInc
@@ -92,6 +100,9 @@ import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+
+internal const val AddFirstDayButtonTag = "program-builder-add-first-day"
+internal const val BuilderStarterPresetTagPrefix = "program-builder-starter-"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -300,7 +311,8 @@ fun ProgramBuilderScreen(
         onSetWeightIncrement = viewModel::setWeightIncrement,
         onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds,
         exerciseRestSeconds = exerciseRestSeconds,
-        defaultRestTimerSeconds = defaultRestTimerSeconds
+        defaultRestTimerSeconds = defaultRestTimerSeconds,
+        onApplyStarterSplit = viewModel::applyStarterSplit
     )
 }
 
@@ -322,7 +334,8 @@ fun ProgramBuilderContent(
     onSetWeightIncrement: (Long, Long, Float) -> Unit = { _, _, _ -> },
     onSetExerciseRestSeconds: (Long, Int) -> Unit = { _, _ -> },
     exerciseRestSeconds: Map<Long, Int> = emptyMap(),
-    defaultRestTimerSeconds: Int = 180
+    defaultRestTimerSeconds: Int = 180,
+    onApplyStarterSplit: (StarterSplitId) -> Unit = {}
 ) {
     val resolvedVolumeSummary = volumeSummary ?: run {
         val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
@@ -504,9 +517,9 @@ fun ProgramBuilderContent(
 
                 if (!uiState.isLoading && uiState.days.isEmpty()) {
                     item(key = "empty_days", contentType = "empty_state") {
-                        EmptyStateCompact(
-                            title = "No days yet",
-                            icon = Lucide.CalendarPlus,
+                        ProgramBuilderEmptyState(
+                            onAddFirstDay = actions.onAddDay,
+                            onApplyStarterSplit = onApplyStarterSplit,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                         )
                     }
@@ -716,6 +729,62 @@ fun ProgramBuilderContent(
                         modifier = Modifier
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProgramBuilderEmptyState(
+    onAddFirstDay: () -> Unit,
+    onApplyStarterSplit: (StarterSplitId) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        EmptyStateCompact(
+            title = "No days yet",
+            icon = Lucide.CalendarPlus,
+            modifier = Modifier.fillMaxWidth()
+        )
+        IronLogPrimaryButton(
+            text = "Add first day",
+            icon = Icons.Default.Add,
+            onClick = {
+                haptic.perform(TouchRole.TICK)
+                onAddFirstDay()
+            },
+            modifier = Modifier.testTag(AddFirstDayButtonTag)
+        )
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = "Or start with a split",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            StarterSplits.all.forEach { split ->
+                IronLogTertiaryButton(
+                    text = split.chipLabel,
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onApplyStarterSplit(split.id)
+                    },
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.testTag("$BuilderStarterPresetTagPrefix${split.id.name}")
+                )
             }
         }
     }

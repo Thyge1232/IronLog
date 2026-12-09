@@ -1,6 +1,7 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -19,7 +20,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramCardTestTagPrefix
+import com.example.mymenuapp.ui.screens.training.program.create.StarterSplitCardTagPrefix
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEvent
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
@@ -147,6 +150,26 @@ class ProgramListScreenshotTest {
         render(dark = false, state = emptyState)
         compose.onAllNodesWithText("Create program").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Create program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list empty shows starter split cards and dispatches click`() {
+        val viewModel = render(dark = false, state = emptyState)
+
+        compose.onNodeWithText("Quick start templates").assertExists()
+        compose.onNodeWithText("Full Body (3d)").assertExists()
+        compose.onNodeWithText("Upper / Lower (4d)").assertExists()
+        compose.onNodeWithText("Push / Pull / Legs (6d)").assertExists()
+
+        compose.onNodeWithTag("${StarterSplitCardTagPrefix}${StarterSplitId.FULL_BODY_3D.name}")
+            .assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Upper / Lower (4d)").performClick()
+
+        verify {
+            viewModel.onEvent(
+                TrainingProgramListEvent.OnCreateFromStarterSplit(StarterSplitId.UPPER_LOWER_4D)
+            )
+        }
     }
 
     @Test
