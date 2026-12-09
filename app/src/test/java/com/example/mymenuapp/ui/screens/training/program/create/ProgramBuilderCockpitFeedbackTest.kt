@@ -95,6 +95,15 @@ class ProgramBuilderCockpitFeedbackTest {
         every { builder.snackbarEvent } returns snackbarEvents
         every { builder.canUndo } returns MutableStateFlow(false)
         every { builder.pendingAddExerciseDayId } returns MutableStateFlow<Long?>(null)
+        every { builder.pendingReplaceDayId } returns MutableStateFlow<Long?>(null)
+        every { builder.pendingReplaceSlotId } returns MutableStateFlow<Long?>(null)
+        every { builder.deleteConfirmDayId } returns MutableStateFlow<Long?>(null)
+        every { builder.pendingRpeCustom } returns MutableStateFlow<PendingRpeCustom?>(null)
+        every { builder.exerciseRestSeconds } returns MutableStateFlow<Map<Long, Int>>(emptyMap())
+        every { builder.defaultRestTimerSeconds } returns MutableStateFlow(120)
+        every { builder.volumeSummary } returns MutableStateFlow(
+            VolumeSummary(emptyList(), 1, 3, 7, 16, false, "", "")
+        )
         every { builder.programInputs } returns MutableStateFlow(inputs())
         every { builder.programId } returns flowOf(null)
     }

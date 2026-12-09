@@ -803,7 +803,7 @@ class AnalyticsCalculatorTest {
             sets = listOf(
                 testSet(reps = 5, weight = 35.0, rpe = 6f, setNumber = 1),
                 testSet(reps = 6, weight = 90.0, rpe = 10f, setNumber = 2),
-                testSet(reps = 6, weight = 85.0, rpe = 8f, setNumber = 3)
+                testSet(reps = 6, weight = 80.0, rpe = 8f, setNumber = 3)
             )
         )
 

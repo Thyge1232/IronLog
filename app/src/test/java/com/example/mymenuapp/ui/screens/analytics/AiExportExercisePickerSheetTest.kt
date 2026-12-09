@@ -113,7 +113,7 @@ class AiExportExercisePickerSheetTest {
     fun `both selected and unselected rows show circle indicators`() {
         setSheet()
 
-        compose.onAllNodesWithTag(AiPickerSelectionIndicatorTag).assertCountEquals(2)
+        compose.onAllNodesWithTag(AiPickerSelectionIndicatorTag, useUnmergedTree = true).assertCountEquals(2)
     }
 
     @Test

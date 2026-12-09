@@ -85,6 +85,7 @@ class WorkoutCalendarSavedExerciseTest {
             persistentMapOf<LocalDate, WorkoutPageState>(day to WorkoutPageState.empty(day))
         )
         every { viewModel.uiMetaFlow } returns uiMeta
+        every { viewModel.nextUpPreviewFlow } returns MutableStateFlow<NextUpPreview?>(null)
         every { viewModel.exercisePickerStateFlow } returns exercisePickerState
         every { viewModel.dayLabelsFlow } returns MutableStateFlow(
             persistentMapOf<LocalDate, DayLabel>()

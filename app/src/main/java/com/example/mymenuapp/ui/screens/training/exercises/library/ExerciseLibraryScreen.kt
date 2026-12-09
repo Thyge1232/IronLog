@@ -57,11 +57,10 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseFilterBar
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
-import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
 import com.example.mymenuapp.ui.screens.analytics.chartPeriodSpanLabel
@@ -258,9 +257,10 @@ fun ExerciseLibraryScreen(
                         }
                     )
                 } else {
-                    IronLogScreenHeader(
+                    IronLogRootHeader(
                         title = "Exercises",
                         onBack = onBack.takeIf { isBatchAddMode },
+                        onOpenSettings = onOpenSettings,
                         actions = {
                             if (!showsEmptyCreateCta && !uiState.loadFailed && !isBatchAddMode) {
                                 IconButton(
@@ -275,7 +275,6 @@ fun ExerciseLibraryScreen(
                                     )
                                 }
                             }
-                            SettingsTopBarAction(onClick = onOpenSettings)
                         }
                     )
                 }

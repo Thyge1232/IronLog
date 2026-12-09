@@ -510,7 +510,7 @@ internal fun sparklineFractions(series: List<Float>): List<Float> {
     val dataSpan = maxValue - minValue
     val minSpan = kotlin.math.abs(mid) * SPARKLINE_MIN_SPAN_RATIO
     val effectiveSpan = maxOf(dataSpan, minSpan)
-    if (effectiveSpan <= 0f) return series.map { 0.5f }
+    if (dataSpan <= 0f || effectiveSpan <= 0f) return series.map { 0.5f }
     val low = mid - effectiveSpan / 2f
     return series.map { ((it - low) / effectiveSpan).coerceIn(0f, 1f) }
 }

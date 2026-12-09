@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -106,7 +108,7 @@ class MuscleTargetEditorSheetTest {
     fun `with no active program the row shows the baseline alone`() {
         show(block = null, multiplier = null)
 
-        compose.onNodeWithText("Sets / week").assertExists()
+        compose.onAllNodesWithText("Sets / week").onFirst().assertExists()
     }
 
     /** The board centres the number between the two steppers, so the gaps must stay equal. */

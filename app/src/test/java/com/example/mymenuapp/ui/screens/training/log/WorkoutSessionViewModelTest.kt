@@ -1928,7 +1928,7 @@ class WorkoutSessionViewModelTest {
 
     @Test
     fun `updatePinnedExerciseNotes updates template cache, page cache setupCue, and persists via ExerciseRepository`() {
-        val day = LocalDate.of(2026, 10, 28)
+        val day = LocalDate.of(2026, 10, 21)
         val tpl = Exercise(id = 55L, name = "Leg Press", equipment = EquipmentType.MACHINE, notes = null)
         pageLoader.caches.putTemplate(55L, tpl)
         pageLoader.givePage(

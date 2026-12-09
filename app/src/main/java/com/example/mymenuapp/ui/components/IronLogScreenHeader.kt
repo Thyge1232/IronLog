@@ -94,7 +94,8 @@ fun IronLogRootHeader(
     modifier: Modifier = Modifier,
     titleStyle: TextStyle = MaterialTheme.typography.displaySmall,
     onBack: (() -> Unit)? = null,
-    onOpenSettings: (() -> Unit)? = null
+    onOpenSettings: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
     IronLogScreenHeader(
         title = title,
@@ -102,6 +103,7 @@ fun IronLogRootHeader(
         titleStyle = titleStyle,
         onBack = onBack
     ) {
+        actions()
         if (onOpenSettings != null) {
             SettingsTopBarAction(onClick = onOpenSettings)
         }

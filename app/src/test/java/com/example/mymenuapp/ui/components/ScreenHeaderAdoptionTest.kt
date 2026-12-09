@@ -20,7 +20,7 @@ class ScreenHeaderAdoptionTest {
     private val screens = listOf(
         Screen(".../analytics/ProgressScreen.kt", "Progress", hasBack = false, isRoot = true),
         Screen(".../training/exercises/library/ExerciseLibraryScreen.kt", "Exercises", hasBack = true, isRoot = true),
-        Screen(".../training/program/create/TrainingProgramListScreen.kt", "Program", hasBack = false, isRoot = true),
+        Screen(".../training/program/create/TrainingProgramListScreen.kt", "Programs", hasBack = false, isRoot = true),
         Screen(".../training/volume/VolumeCockpitScreen.kt", "Volume cockpit", hasBack = true),
         Screen(".../settings/SettingsScreen.kt", "Settings", hasBack = true)
     )

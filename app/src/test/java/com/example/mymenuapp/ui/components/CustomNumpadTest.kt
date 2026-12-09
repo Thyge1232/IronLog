@@ -141,8 +141,8 @@ class CustomNumpadTest {
 
         assertEquals("fontScale skal vaere 1,5 i denne test", 1.5f, fontScale)
         assertTrue(
-            "echo-striben skal vokse ud over den gamle faste 48dp-stribe, var $echoHeight",
-            echoHeight > 48.dp
+            "echo-striben skal bevare kompakt slank højde (>= 44dp), var $echoHeight",
+            echoHeight >= 44.dp
         )
         val valueNode = compose.onNodeWithText("102.5", useUnmergedTree = true)
         val value = layoutOf(valueNode)

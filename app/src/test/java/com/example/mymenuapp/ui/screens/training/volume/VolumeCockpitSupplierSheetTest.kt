@@ -144,7 +144,7 @@ class VolumeCockpitSupplierSheetTest {
         }
         val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
         every { targets.getAllTargetsFlow() } returns flowOf(
-            mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
+            mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 20, MuscleGroup.BACK to 10)
         )
         val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {

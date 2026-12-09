@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -52,7 +53,6 @@ import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.formatPercent
@@ -61,6 +61,7 @@ import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SheetContainer
@@ -346,13 +347,11 @@ private fun IncrementChipRow(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetGroupLabel("Weight increment")
         Box {
-            IronLogFilterChip(
-                selected = false,
+            AssistChip(
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     showMenu = true
                 },
-                minHeight = SecondaryActionHeight,
                 label = { Text(incrementLabel(incrementKg)) },
                 trailingIcon = {
                     Icon(
@@ -360,7 +359,10 @@ private fun IncrementChipRow(
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
-                }
+                },
+                shape = PillShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
             )
             IronLogOverflowMenu(
                 expanded = showMenu,

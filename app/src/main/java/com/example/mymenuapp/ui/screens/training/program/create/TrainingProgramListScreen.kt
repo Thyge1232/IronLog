@@ -85,12 +85,11 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.industrialSectionCardColor
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
-import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.DialogContainer
@@ -260,8 +259,9 @@ fun TrainingProgramListScreen(
             )
         },
         topBar = {
-            IronLogScreenHeader(
+            IronLogRootHeader(
                 title = "Programs",
+                onOpenSettings = onOpenSettings,
                 actions = {
                     if (uiState.programs.isNotEmpty()) {
                         IconButton(
@@ -279,7 +279,6 @@ fun TrainingProgramListScreen(
                             )
                         }
                     }
-                    SettingsTopBarAction(onClick = onOpenSettings)
                 }
             )
         }

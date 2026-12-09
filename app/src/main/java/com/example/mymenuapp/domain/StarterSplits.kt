@@ -233,6 +233,7 @@ object StarterSplits {
     ): List<ResolvedStarterDay<T>> {
         val lookup = exercises
             .sortedWith(compareBy<T>({ !isUnbranded(it) }, { idOf(it) }))
+            .distinctBy { normalizeExerciseName(nameOf(it)) }
             .associateBy { normalizeExerciseName(nameOf(it)) }
         val config = blockType.weekConfig(weekInBlock)
 

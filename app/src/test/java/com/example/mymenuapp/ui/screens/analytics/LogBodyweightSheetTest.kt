@@ -228,7 +228,7 @@ class LogBodyweightSheetTest {
         compose.onNodeWithText("Undo").performClick()
         assertTrue(undone)
 
-        compose.onNodeWithContentDescription("Delete weigh-in for 19 Oct").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Delete weigh-in for Yesterday, 19 Oct").performScrollTo().performClick()
         assertEquals(today.minusDays(1), deletedDate)
 
         compose.onNodeWithText("Yesterday, 19 Oct").performScrollTo().performClick()
