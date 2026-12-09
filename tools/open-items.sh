@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Hvad er åbent på tværs af ALLE aktive skærmmapper + Token-budget kontrol.
 #
-# Søger kun i aktive skærmmapper (ignorerer docs/arkiv/, docs/arkitektur/ og history/),
+# Søger i alle aktive .md-filer under docs/*/ (ignorerer docs/arkiv/, docs/arkitektur/,
+# docs/product-review/, docs/system-review/, history/ og maalbillede-v3/),
 # og kontrollerer samtidig at ingen aktiv status- eller hovedbogsfil bryder sit linjeloft
 # (AGENTS.md §4 "Lofter").
 set -uo pipefail
@@ -12,7 +13,9 @@ section() { printf '\n=== %s ===\n' "$1"; }
 
 # Find aktive skærmmapper (alt under docs/ undtagen arkiv, arkitektur, product-review, system-review)
 ACTIVE_LEDGER_FILES=()
+ACTIVE_SCAN_FILES=()
 for d in docs/*/; do
+  d="${d%/}"
   name="$(basename "$d")"
   case "$name" in
     arkiv|arkitektur|product-review|system-review) continue ;;
@@ -20,21 +23,24 @@ for d in docs/*/; do
   for f in "$d/owner_decisions.md" "$d/implementation_log.md" "$d/qa-report.md"; do
     [ -f "$f" ] && ACTIVE_LEDGER_FILES+=("$f")
   done
+  while IFS= read -r f; do
+    ACTIVE_SCAN_FILES+=("$f")
+  done < <(find "$d" -type f -name '*.md' ! -path '*/history/*' ! -path '*/maalbillede-v3/*' | sort)
 done
 
 section "Ejerbeslutninger der venter ([AUTO-BESLUTTET] / [ÅBEN])"
 while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
-  grep -rnE "\[(AUTO-BESLUTTET|ÅBEN)" "${ACTIVE_LEDGER_FILES[@]}" 2>/dev/null \
+  grep -rnE "\[(AUTO-BESLUTTET|ÅBEN)" "${ACTIVE_SCAN_FILES[@]}" 2>/dev/null \
     | grep -v "LUKKET" | cut -c1-160)
 
 section "BLOCKED / afventer"
 while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
-  grep -rn "BLOCKED\|afventer ejer" "${ACTIVE_LEDGER_FILES[@]}" 2>/dev/null \
+  grep -rn "BLOCKED\|afventer ejer" "${ACTIVE_SCAN_FILES[@]}" 2>/dev/null \
     | grep -i "status" | grep -v "LUKKET\|var \`BLOCKED\`" | cut -c1-160)
 
 section "QA-domme der ikke er PASS"
 while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
-  grep -rnE "^\| *[A-Za-z0-9./ -]+ *\| *(FAIL|RISK|CANNOT VERIFY|PARTIAL)" "${ACTIVE_LEDGER_FILES[@]}" 2>/dev/null \
+  grep -rnE "^\| *[A-Za-z0-9./ -]+ *\| *(FAIL|RISK|CANNOT VERIFY|PARTIAL)" "${ACTIVE_SCAN_FILES[@]}" 2>/dev/null \
     | grep -v "LUKKET" | cut -c1-160)
 
 section "Token-budget: Aktive filer over linjeloft (Orkestatorens arkiveringspligt)"
