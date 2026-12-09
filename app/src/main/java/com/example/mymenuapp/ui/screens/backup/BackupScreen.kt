@@ -24,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +50,7 @@ import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
@@ -209,9 +209,9 @@ fun BackupScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
-            SnackbarHost(
-                snackbarHostState,
-                Modifier.padding(bottom = LocalBottomBarPadding.current)
+            IronLogSnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
             )
         },
         topBar = {

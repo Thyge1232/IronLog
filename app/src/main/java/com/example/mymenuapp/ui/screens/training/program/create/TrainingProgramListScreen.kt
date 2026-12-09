@@ -8,6 +8,7 @@ import com.composables.icons.lucide.CaseSensitive
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
@@ -40,8 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,14 +73,16 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogRootHeader
+import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
+import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.formatRecencyBucket
-import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
+import com.example.mymenuapp.ui.theme.DialogContainer
+import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -137,7 +137,6 @@ fun TrainingProgramListScreen(
     val haptic = LocalHapticFeedback.current
 
     val listState = rememberLazyListState()
-    val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
     // Transient: dies with this composition, not with the programs it controls.
     var openMenuForId by remember { mutableStateOf<Long?>(null) }
@@ -220,51 +219,34 @@ fun TrainingProgramListScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
-            SnackbarHost(
+            IronLogSnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
-            ) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionColor = MaterialTheme.colorScheme.primary,
-                    shape = MaterialTheme.shapes.large
-                )
-            }
-        },
-        topBar = {
-            IronLogRootHeader(
-                title = "Program",
-                onOpenSettings = onOpenSettings
+                modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
             )
         },
-        floatingActionButton = {
-            if (uiState.programs.isNotEmpty()) {
-                IronLogExtendedFab(
-                    expanded = fabExpanded,
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        onCreateNewProgram()
-                    },
-                    text = {
-                        Text(
-                            "Create program",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight(650)
-                        )
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    contentDescription = "Create program",
-                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
-                )
-            }
+        topBar = {
+            IronLogScreenHeader(
+                title = "Program",
+                actions = {
+                    if (uiState.programs.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                haptic.perform(TouchRole.COMMIT)
+                                onCreateNewProgram()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Lucide.Plus,
+                                contentDescription = "Create program",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    SettingsTopBarAction(onClick = onOpenSettings)
+                }
+            )
         }
     ) { innerPadding ->
         if (uiState.isLoading) {
@@ -312,7 +294,7 @@ fun TrainingProgramListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp + LocalBottomBarPadding.current),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + LocalBottomBarPadding.current),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(
@@ -382,8 +364,8 @@ private fun RenameProgramDialog(
             haptic.perform(TouchRole.TICK)
             onDismiss()
         },
-        shape = RoundedCornerShape(20.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = DialogShape,
+        containerColor = DialogContainer,
         title = {
             Text(
                 text = "Rename program",

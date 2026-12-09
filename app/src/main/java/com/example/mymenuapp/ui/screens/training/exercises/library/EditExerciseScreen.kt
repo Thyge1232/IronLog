@@ -36,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -74,7 +73,8 @@ import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -215,11 +215,18 @@ fun EditExerciseScreen(
             uiState.brand.trim() != uiState.originalBrand -> "brand"
             else -> "name"
         }
+        val setHistoryCopy = when {
+            uiState.loggedSetCount == 1 -> "This exercise has 1 logged set. Update existing keeps it on this exercise; " +
+                "Save as new leaves it on the old one."
+            uiState.loggedSetCount > 1 -> "This exercise has ${uiState.loggedSetCount} logged sets. " +
+                "Update existing keeps them on this exercise; Save as new leaves them on the old one."
+            else -> "This exercise has logged sets. Update existing keeps them on this exercise; " +
+                "Save as new leaves them on the old one."
+        }
         // Tre synlige valg: "Save as new" må ikke være den skjulte dismiss (UX-026).
         BrandChangeDialog(
             title = "Change $changeKind?",
-            body = "This exercise has logged sets. Update existing keeps them on this exercise; " +
-                "Save as new leaves them on the old one.",
+            body = setHistoryCopy,
             onUpdateExisting = { viewModel.saveExercise(renameConfirmed = true) },
             onSaveAsNew = { viewModel.saveExercise(asNew = true) },
             onCancel = { viewModel.dismissBrandChange() }
@@ -241,7 +248,7 @@ fun EditExerciseScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
         topBar = {
             Row(
                 modifier = Modifier
@@ -528,33 +535,39 @@ private fun BrandChangeDialog(
         },
         text = { Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         confirmButton = {
-            IronLogPrimaryButton(
-                text = "Update existing",
-                onClick = {
-                    haptic.perform(TouchRole.COMMIT)
-                    onUpdateExisting()
-                },
-                height = SecondaryActionHeight,
-                shape = PillShape
-            )
-        },
-        dismissButton = {
-            Column(horizontalAlignment = Alignment.End) {
-                TextButton(
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IronLogPrimaryButton(
+                    text = "Update existing",
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onUpdateExisting()
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                IronLogSecondaryButton(
+                    text = "Save as new",
                     onClick = {
                         haptic.perform(TouchRole.TICK)
                         onSaveAsNew()
-                    }
-                ) {
-                    Text("Save as new")
-                }
-                IronLogTertiaryButton(
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                TextButton(
                     onClick = {
                         haptic.perform(TouchRole.TICK)
                         onCancel()
                     },
-                    height = SecondaryActionHeight,
-                    shape = PillShape
+                    shape = PillShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = SecondaryActionHeight)
                 ) {
                     Text("Cancel")
                 }

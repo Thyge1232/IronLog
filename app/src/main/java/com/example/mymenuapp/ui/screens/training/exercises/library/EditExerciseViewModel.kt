@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -48,6 +49,8 @@ data class EditExerciseUiState(
     val originalBrand: String = "",
     val originalEquipment: EquipmentType? = null,
     val showBrandChangeDialog: Boolean = false,
+    /** Antal gennemførte sæt for øvelsen, så [BrandChangeDialog] viser omfanget af ændringen. */
+    val loggedSetCount: Int = 0,
     /** Sættes når navn, udstyr og brand allerede findes; dialogen tilbyder at opdatere den række. */
     val pendingDuplicateId: Long? = null
 )
@@ -57,7 +60,8 @@ internal const val MAX_MUSCLES_PER_ROW = 2
 @HiltViewModel
 class EditExerciseViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    private val exerciseDao: ExerciseDao
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(restoredState())
     val uiState: StateFlow<EditExerciseUiState> = _uiState.asStateFlow()
@@ -274,7 +278,13 @@ class EditExerciseViewModel @Inject constructor(
                 if (!isNew && !renameConfirmed && (nameChanged || gearChanged) &&
                     exerciseRepository.hasHistory(historyId)
                 ) {
-                    updateState { it.copy(showBrandChangeDialog = true) }
+                    val loggedSetCount = exerciseDao.getCompletedSetCount(historyId)
+                    updateState {
+                        it.copy(
+                            showBrandChangeDialog = true,
+                            loggedSetCount = loggedSetCount
+                        )
+                    }
                     return@launch
                 }
                 val primaries = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles)

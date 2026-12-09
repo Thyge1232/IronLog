@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -30,7 +31,8 @@ class EditExerciseNoticeTest {
     val compose = createComposeRule()
 
     private val repository = mockk<ExerciseRepository>()
-    private val viewModel = EditExerciseViewModel(repository, SavedStateHandle())
+    private val exerciseDao = mockk<ExerciseDao>(relaxed = true)
+    private val viewModel = EditExerciseViewModel(repository, SavedStateHandle(), exerciseDao)
 
     private fun showScreen(): StateRestorationTester {
         coEvery { repository.getExerciseById(EXERCISE_ID) } returns Exercise(

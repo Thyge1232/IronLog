@@ -25,16 +25,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -70,16 +69,16 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.IronLogRootHeader
+import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
+import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
 import com.example.mymenuapp.ui.screens.analytics.chartPeriodSpanLabel
-import com.example.mymenuapp.ui.components.IronLogExtendedFab
-import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -88,6 +87,7 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
 import java.util.Locale
 
 // Testhåndtag: rækken rulles og fanges alene i ExerciseLibraryScreenshotTest.
@@ -122,8 +122,6 @@ fun ExerciseLibraryScreen(
 
     val chipScrollState = rememberLazyListState()
     var showMuscleFilterSheet by rememberSaveable { mutableStateOf(false) }
-
-    val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
     val view = LocalView.current
     val effectiveNavController = navController ?: remember(view) {
@@ -251,7 +249,7 @@ fun ExerciseLibraryScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
-            SnackbarHost(
+            IronLogSnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .padding(bottom = 16.dp + LocalBottomBarPadding.current)
@@ -283,10 +281,25 @@ fun ExerciseLibraryScreen(
                         }
                     )
                 } else {
-                    IronLogRootHeader(
+                    IronLogScreenHeader(
                         title = "Exercises",
                         onBack = onBack.takeIf { isBatchAddMode },
-                        onOpenSettings = onOpenSettings
+                        actions = {
+                            if (!showsEmptyCreateCta && !uiState.loadFailed && !isBatchAddMode) {
+                                IconButton(
+                                    onClick = onCreateExercise,
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Lucide.Plus,
+                                        contentDescription = "Create exercise",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            SettingsTopBarAction(onClick = onOpenSettings)
+                        }
                     )
                 }
 
@@ -367,29 +380,6 @@ fun ExerciseLibraryScreen(
                     }
                 }
             }
-        },
-        floatingActionButton = {
-            if (!showsEmptyCreateCta && !uiState.loadFailed && !selectionMode && !isBatchAddMode) {
-                IronLogExtendedFab(
-                    expanded = fabExpanded,
-                    onClick = onCreateExercise,
-                    text = {
-                        Text(
-                            "Create exercise",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    },
-                    icon = {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    },
-                    contentDescription = "Create exercise",
-                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
-                )
-            }
         }
     ) { innerPadding ->
         Box(
@@ -461,7 +451,7 @@ fun ExerciseLibraryScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag(ExerciseLibraryListTag),
-                    contentPadding = PaddingValues(bottom = 108.dp + LocalBottomBarPadding.current) // #17: ≥88dp gulv
+                    contentPadding = PaddingValues(bottom = 24.dp + LocalBottomBarPadding.current)
                 ) {
                     exerciseLibraryGroups(
                         uiState = uiState,

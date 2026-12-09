@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -40,7 +41,11 @@ class EditExerciseDeleteTest {
     }
 
     private fun render(repository: ExerciseRepository, onBack: () -> Unit) {
-        val viewModel = EditExerciseViewModel(repository, SavedStateHandle())
+        val viewModel = EditExerciseViewModel(
+            repository,
+            SavedStateHandle(),
+            mockk<ExerciseDao>(relaxed = true)
+        )
         compose.setContent {
             IronLogTheme {
                 EditExerciseScreen(
