@@ -83,6 +83,7 @@ class ProgramBuilderViewModelTest {
                 hasSeenAiDisclaimer = false
             )
         )
+        every { userPrefsRepository.observeAllExerciseRestSeconds() } returns flowOf(emptyMap())
         viewModel = ProgramBuilderViewModel(
             json, programRepository, exerciseRepository, trainingProgramRepository,
             loggingRepository, targetRepository, userPrefsRepository, testDispatcher, timeSource
@@ -2601,5 +2602,110 @@ class ProgramBuilderViewModelTest {
             val updated = viewModel.uiState.value.days.single().exercises.single()
             assertNull(updated.previousTargetWeight)
             assertEquals(85.0, updated.loadedTargetWeight!!, 0.0)
+        }
+
+    @Test
+    fun `duplicateDay clones day name as Copy with fresh slots and supports undo`() =
+        runTest(testDispatcher) {
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.single().id
+            viewModel.updateDayName(dayId, "Push A")
+            coEvery { exerciseRepository.getExercisesByIds(setOf(1L)) } returns listOf(
+                Exercise(id = 1L, name = "Bench Press", preferredIncrementKg = 2.5f)
+            )
+            viewModel.onExercisesBatchSelected(dayId, listOf(1L))
+            val origSlotId = viewModel.uiState.value.days.single().exercises.single().id
+
+            viewModel.duplicateDay(dayId)
+
+            val days = viewModel.uiState.value.days
+            assertEquals(listOf("Push A", "Push A (Copy)"), days.map { it.name })
+            val copy = days[1]
+            assertEquals(copy.id, viewModel.uiState.value.expandedDayId)
+            assertEquals(1, copy.exercises.size)
+            assertEquals("Bench Press", copy.exercises.single().exerciseName)
+            assertTrue(copy.exercises.single().id != origSlotId)
+
+            viewModel.undo()
+            assertEquals(listOf("Push A"), viewModel.uiState.value.days.map { it.name })
+        }
+
+    @Test
+    fun `duplicateDay enforces MAX_DAYS_PER_ROTATION`() = runTest(testDispatcher) {
+        repeat(MAX_DAYS_PER_ROTATION) { viewModel.addDay() }
+        val firstDayId = viewModel.uiState.value.days.first().id
+
+        viewModel.duplicateDay(firstDayId)
+
+        assertEquals(MAX_DAYS_PER_ROTATION, viewModel.uiState.value.days.size)
+    }
+
+    @Test
+    fun `onExerciseReplaced swaps exercise metadata while preserving sets reps and preset`() =
+        runTest(testDispatcher) {
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.single().id
+            coEvery { exerciseRepository.getExercisesByIds(setOf(1L)) } returns listOf(
+                Exercise(id = 1L, name = "Bench Press", preferredIncrementKg = 2.5f)
+            )
+            coEvery { exerciseRepository.getExercisesByIds(setOf(2L)) } returns listOf(
+                Exercise(
+                    id = 2L,
+                    name = "Incline Dumbbell Press",
+                    preferredIncrementKg = 2.0f,
+                    primaryMuscles = listOf(MuscleGroup.CHEST)
+                )
+            )
+            viewModel.onExercisesBatchSelected(dayId, listOf(1L))
+            val slotId = viewModel.uiState.value.days.single().exercises.single().id
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+            viewModel.updateExerciseSlot(dayId, slotId, autoSave = false) {
+                it.copy(sets = "4", reps = "10", weight = "80", previousTargetWeight = 77.5)
+            }
+
+            viewModel.beginReplaceExercise(dayId, slotId)
+            viewModel.onExerciseReplaced(dayId, slotId, 2L)
+
+            val replaced = viewModel.uiState.value.days.single().exercises.single()
+            assertEquals(2L, replaced.exerciseId)
+            assertEquals("Incline Dumbbell Press", replaced.exerciseName)
+            assertEquals(2.0f, replaced.preferredIncrementKg, 0.001f)
+            assertEquals("4", replaced.sets)
+            assertEquals("10", replaced.reps)
+            assertEquals("80", replaced.weight)
+            assertEquals(ProgressionPreset.STRAIGHT_SETS, replaced.progressionPreset)
+            assertNull(replaced.previousTargetWeight)
+        }
+
+    @Test
+    fun `setWeightIncrement updates slot increment and syncs strategy JSON`() =
+        runTest(testDispatcher) {
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.single().id
+            coEvery { exerciseRepository.getExercisesByIds(setOf(1L)) } returns listOf(
+                Exercise(id = 1L, name = "Lateral Raise", preferredIncrementKg = 2.5f)
+            )
+            viewModel.onExercisesBatchSelected(dayId, listOf(1L))
+            val slotId = viewModel.uiState.value.days.single().exercises.single().id
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.DOUBLE_PROGRESSION)
+
+            viewModel.setWeightIncrement(dayId, slotId, 1.25f)
+
+            val updated = viewModel.uiState.value.days.single().exercises.single()
+            assertEquals(1.25f, updated.preferredIncrementKg, 0.001f)
+            val parsed = ProgressionStrategyParser.parseOrNull(updated.progressionStrategyJson, json)
+                as ProgressionStrategy.DoubleProgression
+            assertEquals(1.25f, parsed.smallestIncrementKg, 0.001f)
+        }
+
+    @Test
+    fun `setExerciseRestSeconds writes through to UserPreferencesRepository`() =
+        runTest(testDispatcher) {
+            coEvery { userPrefsRepository.setExerciseRestSeconds(any(), any()) } returns Unit
+
+            viewModel.setExerciseRestSeconds(12L, 150)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { userPrefsRepository.setExerciseRestSeconds(12L, 150) }
         }
 }

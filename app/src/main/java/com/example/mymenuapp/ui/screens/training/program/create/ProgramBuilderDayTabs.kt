@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +18,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -52,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -63,6 +69,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
@@ -77,6 +84,7 @@ import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesHorizontal
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SpatialFastSpring
@@ -99,11 +107,14 @@ internal fun DayTabsRow(
     onRenameDay: (Long, String) -> Unit,
     onToggleRestDay: (Long) -> Unit,
     onRequestDeleteDay: (Long) -> Unit,
+    onDuplicateDay: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val selectedIndex = days.indexOfFirst { it.id == selectedDayId }
     val selectedDay = days.getOrNull(selectedIndex)
     val haptic = LocalHapticFeedback.current
+    val isLargeFont = LocalDensity.current.fontScale >= 1.3f
+    val motion = motionEnabled()
     var showMenu by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     // Dage fra første ikke-tomme liste animeres ikke ind (asynkron indlæsning); kun nyoprettede gør.
@@ -114,79 +125,140 @@ internal fun DayTabsRow(
         }
     }
     val initialDayKeys = seenDayKeys
-    Row(
+    Column(
         modifier = modifier
             .testTag(DayTabsRowTag)
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding, vertical = 4.dp),
-        verticalAlignment = Alignment.Top
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (days.isEmpty()) {
             AddDayTab(onClick = onAddDay, showLabel = true)
         } else {
-            // Dagene ombrydes i stedet for at scrolle, så alle dage og "+" altid er synlige (#111).
-            FlowRow(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                days.forEachIndexed { index, day ->
-                    key(day.uiKey) {
-                        DayTab(
-                            day = day,
-                            isSelected = day.id == selectedDayId,
-                            animateIn = initialDayKeys != null && day.uiKey !in initialDayKeys,
-                            canMoveBack = index > 0,
-                            canMoveForward = index < days.lastIndex,
-                            onSelect = { onSelect(day.id) },
-                            onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
-                            onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } }
-                        )
+            if (isLargeFont) {
+                val listState = rememberLazyListState()
+                LaunchedEffect(selectedDayId, days.size) {
+                    if (selectedIndex in days.indices) {
+                        if (motion) listState.animateScrollToItem(selectedIndex)
+                        else listState.scrollToItem(selectedIndex)
                     }
                 }
-                AddDayTab(onClick = onAddDay, showLabel = false)
-            }
-            Spacer(Modifier.width(4.dp))
-            Box {
-                IconButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        showMenu = true
-                    },
-                    enabled = selectedDay != null,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag(DayTabsMenuTag)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = selectedDay?.let { "More options for ${it.name}" } ?: "Day options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                if (selectedDay != null) {
-                    IronLogOverflowMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                        header = selectedDay.name,
-                        offset = DpOffset(0.dp, 4.dp)
+                    LazyRow(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .scrollAwareFadeEdgesHorizontal(
+                                color = MaterialTheme.colorScheme.background,
+                                canScrollStart = { listState.canScrollBackward },
+                                canScrollEnd = { listState.canScrollForward }
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        DayMenuItems(
-                            day = selectedDay,
-                            canMoveBack = selectedIndex > 0,
-                            canMoveForward = selectedIndex < days.lastIndex,
-                            onDismiss = { showMenu = false },
-                            onRename = { showRename = true },
-                            onMoveBack = {
-                                days.getOrNull(selectedIndex - 1)?.let { onReorderDay(selectedDay.id, it.id) }
+                        itemsIndexed(days, key = { _, day -> day.uiKey }) { index, day ->
+                            DayTab(
+                                day = day,
+                                isSelected = day.id == selectedDayId,
+                                animateIn = initialDayKeys != null && day.uiKey !in initialDayKeys,
+                                canMoveBack = index > 0,
+                                canMoveForward = index < days.lastIndex,
+                                onSelect = { onSelect(day.id) },
+                                onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
+                                onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } }
+                            )
+                        }
+                    }
+                    AddDayTab(onClick = onAddDay, showLabel = false)
+                }
+            } else {
+                // Dagene ombrydes ved normal skrift, så alle dage og "+" altid er synlige (#111).
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    days.forEachIndexed { index, day ->
+                        key(day.uiKey) {
+                            DayTab(
+                                day = day,
+                                isSelected = day.id == selectedDayId,
+                                animateIn = initialDayKeys != null && day.uiKey !in initialDayKeys,
+                                canMoveBack = index > 0,
+                                canMoveForward = index < days.lastIndex,
+                                onSelect = { onSelect(day.id) },
+                                onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
+                                onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } }
+                            )
+                        }
+                    }
+                    AddDayTab(onClick = onAddDay, showLabel = false)
+                }
+            }
+            if (selectedDay != null) {
+                val daySummary = when {
+                    selectedDay.isRestDay -> "Rest day"
+                    selectedDay.exercises.isEmpty() -> "No exercises"
+                    selectedDay.exercises.size == 1 -> "1 exercise"
+                    else -> "${selectedDay.exercises.size} exercises"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${selectedDay.name} · $daySummary",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Box {
+                        IconButton(
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                showMenu = true
                             },
-                            onMoveForward = {
-                                days.getOrNull(selectedIndex + 1)?.let { onReorderDay(selectedDay.id, it.id) }
-                            },
-                            onToggleRestDay = { onToggleRestDay(selectedDay.id) },
-                            onDelete = { onRequestDeleteDay(selectedDay.id) }
-                        )
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag(DayTabsMenuTag)
+                        ) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "More options for ${selectedDay.name}",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IronLogOverflowMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            header = selectedDay.name,
+                            offset = DpOffset(0.dp, 4.dp)
+                        ) {
+                            DayMenuItems(
+                                day = selectedDay,
+                                canMoveBack = selectedIndex > 0,
+                                canMoveForward = selectedIndex < days.lastIndex,
+                                onDismiss = { showMenu = false },
+                                onRename = { showRename = true },
+                                onDuplicate = { onDuplicateDay(selectedDay.id) },
+                                onMoveBack = {
+                                    days.getOrNull(selectedIndex - 1)?.let { onReorderDay(selectedDay.id, it.id) }
+                                },
+                                onMoveForward = {
+                                    days.getOrNull(selectedIndex + 1)?.let { onReorderDay(selectedDay.id, it.id) }
+                                },
+                                onToggleRestDay = { onToggleRestDay(selectedDay.id) },
+                                onDelete = { onRequestDeleteDay(selectedDay.id) }
+                            )
+                        }
                     }
                 }
             }
@@ -211,6 +283,7 @@ private fun DayMenuItems(
     canMoveForward: Boolean,
     onDismiss: () -> Unit,
     onRename: () -> Unit,
+    onDuplicate: () -> Unit,
     onMoveBack: () -> Unit,
     onMoveForward: () -> Unit,
     onToggleRestDay: () -> Unit,
@@ -231,6 +304,22 @@ private fun DayMenuItems(
             haptic.perform(TouchRole.TICK)
             onDismiss()
             onRename()
+        }
+    )
+    DropdownMenuItem(
+        text = { Text("Duplicate day") },
+        leadingIcon = {
+            Icon(
+                Icons.Default.ContentCopy,
+                null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onDismiss()
+            onDuplicate()
         }
     )
     DropdownMenuItem(

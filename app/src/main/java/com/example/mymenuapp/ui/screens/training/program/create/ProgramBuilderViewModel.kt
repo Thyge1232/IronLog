@@ -166,9 +166,24 @@ class ProgramBuilderViewModel @Inject constructor(
     val pendingAddExerciseDayId: StateFlow<Long?> =
         savedStateHandle.getStateFlow(KEY_PENDING_ADD_EXERCISE_DAY_ID, null)
 
+    val pendingReplaceDayId: StateFlow<Long?> =
+        savedStateHandle.getStateFlow(KEY_PENDING_REPLACE_DAY_ID, null)
+
+    val pendingReplaceSlotId: StateFlow<Long?> =
+        savedStateHandle.getStateFlow(KEY_PENDING_REPLACE_SLOT_ID, null)
+
     /** Remembers the day before the screen switches to the library. */
     fun beginAddExercise(dayId: Long) {
+        savedStateHandle[KEY_PENDING_REPLACE_DAY_ID] = null
+        savedStateHandle[KEY_PENDING_REPLACE_SLOT_ID] = null
         savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = dayId
+    }
+
+    /** Remembers the day and slot before switching to the library to replace an exercise. */
+    fun beginReplaceExercise(dayId: Long, slotId: Long) {
+        savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
+        savedStateHandle[KEY_PENDING_REPLACE_DAY_ID] = dayId
+        savedStateHandle[KEY_PENDING_REPLACE_SLOT_ID] = slotId
     }
 
     private val _pendingRpeCustom = MutableStateFlow<PendingRpeCustom?>(null)
@@ -236,6 +251,10 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _hiddenMuscles = MutableStateFlow<Set<MuscleGroup>>(emptySet())
+    private val _exerciseRestSeconds = MutableStateFlow<Map<Long, Int>>(emptyMap())
+    val exerciseRestSeconds: StateFlow<Map<Long, Int>> = _exerciseRestSeconds.asStateFlow()
+    private val _defaultRestTimerSeconds = MutableStateFlow(180)
+    val defaultRestTimerSeconds: StateFlow<Int> = _defaultRestTimerSeconds.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -245,8 +264,16 @@ class ProgramBuilderViewModel @Inject constructor(
         }
         viewModelScope.launch {
             userPrefsRepository.userPreferencesFlow
-                .map { it.hiddenMuscleGroups }.distinctUntilChanged()
-                .collect { _hiddenMuscles.value = it }
+                .map { it.hiddenMuscleGroups to it.restTimerSeconds }.distinctUntilChanged()
+                .collect { (hidden, defaultRest) ->
+                    _hiddenMuscles.value = hidden
+                    _defaultRestTimerSeconds.value = defaultRest
+                }
+        }
+        viewModelScope.launch {
+            userPrefsRepository.observeAllExerciseRestSeconds()
+                .catch { e -> Log.e("IronLog", "Exercise rest flow crashed", e); emit(emptyMap()) }
+                .collect { _exerciseRestSeconds.value = it }
         }
         viewModelScope.launch {
             combine(
@@ -385,6 +412,8 @@ class ProgramBuilderViewModel @Inject constructor(
         _deleteConfirmDayId.value = null
         _pendingRpeCustom.value = null
         savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
+        savedStateHandle[KEY_PENDING_REPLACE_DAY_ID] = null
+        savedStateHandle[KEY_PENDING_REPLACE_SLOT_ID] = null
         editVersion = 0L
         savedVersion = 0L
         inFlightFlushVersion = null
@@ -623,6 +652,8 @@ class ProgramBuilderViewModel @Inject constructor(
         _deleteConfirmDayId.value = null
         _pendingRpeCustom.value = null
         savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
+        savedStateHandle[KEY_PENDING_REPLACE_DAY_ID] = null
+        savedStateHandle[KEY_PENDING_REPLACE_SLOT_ID] = null
 
         loadJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, activeInput = null) }
@@ -642,9 +673,25 @@ class ProgramBuilderViewModel @Inject constructor(
                 val exerciseMap =
                     exerciseRepository.getExercisesByIds(allExerciseIds).associateBy { it.id }
 
-                val dayDrafts = buildDayDrafts(
+                val rawDrafts = buildDayDrafts(
                     daysWithSlots, exerciseMap, blockType, weekInBlock
                 )
+                val dayDrafts = rawDrafts.map { day ->
+                    day.copy(
+                        exercises = day.exercises.map { slot ->
+                            val strategyIncrement = slot.progressionStrategyJson?.let { raw ->
+                                ProgressionStrategyParser.smallestIncrementKg(parseStrategy(json, raw))
+                            }?.takeIf { it > 0f }
+                            if (strategyIncrement != null &&
+                                kotlin.math.abs(strategyIncrement - slot.preferredIncrementKg) > 1e-6f
+                            ) {
+                                slot.copy(preferredIncrementKg = strategyIncrement)
+                            } else {
+                                slot
+                            }
+                        }.toImmutableList()
+                    )
+                }.toImmutableList()
 
                 _uiState.update { state ->
                     state.copy(
@@ -701,8 +748,25 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** Keeps progressionStrategyJson in sync with slot edits across all presets so UI/cockpit agree before save. */
     private fun ExerciseSlotDraft.withSyncedStrategyJson(): ExerciseSlotDraft = when (progressionPreset) {
-        ProgressionPreset.CUSTOM ->
-            copy(progressionStrategyJson = syncCustomStrategyJson(json, this) ?: progressionStrategyJson)
+        ProgressionPreset.CUSTOM -> {
+            val parsed = progressionStrategyJson?.let {
+                ProgressionStrategyParser.parseOrNull(it, json) as? ProgressionStrategy.RpeAuto
+            }
+            if (parsed != null) {
+                copy(
+                    progressionStrategyJson = json.encodeToString(
+                        ProgressionStrategy.serializer(),
+                        parsed.copy(
+                            targetReps = reps.toIntOrNull() ?: parsed.targetReps,
+                            targetRpe = rpe.toFloatOrNull() ?: parsed.targetRpe,
+                            smallestIncrementKg = preferredIncrementKg
+                        )
+                    )
+                )
+            } else {
+                copy(progressionStrategyJson = syncCustomStrategyJson(json, this) ?: progressionStrategyJson)
+            }
+        }
         ProgressionPreset.STRAIGHT_SETS ->
             copy(progressionStrategyJson = createStraightSetsJson(json, this))
         ProgressionPreset.DOUBLE_PROGRESSION -> {
@@ -711,10 +775,9 @@ class ProgramBuilderViewModel @Inject constructor(
             val minReps = reps.toIntOrNull() ?: current?.minReps ?: 8
             val maxReps = maxOf(current?.maxReps ?: (minReps + 4), minReps)
             val targetRpe = rpe.toFloatOrNull() ?: current?.targetRpe ?: 8.0f
-            val increment = current?.smallestIncrementKg ?: preferredIncrementKg
             copy(
                 progressionStrategyJson = createDoubleProgressionJson(
-                    json, minReps, maxReps, targetRpe, increment
+                    json, minReps, maxReps, targetRpe, preferredIncrementKg
                 )
             )
         }
@@ -726,16 +789,82 @@ class ProgramBuilderViewModel @Inject constructor(
                 ProgressionStrategyParser.parseOrNull(it, json) as? ProgressionStrategy.RpeAuto
             }
             val nextReps = reps.toIntOrNull()
-            if (strategy != null && nextReps != null && nextReps != strategy.targetReps) {
+            if (strategy != null &&
+                ((nextReps != null && nextReps != strategy.targetReps) ||
+                    kotlin.math.abs(preferredIncrementKg - strategy.smallestIncrementKg) > 1e-6f)
+            ) {
                 copy(
                     progressionStrategyJson = json.encodeToString(
                         ProgressionStrategy.serializer(),
-                        strategy.copy(targetReps = nextReps)
+                        strategy.copy(
+                            targetReps = nextReps ?: strategy.targetReps,
+                            smallestIncrementKg = preferredIncrementKg
+                        )
+                    )
+                )
+            } else if (strategy == null) {
+                val state = _uiState.value
+                copy(
+                    progressionStrategyJson = createBlockDefaultJsonForWeek(
+                        json, reps.ifBlank { "8" }, state.blockType, state.weekInBlock, preferredIncrementKg
                     )
                 )
             } else this
         }
         ProgressionPreset.NONE -> this
+    }
+
+    fun setWeightIncrement(dayId: Long, slotId: Long, incrementKg: Float) {
+        if (!incrementKg.isFinite() || incrementKg <= 0f) return
+        val slot = _uiState.value.days.firstOrNull { it.id == dayId }
+            ?.exercises?.firstOrNull { it.id == slotId } ?: return
+        if (kotlin.math.abs(slot.preferredIncrementKg - incrementKg) < 1e-6f) return
+        pushUndo()
+        updateExerciseSlot(dayId, slotId) { current ->
+            current.copy(preferredIncrementKg = incrementKg)
+        }
+        finalizeUndo()
+    }
+
+    fun setExerciseRestSeconds(exerciseId: Long, seconds: Int) {
+        viewModelScope.launch {
+            try {
+                userPrefsRepository.setExerciseRestSeconds(exerciseId, seconds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _snackbarEvent.emit(BuilderSnackbar("Could not save rest timer."))
+            }
+        }
+    }
+
+    fun onExerciseReplaced(dayId: Long, slotId: Long, newExerciseId: Long) {
+        viewModelScope.launch {
+            val ex = exerciseRepository.getExercisesByIds(setOf(newExerciseId)).firstOrNull()
+            val resolvedDayId = savedStateHandle.get<Long>(KEY_PENDING_REPLACE_DAY_ID) ?: dayId
+            val resolvedSlotId = savedStateHandle.get<Long>(KEY_PENDING_REPLACE_SLOT_ID) ?: slotId
+            savedStateHandle[KEY_PENDING_REPLACE_DAY_ID] = null
+            savedStateHandle[KEY_PENDING_REPLACE_SLOT_ID] = null
+            if (ex == null) return@launch
+            val exists = _uiState.value.days.any { d ->
+                d.id == resolvedDayId && d.exercises.any { it.id == resolvedSlotId }
+            }
+            if (!exists) return@launch
+            pushUndo()
+            updateExerciseSlot(resolvedDayId, resolvedSlotId) { slot ->
+                slot.copy(
+                    exerciseId = ex.id,
+                    exerciseName = ex.name,
+                    brand = ex.brand,
+                    equipment = ex.equipment?.name,
+                    preferredIncrementKg = ex.preferredIncrementKg,
+                    primaryMuscles = ex.primaryMuscles,
+                    previousTargetWeight = null
+                )
+            }
+            finalizeUndo()
+            _snackbarEvent.emit(BuilderSnackbar("Replaced with ${ex.name}", withUndo = true))
+        }
     }
 
     // ─── PROGRAM NAME / DAYS ────────────────────────────────────────────────
@@ -770,6 +899,53 @@ class ProgramBuilderViewModel @Inject constructor(
             state.copy(
                 days = updatedDays,
                 expandedDayId = newDay.id,
+                isDirty = true,
+                canSave = evaluateCanSave(state.programName, updatedDays)
+            )
+        }
+        triggerAutoSave()
+    }
+
+    fun duplicateDay(dayId: Long) {
+        numpad.commitActiveInput()
+        val sourceIndex = _uiState.value.days.indexOfFirst { it.id == dayId }
+        if (sourceIndex < 0) return
+        if (_uiState.value.days.size >= MAX_DAYS_PER_ROTATION) {
+            viewModelScope.launch {
+                _snackbarEvent.emit(
+                    BuilderSnackbar("A program holds at most $MAX_DAYS_PER_ROTATION days")
+                )
+            }
+            return
+        }
+        pushUndo()
+        editVersion++
+        _uiState.update { state ->
+            val sourceDay = state.days.getOrNull(sourceIndex) ?: return@update state
+            val newDayId = generateTempId()
+            val copiedExercises = sourceDay.exercises.map { slot ->
+                val newSlotId = generateTempId()
+                slot.copy(
+                    id = newSlotId,
+                    uiKey = newSlotId,
+                    previousTargetWeight = null,
+                    loadedTargetWeight = slot.weight.toDoubleOrNull(),
+                    loadedReps = slot.reps
+                )
+            }.toImmutableList()
+            val copiedDay = WorkoutDayDraft(
+                id = newDayId,
+                uiKey = newDayId,
+                name = "${sourceDay.name} (Copy)",
+                isRestDay = sourceDay.isRestDay,
+                exercises = copiedExercises
+            )
+            val updatedDays = state.days.toMutableList().apply {
+                add(sourceIndex + 1, copiedDay)
+            }.toImmutableList()
+            state.copy(
+                days = updatedDays,
+                expandedDayId = copiedDay.id,
                 isDirty = true,
                 canSave = evaluateCanSave(state.programName, updatedDays)
             )
@@ -911,6 +1087,12 @@ class ProgramBuilderViewModel @Inject constructor(
         val remappedPendingDayId = savedStateHandle.get<Long?>(KEY_PENDING_ADD_EXERCISE_DAY_ID)
             ?.let { id -> outcome.dayIdMap[id] ?: id }
         savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = remappedPendingDayId
+        val remappedReplaceDayId = savedStateHandle.get<Long?>(KEY_PENDING_REPLACE_DAY_ID)
+            ?.let { id -> outcome.dayIdMap[id] ?: id }
+        savedStateHandle[KEY_PENDING_REPLACE_DAY_ID] = remappedReplaceDayId
+        val remappedReplaceSlotId = savedStateHandle.get<Long?>(KEY_PENDING_REPLACE_SLOT_ID)
+            ?.let { id -> outcome.slotIdMap[id] ?: id }
+        savedStateHandle[KEY_PENDING_REPLACE_SLOT_ID] = remappedReplaceSlotId
         _pendingRpeCustom.update { pending ->
             pending?.copy(
                 dayId = outcome.dayIdMap[pending.dayId] ?: pending.dayId,
@@ -1177,6 +1359,8 @@ class ProgramBuilderViewModel @Inject constructor(
 }
 
 private const val KEY_PENDING_ADD_EXERCISE_DAY_ID = "pending_add_exercise_day_id"
+private const val KEY_PENDING_REPLACE_DAY_ID = "pending_replace_day_id"
+private const val KEY_PENDING_REPLACE_SLOT_ID = "pending_replace_slot_id"
 
 private val EMPTY_VOLUME_SUMMARY = VolumeSummary(
     rows = emptyList(),

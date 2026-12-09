@@ -9,6 +9,8 @@ import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +18,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -29,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
@@ -52,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
@@ -72,6 +78,7 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.industrialSectionCardColor
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
@@ -81,11 +88,13 @@ import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
 import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.formatRecencyBucket
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.DialogContainer
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -114,10 +123,27 @@ internal fun programMeta(summary: ProgramSummary): String {
     }
 }
 
-/** "Intensification week 1/3" — bloknavn + uge som i målbilledet (C1-Programs). */
+/** "Intensification week 1/3" — bloknavn + uge til inaktive kort. */
 internal fun programWeekLabel(summary: ProgramSummary): String {
     val block = BlockType.fromString(summary.program.blockType)
     return "${block.displayName} week ${summary.program.weekInBlock}/${block.maxWeeks}"
+}
+
+/** "Accumulation · Week 1 of 4" — uge-fremdrift på det aktive programkort (UX-13b). */
+internal fun activeProgramWeekLabel(summary: ProgramSummary): String {
+    val block = BlockType.fromString(summary.program.blockType)
+    return "${block.displayName} · Week ${summary.program.weekInBlock} of ${block.maxWeeks}"
+}
+
+/** Split-preview af dagnavnene fra ProgramSummary (UX-13b). */
+internal fun programSplitPreview(dayNames: String?): String? {
+    val names = dayNames
+        ?.split(',')
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?.takeIf { it.isNotEmpty() }
+        ?: return null
+    return names.joinToString(" · ")
 }
 
 // Testhåndtag: FAB-testen måler kortets flade mod FAB'ens ramme.
@@ -152,6 +178,10 @@ fun TrainingProgramListScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is TrainingProgramListEffect.ShowError -> {
+                    snackbarHostState.showSnackbar(effect.message)
+                }
+
+                is TrainingProgramListEffect.ShowMessage -> {
                     snackbarHostState.showSnackbar(effect.message)
                 }
 
@@ -226,7 +256,7 @@ fun TrainingProgramListScreen(
         },
         topBar = {
             IronLogScreenHeader(
-                title = "Program",
+                title = "Programs",
                 actions = {
                     if (uiState.programs.isNotEmpty()) {
                         IconButton(
@@ -322,6 +352,11 @@ fun TrainingProgramListScreen(
                         onRename = {
                             viewModel.onEvent(
                                 TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
+                            )
+                        },
+                        onDuplicate = {
+                            viewModel.onEvent(
+                                TrainingProgramListEvent.OnDuplicateProgram(summary.program.id)
                             )
                         },
                         onDelete = {
@@ -426,16 +461,32 @@ private fun ProgramCard(
     onEdit: () -> Unit,
     onActivate: () -> Unit,
     onRename: () -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val active = summary.program.isActive
     val meta = remember(summary) { programMeta(summary) }
-    val week = remember(summary) { programWeekLabel(summary) }
+    val week = remember(summary, active) {
+        if (active) activeProgramWeekLabel(summary) else programWeekLabel(summary)
+    }
+    val splitPreview = remember(summary.dayNames, active) {
+        if (active) programSplitPreview(summary.dayNames) else null
+    }
+    val weekProgress = remember(summary.program.blockType, summary.program.weekInBlock) {
+        val maxWeeks = BlockType.fromString(summary.program.blockType).maxWeeks.coerceAtLeast(1)
+        (summary.program.weekInBlock.toFloat() / maxWeeks.toFloat()).coerceIn(0f, 1f)
+    }
     val recency = remember(summary.lastTrainedDate, today) { formatRecency(summary.lastTrainedDate, today) }
 
     IndustrialSectionCard(
+        containerColor = if (active) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            industrialSectionCardColor()
+        },
+        border = if (active) BorderStroke(1.5.dp, SelectedOutline) else CardDefaultBorder,
         modifier = modifier
             .padding(horizontal = ScreenPadding)
             .testTag("$ProgramCardTestTagPrefix${summary.program.id}")
@@ -460,65 +511,72 @@ private fun ProgramCard(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 4.dp)
                     )
                     if (active && !stackStatusPill) {
                         Spacer(Modifier.width(8.dp))
-                        ProgramStatusPill()
+                        Box(Modifier.padding(top = 8.dp)) {
+                            ProgramStatusPill()
+                        }
                     }
+                    Spacer(Modifier.width(4.dp))
+                    ProgramOverflowMenuButton(
+                        programName = summary.program.name,
+                        active = active,
+                        isMenuOpen = isMenuOpen,
+                        onMenuOpen = onMenuOpen,
+                        onMenuDismiss = onMenuDismiss,
+                        onEdit = onEdit,
+                        onRename = onRename,
+                        onDuplicate = onDuplicate,
+                        onDelete = onDelete
+                    )
                 }
                 if (active && stackStatusPill) {
                     ProgramStatusPill()
                 }
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+                Text(
+                    text = listOfNotNull(week, recency).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (active) {
-                    // Aktivt kort har ingen bundrække: menuen står på meta-linjerne.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .height(4.dp)
+                            .clip(PillShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = meta,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2
-                            )
-                            Text(
-                                text = listOfNotNull(week, recency).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        ProgramOverflowMenuButton(
-                            programName = summary.program.name,
-                            active = true,
-                            isMenuOpen = isMenuOpen,
-                            onMenuOpen = onMenuOpen,
-                            onMenuDismiss = onMenuDismiss,
-                            onEdit = onEdit,
-                            onRename = onRename,
-                            onDelete = onDelete
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(weekProgress)
+                                .fillMaxHeight()
+                                .clip(PillShape)
+                                .background(MaterialTheme.colorScheme.primary)
                         )
                     }
-                } else {
-                    Text(
-                        text = meta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2
-                    )
-                    Text(
-                        text = listOfNotNull(week, recency).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (splitPreview != null) {
+                        Text(
+                            text = splitPreview,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -537,17 +595,6 @@ private fun ProgramCard(
                         shape = PillShape,
                         contentPadding = PaddingValues(horizontal = 20.dp)
                     )
-                    Spacer(Modifier.weight(1f))
-                    ProgramOverflowMenuButton(
-                        programName = summary.program.name,
-                        active = false,
-                        isMenuOpen = isMenuOpen,
-                        onMenuOpen = onMenuOpen,
-                        onMenuDismiss = onMenuDismiss,
-                        onEdit = onEdit,
-                        onRename = onRename,
-                        onDelete = onDelete
-                    )
                 }
             }
         }
@@ -563,6 +610,7 @@ private fun ProgramOverflowMenuButton(
     onMenuDismiss: () -> Unit,
     onEdit: () -> Unit,
     onRename: () -> Unit,
+    onDuplicate: () -> Unit,
     onDelete: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -619,6 +667,23 @@ private fun ProgramOverflowMenuButton(
                     haptic.perform(TouchRole.TICK)
                     onMenuDismiss()
                     onRename()
+                }
+            )
+            DropdownMenuItem(
+                modifier = Modifier.heightIn(min = 48.dp),
+                text = { Text("Duplicate program") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.ContentCopy,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onMenuDismiss()
+                    onDuplicate()
                 }
             )
             // 12dp above and below separates the constructive from the destructive group.

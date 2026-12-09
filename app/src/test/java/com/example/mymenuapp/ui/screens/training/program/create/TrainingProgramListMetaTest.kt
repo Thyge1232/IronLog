@@ -77,4 +77,24 @@ class TrainingProgramListMetaTest {
         assertEquals("Last trained 3d ago", formatRecency(LocalDate.of(2030, 1, 12), today))
         assertNull(formatRecency(null, today))
     }
+
+    @Test
+    fun `active program week label formats block and Week X of Y`() {
+        val summary = ProgramSummary(
+            program = ProgramTemplate(
+                name = "Upper/Lower",
+                blockType = BlockType.INTENSIFICATION.name,
+                weekInBlock = 2
+            ),
+            dayNames = "Upper A, Lower A",
+            daysCount = 2,
+            exerciseCount = 8,
+            lastTrainedDate = null
+        )
+
+        assertEquals("Intensification · Week 2 of 3", activeProgramWeekLabel(summary))
+        assertEquals("Upper A · Lower A", programSplitPreview(summary.dayNames))
+        assertNull(programSplitPreview(null))
+        assertNull(programSplitPreview(" , "))
+    }
 }

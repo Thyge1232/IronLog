@@ -62,6 +62,10 @@ class ProgramBuilderScreenActionsTest {
         every { builder.deleteConfirmDayId } returns MutableStateFlow<Long?>(null)
         every { builder.pendingRpeCustom } returns MutableStateFlow<PendingRpeCustom?>(null)
         every { builder.pendingAddExerciseDayId } returns MutableStateFlow<Long?>(null)
+        every { builder.pendingReplaceDayId } returns MutableStateFlow<Long?>(null)
+        every { builder.pendingReplaceSlotId } returns MutableStateFlow<Long?>(null)
+        every { builder.exerciseRestSeconds } returns MutableStateFlow(emptyMap())
+        every { builder.defaultRestTimerSeconds } returns MutableStateFlow(180)
         every { builder.volumeSummary } returns MutableStateFlow(
             VolumeSummary(
                 rows = emptyList(),

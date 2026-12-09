@@ -65,7 +65,7 @@ class MuscleTargetEditorSheetTest {
     fun `the effective number is computed from the sheet's own baseline`() {
         show()
 
-        compose.onNodeWithText("12\u00A0sets/week · target 18 per rotation").assertExists()
+        compose.onNodeWithText("Target: 18 / rotation").assertExists()
     }
 
     /** S3-03: an eight-day rotation must land on the same number the cockpit's ledger shows. */
@@ -75,7 +75,7 @@ class MuscleTargetEditorSheetTest {
 
         val cockpit = computeEffectiveTarget(MuscleGroup.CHEST, 12, 1.5f, rotationDays = 8)
         assertEquals(21, cockpit)
-        compose.onNodeWithText("12\u00A0sets/week · target $cockpit per rotation").assertExists()
+        compose.onNodeWithText("Target: $cockpit / rotation").assertExists()
     }
 
     @Test
@@ -97,8 +97,8 @@ class MuscleTargetEditorSheetTest {
         compose.mainClock.advanceTimeByFrame()
 
         // 13 × 1.50 = 19.5, rounded up. onSaveTargets was never called.
-        compose.onNodeWithText("13\u00A0sets/week · target 20 per rotation").assertExists()
-        compose.onNodeWithText("12\u00A0sets/week · target 18 per rotation").assertDoesNotExist()
+        compose.onNodeWithText("Target: 20 / rotation").assertExists()
+        compose.onNodeWithText("Target: 18 / rotation").assertDoesNotExist()
     }
 
     /** A null multiplier leaves the baseline unscaled, so the row keeps its plain line. */
@@ -106,7 +106,7 @@ class MuscleTargetEditorSheetTest {
     fun `with no active program the row shows the baseline alone`() {
         show(block = null, multiplier = null)
 
-        compose.onNodeWithText("12\u00A0sets/week").assertExists()
+        compose.onNodeWithText("Sets / week").assertExists()
     }
 
     /** The board centres the number between the two steppers, so the gaps must stay equal. */
@@ -219,6 +219,20 @@ class MuscleTargetEditorSheetTest {
         show(baselines = mapOf(MuscleGroup.CHEST to 20))
 
         assertStepperValueIsOneLine("20")
+        val decrease = compose.onAllNodesWithContentDescription("Decrease Chest")[0]
+            .getUnclippedBoundsInRoot()
+        val increase = compose.onAllNodesWithContentDescription("Increase Chest")[0]
+            .getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText("20", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue(
+            "12dp luft før 20 ved stor skrift (var ${value.left.value - decrease.right.value}dp)",
+            value.left.value - decrease.right.value >= 11.5f
+        )
+        assertTrue(
+            "12dp luft efter 20 ved stor skrift (var ${increase.left.value - value.right.value}dp)",
+            increase.left.value - value.right.value >= 11.5f
+        )
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 2.0f)

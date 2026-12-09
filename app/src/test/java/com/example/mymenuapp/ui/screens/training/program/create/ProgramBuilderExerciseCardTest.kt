@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -50,7 +51,14 @@ class ProgramBuilderExerciseCardTest {
         primaryMuscles = listOf(MuscleGroup.QUADS)
     )
 
-    private fun showCard(cardSlot: ExerciseSlotDraft = slot, onRemove: () -> Unit = {}) {
+    private fun showCard(
+        cardSlot: ExerciseSlotDraft = slot,
+        restSeconds: Int? = null,
+        defaultRestSeconds: Int = 180,
+        onRemove: () -> Unit = {},
+        onReplace: () -> Unit = {},
+        onSetRestSeconds: (Int) -> Unit = {}
+    ) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -69,7 +77,11 @@ class ProgramBuilderExerciseCardTest {
                             onRemove = onRemove,
                             onSaveNotes = {},
                             onFetchHistoryNotes = { emptyList() },
-                            today = LocalDate.of(2026, 10, 29)
+                            today = LocalDate.of(2026, 10, 29),
+                            restSeconds = restSeconds,
+                            defaultRestSeconds = defaultRestSeconds,
+                            onReplace = onReplace,
+                            onSetRestSeconds = onSetRestSeconds
                         )
                     }
                 }
@@ -207,6 +219,32 @@ class ProgramBuilderExerciseCardTest {
         compose.onNodeWithText("Switch to Custom").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("independent of the block", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `edit sheet exposes Default rest timer and Replace exercise`() {
+        var replaced = 0
+        var chosenRest: Int? = null
+        showCard(
+            restSeconds = 120,
+            onReplace = { replaced++ },
+            onSetRestSeconds = { chosenRest = it }
+        )
+
+        compose.onNode(hasText("Squat · Barbell", substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Default rest timer").performScrollTo().assertExists()
+        compose.onNodeWithText("2:00", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Default rest timer").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("2:30").performClick()
+        compose.waitForIdle()
+        assertEquals(150, chosenRest)
+
+        compose.onNodeWithText("Replace exercise").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(1, replaced)
     }
 
     private fun assertOnGrid(value: Float, what: String) {

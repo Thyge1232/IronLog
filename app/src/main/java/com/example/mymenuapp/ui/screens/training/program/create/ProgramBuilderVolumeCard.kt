@@ -1,12 +1,15 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -32,6 +37,7 @@ import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorMeta
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.warning
 
 // Testhåndtag: kortet måles alene i ProgramBuilderScreenshotTest (360dp, fontScale 1,3).
 internal const val ProgramBuilderVolumeCardTag = "program-builder-volume-card"
@@ -71,12 +77,26 @@ internal fun VolumeRotationCard(
     ) {
         val labelColor = MaterialTheme.colorScheme.onSurface
         val metaColor = MaterialTheme.colorScheme.onSurfaceVariant
+        val trained = summary.rows.filter { it.planned > 0 }
+        val statusDotColor: Color? = when {
+            trained.isEmpty() -> null
+            trained.all { it.status == VolumeRowStatus.IN_BAND } -> MaterialTheme.colorScheme.tertiary
+            else -> warning
+        }
         // Én linje (R9:UX-023): "Volume: 2 of 6 in band ›", krymp i stedet for at ombryde.
         Row(
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (statusDotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(statusDotColor)
+                )
+            }
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = labelColor)) {

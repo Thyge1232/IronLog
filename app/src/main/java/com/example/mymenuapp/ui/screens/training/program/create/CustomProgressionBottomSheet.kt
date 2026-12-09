@@ -181,7 +181,7 @@ fun CustomProgressionBottomSheet(
     if (showDiscardDialog) {
         IronLogConfirmDialog(
             title = "Discard changes?",
-            body = "Discard uncommitted custom progression settings?",
+            body = "Discard unsaved custom progression settings?",
             confirmLabel = "Discard",
             onConfirm = { showDiscardDialog = false; onDismiss() },
             onDismiss = { showDiscardDialog = false },
