@@ -67,15 +67,16 @@ class ExerciseDetailRelativeSeriesTest {
     }
 
     @Test
-    fun `en aendring inde i stoebjaandet viser flat i stedet for tallet`() {
+    fun `en aendring inde i stoejbaandet viser eksakt taldelta med neutral farve`() {
         val trend = E1rmTrendCalculator.of(listOf(100.0, 100.5))!!
         assertEquals(E1rmTrendCalculator.Direction.FLAT, trend.direction)
-        assertEquals("~ flat", formatTrendDeltaKg(trend.delta.toFloat(), isFlat = true))
+        assertEquals("+1\u00A0kg", formatTrendDeltaKg(trend.delta.toFloat(), isFlat = true))
     }
 
     @Test
-    fun `relativt stoebjaand viser flat og et sandt nul beholder nul-tegnet`() {
-        assertEquals("~ flat", formatTrendDeltaXbw(0.01f, isFlat = true))
-        assertEquals("±0\u00A0kg", formatTrendDeltaKg(0f, isFlat = true))
+    fun `relativt stoejbaand viser eksakt taldelta og nul uden plus minus`() {
+        assertEquals("+0.01\u00D7BW", formatTrendDeltaXbw(0.01f, isFlat = true))
+        assertEquals("0.00\u00D7BW", formatTrendDeltaXbw(0f, isFlat = true))
+        assertEquals("0\u00A0kg", formatTrendDeltaKg(0f, isFlat = true))
     }
 }

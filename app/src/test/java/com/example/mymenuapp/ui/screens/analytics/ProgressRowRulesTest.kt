@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,9 +48,9 @@ class ProgressRowRulesTest {
     }
 
     @Test
-    fun `en aendring under en halv kg skrives som nul`() {
-        assertEquals("±0\u00A0kg", formatDeltaE1rmKg(0.4f))
-        assertEquals("±0\u00A0kg", formatDeltaE1rmKg(-0.4f))
+    fun `en aendring under en halv kg skrives som rent nul`() {
+        assertEquals("0\u00A0kg", formatDeltaE1rmKg(0.4f))
+        assertEquals("0\u00A0kg", formatDeltaE1rmKg(-0.4f))
     }
 
     @Test
@@ -57,13 +58,15 @@ class ProgressRowRulesTest {
         assertEquals("125", formatE1rm(125.4f))
     }
 
-    // R9:LOGIC-019
+    // #144.7: eksakt taldelta også i støjbåndet (farven forbliver neutral).
     @Test
-    fun `en aendring inden for stoejbaandet skrives som flat, ikke som et tal`() {
+    fun `en aendring inden for stoejbaandet viser eksakt taldelta i stedet for flat`() {
         val trend = KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f))
         assertTrue(trend.isFlat)
-        assertEquals("~ flat", formatTrendDeltaKg(trend.delta!!, trend.isFlat))
-        assertEquals("~ flat", formatTrendDeltaXbw(0.04f, true))
+        assertEquals("+3\u00A0kg", formatTrendDeltaKg(trend.delta!!, trend.isFlat))
+        assertEquals("+0.04\u00D7BW", formatTrendDeltaXbw(0.04f, true))
+        assertEquals("\u22120.05\u00D7BW", formatTrendDeltaXbw(-0.05f, true))
+        assertEquals("0.00\u00D7BW", formatTrendDeltaXbw(0f, true))
     }
 
     @Test
@@ -74,8 +77,15 @@ class ProgressRowRulesTest {
     }
 
     @Test
-    fun `et nuldelta beholder tavlens plus minus nul`() {
+    fun `et nuldelta skrives som rent 0 kg uden plus minus`() {
         val trend = KeyLiftE1rmTrend(listOf(185f, 185f))
-        assertEquals("\u00B10\u00A0kg", formatTrendDeltaKg(trend.delta!!, trend.isFlat))
+        assertEquals("0\u00A0kg", formatTrendDeltaKg(trend.delta!!, trend.isFlat))
+    }
+
+    @Test
+    fun `bodyweightSub viser rent delta uden periode-suffix og null ved een vejning`() {
+        assertEquals("\u22120.8\u00A0kg", bodyweightSub(listOf(83.2f, 82.4f)))
+        assertEquals("0.0\u00A0kg", bodyweightSub(listOf(82.4f, 82.4f)))
+        assertNull(bodyweightSub(listOf(82.4f)))
     }
 }
