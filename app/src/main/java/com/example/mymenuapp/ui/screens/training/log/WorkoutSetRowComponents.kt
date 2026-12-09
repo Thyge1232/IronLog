@@ -105,8 +105,15 @@ internal fun abbreviateSetRole(title: String): String {
         .joinToString("/") { part -> part.take(1).uppercase(Locale.ENGLISH) }
 }
 
-/** Undertitlen bærer kun procentsatsen; sætnummeret står ikke i 72dp-kolonnen (A11Y-003). */
-internal fun setRoleSubtitle(subtitle: String): String = subtitle.substringAfterLast(" · ")
+/** Bevarer sætnummeret på back-off-rækker ("2 · 85%"), med kompakt variant over 1,0× (UX-24). */
+internal fun setRoleSubtitle(subtitle: String, compact: Boolean = false): String {
+    if (!subtitle.contains(" · ")) return subtitle
+    val withoutSetPrefix = subtitle.removePrefix("set ")
+    if (!compact) return withoutSetPrefix
+    val number = withoutSetPrefix.substringBefore(" · ")
+    val percent = withoutSetPrefix.substringAfter(" · ").substringBefore(" of ")
+    return "$number · $percent"
+}
 
 /** Tom værdi vises som metadata, ikke som et nul eller en kort bindestreg (§3-B2b). */
 internal const val EmptyCellValue = "—"
@@ -281,11 +288,17 @@ fun UnifiedSetRow(
                     )
                     val subtitleMax = MaterialTheme.typography.labelSmall.fontSize
                     Text(
-                        text = setRoleSubtitle(setRole.subtitle),
+                        text = setRoleSubtitle(setRole.subtitle, compact = wrapSetLabel),
+                        modifier = if (wrapSetLabel) {
+                            Modifier.semantics { contentDescription = setRole.subtitle }
+                        } else {
+                            Modifier
+                        },
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = ironLogScaleIndependentFloor(floorDp = 9f, max = subtitleMax),
                             maxFontSize = subtitleMax

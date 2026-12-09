@@ -17,7 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -307,12 +307,29 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
-    fun `progress with history outside the period still offers the coach`() {
+    fun `progress with history outside the period hides the coach when period has zero workouts`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState.copy(hasHistory = true)) }
         }
         compose.onNodeWithText("Nothing in this period").assertExists()
-        compose.onNodeWithText("Ask the coach", substring = true).assertExists()
+        compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress with weigh-ins only hides the coach when period has zero workouts`() {
+        val weighInOnly = AnalyticsUiState(
+            today = today,
+            isLoading = false,
+            relativeStrength = RelativeStrengthTrend(
+                weighInX = listOf(0f, 28f),
+                weighInY = listOf(85f, 85f),
+                latestWeighInKg = 86f
+            )
+        )
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(weighInOnly) }
+        }
+        compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
     }
 
     // R9:DS-005: denne tilstand er det eneste sted, coach-knappen vises, så dens trin
@@ -966,9 +983,28 @@ class ProgressScreenScreenshotTest {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Hard sets"))
-        val sessions = compose.onNodeWithText("Sessions").fetchSemanticsNode().boundsInRoot
-        val hard = compose.onNodeWithText("Hard sets").fetchSemanticsNode().boundsInRoot
+        val sessions = compose.onNodeWithText("Sessions").getUnclippedBoundsInRoot()
+        val hard = compose.onNodeWithText("Hard sets").getUnclippedBoundsInRoot()
         assertTrue("tiles must sit above each other, not side by side", hard.top >= sessions.bottom)
         compose.onNodeWithText("RPE ≥ 7 or unrated", substring = true).assertExists()
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `best this period rows use two lines at 2x so Bench Press is never clipped`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(keyLifts = emptyList())) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Best this period"))
+
+        val nameNode = compose.onNodeWithText("Bench Press", useUnmergedTree = true)
+        val setNode = compose.onNodeWithText("100\u00A0kg × 8", useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        nameNode.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        assertTrue("Bench Press må ikke klippes ved 2x", !layouts.first().isLineEllipsized(0))
+        assertTrue(
+            "Vægt × reps skal stå under øvelsesnavnet",
+            setNode.getUnclippedBoundsInRoot().top >= nameNode.getUnclippedBoundsInRoot().bottom
+        )
     }
 }

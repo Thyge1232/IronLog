@@ -146,11 +146,8 @@ internal fun ProgressContent(
             onConsumeBodyweightConfirmation()
         }
     }
-    val hasProgressData = uiState.keyLifts.any { it.topSet != null } ||
-        uiState.recentPrs.isNotEmpty() ||
-        (uiState.hardSets ?: 0) > 0 ||
-        uiState.frequency?.hasData == true ||
-        uiState.relativeStrength.weighInY.isNotEmpty()
+    val showCoachCta = hasWorkoutsInPeriod(uiState)
+    val hasProgressData = showCoachCta || uiState.relativeStrength.weighInY.isNotEmpty()
     // Captions name the chip's calendar span, so 6M/1Y never read as 26/52 weeks (K4-01).
     val periodSpan = chartPeriodSpanLabel(uiState.selectedPeriod)
     var showSkeleton by remember { mutableStateOf(false) }
@@ -243,18 +240,6 @@ internal fun ProgressContent(
                             .fillMaxWidth()
                             .weight(1f)
                     )
-                    // Uden historik har coachen ingen data at læse: kun de to rigtige handlinger (UX-027).
-                    if (uiState.hasHistory) {
-                        CoachCta(
-                            period = uiState.selectedPeriod,
-                            today = uiState.today,
-                            exerciseIds = emptyList(),
-                            onNavigateToAiExport = onNavigateToAiExport,
-                            modifier = Modifier
-                                .padding(horizontal = ScreenPadding)
-                                .padding(bottom = 8.dp)
-                        )
-                    }
                     // A weigh-in is progress too, and the KPI tile is not on screen while empty.
                     IronLogTertiaryButton(
                         text = "Log bodyweight",
@@ -316,16 +301,18 @@ internal fun ProgressContent(
                         onOpenBodyweightSheet = onOpenBodyweightSheet
                     )
                 }
-                item(key = "coach_cta") {
-                    val keyLiftExerciseIds = remember(uiState.keyLifts) {
-                        uiState.keyLifts.map { it.exerciseId }
+                if (showCoachCta) {
+                    item(key = "coach_cta") {
+                        val keyLiftExerciseIds = remember(uiState.keyLifts) {
+                            uiState.keyLifts.map { it.exerciseId }
+                        }
+                        CoachCta(
+                            period = uiState.selectedPeriod,
+                            today = uiState.today,
+                            exerciseIds = keyLiftExerciseIds,
+                            onNavigateToAiExport = onNavigateToAiExport
+                        )
                     }
-                    CoachCta(
-                        period = uiState.selectedPeriod,
-                        today = uiState.today,
-                        exerciseIds = keyLiftExerciseIds,
-                        onNavigateToAiExport = onNavigateToAiExport
-                    )
                 }
             }
         }
@@ -362,6 +349,13 @@ internal fun ProgressContent(
         }
     }
 }
+
+/** Skjuler Ask the coach, når perioden har 0 træningspas (UX-24). */
+internal fun hasWorkoutsInPeriod(uiState: AnalyticsUiState): Boolean =
+    (uiState.frequency?.sessions ?: 0) > 0 ||
+        (uiState.hardSets ?: 0) > 0 ||
+        uiState.keyLifts.any { it.topSet != null } ||
+        uiState.recentPrs.isNotEmpty()
 
 @Composable
 internal fun ProgressCard(

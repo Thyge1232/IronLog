@@ -468,6 +468,27 @@ class ExerciseCardTest {
     }
 
     @Test
+    fun `equipment meta stacks only above 1_15x fontScale`() {
+        assertFalse(shouldStackEquipmentMeta(1.0f))
+        assertFalse(shouldStackEquipmentMeta(1.15f))
+        assertTrue(shouldStackEquipmentMeta(1.3f))
+        assertTrue(shouldStackEquipmentMeta(2.0f))
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    fun `collapsed card moves equipment to secondary meta line at 2x so neither is clipped`() {
+        show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
+
+        val nameNode = compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true)
+        val metaNode = compose.onNodeWithText("Hammer Strength", useUnmergedTree = true)
+        val nameBounds = nameNode.getUnclippedBoundsInRoot()
+        val metaBounds = metaNode.getUnclippedBoundsInRoot()
+        assertTrue("Udstyr skal staa under navnet ved 2x", metaBounds.top >= nameBounds.bottom)
+        assertFalse("Udstyret maa ikke klippes ved 2x", layoutOf(metaNode).isLineEllipsized(0))
+    }
+
+    @Test
     fun `sletning uden loggede saet springer bekraeftelsen over`() {
         var deleted = 0
         deleteFromMenu(item("Bench Press", EquipmentType.BARBELL, null)) { deleted++ }

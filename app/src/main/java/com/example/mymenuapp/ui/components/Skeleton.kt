@@ -38,6 +38,7 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SetCellShape
 import com.example.mymenuapp.ui.theme.SetRowHeight
 
 private val SkeletonHeadingRadius = 8.dp
@@ -45,7 +46,6 @@ private val SkeletonLineRadius = 12.dp
 private val SkeletonPillRadius = 14.dp
 private val SkeletonTitleHeight = 24.dp
 private val SkeletonMetaHeight = 12.dp
-private val SkeletonChipWidth = 72.dp
 private val SkeletonChipHeight = 28.dp
 private val SkeletonRowTitleHeight = 16.dp
 private val SkeletonKpiHeight = 92.dp
@@ -150,14 +150,6 @@ fun ProgramListSkeleton(
                         shape = RoundedCornerShape(SkeletonPillRadius)
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    repeat(3) {
-                        SkeletonBox(
-                            modifier = Modifier.width(SkeletonChipWidth).height(SkeletonChipHeight),
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -234,11 +226,11 @@ fun ExerciseListSkeleton(
     }
 }
 
-/** Træningssidens form under indlæsning; samme sammenklappede øvelseskort som listen. */
+/** Træningssidens form under indlæsning: 1 udvidet øvelseskort + kompakte kollapsede kort under (UX-25). */
 @Composable
 fun WorkoutPageSkeleton(
     modifier: Modifier = Modifier,
-    exercises: Int = 5
+    exercises: Int = 4
 ) {
     Column(
         modifier = modifier
@@ -250,7 +242,61 @@ fun WorkoutPageSkeleton(
             },
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        repeat(exercises) {
+        if (exercises > 0) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceContainer,
+                        MaterialTheme.shapes.large
+                    )
+                    .cardBorder(MaterialTheme.shapes.large)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SkeletonBox(
+                        modifier = Modifier.fillMaxWidth(0.55f).height(SkeletonTitleHeight),
+                        shape = RoundedCornerShape(SkeletonHeadingRadius)
+                    )
+                    SkeletonBox(
+                        modifier = Modifier.fillMaxWidth(0.45f).height(SkeletonMetaHeight),
+                        shape = RoundedCornerShape(SkeletonPillRadius)
+                    )
+                }
+                repeat(2) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(SetRowHeight),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SkeletonBox(
+                            modifier = Modifier.width(56.dp).height(SkeletonRowTitleHeight),
+                            shape = RoundedCornerShape(SkeletonPillRadius)
+                        )
+                        SkeletonBox(
+                            modifier = Modifier.weight(1.15f).height(SecondaryActionHeight),
+                            shape = SetCellShape
+                        )
+                        SkeletonBox(
+                            modifier = Modifier.weight(0.925f).height(SecondaryActionHeight),
+                            shape = SetCellShape
+                        )
+                        SkeletonBox(
+                            modifier = Modifier.weight(0.925f).height(SecondaryActionHeight),
+                            shape = SetCellShape
+                        )
+                        SkeletonBox(
+                            modifier = Modifier.size(SecondaryActionHeight),
+                            shape = CircleShape
+                        )
+                    }
+                }
+            }
+        }
+        repeat((exercises - 1).coerceAtLeast(0)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -260,11 +306,25 @@ fun WorkoutPageSkeleton(
                         MaterialTheme.shapes.large
                     )
                     .cardBorder(MaterialTheme.shapes.large)
-                    .padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SkeletonBox(
+                        modifier = Modifier.fillMaxWidth(0.55f).height(SkeletonRowTitleHeight)
+                    )
+                    SkeletonBox(
+                        modifier = Modifier.fillMaxWidth(0.35f).height(SkeletonMetaHeight),
+                        shape = RoundedCornerShape(SkeletonPillRadius)
+                    )
+                }
                 SkeletonBox(
-                    modifier = Modifier.fillMaxWidth(0.55f).height(SkeletonRowTitleHeight)
+                    modifier = Modifier.width(36.dp).height(24.dp),
+                    shape = MaterialTheme.shapes.small
                 )
             }
         }

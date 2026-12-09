@@ -62,6 +62,40 @@ class SkeletonTest {
         compose.onNodeWithContentDescription("Loading programs").assertExists()
     }
 
+    private fun renderWorkout(dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    WorkoutPageSkeleton(
+                        modifier = Modifier.padding(vertical = 16.dp)
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `workout page skeleton light`() {
+        renderWorkout(dark = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/skeleton-workout-page-light.png")
+    }
+
+    @Test
+    fun `workout page skeleton dark`() {
+        renderWorkout(dark = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/skeleton-workout-page-dark.png")
+    }
+
+    @Test
+    fun `workout page skeleton announces loading`() {
+        renderWorkout(dark = false)
+        compose.onNodeWithContentDescription("Loading workout").assertExists()
+    }
+
     @Test
     fun `loading area shows its label as text, not only in semantics (K-B2-2)`() {
         compose.setContent {

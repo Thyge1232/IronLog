@@ -6,6 +6,7 @@ import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import android.annotation.SuppressLint
 import android.Manifest
 import android.content.pm.PackageManager
@@ -17,6 +18,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +63,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -98,6 +103,8 @@ import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
+import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -313,6 +320,10 @@ fun IronLogScaffold(navController: NavHostController) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
+                val isTimerRunning by remember(timerManager) {
+                    timerManager.timerState.map { it.isRunning }.distinctUntilChanged()
+                }.collectAsStateWithLifecycle(initialValue = timerManager.timerState.value.isRunning)
+                val isTimerPillVisible = scaffoldState.isNumpadOpen && isTimerRunning
                 val canFinish = scaffoldState.loggedSetCount > 0
                 val header = logTopBarHeader(
                     isToday = scaffoldState.currentPageIsToday,
@@ -327,6 +338,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     subtitle = header.subtitle,
                     state = scaffoldState,
                     canFinish = canFinish,
+                    isTimerPillVisible = isTimerPillVisible,
                     liveSessionStatus = liveSessionStatus.takeIf {
                         scaffoldState.hasActiveWorkout && !scaffoldState.isSessionFinished
                     },
@@ -741,9 +753,15 @@ internal fun WorkoutLogTopBar(
     onEditSetsClick: () -> Unit,
     onDeleteClick: () -> Unit,
     timerPill: (@Composable () -> Unit)? = null,
+    isTimerPillVisible: Boolean = false,
     liveSessionStatus: LiveSessionStatus? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val collapseSettingsIntoMenu = shouldCollapseTopBarSettings(
+        isEditingCompletedSession = state.isEditingCompletedSession,
+        hasTimerPill = isTimerPillVisible || timerSecondsRemaining != null,
+        fontScale = LocalDensity.current.fontScale
+    )
     Surface(
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
@@ -843,10 +861,30 @@ internal fun WorkoutLogTopBar(
                                     }
                                 )
                             }
+                            if (collapseSettingsIntoMenu) {
+                                DropdownMenuItem(
+                                    text = { Text("Settings") },
+                                    leadingIcon = {
+                                        Icon(
+                                            Lucide.Settings,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        onSettingsClick()
+                                    }
+                                )
+                            }
                             // UX-010: deletion needs a deliberate unlock via Edit sets; an unfinished day
                             // shares the slot for discarding the session it already logged.
                             val destructiveAction = workoutDestructiveAction(state)
                             if (destructiveAction != null) {
+                                if (collapseSettingsIntoMenu) {
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                }
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -870,7 +908,9 @@ internal fun WorkoutLogTopBar(
                             }
                         }
                     }
-                    SettingsTopBarAction(onClick = onSettingsClick)
+                    if (!collapseSettingsIntoMenu) {
+                        SettingsTopBarAction(onClick = onSettingsClick)
+                    }
                 }
             )
             if (liveSessionStatus != null && state.hasActiveWorkout && !state.isSessionFinished) {
@@ -957,19 +997,44 @@ internal fun BottomNavBar(
                 }
             )
         }
+        val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+        val hairlineColor = CardHairline
+        val navSurface = MaterialTheme.colorScheme.surfaceContainer
+        val selectedIconColor = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else navigationBlue
+        val selectedTextColor = if (isDark) MaterialTheme.colorScheme.primary else navigationBlue
+        val indicatorColor = if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+        val navModifier = Modifier
+            .then(
+                if (hazeState != null) {
+                    Modifier.hazeEffect(
+                        state = hazeState,
+                        style = HazeMaterials.ultraThick(navSurface)
+                    )
+                } else {
+                    Modifier
+                }
+            )
+            .drawWithCache {
+                val stroke = 1.dp.toPx()
+                val y = stroke / 2f
+                val start = Offset(0f, y)
+                val end = Offset(size.width, y)
+                onDrawWithContent {
+                    drawContent()
+                    drawLine(
+                        color = hairlineColor,
+                        start = start,
+                        end = end,
+                        strokeWidth = stroke
+                    )
+                }
+            }
         NavigationBar(
-            modifier = if (hazeState != null) {
-                Modifier.hazeEffect(
-                    state = hazeState,
-                    style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
-                )
-            } else {
-                Modifier
-            },
+            modifier = navModifier,
             containerColor = if (hazeState != null) {
-                Color.Transparent
+                navSurface.copy(alpha = BottomNavHazeOverlayAlpha)
             } else {
-                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
+                navSurface.copy(alpha = BottomNavOpaqueAlpha)
             },
             tonalElevation = 0.dp
         ) {
@@ -1001,9 +1066,9 @@ internal fun BottomNavBar(
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = navigationBlue,
-                        selectedTextColor = navigationBlue,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        selectedIconColor = selectedIconColor,
+                        selectedTextColor = selectedTextColor,
+                        indicatorColor = indicatorColor,
                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1031,6 +1096,16 @@ internal fun sharedNavLabelFontSize(
     }
     return minFontSize
 }
+
+/** Flyt Settings ind i ⋮-menuen når Done, hviletimer-pille eller stor skrift kolliderer med ⋮ + ⚙ (UX-25). */
+internal fun shouldCollapseTopBarSettings(
+    isEditingCompletedSession: Boolean,
+    hasTimerPill: Boolean,
+    fontScale: Float
+): Boolean = isEditingCompletedSession || hasTimerPill || fontScale >= 1.3f
+
+private const val BottomNavOpaqueAlpha = 0.96f
+private const val BottomNavHazeOverlayAlpha = 0.85f
 
 /** Bredde uden for labels: M3-barens kant og 8 dp mellem fem faner plus 2 dp luft på hver side af hver label (≈ 68 dp). */
 private val NavLabelSlotBudget = 72.dp

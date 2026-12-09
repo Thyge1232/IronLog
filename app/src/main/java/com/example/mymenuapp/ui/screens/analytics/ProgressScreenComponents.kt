@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -95,44 +94,55 @@ internal fun PersonalRecordsCard(prs: List<PrRow>, span: String, onOpenDetail: (
 
 @Composable
 internal fun RecordRow(pr: PrRow, onClick: () -> Unit) {
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClickLabel = "Open ${pr.exerciseName} details", onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable(role = Role.Button, onClickLabel = "Open ${pr.exerciseName} details", onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        // Fast 28 dp-plads, så navnene flugter med og uden PR-mærke.
-        // design-rules:allow GRID-4dp — samme bredde som RecordBadge (28 dp)
-        if (pr.isRecord) RecordBadge() else Spacer(Modifier.size(28.dp))
-        Text(
-            text = pr.exerciseName,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = "${formatWeight(pr.weight)}\u00A0kg × ${pr.reps}",
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight(650),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-        val maxDateSize = MaterialTheme.typography.bodySmall.fontSize
-        val minDateSize = ironLogScaleIndependentFloor(10f, maxDateSize)
-        Text(
-            text = pr.date.format(PROGRESS_DATE_FORMAT),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            softWrap = false,
-            autoSize = TextAutoSize.StepBased(minFontSize = minDateSize, maxFontSize = maxDateSize),
-            modifier = Modifier.widthIn(min = 64.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = pr.exerciseName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (pr.isRecord) RecordBadge()
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${formatWeight(pr.weight)}\u00A0kg × ${pr.reps}",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            val maxDateSize = MaterialTheme.typography.bodySmall.fontSize
+            val minDateSize = ironLogScaleIndependentFloor(10f, maxDateSize)
+            Text(
+                text = pr.date.format(PROGRESS_DATE_FORMAT),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = minDateSize, maxFontSize = maxDateSize)
+            )
+        }
     }
 }
 
