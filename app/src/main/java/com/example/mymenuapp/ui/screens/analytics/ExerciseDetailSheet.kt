@@ -29,6 +29,7 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.theme.SignalRole
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -144,7 +145,7 @@ internal fun ExerciseDetailSheet(
                                             text = deltaText,
                                             style = MaterialTheme.typography.bodySmall,
                                             fontWeight = FontWeight(650),
-                                            color = if (!isFlat && plotDelta > 0f) {
+                                            color = if (deltaSignalRole(plotDelta, isFlat) == SignalRole.SUCCESS) {
                                                 MaterialTheme.colorScheme.onTertiaryContainer
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant

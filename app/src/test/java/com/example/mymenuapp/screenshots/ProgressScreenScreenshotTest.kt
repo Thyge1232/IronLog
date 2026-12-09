@@ -390,12 +390,14 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
-    fun `progress sparkline uses each lift's own scale`() {
-        val bench = sparklineFractions(listOf(121f, 122f, 124f, 125f))
-        // Egen skala gør de samme 4,0 kg til hele højden; en fælles e1RM-skala (121..185) gav 0,06 (#68).
-        assertEquals(0f, bench.first(), 0.0001f)
-        assertEquals(0.25f, bench[1], 0.0001f)
-        assertEquals(1f, bench.last(), 0.0001f)
+    fun `progress sparkline uses each lift's own scale with minimum percentage y-span`() {
+        val progression = sparklineFractions(listOf(100f, 105f, 115f, 120f))
+        assertEquals(0f, progression.first(), 0.0001f)
+        assertEquals(0.25f, progression[1], 0.0001f)
+        assertEquals(1f, progression.last(), 0.0001f)
+
+        val noise = sparklineFractions(listOf(100f, 101f))
+        assertTrue(noise.last() - noise.first() < 0.25f)
     }
 
     @Test
@@ -404,24 +406,25 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
-    fun `progress flat lift keeps the tavle's plus minus zero`() {
+    fun `progress flat lift shows exact zero delta without plus minus`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
-        compose.onNodeWithText("±0\u00A0kg").assertExists()
+        compose.onNodeWithText("0\u00A0kg").assertExists()
+        compose.onNodeWithText("±0\u00A0kg").assertDoesNotExist()
     }
 
-    // R9:LOGIC-019
+    // #144.7: eksakt taldelta også inden for støjbåndet (ingen "~ flat").
     @Test
-    fun `progress trend inside the noise band reads flat instead of a number`() {
+    fun `progress trend inside the noise band shows exact numeric delta`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
-        // Bench Press and Back Squat both move less than the band at their session counts.
-        compose.onAllNodesWithText("~ flat").assertCountEquals(2)
-        compose.onNodeWithText("+4\u00A0kg").assertDoesNotExist()
+        compose.onNodeWithText("+3\u00A0kg").assertExists()
+        compose.onNodeWithText("+7\u00A0kg").assertExists()
+        compose.onNodeWithText("~ flat").assertDoesNotExist()
     }
 
     // R9:UI-012
@@ -808,6 +811,9 @@ class ProgressScreenScreenshotTest {
 
         compose.onNode(hasScrollAction())
             .performScrollToNode(hasText("Bodyweight"))
+        compose.onNode(hasText("Bodyweight") and hasText("82.4") and hasText("\u00A0kg")).assertExists()
+        compose.onNode(hasText("Bodyweight") and hasText("\u22120.8\u00A0kg")).assertExists()
+        compose.onNodeWithText("\u22120.8\u00A0kg · 12 weeks").assertDoesNotExist()
         compose.onNodeWithText("Bodyweight").performClick()
 
         assertTrue("the KPI tile must open the weigh-in sheet", requested)

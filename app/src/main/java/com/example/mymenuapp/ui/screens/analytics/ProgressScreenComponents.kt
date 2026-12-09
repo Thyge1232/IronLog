@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -57,6 +56,7 @@ import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
@@ -181,6 +181,7 @@ internal fun RecordBadge() {
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun WholeBodyStats(
     frequency: TrainingFrequency?,
@@ -210,11 +211,13 @@ internal fun WholeBodyStats(
             modifier = m
         )
     }
+    val latestKg = relativeStrength.latestWeighInKg
     val bodyweightTile: @Composable (Modifier) -> Unit = { m ->
         KpiTile(
             label = "Bodyweight",
-            value = relativeStrength.latestWeighInKg?.let { formatComputedKg(it.toDouble()) } ?: "—",
-            sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns, span),
+            value = latestKg?.let { formatComputedKg(it.toDouble()) } ?: "—",
+            valueUnit = if (latestKg != null) "\u00A0kg" else null,
+            sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns),
             modifier = m,
             onClick = onOpenBodyweightSheet
         )
@@ -247,6 +250,7 @@ internal fun KpiTile(
     value: String,
     sub: String?,
     modifier: Modifier = Modifier,
+    valueUnit: String? = null,
     valueDescription: String? = null,
     animatedIntTarget: Int? = null,
     onClick: (() -> Unit)? = null
@@ -273,28 +277,54 @@ internal fun KpiTile(
         ) {
             val maxLabelSize = MaterialTheme.typography.labelMedium.fontSize
             val floorSize = ironLogScaleIndependentFloor(10f, maxLabelSize)
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
-                autoSize = TextAutoSize.StepBased(minFontSize = floorSize, maxFontSize = maxLabelSize)
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                    autoSize = TextAutoSize.StepBased(minFontSize = floorSize, maxFontSize = maxLabelSize),
+                    modifier = Modifier.weight(1f)
+                )
+                if (onClick != null) {
+                    Surface(
+                        shape = PillShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Lucide.Plus,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Row {
                 KpiValueText(
                     value = value,
                     animatedIntTarget = animatedIntTarget,
-                    valueDescription = valueDescription
+                    valueDescription = valueDescription,
+                    modifier = Modifier.alignByBaseline().weight(1f, fill = false)
                 )
-                if (onClick != null) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Lucide.Plus,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
+                if (valueUnit != null) {
+                    Text(
+                        text = valueUnit,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight(500),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.alignByBaseline()
                     )
                 }
             }
@@ -316,7 +346,8 @@ internal fun KpiTile(
 private fun KpiValueText(
     value: String,
     animatedIntTarget: Int? = null,
-    valueDescription: String? = null
+    valueDescription: String? = null,
+    modifier: Modifier = Modifier
 ) {
     val displayed = if (animatedIntTarget != null) {
         Math.round(animatedCountUp(animatedIntTarget.toFloat())).toString()
@@ -331,7 +362,11 @@ private fun KpiValueText(
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = minValueSize, maxFontSize = maxValueSize),
-        modifier = if (valueDescription != null) Modifier.semantics { contentDescription = valueDescription } else Modifier
+        modifier = if (valueDescription != null) {
+            modifier.semantics { contentDescription = valueDescription }
+        } else {
+            modifier
+        }
     )
 }
 
@@ -387,8 +422,8 @@ internal fun EmptySectionText(text: String) {
     )
 }
 
-internal fun bodyweightSub(weighIns: List<Float>, span: String): String =
-    if (weighIns.size >= 2) "${formatDeltaKg(weighIns.last() - weighIns.first())} · $span" else "\u00A0kg"
+internal fun bodyweightSub(weighIns: List<Float>): String? =
+    if (weighIns.size >= 2) formatDeltaKg(weighIns.last() - weighIns.first()) else null
 
 /** Hvad den relative kolonne kan vise: kun et sæt uden vejning må bede om en vejning (LOGIC-021). */
 internal enum class RelativeRowState { LOADED, MISSING_BODYWEIGHT, NO_SETS }
@@ -403,48 +438,71 @@ internal fun relativeRowState(row: KeyLiftRow): RelativeRowState = when {
 internal fun deltaSignalRole(delta: Float, isFlat: Boolean = false): SignalRole =
     if (!isFlat && delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
 
-/** Delta i kg: "±0\u00A0kg" ved nul som på tavlen, ellers fortegn med ægte minus (B10-P2-6). */
+/** Delta i kg: "0.0\u00A0kg" ved nul, ellers fortegn med ægte minus (#144.7). */
 internal fun formatDeltaKg(delta: Float): String =
-    if (formatComputedKg(kotlin.math.abs(delta).toDouble()) == "0.0") "±0\u00A0kg"
+    if (formatComputedKg(kotlin.math.abs(delta).toDouble()) == "0.0") "0.0\u00A0kg"
     else formatSignedKg(delta.toDouble()).replace(" kg", "\u00A0kg")
 
-/** e1RM-delta i hele kg som værdien selv; en brøkdel ville love en præcision tallet ikke har (UI-012). */
+/** e1RM-delta i hele kg: eksakt taldelta ("+4 kg", "−2 kg", "0 kg") uden "±0" (#144.7). */
 internal fun formatDeltaE1rmKg(delta: Float): String {
     val rounded = Math.round(delta)
     val magnitude = Math.abs(rounded)
     return when {
-        magnitude == 0 -> "±0\u00A0kg"
+        magnitude == 0 -> "0\u00A0kg"
         rounded > 0 -> "+$magnitude\u00A0kg"
         else -> "\u2212$magnitude\u00A0kg"
     }
 }
 
-/** A move inside the noise band is a plateau; printing its number would overstate it (LOGIC-019). */
-internal fun formatTrendDeltaKg(delta: Float, isFlat: Boolean): String =
-    if (isFlat && Math.round(delta) != 0) "~ flat" else formatDeltaE1rmKg(delta)
+/** Eksakt taldelta også inden for støjbåndet (#144.7); støjbåndet styres af neutral farve. */
+@Suppress("UNUSED_PARAMETER")
+internal fun formatTrendDeltaKg(delta: Float, isFlat: Boolean = false): String =
+    formatDeltaE1rmKg(delta)
 
-/** Same rule for the xBW column; a true zero keeps the table's own "±0" writing. */
-internal fun formatTrendDeltaXbw(delta: Float, isFlat: Boolean): String =
-    if (isFlat && kotlin.math.abs(delta) >= 0.005f) "~ flat"
-    else String.format(Locale.US, "%+.2f\u00D7BW", delta)
+/** Eksakt ×BW-delta med ægte minus og "0.00×BW" ved nul (#144.7). */
+@Suppress("UNUSED_PARAMETER")
+internal fun formatTrendDeltaXbw(delta: Float, isFlat: Boolean = false): String {
+    val hundredths = Math.round(delta * 100f)
+    val magnitude = Math.abs(hundredths) / 100.0
+    return when {
+        hundredths == 0 -> "0.00\u00D7BW"
+        hundredths > 0 -> String.format(Locale.US, "+%.2f\u00D7BW", magnitude)
+        else -> String.format(Locale.US, "\u2212%.2f\u00D7BW", magnitude)
+    }
+}
 
 internal fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
 
-/** Egen skala pr. løft (#68): 0 = seriens min, 1 = seriens max; en flad serie ligger på midterlinjen. */
+/** Minimum y-spænd (±3% af midtpunktet = 6% total), så 0–1% støj vises roligt fladt (#144.7). */
+internal const val SPARKLINE_MIN_SPAN_RATIO = 0.06f
+
+/** Egen skala pr. løft med procentbaseret minimum y-spænd (#68, #144.7); flad serie ligger på midten. */
 internal fun sparklineFractions(series: List<Float>): List<Float> {
     val minValue = series.minOrNull() ?: return emptyList()
     val maxValue = series.maxOrNull() ?: return emptyList()
-    val span = (maxValue - minValue).takeIf { it > 0f } ?: return series.map { 0.5f }
-    return series.map { (it - minValue) / span }
+    val mid = (minValue + maxValue) / 2f
+    val dataSpan = maxValue - minValue
+    val minSpan = kotlin.math.abs(mid) * SPARKLINE_MIN_SPAN_RATIO
+    val effectiveSpan = maxOf(dataSpan, minSpan)
+    if (effectiveSpan <= 0f) return series.map { 0.5f }
+    val low = mid - effectiveSpan / 2f
+    return series.map { ((it - low) / effectiveSpan).coerceIn(0f, 1f) }
 }
 
 internal val PROGRESS_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
-/** Aktie-stil trend-afgørelse (#108): sand hvis serien har ≥ 2 punkter og slutter ≥ starten.
- *  Styrer slutpunktet; linje og fyld farves pr. side af startlinjen (#110). */
-internal fun sparklineIsGain(series: List<Float>): Boolean =
-    series.size >= 2 && series.last() >= series.first()
+/** Sand når serien ligger inden for E1rmTrendCalculators støjbånd (flad trend, #144.7). */
+internal fun sparklineIsFlat(series: List<Float>): Boolean {
+    val trend = E1rmTrendCalculator.of(series.map { it.toDouble() }) ?: return true
+    return trend.direction == E1rmTrendCalculator.Direction.FLAT
+}
+
+/** Sand kun ved reel fremgang uden for støjbåndet (#108, #144.7); flad og tilbagegang er neutral. */
+internal fun sparklineIsGain(series: List<Float>): Boolean {
+    val trend = E1rmTrendCalculator.of(series.map { it.toDouble() }) ?: return false
+    return trend.direction == E1rmTrendCalculator.Direction.PROGRESS
+}
 
 /** Startværdi for tal-optælling: første visning tæller fra 0, senere fra forrige værdi. */
 internal fun countUpStart(previousTarget: Float?): Float = previousTarget ?: 0f
@@ -472,10 +530,14 @@ internal fun E1rmSparkline(
     isRelativeStrength: Boolean = false
 ) {
     if (series.isEmpty()) return
-    val isGain = sparklineIsGain(series)
+    val trend = remember(series) { E1rmTrendCalculator.of(series.map { it.toDouble() }) }
+    val isFlat = trend?.direction == E1rmTrendCalculator.Direction.FLAT
+    val isGain = trend?.direction == E1rmTrendCalculator.Direction.PROGRESS
     val gainColor = MaterialTheme.colorScheme.tertiary
-    val lossColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val trendColor = if (isGain) gainColor else lossColor
+    val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val trendColor = if (isGain) gainColor else neutralColor
+    val hasPointsAboveBaseline = series.size >= 2 && series.any { it > series.first() }
+    val upperColor = if (isFlat || !hasPointsAboveBaseline) neutralColor else gainColor
     val outlineColor = MaterialTheme.colorScheme.outline
     val density = LocalDensity.current
     val dashEffect = remember(density) {
@@ -543,14 +605,14 @@ internal fun E1rmSparkline(
                     val bottomY = pad + usableHeight
                     val lossBrush = if (bottomY > baselineY) {
                         Brush.verticalGradient(
-                            colors = listOf(lossColor.copy(alpha = 0f), lossColor.copy(alpha = 0.32f)),
+                            colors = listOf(neutralColor.copy(alpha = 0f), neutralColor.copy(alpha = 0.32f)),
                             startY = baselineY,
                             endY = bottomY
                         )
                     } else null
-                    val gainBrush = if (baselineY > pad) {
+                    val upperBrush = if (baselineY > pad) {
                         Brush.verticalGradient(
-                            colors = listOf(gainColor.copy(alpha = 0.32f), gainColor.copy(alpha = 0f)),
+                            colors = listOf(upperColor.copy(alpha = 0.32f), upperColor.copy(alpha = 0f)),
                             startY = pad,
                             endY = baselineY
                         )
@@ -566,20 +628,19 @@ internal fun E1rmSparkline(
                                 pathEffect = dashEffect
                             )
                         }
-                        // Farve pr. side af startlinjen: under = onSurfaceVariant, over = tertiary.
-                        // Øvre klipning når en halv stregbredde under startlinjen, så flad serie er tertiary.
+                        // Flad trend er helt neutral; ellers over startlinjen = tertiary, under = onSurfaceVariant (#110, #144.7).
                         clipRect(right = pad + usableWidth * p) {
                             clipRect(top = baselineY, bottom = size.height) {
                                 if (lossBrush != null) {
                                     drawPath(path = fillPath, brush = lossBrush)
                                 }
-                                drawPath(path = linePath, color = lossColor, style = stroke)
+                                drawPath(path = linePath, color = neutralColor, style = stroke)
                             }
-                            clipRect(top = 0f, bottom = baselineY + stroke.width / 2f) {
-                                if (gainBrush != null) {
-                                    drawPath(path = fillPath, brush = gainBrush)
+                            clipRect(top = 0f, bottom = baselineY) {
+                                if (upperBrush != null) {
+                                    drawPath(path = fillPath, brush = upperBrush)
                                 }
-                                drawPath(path = linePath, color = gainColor, style = stroke)
+                                drawPath(path = linePath, color = upperColor, style = stroke)
                             }
                         }
                         if (p >= 1f) {
