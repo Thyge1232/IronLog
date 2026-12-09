@@ -793,4 +793,37 @@ class AnalyticsCalculatorTest {
 
         assertEquals(10.0, summary.topLiftDelta!!, 0.001)
     }
+
+    @Test
+    fun `lift deltas carry the winning reliable set and working set count excludes warmups`() {
+        val exercise = testExerciseWithSets(
+            exerciseId = 10L,
+            templateName = "Bench Press",
+            historicalBest1RM = 100.0,
+            sets = listOf(
+                testSet(reps = 5, weight = 35.0, rpe = 6f, setNumber = 1),
+                testSet(reps = 6, weight = 90.0, rpe = 10f, setNumber = 2),
+                testSet(reps = 6, weight = 85.0, rpe = 8f, setNumber = 3)
+            )
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(exercise),
+            startTimeMillis = 0L,
+            nowMillis = System.currentTimeMillis(),
+            blockPRs = mapOf(10L to 95.0)
+        )
+
+        assertEquals(3, summary.totalCompletedSets)
+        assertEquals(2, summary.workingSets)
+        assertEquals(1, summary.completedExercises)
+        val allTime = summary.liftDeltas.single()
+        assertEquals(90.0, allTime.bestWeight!!, 0.001)
+        assertEquals(6, allTime.bestReps)
+        assertEquals(OneRMCalculator.estimate1RM(90.0, 6, 10f), allTime.bestE1rm!!, 0.001)
+        val block = summary.blockLiftDeltas.single()
+        assertEquals(90.0, block.bestWeight!!, 0.001)
+        assertEquals(6, block.bestReps)
+        assertEquals(OneRMCalculator.estimate1RM(90.0, 6, 10f), block.bestE1rm!!, 0.001)
+    }
 }

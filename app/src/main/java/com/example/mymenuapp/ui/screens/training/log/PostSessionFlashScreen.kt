@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +49,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Share2
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
@@ -62,6 +66,7 @@ import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CardShape
@@ -143,6 +148,7 @@ fun PostSessionFlashScreen(
         PostWorkoutSurveyDialog(
             initial = savedAnswers,
             saveState = surveySaveState,
+            lastBodyweightKg = summary.lastBodyweightKg,
             onDismiss = {
                 showMetrics = false
                 onSurveySaveHandled()
@@ -188,20 +194,8 @@ fun PostSessionFlashScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = ScreenPadding)
-                        .padding(top = 8.dp, bottom = 24.dp)
+                        .padding(top = 12.dp, bottom = 16.dp)
                 ) {
-                    BackupAgeLine(
-                        lastBackupAt = lastBackupAt,
-                        onBackup = onNavigateToBackup,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                    IronLogTertiaryButton(
-                        text = "Export CSV",
-                        onClick = onExport,
-                        modifier = Modifier.fillMaxWidth(),
-                        height = SecondaryActionHeight
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
                     IronLogPrimaryButton(
                         text = "Done",
                         onClick = onDone,
@@ -345,6 +339,7 @@ fun PostSessionFlashScreen(
                         StatTile(
                             label = "Sets",
                             value = summary.totalCompletedSets.toString(),
+                            footnote = setsTileFootnote(summary),
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
@@ -369,22 +364,6 @@ fun PostSessionFlashScreen(
                         }
                     }
                 }
-                // UX-001: på rotationens sidste pas står fremryknings-knappen over NextSessionCard, ikke nederst.
-                if (isToday && isLastSessionInWeek) {
-                    activePeriodization?.let { current ->
-                        PeriodizationCard(
-                            current = current,
-                            isLastSessionInWeek = true,
-                            sessionsDone = effectiveDone,
-                            sessionsTotal = weekSessionsTotal,
-                            onAdvanceClick = { showAdvanceConfirm = true }
-                        )
-                    }
-                }
-                if (nextSessionTargets.isNotEmpty()) {
-                    NextSessionCard(targets = nextSessionTargets)
-                }
-
                 if (heroCardPresent) {
                     RecordsCard(
                         summary = summary,
@@ -411,6 +390,21 @@ fun PostSessionFlashScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                // UX-001: på rotationens sidste pas står fremryknings-knappen over NextSessionCard, ikke nederst.
+                if (isToday && isLastSessionInWeek) {
+                    activePeriodization?.let { current ->
+                        PeriodizationCard(
+                            current = current,
+                            isLastSessionInWeek = true,
+                            sessionsDone = effectiveDone,
+                            sessionsTotal = weekSessionsTotal,
+                            onAdvanceClick = { showAdvanceConfirm = true }
+                        )
+                    }
+                }
+                if (nextSessionTargets.isNotEmpty()) {
+                    NextSessionCard(targets = nextSessionTargets)
                 }
                 SessionMetricsRow(answers = savedAnswers, onClick = {
                     onSurveySaveHandled()
@@ -471,6 +465,46 @@ fun PostSessionFlashScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+                val nowMillis = remember { System.currentTimeMillis() }
+                if (backupNeedsAttention(lastBackupAt, nowMillis)) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = CardShape,
+                        border = CardDefaultBorder,
+                        shadowElevation = CardShadowElevation,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        BackupAgeLine(
+                            lastBackupAt = lastBackupAt,
+                            onBackup = onNavigateToBackup,
+                            nowMillis = nowMillis,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                val exportHaptic = LocalHapticFeedback.current
+                TextButton(
+                    onClick = {
+                        exportHaptic.perform(TouchRole.TICK)
+                        onExport()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .heightIn(min = SecondaryActionHeight)
+                ) {
+                    Icon(
+                        imageVector = Lucide.Share2,
+                        contentDescription = null,
+                        tint = TextBlue,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Export CSV",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = TextBlue
+                    )
                 }
             }
         }

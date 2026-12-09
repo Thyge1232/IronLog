@@ -10,12 +10,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -72,7 +74,7 @@ class PostWorkoutSurveySheetTest {
 
         compose.onNodeWithText("10").performClick()
         compose.onAllNodesWithText("Max effort").assertCountEquals(0)
-        compose.onNodeWithText("Maximal ↑").assertExists()
+        compose.onNodeWithText("Maximal").assertExists()
         val selected = compose.onNodeWithText("Bodyweight (kg)").getUnclippedBoundsInRoot()
 
         compose.onNodeWithText("10").performClick()
@@ -175,17 +177,68 @@ class PostWorkoutSurveySheetTest {
         assertNotEquals(container, brush.value)
     }
 
-    /** UX-034: skalaerne viser samme retning (↑ mod højre), og stress siger selv, at højt er meget stress. */
+    /** UX-18: clean high-end labels without arrows. */
     @Test
-    fun `every scale marks its direction at the high end`() {
+    fun `scale end labels omit arrows`() {
         show()
 
         compose.onNodeWithText("Poor").assertExists()
-        compose.onNodeWithText("Good ↑").assertExists()
+        compose.onNodeWithText("Good").assertExists()
         compose.onNodeWithText("Low stress").assertExists()
-        compose.onNodeWithText("High stress ↑").assertExists()
+        compose.onNodeWithText("High stress").assertExists()
         compose.onNodeWithText("Light").assertExists()
-        compose.onNodeWithText("Maximal ↑").assertExists()
+        compose.onNodeWithText("Maximal").assertExists()
+        compose.onAllNodesWithText("↑", substring = true).assertCountEquals(0)
+    }
+
+    /** UX-18: empty Bodyweight field does not steal focus when the sheet opens. */
+    @Test
+    fun `bodyweight field is not focused when empty sheet opens`() {
+        show()
+        compose.onNode(hasSetTextAction()).assertIsNotFocused()
+    }
+
+    /** UX-18: effort renames 6 to <=6 while preserving 5 options and submitting 6f. */
+    @Test
+    fun `effort scale renames six to less-or-equal six and submits six`() {
+        var submittedRpe: Float? = null
+        compose.setContent {
+            IronLogTheme {
+                PostWorkoutSurveyDialog(
+                    onDismiss = {},
+                    onSubmit = { _, _, rpe, _ -> submittedRpe = rpe }
+                )
+            }
+        }
+
+        compose.onNodeWithText("≤6").assertExists()
+        compose.onAllNodesWithText("6").assertCountEquals(0)
+        compose.onNodeWithText("≤6").performClick()
+        compose.onNodeWithText("≤6").assertIsSelected()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(6f, submittedRpe!!, 0.001f)
+    }
+
+    /** UX-18: latest bodyweight chip fills the field in one tap and +-0.1 chips adjust it. */
+    @Test
+    fun `last bodyweight suggestion chip fills bodyweight and steps by zero point one`() {
+        var submittedBw: Double? = null
+        compose.setContent {
+            IronLogTheme {
+                PostWorkoutSurveyDialog(
+                    onDismiss = {},
+                    onSubmit = { _, _, _, bw -> submittedBw = bw },
+                    lastBodyweightKg = 82.4
+                )
+            }
+        }
+
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+        compose.onNodeWithText("82.4 kg").performClick()
+        compose.onNodeWithText("Save").assertIsEnabled()
+        compose.onNodeWithText("+0.1").performClick()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(82.5, submittedBw!!, 0.001)
     }
 
     /** R8:UX-006: Save er disabled indtil der er mindst ét svar valgt. */

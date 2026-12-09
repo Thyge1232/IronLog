@@ -325,6 +325,8 @@ internal class WorkoutSessionFinish(
                     // Saved; a refused service stop must not surface as "Failed to save workout".
                     toggle.stopRestTimer()
 
+                    val lastBodyweightKg = resolveLastBodyweightKg(workout.id)
+
                     state.update { current ->
                         val p = current.pageCache[date]
                         val updatedBase = if (p != null && p.workout != null) {
@@ -368,7 +370,7 @@ internal class WorkoutSessionFinish(
                         updatedBase.copy(
                             showSurvey = false,
                             isSessionFinished = true,
-                            sessionSummary = summary,
+                            sessionSummary = summary.copy(lastBodyweightKg = lastBodyweightKg),
                             nextSessionTargets = nextSessionTargets.toImmutableList(),
                             sessionStartTime = 0L
                         )
@@ -637,6 +639,25 @@ internal class WorkoutSessionFinish(
     /** A survey save whose page vanished must still leave the sheet retryable, not spinning. */
     private fun markSurveyFailedIfOpen() {
         if (state.value.sessionSummary != null) surveySaveState.value = SurveySaveState.FAILED
+    }
+
+    /** Resolves the most recent logged bodyweight from prior sessions for the post-session survey suggestion. */
+    private suspend fun resolveLastBodyweightKg(excludeWorkoutId: Long): Double? {
+        state.value.recentCompletedSessions
+            .firstOrNull { it.id != excludeWorkoutId && (it.bodyweightKg ?: 0.0) > 0.0 }
+            ?.bodyweightKg
+            ?.let { return it }
+        return try {
+            withContext(ioDispatcher) {
+                loggingRepository.getRecentCompletedSessions(RecentSessionsLimit)
+                    .firstOrNull { it.id != excludeWorkoutId && (it.bodyweightKg ?: 0.0) > 0.0 }
+                    ?.bodyweightKg
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
     }
 
     /** Writes only the survey columns of a finished session; its saved snapshot is passed back unchanged. */

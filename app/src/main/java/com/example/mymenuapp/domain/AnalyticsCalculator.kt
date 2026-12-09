@@ -33,11 +33,20 @@ object AnalyticsCalculator {
         val densityKgPerMin: Double? = null,
         val previousDensityKgPerMin: Double? = null,
         val densityDeltaKgPerMin: Double? = null,
-        val densityDeltaPercent: Int? = null
+        val densityDeltaPercent: Int? = null,
+        val workingSets: Int? = null,
+        val completedExercises: Int = 0,
+        val lastBodyweightKg: Double? = null
     )
 
 
-    data class LiftDelta(val name: String, val deltaKg: Double)
+    data class LiftDelta(
+        val name: String,
+        val deltaKg: Double,
+        val bestWeight: Double? = null,
+        val bestReps: Int? = null,
+        val bestE1rm: Double? = null
+    )
 
     fun calculateSessionSummary(
         exercises: List<ExerciseWithSets>,
@@ -69,9 +78,12 @@ object AnalyticsCalculator {
         var closestBlockDelta = Double.NEGATIVE_INFINITY
         var closestBlockName: String? = null
         var anyBlockComparable = false
+        var workingSetsCount = 0
+        var completedExercisesCount = 0
 
         exercises.forEach { item ->
             val completedSets = item.sets.filter { it.isCompleted }
+            if (completedSets.isNotEmpty()) completedExercisesCount++
             totalCompletedSets += completedSets.size
             val exMax = completedSets.maxOfOrNull { it.weight } ?: 0.0
 
@@ -80,6 +92,8 @@ object AnalyticsCalculator {
                 ?: 8.0f
 
             var sessionMaxE1RM = 0.0
+            var sessionBestWeight: Double? = null
+            var sessionBestReps: Int? = null
 
             completedSets.forEach { set ->
                 if (set.updatedAt > 0L && (firstLoggedAt == null || set.updatedAt < firstLoggedAt!!)) {
@@ -91,6 +105,7 @@ object AnalyticsCalculator {
                 totalTonnage += set.volume
 
                 val isWarmup = HardSetConstants.isWarmup(set.weight, exMax)
+                if (!isWarmup) workingSetsCount++
 
                 if (set.rpe != null && !isWarmup) {
                     val expectedRpe = ProgressionEngine.targetRpeForSet(
@@ -108,6 +123,8 @@ object AnalyticsCalculator {
                     val e1rm = OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
                     if (e1rm > sessionMaxE1RM) {
                         sessionMaxE1RM = e1rm
+                        sessionBestWeight = set.weight
+                        sessionBestReps = set.reps
                     }
                 }
             }
@@ -125,7 +142,15 @@ object AnalyticsCalculator {
                 if (delta < 0.0 && delta > closestNegativeDelta) {
                     closestNegativeDelta = delta; closestNegativeName = name
                 }
-                liftDeltasAcc.add(LiftDelta(name ?: "Exercise", delta))
+                liftDeltasAcc.add(
+                    LiftDelta(
+                        name = name ?: "Exercise",
+                        deltaKg = delta,
+                        bestWeight = sessionBestWeight,
+                        bestReps = sessionBestReps,
+                        bestE1rm = sessionMaxE1RM
+                    )
+                )
             }
 
             val blockBest = blockPRs[item.exercise.exerciseId]
@@ -141,7 +166,15 @@ object AnalyticsCalculator {
                 if (delta < 0.0 && delta > closestBlockDelta) {
                     closestBlockDelta = delta; closestBlockName = name
                 }
-                blockLiftDeltasAcc.add(LiftDelta(name, delta))
+                blockLiftDeltasAcc.add(
+                    LiftDelta(
+                        name = name,
+                        deltaKg = delta,
+                        bestWeight = sessionBestWeight,
+                        bestReps = sessionBestReps,
+                        bestE1rm = sessionMaxE1RM
+                    )
+                )
             }
         }
 
@@ -224,7 +257,9 @@ object AnalyticsCalculator {
             densityKgPerMin = workCapacity?.densityKgPerMin,
             previousDensityKgPerMin = workCapacity?.previousDensityKgPerMin,
             densityDeltaKgPerMin = workCapacity?.deltaKgPerMin,
-            densityDeltaPercent = workCapacity?.deltaPercent
+            densityDeltaPercent = workCapacity?.deltaPercent,
+            workingSets = workingSetsCount,
+            completedExercises = completedExercisesCount
         )
     }
 }
