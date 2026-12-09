@@ -60,7 +60,8 @@ class ExerciseLibraryViewModelTest {
         equipment: EquipmentType? = EquipmentType.BARBELL,
         brand: String? = null,
         lastWeight: Double? = null,
-        lastReps: Int? = null
+        lastReps: Int? = null,
+        lastPerformedAt: Long? = null
     ) = ExerciseWithMeta(
         exercise = Exercise(
             id = id,
@@ -70,7 +71,8 @@ class ExerciseLibraryViewModelTest {
             brand = brand
         ),
         lastWeight = lastWeight,
-        lastReps = lastReps
+        lastReps = lastReps,
+        lastPerformedAt = lastPerformedAt
     )
 
     private fun setUp(
@@ -805,4 +807,69 @@ class ExerciseLibraryViewModelTest {
             java.util.Locale.setDefault(previous)
         }
     }
+
+    @Test
+    fun `recent-only filter keeps only exercises performed within 30 days and sorts newest first`() =
+        runTest(testDispatcher) {
+            val nowMs = java.time.Instant.parse("2026-10-28T12:00:00Z").toEpochMilli()
+            val threeDaysAgo = java.time.Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+            val tenDaysAgo = java.time.Instant.parse("2026-10-18T12:00:00Z").toEpochMilli()
+            val fortyDaysAgo = java.time.Instant.parse("2026-09-18T12:00:00Z").toEpochMilli()
+            every { timeSource.wallClockMs() } returns nowMs
+            setUp(
+                listOf(
+                    meta(1L, "Bench Press", lastPerformedAt = tenDaysAgo),
+                    meta(2L, "Incline Press", lastPerformedAt = threeDaysAgo),
+                    meta(3L, "Chest Fly", lastPerformedAt = fortyDaysAgo),
+                    meta(4L, "Cable Fly", lastPerformedAt = null)
+                )
+            )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            viewModel.setRecentOnlyFilter(true)
+
+            val items = viewModel.uiState.value.groupedExercises[MuscleGroup.CHEST].orEmpty()
+                .map { (it as ExerciseListItem.Single).meta.exercise.name }
+            assertEquals(listOf("Incline Press", "Bench Press"), items)
+            assertTrue(viewModel.uiState.value.filterRecentOnly)
+        }
+
+    @Test
+    fun `addBrandToGroup creates a custom variant and updates activeBrandPickerGroup`() =
+        runTest(testDispatcher) {
+            val v1 = meta(1L, "Lat Pulldown", muscle = MuscleGroup.BACK, equipment = EquipmentType.MACHINE, brand = "Gym80")
+            val v2 = meta(2L, "Lat Pulldown", muscle = MuscleGroup.BACK, equipment = EquipmentType.MACHINE, brand = "Matrix")
+            val group = ExerciseListItem.VariantGroup(
+                groupKey = "lat pulldown_MACHINE",
+                name = "Lat Pulldown",
+                equipment = EquipmentType.MACHINE,
+                variants = listOf(v1, v2)
+            )
+            setUp(listOf(v1, v2))
+            coEvery { exerciseRepository.insertOrUpdateExercise(any()) } returns 99L
+            viewModel.toggleSelectionMode(true)
+            viewModel.openBrandPicker(group)
+            advanceUntilIdle()
+
+            viewModel.addBrandToGroup(group, "Cybex")
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                exerciseRepository.insertOrUpdateExercise(
+                    match {
+                        it.id == 0L &&
+                            it.name == "Lat Pulldown" &&
+                            it.brand == "Cybex" &&
+                            it.equipment == EquipmentType.MACHINE &&
+                            it.isCustom
+                    }
+                )
+            }
+            assertTrue(99L in viewModel.selectedIds.value)
+            val updatedBrands = viewModel.activeBrandPickerGroup.value?.variants
+                ?.mapNotNull { it.exercise.brand }
+                .orEmpty()
+            assertTrue("Cybex" in updatedBrands)
+        }
 }

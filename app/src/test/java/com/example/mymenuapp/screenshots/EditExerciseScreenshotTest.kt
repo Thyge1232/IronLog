@@ -5,7 +5,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -70,6 +73,16 @@ class EditExerciseScreenshotTest {
         every { viewModel.uiState } returns uiState
         every { viewModel.setEquipment(any()) } answers {
             uiState.value = uiState.value.copy(equipment = firstArg<EquipmentType>())
+        }
+        every { viewModel.togglePrimary(any()) } answers {
+            val m = firstArg<MuscleGroup>()
+            val cur = uiState.value
+            val primaries = listOfNotNull(cur.primaryMuscle) + cur.extraPrimaryMuscles
+            val next = if (m in primaries) primaries - m else primaries + m
+            uiState.value = cur.copy(
+                primaryMuscle = next.firstOrNull(),
+                extraPrimaryMuscles = next.drop(1)
+            )
         }
 
         compose.setContent {
@@ -287,26 +300,54 @@ class EditExerciseScreenshotTest {
         state = editState.copy(showBrandChangeDialog = true, loggedSetCount = 14)
     )
 
-    // #131: uvalgt chip er smal; valgt chip udvider sig med fluebenet.
+    // #144.11: single-select Equipment chips dropper hoppende flueben; multi-select beholder flueben (#131).
     @Test
-    fun `selecting a chip widens it with the check`() {
+    fun `selecting a single-select equipment chip keeps it narrow without a check`() {
         render(dark = false)
 
-        // Fluebenet findes kun på den valgte chip — ellers er der stadig en reserveret slot.
         compose.onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true).assertDoesNotExist()
         val before = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
 
         compose.onNodeWithText("Dumbbell").performClick()
         compose.waitForIdle()
 
-        // Text-søgningen rammer chippens merged node (samme node som assertIsSelected), ikke labelen.
+        compose.onNodeWithText("Dumbbell").assertIsSelected()
+        compose.onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true).assertDoesNotExist()
         val after = compose.onNodeWithText("Dumbbell").getUnclippedBoundsInRoot().width.value
+        assertTrue("single-select chip grew unexpectedly ($before -> $after)", kotlin.math.abs(after - before) < 8f)
+    }
+
+    @Test
+    fun `selecting a multi-select muscle chip widens it with the check`() {
+        render(dark = false)
+
+        compose.onNodeWithTag(editorChipCheckTag("Biceps"), useUnmergedTree = true).assertDoesNotExist()
+        val before = compose.onNodeWithText("Biceps").getUnclippedBoundsInRoot().width.value
+
+        compose.onNodeWithText("Biceps").performClick()
+        compose.waitForIdle()
+
+        val after = compose.onNodeWithText("Biceps").getUnclippedBoundsInRoot().width.value
         val check = compose
-            .onNodeWithTag(editorChipCheckTag("Dumbbell"), useUnmergedTree = true)
+            .onNodeWithTag(editorChipCheckTag("Biceps"), useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
             .width.value
-        // En fast slot gav kun den fede labels få tiendedele; fluebenet skal give mindst sin egen bredde.
-        assertTrue("chip grew $before -> $after, less than the $check dp check", after - before >= check)
+        assertTrue("multi-select chip grew $before -> $after, less than the $check dp check", after - before >= check)
+    }
+
+    @Test
+    fun `secondary muscles starts collapsed and keeps starting weight directly visible`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Starting weight (optional)").assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Secondary muscles"))
+        compose.onNodeWithText("Shoulders, Triceps").assertExists()
+        compose.onAllNodesWithText("Up to 2, optional.").assertCountEquals(0)
+
+        compose.onNodeWithText("Secondary muscles").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Up to 2, optional.").assertExists()
     }
 
     @Test

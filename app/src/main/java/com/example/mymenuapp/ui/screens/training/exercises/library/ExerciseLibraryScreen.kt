@@ -1,11 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
-import com.example.mymenuapp.ui.components.LocalBottomBarPadding
-import androidx.compose.ui.platform.LocalView
-import androidx.navigation.NavController
-import androidx.navigation.findNavController
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,19 +9,17 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -34,61 +27,49 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import androidx.navigation.findNavController
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.FilterAltOff
-import androidx.compose.material.icons.filled.FitnessCenter
 import com.example.mymenuapp.ui.components.EmptyStateCompact
+import com.example.mymenuapp.ui.components.ExerciseFilterBar
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
-import com.example.mymenuapp.ui.components.IronLogBottomSheet
-import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
-import com.example.mymenuapp.ui.components.IronLogSelectableRow
-import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
-import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
 import com.example.mymenuapp.ui.screens.analytics.chartPeriodSpanLabel
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SheetSectionContainer
-import com.composables.icons.lucide.Filter
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Plus
-import java.util.Locale
+import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.footerTopEdge
 
 // Testhåndtag: rækken rulles og fanges alene i ExerciseLibraryScreenshotTest.
 internal const val ExerciseLibraryChipRowTag = "exercise-library-chip-row"
@@ -119,9 +100,6 @@ fun ExerciseLibraryScreen(
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    val chipScrollState = rememberLazyListState()
-    var showMuscleFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val view = LocalView.current
     val effectiveNavController = navController ?: remember(view) {
@@ -155,13 +133,6 @@ fun ExerciseLibraryScreen(
         }
     }
 
-    // Rul i listen lukker muskelarket: et rul er en handling på et resultat, man ikke kan se hele.
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (listState.isScrollInProgress) {
-            showMuscleFilterSheet = false
-        }
-    }
-
     LaunchedEffect(isBatchAddMode) {
         if (isBatchAddMode) {
             viewModel.toggleSelectionMode(true)
@@ -174,7 +145,8 @@ fun ExerciseLibraryScreen(
         uiState.searchQuery,
         uiState.filterMuscle,
         uiState.filterEquipmentType,
-        uiState.filterFavoritesOnly
+        uiState.filterFavoritesOnly,
+        uiState.filterRecentOnly
     ) {
         if (filterScrollInitialized) {
             listState.scrollToItem(0)
@@ -184,19 +156,34 @@ fun ExerciseLibraryScreen(
     }
 
     // Et filter uden match er ikke et tomt bibliotek.
-    val hasFilters = remember(uiState.filterMuscle, uiState.filterEquipmentType, uiState.filterFavoritesOnly, searchQuery) {
+    val hasFilters = remember(
+        uiState.filterMuscle,
+        uiState.filterEquipmentType,
+        uiState.filterFavoritesOnly,
+        uiState.filterRecentOnly,
+        searchQuery
+    ) {
         uiState.filterMuscle != null ||
             uiState.filterEquipmentType != null ||
             uiState.filterFavoritesOnly ||
+            uiState.filterRecentOnly ||
             searchQuery.isNotBlank()
     }
 
     // Favoritter slået til uden favoritter er hverken tomt filter eller tomt bibliotek.
-    val favoritesUnstarted = remember(uiState.filterFavoritesOnly, uiState.favoriteIds, uiState.filterMuscle, uiState.filterEquipmentType, searchQuery) {
+    val favoritesUnstarted = remember(
+        uiState.filterFavoritesOnly,
+        uiState.favoriteIds,
+        uiState.filterMuscle,
+        uiState.filterEquipmentType,
+        uiState.filterRecentOnly,
+        searchQuery
+    ) {
         uiState.filterFavoritesOnly &&
             uiState.favoriteIds.isEmpty() &&
             uiState.filterMuscle == null &&
             uiState.filterEquipmentType == null &&
+            !uiState.filterRecentOnly &&
             searchQuery.isBlank()
     }
 
@@ -251,9 +238,13 @@ fun ExerciseLibraryScreen(
         snackbarHost = {
             IronLogSnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier
-                    .padding(bottom = 16.dp + LocalBottomBarPadding.current)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
+                modifier = if (selectionMode) {
+                    Modifier.padding(bottom = 8.dp)
+                } else {
+                    Modifier
+                        .padding(bottom = 16.dp + LocalBottomBarPadding.current)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                }
             )
         },
         topBar = {
@@ -264,20 +255,6 @@ fun ExerciseLibraryScreen(
                         onBack = {
                             if (isBatchAddMode) onBack()
                             else viewModel.toggleSelectionMode(false)
-                        },
-                        actions = {
-                            TextButton(
-                                onClick = {
-                                    onBatchAdd(selectedIds.toList())
-                                    viewModel.toggleSelectionMode(false)
-                                },
-                                enabled = selectedIds.isNotEmpty()
-                            ) {
-                                Text(
-                                    "Add (${selectedIds.size})",
-                                    fontWeight = FontWeight(650)
-                                )
-                            }
                         }
                     )
                 } else {
@@ -317,66 +294,51 @@ fun ExerciseLibraryScreen(
                             height = PrimaryActionHeight
                         )
                         Spacer(Modifier.height(8.dp))
-                        LazyRow(
-                            state = chipScrollState,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag(ExerciseLibraryChipRowTag)
-                                .scrollAwareFadeEdges(
-                                    color = MaterialTheme.colorScheme.background,
-                                    canScrollLeft = { chipScrollState.canScrollBackward },
-                                    canScrollRight = { chipScrollState.canScrollForward },
-                                    fadeWidth = 24.dp
-                                )
-                        ) {
-                            item {
-                                val muscleLabel = uiState.filterMuscle?.displayName() ?: "All muscles"
-                                IronLogFilterChip(
-                                    modifier = Modifier.semantics { role = Role.DropdownList },
-                                    selected = uiState.filterMuscle != null,
-                                    onClick = {
-                                        showMuscleFilterSheet = true
-                                    },
-                                    trailingIcon = {
-                                        Icon(
-                                            Icons.Default.ArrowDropDown,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    label = { Text(muscleLabel) }
-                                )
-                            }
-                            item {
-                                IronLogFilterChip(
-                                    selected = uiState.filterFavoritesOnly,
-                                    onClick = {
-                                        viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly)
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            if (uiState.filterFavoritesOnly) Icons.Default.Star else Icons.Default.StarBorder,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    label = { Text("Favorites") }
-                                )
-                            }
-                            items(EquipmentType.entries, key = { it.name }) { equipment ->
-                                IronLogFilterChip(
-                                    selected = uiState.filterEquipmentType == equipment,
-                                    onClick = {
-                                        val next = if (uiState.filterEquipmentType == equipment) null
-                                        else equipment
-                                        viewModel.setEquipmentTypeFilter(next)
-                                    },
-                                    label = { Text(equipment.displayName()) }
-                                )
-                            }
-                        }
+                        ExerciseFilterBar(
+                            selectedMuscle = uiState.filterMuscle,
+                            onSelectMuscle = viewModel::setMuscleFilter,
+                            selectedEquipment = uiState.filterEquipmentType,
+                            onSelectEquipment = viewModel::setEquipmentTypeFilter,
+                            favoritesOnly = uiState.filterFavoritesOnly,
+                            onToggleFavoritesOnly = { viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly) },
+                            recentOnly = uiState.filterRecentOnly,
+                            onToggleRecentOnly = { viewModel.setRecentOnlyFilter(!uiState.filterRecentOnly) },
+                            fadeColor = MaterialTheme.colorScheme.background,
+                            modifier = Modifier.testTag(ExerciseLibraryChipRowTag)
+                        )
+                    }
+                }
+            }
+        },
+        bottomBar = {
+            if (selectionMode) {
+                val count = selectedIds.size
+                val addLabel = when (count) {
+                    0 -> "Select exercises"
+                    1 -> "Add 1 exercise"
+                    else -> "Add $count exercises"
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.footerTopEdge()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(BottomBarPadding)
+                    ) {
+                        IronLogPrimaryButton(
+                            text = addLabel,
+                            onClick = {
+                                onBatchAdd(selectedIds.toList())
+                                viewModel.toggleSelectionMode(false)
+                            },
+                            enabled = selectedIds.isNotEmpty(),
+                            height = PrimaryActionHeight,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -417,7 +379,8 @@ fun ExerciseLibraryScreen(
                         query = searchQuery,
                         muscle = uiState.filterMuscle,
                         equipment = uiState.filterEquipmentType,
-                        favoritesOnly = uiState.filterFavoritesOnly
+                        favoritesOnly = uiState.filterFavoritesOnly,
+                        recentOnly = uiState.filterRecentOnly
                     )
                     // FAB'en er den ene oprettelsesvej; en ekstra knap her gav to indgange til samme handling (UX-042).
                     EmptyStateCompact(
@@ -429,6 +392,7 @@ fun ExerciseLibraryScreen(
                             viewModel.setMuscleFilter(null)
                             viewModel.setEquipmentTypeFilter(null)
                             viewModel.setFavoritesOnlyFilter(false)
+                            viewModel.setRecentOnlyFilter(false)
                             viewModel.onSearchQueryChanged("")
                         },
                         modifier = Modifier
@@ -451,7 +415,9 @@ fun ExerciseLibraryScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag(ExerciseLibraryListTag),
-                    contentPadding = PaddingValues(bottom = 24.dp + LocalBottomBarPadding.current)
+                    contentPadding = PaddingValues(
+                        bottom = 24.dp + if (selectionMode) 0.dp else LocalBottomBarPadding.current
+                    )
                 ) {
                     exerciseLibraryGroups(
                         uiState = uiState,
@@ -464,65 +430,6 @@ fun ExerciseLibraryScreen(
                     )
                 }
             }
-        }
-    }
-
-    // Muskel-sheet: eksplicit X + cirkel-radio på alle rækker.
-    if (showMuscleFilterSheet) {
-        IronLogBottomSheet(
-            onDismissRequest = { showMuscleFilterSheet = false },
-            header = {
-                IronLogSheetHeader(
-                    onClose = { showMuscleFilterSheet = false },
-                    icon = Lucide.Filter,
-                    closeContentDescription = "Close muscle filter"
-                ) {
-                    Text(text = "Select muscle group", modifier = Modifier.weight(1f))
-                }
-            }
-        ) {
-            Spacer(Modifier.height(12.dp))
-            val listState = rememberLazyListState()
-            IronLogSheetSection(title = null) {
-                LazyColumn(
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp)
-                        .scrollAwareFadeEdgesVertical(
-                            color = SheetSectionContainer,
-                            canScrollUp = { listState.canScrollBackward },
-                            canScrollDown = { listState.canScrollForward }
-                        )
-                ) {
-                    item {
-                        val isSelected = uiState.filterMuscle == null
-                        IronLogSelectableRow(
-                            selected = isSelected,
-                            onClick = {
-                                viewModel.setMuscleFilter(null)
-                                showMuscleFilterSheet = false
-                            }
-                        ) { Text(text = "All muscle groups") }
-                    }
-                    items(MuscleGroup.entries.toList(), key = { it.name }) { muscle ->
-                        val isSelected = uiState.filterMuscle == muscle
-                        val label = muscle.name
-                            .replace("_", " ")
-                            .lowercase(Locale.ENGLISH)
-                            .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                        IronLogSelectableRow(
-                            selected = isSelected,
-                            onClick = {
-                                viewModel.setMuscleFilter(muscle)
-                                showMuscleFilterSheet = false
-                            }
-                        ) { Text(text = label) }
-                    }
-                }
-            }
-            Spacer(Modifier.navigationBarsPadding().height(8.dp))
         }
     }
 
@@ -556,6 +463,7 @@ fun ExerciseLibraryScreen(
                 viewModel.closeBrandPicker()
                 viewModel.deleteExercise(exerciseId)
             },
+            onAddBrand = { brandName -> viewModel.addBrandToGroup(group, brandName) },
             onDismiss = { viewModel.closeBrandPicker() }
         )
     }
@@ -579,10 +487,12 @@ internal fun activeFilterSummary(
     query: String,
     muscle: MuscleGroup?,
     equipment: EquipmentType?,
-    favoritesOnly: Boolean
+    favoritesOnly: Boolean,
+    recentOnly: Boolean = false
 ): String? = listOfNotNull(
     query.trim().takeIf { it.isNotEmpty() }?.let { "\"$it\"" },
     muscle?.displayName(),
     equipment?.displayName(),
-    if (favoritesOnly) "Favorites" else null
+    if (favoritesOnly) "Favorites" else null,
+    if (recentOnly) "Recent" else null
 ).joinToString(" · ").ifEmpty { null }

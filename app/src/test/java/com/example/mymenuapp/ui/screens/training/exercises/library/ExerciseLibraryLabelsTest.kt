@@ -77,5 +77,8 @@ class ExerciseLibraryLabelsTest {
         assertTrue(
             ExerciseLibraryUiState(isLoading = false, filterFavoritesOnly = true).hasActiveFilter()
         )
+        assertTrue(
+            ExerciseLibraryUiState(isLoading = false, filterRecentOnly = true).hasActiveFilter()
+        )
     }
 }

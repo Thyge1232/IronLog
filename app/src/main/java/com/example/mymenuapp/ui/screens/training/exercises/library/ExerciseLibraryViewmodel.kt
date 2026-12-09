@@ -16,6 +16,7 @@ import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.isRecentExercise
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
 import com.example.mymenuapp.ui.screens.analytics.buildExerciseDetail
@@ -78,6 +79,7 @@ data class ExerciseLibraryUiState(
     val filterMuscle: MuscleGroup? = null,
     val filterEquipmentType: EquipmentType? = null,
     val filterFavoritesOnly: Boolean = false,
+    val filterRecentOnly: Boolean = false,
     val favoriteIds: Set<Long> = emptySet(),
     /** Bedste e1RM over alle pålidelige sæt (all-time) inden for [OneRMCalculator]s reps-loft. */
     val e1RmByExerciseId: Map<Long, Double> = emptyMap(),
@@ -111,6 +113,9 @@ class ExerciseLibraryViewModel @Inject constructor(
     )
     private val _filterFavoritesOnly = MutableStateFlow(
         savedStateHandle.get<Boolean>("filter_favorites_only") ?: false
+    )
+    private val _filterRecentOnly = MutableStateFlow(
+        savedStateHandle.get<Boolean>("filter_recent_only") ?: false
     )
     private val _loadFailed = MutableStateFlow(false)
 
@@ -184,6 +189,63 @@ class ExerciseLibraryViewModel @Inject constructor(
     fun setFavoritesOnlyFilter(enabled: Boolean) {
         savedStateHandle["filter_favorites_only"] = enabled
         _filterFavoritesOnly.value = enabled
+    }
+
+    fun setRecentOnlyFilter(enabled: Boolean) {
+        savedStateHandle["filter_recent_only"] = enabled
+        _filterRecentOnly.value = enabled
+    }
+
+    /** Creates a new custom brand variant in [group] directly from the brand picker sheet. */
+    fun addBrandToGroup(group: ExerciseListItem.VariantGroup, brandName: String) {
+        val trimmed = brandName.trim()
+        if (trimmed.isEmpty()) return
+        val existing = group.variants.firstOrNull {
+            brandDisplayName(it.exercise.brand).equals(brandDisplayName(trimmed), ignoreCase = true)
+        }
+        if (existing != null) {
+            if (_selectionMode.value) {
+                updateSelectedIds { it + existing.exercise.id }
+            }
+            return
+        }
+        val template = group.variants.firstOrNull()?.exercise ?: return
+        val newExercise = template.copy(
+            id = 0L,
+            brand = trimmed,
+            isCustom = true,
+            startingWeightKg = 0f,
+            notes = null
+        )
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val newId = exerciseRepository.insertOrUpdateExercise(newExercise)
+                if (_selectionMode.value) {
+                    updateSelectedIds { it + newId }
+                }
+                val addedMeta = ExerciseWithMeta(
+                    exercise = newExercise.copy(id = newId),
+                    lastWeight = null,
+                    lastReps = null,
+                    lastPerformedAt = null
+                )
+                _activeBrandPickerGroup.update { current ->
+                    if (current?.groupKey == group.groupKey) {
+                        current.copy(
+                            variants = (current.variants + addedMeta)
+                                .sortedBy { (it.exercise.brand ?: " ").lowercase(Locale.ENGLISH) }
+                        )
+                    } else {
+                        current
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ExerciseLibrary", "Failed to add brand", e)
+                _errorMessage.value = "Failed to add brand: ${e.message}"
+            }
+        }
     }
 
     fun openBrandPicker(group: ExerciseListItem.VariantGroup) {
@@ -432,36 +494,42 @@ class ExerciseLibraryViewModel @Inject constructor(
     val uiState: StateFlow<ExerciseLibraryUiState> = combine(
         baseUiState,
         _favoriteIds,
-        _filterFavoritesOnly,
+        combine(_filterFavoritesOnly, _filterRecentOnly, ::Pair),
         _loadFailed,
         _e1RmByExerciseId
-    ) { base, fav, favOnly, loadFailed, e1RmByExerciseId ->
+    ) { base, fav, (favOnly, recentOnly), loadFailed, e1RmByExerciseId ->
         var grouped = base.groupedExercises
         if (favOnly) {
             grouped = grouped.mapValues { (_, items) ->
-                items.filter { item ->
-                    when (item) {
-                        is ExerciseListItem.Single -> item.meta.exercise.id in fav
-                        is ExerciseListItem.VariantGroup -> item.variants.any { it.exercise.id in fav }
-                    }
-                }
+                items.filter { item -> item.hasFavorite(fav) }
+            }.filterValues { it.isNotEmpty() }
+        }
+        if (recentOnly) {
+            val today = timeSource.today()
+            grouped = grouped.mapValues { (_, items) ->
+                items.filter { item -> item.isRecent(today) }
             }.filterValues { it.isNotEmpty() }
         }
 
         val resorted = grouped.mapValues { (_, items) ->
-            items.sortedWith(
-                compareByDescending<ExerciseListItem> { item ->
-                    when (item) {
-                        is ExerciseListItem.Single -> item.meta.exercise.id in fav
-                        is ExerciseListItem.VariantGroup -> item.variants.any { it.exercise.id in fav }
-                    }
-                }.thenBy { it.sortKey }
-            )
+            if (recentOnly) {
+                items.sortedWith(
+                    compareByDescending<ExerciseListItem> { it.latestPerformedAt() ?: Long.MIN_VALUE }
+                        .thenByDescending { it.hasFavorite(fav) }
+                        .thenBy { it.sortKey }
+                )
+            } else {
+                items.sortedWith(
+                    compareByDescending<ExerciseListItem> { it.hasFavorite(fav) }
+                        .thenBy { it.sortKey }
+                )
+            }
         }
         base.copy(
             groupedExercises = resorted,
             favoriteIds = fav,
             filterFavoritesOnly = favOnly,
+            filterRecentOnly = recentOnly,
             loadFailed = loadFailed,
             e1RmByExerciseId = e1RmByExerciseId
         )
@@ -472,6 +540,21 @@ class ExerciseLibraryViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = ExerciseLibraryUiState(isLoading = true)
         )
+}
+
+private fun ExerciseListItem.hasFavorite(favoriteIds: Set<Long>): Boolean = when (this) {
+    is ExerciseListItem.Single -> meta.exercise.id in favoriteIds
+    is ExerciseListItem.VariantGroup -> variants.any { it.exercise.id in favoriteIds }
+}
+
+private fun ExerciseListItem.isRecent(today: LocalDate): Boolean = when (this) {
+    is ExerciseListItem.Single -> isRecentExercise(meta.lastPerformedAt, today)
+    is ExerciseListItem.VariantGroup -> variants.any { isRecentExercise(it.lastPerformedAt, today) }
+}
+
+private fun ExerciseListItem.latestPerformedAt(): Long? = when (this) {
+    is ExerciseListItem.Single -> meta.lastPerformedAt
+    is ExerciseListItem.VariantGroup -> variants.mapNotNull { it.lastPerformedAt }.maxOrNull()
 }
 
 /** Aktivt muskel-filter vinder, ellers alle primære; en to-primær øvelse står i begge grupper. */

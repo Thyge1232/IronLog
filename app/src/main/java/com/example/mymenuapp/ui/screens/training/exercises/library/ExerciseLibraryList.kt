@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -192,12 +191,11 @@ fun ExerciseLibraryRow(
             selected = isSelected,
             onClick = onClick,
             supportingText = metaLabel,
-            indentedSubtitle = isFavorite,
             role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
             modifier = rowModifier
         ) {
-            SelectableRowTitle(
-                primaryText,
+            ExerciseTitleWithFavorite(
+                text = primaryText,
                 isFavorite = isFavorite,
                 fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
             )
@@ -284,26 +282,12 @@ fun ExerciseLibraryRow(
             }
         }
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            if (isFavorite) {
-                Icon(
-                    Icons.Default.Star,
-                    // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
-                    contentDescription = "Favorite",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        // design-rules:allow GRID-4dp — R8:UI-008 optical baseline alignment with first title line
-                        .padding(top = 2.dp)
-                        .size(FavoriteStarSize)
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            RowTitle(
-                primaryText,
-                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
-            )
-        }
-        if (metaLabel != null) TitleAlignedSubtitle(metaLabel, indented = isFavorite)
+        ExerciseTitleWithFavorite(
+            text = primaryText,
+            isFavorite = isFavorite,
+            fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
+        )
+        if (metaLabel != null) RowSubtitle(metaLabel)
     }
 }
 
@@ -327,6 +311,7 @@ internal fun ExerciseLibraryUiState.hasActiveFilter(): Boolean =
     filterMuscle != null ||
         filterEquipmentType != null ||
         filterFavoritesOnly ||
+        filterRecentOnly ||
         searchQuery.isNotBlank()
 
 /** Overskriftens tælling: rækker, valgfrit "/N" og gruppens antal brands. */
@@ -351,34 +336,28 @@ internal fun variantGroupSubtitle(equipment: EquipmentType?, brandCount: Int, se
 
 private val FavoriteStarSize = 14.dp
 
+/** Keeps every exercise title flush-left by placing the favorite star after the title. */
 @Composable
-private fun SelectableRowTitle(
+private fun ExerciseTitleWithFavorite(
     text: String,
     isFavorite: Boolean,
     fontWeight: FontWeight = FontWeight(650)
 ) {
-    Row(verticalAlignment = Alignment.Top) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        RowTitle(
+            text = text,
+            modifier = Modifier.weight(1f, fill = false),
+            fontWeight = fontWeight
+        )
         if (isFavorite) {
+            Spacer(Modifier.width(8.dp))
             Icon(
                 Icons.Default.Star,
                 contentDescription = "Favorite",
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    // design-rules:allow GRID-4dp — R8:UI-008 optical baseline alignment with first title line
-                    .padding(top = 2.dp)
-                    .size(FavoriteStarSize)
+                modifier = Modifier.size(FavoriteStarSize)
             )
-            Spacer(Modifier.width(4.dp))
         }
-        RowTitle(text, fontWeight = fontWeight)
-    }
-}
-
-/** Undertitlen står under titlens kant: skubbes forbi stjernen, når den er der. */
-@Composable
-private fun TitleAlignedSubtitle(text: String, indented: Boolean) {
-    Box(Modifier.padding(start = if (indented) FavoriteStarSize + 4.dp else 0.dp)) {
-        RowSubtitle(text)
     }
 }
 
@@ -388,7 +367,6 @@ private fun GroupedSelectableRow(
     selected: Boolean,
     onClick: () -> Unit,
     supportingText: String?,
-    indentedSubtitle: Boolean,
     role: Role,
     modifier: Modifier = Modifier,
     title: @Composable () -> Unit
@@ -418,41 +396,50 @@ private fun GroupedSelectableRow(
         ) {
             title()
             if (supportingText != null) {
-                TitleAlignedSubtitle(supportingText, indented = indentedSubtitle)
+                RowSubtitle(supportingText)
             }
         }
         Spacer(Modifier.width(8.dp))
-        SelectionIndicator(
+        ExerciseSelectionCircle(
             selected = selected,
-            selectedTint = colors.onSecondaryContainer,
-            idleTint = colors.onSurfaceVariant
+            idleTint = colors.outline,
+            modifier = Modifier.testTag(SelectionIndicatorTag)
         )
     }
 }
 
 internal const val SelectionIndicatorTag = "exercise-library-selection-indicator"
 
-private val SelectionIndicatorSize = 20.dp
+private val SelectionIndicatorSize = 24.dp
 private val SelectionIndicatorStroke = 2.dp
+private val SelectionCheckIconSize = 14.dp
 
-/** Tom cirkel på uvalgte rækker: rækken skal læses som valgbar før første tryk (A11Y-013). */
+/** Filled primary circle with check when selected; outlined circle when unselected (UX-20 / #144.11). */
 @Composable
-private fun SelectionIndicator(selected: Boolean, selectedTint: Color, idleTint: Color) {
+internal fun ExerciseSelectionCircle(
+    selected: Boolean,
+    idleTint: Color = MaterialTheme.colorScheme.outline,
+    modifier: Modifier = Modifier
+) {
     if (selected) {
-        Icon(
-            imageVector = Lucide.Check,
-            contentDescription = null,
-            tint = selectedTint,
-            modifier = Modifier
+        Box(
+            modifier = modifier
                 .size(SelectionIndicatorSize)
-                .testTag(SelectionIndicatorTag)
-        )
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Lucide.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(SelectionCheckIconSize)
+            )
+        }
     } else {
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .size(SelectionIndicatorSize)
                 .border(SelectionIndicatorStroke, idleTint, CircleShape)
-                .testTag(SelectionIndicatorTag)
         )
     }
 }
@@ -481,7 +468,6 @@ private fun FlatVariantGroupRow(
             selected = selectedCount == group.variants.size,
             onClick = onClick,
             supportingText = subtitle,
-            indentedSubtitle = isFavorite,
             role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
             modifier = Modifier.semantics {
                 // Delvist valg læses højt; selected alene siger kun "ikke valgt".
@@ -489,7 +475,7 @@ private fun FlatVariantGroupRow(
                     stateDescription = "$selectedCount of ${group.variants.size} selected"
                 }
             }
-        ) { SelectableRowTitle(group.name, isFavorite = isFavorite) }
+        ) { ExerciseTitleWithFavorite(group.name, isFavorite = isFavorite) }
         return
     }
 
@@ -508,21 +494,7 @@ private fun FlatVariantGroupRow(
             )
         }
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            if (isFavorite) {
-                Icon(
-                    Icons.Default.Star,
-                    contentDescription = "Favorite",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        // design-rules:allow GRID-4dp — R8:UI-008 optical baseline alignment with first title line
-                        .padding(top = 2.dp)
-                        .size(FavoriteStarSize)
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            RowTitle(group.name, fontWeight = FontWeight(650))
-        }
-        TitleAlignedSubtitle(subtitle, indented = isFavorite)
+        ExerciseTitleWithFavorite(group.name, isFavorite = isFavorite)
+        RowSubtitle(subtitle)
     }
 }

@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,12 +82,15 @@ import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.DialogContainer
 import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.GroupShape
 import com.example.mymenuapp.ui.theme.PickerRowShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -97,7 +102,9 @@ import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
@@ -494,9 +501,7 @@ fun EditExerciseScreen(
                         )
                     }
                     item(key = "secondary_muscles") {
-                        MuscleRow(
-                            title = "Secondary muscles",
-                            hint = "Up to 2, optional.",
+                        ExpandableSecondaryMuscles(
                             selected = uiState.secondaryMuscles,
                             full = uiState.secondaryMuscles.size >= MAX_MUSCLES_PER_ROW,
                             onToggle = viewModel::toggleSecondary
@@ -681,14 +686,13 @@ private fun BrandSelector(
         }
     }
 
-/** Uvalgt chip er smal; valgt chip udvider sig med fluebenet (#131). */
+/** Enkeltvalg (Equipment) bruger fyld + fed tekst uden hoppende flueben; flervalg beholder flueben (#144.11). */
 @Composable
 private fun EditorChip(
     selected: Boolean,
     onClick: () -> Unit,
     label: String,
     enabled: Boolean = true,
-    /** DS-004: pill = enkeltvalg, 8 dp = flervalg; fluebenet vises ved valg i begge (#131). */
     multiSelect: Boolean = false
 ) {
     IronLogFilterChip(
@@ -697,7 +701,7 @@ private fun EditorChip(
         enabled = enabled,
         multiSelect = multiSelect,
         showSelectedCheck = false,
-        leadingIcon = if (selected) {
+        leadingIcon = if (selected && multiSelect) {
             {
                 Icon(
                     Icons.Default.Check,
@@ -713,7 +717,7 @@ private fun EditorChip(
     )
 }
 
-/** Testhåndtag: fluebenet findes kun på den valgte chip. */
+/** Testhåndtag: fluebenet findes kun på valgte flervalgschips. */
 internal fun editorChipCheckTag(label: String): String = "editor-chip-check-$label"
 
 private val EditorChipCheckSize = 18.dp
@@ -752,21 +756,102 @@ private fun MuscleRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            MuscleGroup.entries.forEach { muscle ->
-                val isSelected = muscle in selected
-                EditorChip(
-                    selected = isSelected,
-                    onClick = { onToggle(muscle) },
-                    enabled = isSelected || !full,
-                    multiSelect = true,
-                    label = muscle.displayName()
-                )
+        MuscleChipFlow(selected = selected, full = full, onToggle = onToggle)
+    }
+}
+
+@Composable
+private fun ExpandableSecondaryMuscles(
+    selected: Set<MuscleGroup>,
+    full: Boolean,
+    onToggle: (MuscleGroup) -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val summary = remember(selected) {
+        if (selected.isEmpty()) {
+            "Optional · up to 2"
+        } else {
+            selected.sortedBy { it.ordinal }.joinToString(", ") { it.displayName() }
+        }
+    }
+    Surface(
+        shape = GroupShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = CardDefaultBorder,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight)
+                    .clickable {
+                        haptic.perform(TouchRole.TICK)
+                        expanded = !expanded
+                    }
+                    .semantics { role = Role.Button }
+                    .padding(horizontal = ScreenPadding, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Secondary muscles",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                RowChevron(expanded = expanded, targetName = "Secondary muscles")
             }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = ScreenPadding, end = ScreenPadding, bottom = 16.dp)
+                ) {
+                    Text(
+                        text = "Up to 2, optional.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    MuscleChipFlow(selected = selected, full = full, onToggle = onToggle)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MuscleChipFlow(
+    selected: Set<MuscleGroup>,
+    full: Boolean,
+    onToggle: (MuscleGroup) -> Unit
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        MuscleGroup.entries.forEach { muscle ->
+            val isSelected = muscle in selected
+            EditorChip(
+                selected = isSelected,
+                onClick = { onToggle(muscle) },
+                enabled = isSelected || !full,
+                multiSelect = true,
+                label = muscle.displayName()
+            )
         }
     }
 }

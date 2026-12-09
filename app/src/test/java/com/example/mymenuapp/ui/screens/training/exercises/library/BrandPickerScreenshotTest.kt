@@ -1,10 +1,14 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
@@ -76,7 +80,11 @@ class BrandPickerScreenshotTest {
         captureScreenRoboImage("src/test/screenshots/$name.png")
     }
 
-    private fun render(isSelecting: Boolean, onSelectVariant: (Long) -> Unit = {}) {
+    private fun render(
+        isSelecting: Boolean,
+        onSelectVariant: (Long) -> Unit = {},
+        onAddBrand: (String) -> Unit = {}
+    ) {
         compose.setContent {
             IronLogTheme {
                 BrandPickerBottomSheet(
@@ -89,7 +97,8 @@ class BrandPickerScreenshotTest {
                     onToggleFavorite = {},
                     onEditVariant = {},
                     onDeleteVariant = {},
-                    onDismiss = {}
+                    onDismiss = {},
+                    onAddBrand = onAddBrand
                 )
             }
         }
@@ -146,6 +155,26 @@ class BrandPickerScreenshotTest {
     fun `Done exists while picking`() {
         render(isSelecting = true)
         compose.onNodeWithText("Done").assertExists()
+    }
+
+    @Test
+    fun `picking mode exposes selected and unselected row states`() {
+        render(isSelecting = true)
+
+        compose.onNodeWithText("Hammer Strength").assertIsSelected()
+        compose.onNodeWithText("Gym80").assertIsNotSelected()
+    }
+
+    @Test
+    fun `add brand flow submits the new brand name`() {
+        var addedBrand: String? = null
+        render(isSelecting = false, onAddBrand = { addedBrand = it })
+
+        compose.onNodeWithText("Add brand").performClick()
+        compose.onAllNodes(hasSetTextAction())[1].performTextInput("Cybex")
+        compose.onNodeWithText("Save brand").performClick()
+
+        assertEquals("Cybex", addedBrand)
     }
 
     @Test
