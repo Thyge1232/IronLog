@@ -27,12 +27,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -41,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
@@ -113,33 +120,75 @@ internal fun volumeRowLabel(status: VolumeRowStatus, planned: Int, target: Int):
 /** #76: "faktisk" er den valgte uge; en uge uden data (fx en fremtidig uge) vises som "—". */
 internal fun actualWeekLabel(actual: Int?): String = "Actual ${actual ?: "—"}"
 
-/** Overskridelse er data, ikke fare (DESIGN.md:295 regel 7). */
-internal fun volumeOvershootRole(): SignalRole = SignalRole.NEUTRAL
+internal const val SEVERE_OVERLOAD_PERCENT = 50
+
+/** #144.8: overvolumen over målbåndet er varm amber (eller danger ved ≥ +50 %). */
+internal fun volumeOvershootRole(
+    status: VolumeRowStatus,
+    planned: Int,
+    target: Int
+): SignalRole = when {
+    status != VolumeRowStatus.OVER -> SignalRole.NEUTRAL
+    target > 0 && (planned - target) * 100 >= target * SEVERE_OVERLOAD_PERCENT -> SignalRole.DANGER
+    else -> SignalRole.WARNING
+}
 
 @Composable
-private fun DeltaLabel(status: VolumeRowStatus, planned: Int, target: Int) {
+private fun DeltaLabel(
+    status: VolumeRowStatus,
+    planned: Int,
+    target: Int,
+    modifier: Modifier = Modifier
+) {
     val label = volumeRowLabel(status, planned, target)
-    if (planned > 0 && planned == target) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Lucide.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
+    when {
+        planned > 0 && planned == target -> StatusIconLabel(
+            icon = Lucide.Check,
+            iconTint = MaterialTheme.colorScheme.tertiary,
+            text = label,
+            textColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            modifier = modifier
+        )
+        target > 0 && status == VolumeRowStatus.OVER -> {
+            val overshootColor = signalPalette(volumeOvershootRole(status, planned, target)).base
+            StatusIconLabel(
+                icon = Lucide.TriangleAlert,
+                iconTint = overshootColor,
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                maxLines = 2
+                textColor = overshootColor,
+                modifier = modifier
             )
         }
-    } else {
-        Text(
+        else -> Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun StatusIconLabel(
+    icon: ImageVector,
+    iconTint: Color,
+    text: String,
+    textColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = textColor,
             maxLines = 2
         )
     }
@@ -152,11 +201,12 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
     val fill = MaterialTheme.colorScheme.primary
-    val overFill = signalPalette(volumeOvershootRole()).base
+    val overFill = signalPalette(volumeOvershootRole(row.status, row.planned, target)).base
     // A11Y-012: båndgrænsen er en 2 dp tick i outline, ikke den 30 % zone alene.
     val bandEdge = MaterialTheme.colorScheme.outline
     val tick = MaterialTheme.colorScheme.onSurface
-    val tickOnFill = MaterialTheme.colorScheme.onPrimary
+    val tickOnFill = MaterialTheme.colorScheme.surfaceContainer
+    val fillPath = remember { Path() }
 
     Canvas(
         modifier = modifier
@@ -185,21 +235,31 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
             val targetX = size.width / VOLUME_BAR_SCALE
             val fillFraction = volumeBarFillFraction(row.planned, target)
             val fillWidth = fillFraction * size.width
-            val withinTarget = min(fillWidth, targetX)
-            if (withinTarget > 0f) {
-                drawRoundRect(
-                    color = fill,
-                    topLeft = Offset(0f, top),
-                    size = Size(withinTarget, barHeight),
-                    cornerRadius = radius
+            if (fillWidth > 0f) {
+                fillPath.rewind()
+                fillPath.addRoundRect(
+                    RoundRect(
+                        left = 0f,
+                        top = top,
+                        right = fillWidth,
+                        bottom = top + barHeight,
+                        cornerRadius = radius
+                    )
                 )
-            }
-            if (fillWidth > targetX) {
-                drawRoundRect(
-                    color = overFill,
-                    topLeft = Offset(targetX, top),
-                    size = Size(fillWidth - targetX, barHeight)
-                )
+                clipPath(fillPath) {
+                    drawRect(
+                        color = fill,
+                        topLeft = Offset(0f, top),
+                        size = Size(min(fillWidth, targetX), barHeight)
+                    )
+                    if (fillWidth > targetX) {
+                        drawRect(
+                            color = overFill,
+                            topLeft = Offset(targetX, top),
+                            size = Size(fillWidth - targetX, barHeight)
+                        )
+                    }
+                }
             }
             // B7-01: kanten males kun der, hvor fyldet ikke allerede dækker den.
             val edgeStroke = 2.dp.toPx()
@@ -226,7 +286,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                 strokeWidth = 2.dp.toPx()
             )
             if (fillWidth > targetX) {
-                // Målstregen over fyldet skal være synlig: onPrimary mod onSurfaceVariant = 5,81:1.
+                // Målstregen over fyldet skal være synlig mod både primary, amber og error.
                 drawLine(
                     color = tickOnFill,
                     start = Offset(targetX, top),
@@ -347,13 +407,19 @@ fun LedgerRowView(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DeltaLabel(status = row.status, planned = row.planned, target = row.chain.target)
-                Spacer(Modifier.weight(1f))
+                DeltaLabel(
+                    status = row.status,
+                    planned = row.planned,
+                    target = row.chain.target,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = actualWeekLabel(actual),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 

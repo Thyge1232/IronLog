@@ -259,6 +259,15 @@ class VolumeCockpitUiStateTest {
     }
 
     @Test
+    fun `empty state Show muscles CTA opens Weekly baselines`() {
+        setContent(allHidden = true, editorHost = RecordingEditorHost())
+
+        compose.onNodeWithText("Show muscles").performClick()
+
+        compose.onNodeWithText("Weekly baselines").assertIsDisplayed()
+    }
+
+    @Test
     fun `the empty ledger shows no band line (UX-041)`() {
         setContent(allHidden = true, editorHost = null)
 
@@ -334,5 +343,6 @@ class VolumeCockpitUiStateTest {
 
         compose.onNodeWithText("weekly baselines", substring = true).assertExists()
         compose.onNodeWithText("per rotation", substring = true).assertExists()
+        compose.onNodeWithText("Planned sets follow back-offs, not the multiplier").assertExists()
     }
 }

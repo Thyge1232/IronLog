@@ -120,6 +120,7 @@ class VolumeCockpitStatesScreenshotTest {
 
         compose.onNodeWithText("No muscles visible").assertExists()
         compose.onNodeWithText("Unhide muscles to see your volume ledger").assertExists()
+        compose.onNodeWithText("Show muscles").assertExists()
         compose.onNodeWithText("0 visible").assertExists()
         compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
     }
@@ -137,10 +138,13 @@ class VolumeCockpitStatesScreenshotTest {
     }
 
     @Test
-    fun `deload week explains why no sets are counted`() {
+    fun `deload week shows calm recovery banner instead of alarming zero counts`() {
         setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = false, deload = true))), allHidden = false)
 
+        compose.onNodeWithText("Recovery week").assertExists()
         compose.onNodeWithText("Deload week — sets under RPE 7 are not counted").assertExists()
+        compose.onNodeWithText("0 muscles in band", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("with no volume", substring = true).assertDoesNotExist()
         compose.onNodeWithText("No counted sets this week").assertDoesNotExist()
     }
 

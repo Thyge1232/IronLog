@@ -3,8 +3,10 @@ package com.example.mymenuapp.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -15,6 +17,7 @@ import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.testutil.MainDispatcherRule
+import com.example.mymenuapp.ui.screens.training.volume.TargetCalculationExample
 import com.example.mymenuapp.ui.screens.training.volume.TargetCalculationInfoDialog
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitViewModel
@@ -140,23 +143,37 @@ class VolumeCockpitScreenshotTest {
     }
 
     @Test
-    fun `cockpit states that planned sets follow back-offs (LOGIC-005)`() {
+    fun `cockpit explains planned sets and user example inside target calculation dialog (UX-19)`() {
         setContent(dark = false)
         compose.waitForIdle()
 
-        // #77: multiplikatoren skalerer målet, ikke de planlagte sæt.
+        // UX-19: flyttet fra topkortet ind i (i)-dialogen sammen med brugerens eget taleksempel.
+        compose.onNodeWithText("Planned sets follow back-offs, not the multiplier").assertDoesNotExist()
+        compose.onNodeWithContentDescription("How targets are calculated").performClick()
+        compose.waitForIdle()
+
         compose.onNodeWithText("Planned sets follow back-offs, not the multiplier").assertExists()
+        compose.onNodeWithText("Chest: 10 × 1.40 × (8÷7) = 16 sets").assertExists()
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
     fun `volume cockpit light large font`() = capture("volume-cockpit-light-large-font", dark = false)
 
-    // UX-030: dialogen skal navngive både den ugentlige baseline og target pr. rotation.
+    // UX-030 / UX-19: dialogen viser brugerens konkrete eksempel + generel formel + back-off-reglen.
     private fun captureTargetCalculationDialog(name: String, dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
-                TargetCalculationInfoDialog(onDismiss = {})
+                TargetCalculationInfoDialog(
+                    onDismiss = {},
+                    example = TargetCalculationExample(
+                        muscleName = "Chest",
+                        baseline = 12,
+                        blockMultiplier = 1.40f,
+                        rotationDays = 8,
+                        target = 19
+                    )
+                )
             }
         }
         compose.waitForIdle()
