@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
@@ -44,15 +47,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.data.backup.SafAutoBackupHelper.Companion.AUTO_BACKUP_FILE_NAME
+import com.example.mymenuapp.data.repository.BackupReminderCadence
 import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSegmentedControl
+import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LoadingArea
@@ -66,7 +75,10 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Upload
 import java.time.Instant
@@ -172,6 +184,9 @@ fun BackupScreen(
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> viewModel.onRestoreFilePicked(uri) }
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> viewModel.onAutoBackupFolderPicked(uri) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshNow()
@@ -348,6 +363,19 @@ fun BackupScreen(
                     }
                 }
             }
+
+            BackupAutomationCard(
+                reminderCadence = uiState.backupReminderCadence,
+                folderUri = uiState.autoBackupFolderUri,
+                folderName = uiState.autoBackupFolderName,
+                autoBackupAfterWorkout = uiState.autoBackupAfterWorkout,
+                isWorking = uiState.isWorking,
+                onSelectReminderCadence = viewModel::setBackupReminderCadence,
+                onChooseFolder = { folderLauncher.launch(null) },
+                onToggleAutoBackupAfterWorkout = viewModel::setAutoBackupAfterWorkout,
+                onBackUpToFolderNow = viewModel::backUpToFolderNow,
+                onDisconnectFolder = viewModel::disconnectAutoBackupFolder
+            )
 
             if (uiState.isWorking) {
                 LoadingArea(modifier = Modifier.fillMaxWidth(), label = "Working")
@@ -543,4 +571,200 @@ private fun BackupCard(
             content()
         }
     }
+}
+
+internal fun backupReminderSegmentLabel(cadence: BackupReminderCadence): String = when (cadence) {
+    BackupReminderCadence.OFF -> "Off"
+    BackupReminderCadence.EVERY_14_DAYS -> "14 days"
+    BackupReminderCadence.EVERY_30_DAYS -> "30 days"
+}
+
+internal fun backupReminderDescription(cadence: BackupReminderCadence): String = when (cadence) {
+    BackupReminderCadence.OFF -> "No post-workout backup reminder"
+    BackupReminderCadence.EVERY_14_DAYS -> "Remind every 14 days"
+    BackupReminderCadence.EVERY_30_DAYS -> "Remind every 30 days"
+}
+
+@Composable
+private fun BackupAutomationCard(
+    reminderCadence: BackupReminderCadence,
+    folderUri: String?,
+    folderName: String?,
+    autoBackupAfterWorkout: Boolean,
+    isWorking: Boolean,
+    onSelectReminderCadence: (BackupReminderCadence) -> Unit,
+    onChooseFolder: () -> Unit,
+    onToggleAutoBackupAfterWorkout: (Boolean) -> Unit,
+    onBackUpToFolderNow: () -> Unit,
+    onDisconnectFolder: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val stackVertically = LocalDensity.current.fontScale >= 1.5f
+
+    BackupCard(
+        icon = Lucide.SlidersHorizontal,
+        iconBackground = MaterialTheme.colorScheme.primaryContainer,
+        iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+        title = "Automation",
+        subtitle = "Reminders and local folder backup"
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Backup reminder",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = backupReminderDescription(reminderCadence),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            IronLogSegmentedControl(
+                items = BackupReminderCadence.entries,
+                selected = reminderCadence,
+                onSelect = onSelectReminderCadence,
+                label = ::backupReminderSegmentLabel,
+                enabled = !isWorking,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Local folder backup",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (folderUri == null) {
+                Text(
+                    text = "Save $AUTO_BACKUP_FILE_NAME to a local or synced folder (Downloads, Syncthing, or Drive).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                BackupOutlinedActionButton(
+                    text = "Choose folder",
+                    onClick = onChooseFolder,
+                    enabled = !isWorking,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Selected folder",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = folderName?.takeIf { it.isNotBlank() } ?: "Selected folder",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight(650),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IronLogSettingRow(
+                    label = "Auto-backup after workout",
+                    subtitle = "Overwrites $AUTO_BACKUP_FILE_NAME in this folder",
+                    minHeight = SecondaryActionHeight,
+                    modifier = Modifier.toggleable(
+                        value = autoBackupAfterWorkout,
+                        enabled = !isWorking,
+                        role = Role.Switch,
+                        onValueChange = {
+                            haptic.perform(TouchRole.TICK)
+                            onToggleAutoBackupAfterWorkout(it)
+                        }
+                    )
+                ) {
+                    Switch(
+                        checked = autoBackupAfterWorkout,
+                        onCheckedChange = null,
+                        enabled = !isWorking,
+                        thumbContent = if (autoBackupAfterWorkout) {
+                            {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        } else null
+                    )
+                }
+                BackupOutlinedActionButton(
+                    text = "Back up to folder now",
+                    onClick = onBackUpToFolderNow,
+                    enabled = !isWorking,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (stackVertically) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BackupOutlinedActionButton(
+                            text = "Change folder",
+                            onClick = onChooseFolder,
+                            enabled = !isWorking,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        BackupOutlinedActionButton(
+                            text = "Disconnect folder",
+                            onClick = onDisconnectFolder,
+                            enabled = !isWorking,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        BackupOutlinedActionButton(
+                            text = "Change folder",
+                            onClick = onChooseFolder,
+                            enabled = !isWorking,
+                            modifier = Modifier.weight(1f)
+                        )
+                        BackupOutlinedActionButton(
+                            text = "Disconnect folder",
+                            onClick = onDisconnectFolder,
+                            enabled = !isWorking,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupOutlinedActionButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    IronLogTertiaryButton(
+        text = text,
+        onClick = onClick,
+        enabled = enabled,
+        height = SecondaryActionHeight,
+        shape = PillShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        modifier = modifier
+    )
 }

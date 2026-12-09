@@ -26,7 +26,27 @@ class BackupPayloadTest {
             .decodeFromString(BackupPayload.serializer(), old)
 
         assertNull(decoded.preferences.exerciseRestSeconds)
+        assertNull(decoded.preferences.backupReminderCadence)
         assertEquals(240, decoded.preferences.restTimerSeconds)
         assertEquals("DARK", decoded.preferences.themeMode)
+    }
+
+    @Test
+    fun `a backup carrying backupReminderCadence decodes it unchanged`() {
+        val withCadence = """
+            {
+              "formatVersion": 1,
+              "exportedAtMillis": 7,
+              "dbVersion": 45,
+              "preferences": {
+                "backupReminderCadence": "EVERY_30_DAYS"
+              }
+            }
+        """.trimIndent()
+
+        val decoded = Json { ignoreUnknownKeys = true }
+            .decodeFromString(BackupPayload.serializer(), withCadence)
+
+        assertEquals("EVERY_30_DAYS", decoded.preferences.backupReminderCadence)
     }
 }

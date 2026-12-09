@@ -4,7 +4,11 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import androidx.lifecycle.SavedStateHandle
+import com.example.mymenuapp.data.backup.SafAutoBackupHelper
+import com.example.mymenuapp.data.backup.SafAutoBackupResult
 import com.example.mymenuapp.data.repository.BackupCounts
+import com.example.mymenuapp.data.repository.BackupReminderCadence
 import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
@@ -13,16 +17,24 @@ import com.example.mymenuapp.data.repository.RestorePreviewCounts
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +50,7 @@ class BackupViewModelTest {
 
     private val backupRepository = mockk<BackupRepository>()
     private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val safAutoBackupHelper = mockk<SafAutoBackupHelper>(relaxed = true)
     private val contentResolver = mockk<ContentResolver>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
     private val timeSource = object : TimeSource {
@@ -45,6 +58,11 @@ class BackupViewModelTest {
         override fun wallClockMs() = 1_755_400_000_000L
     }
     private val uri = mockk<Uri>()
+    private val folderUri = mockk<Uri>()
+    private val reminderCadenceFlow = MutableStateFlow(BackupReminderCadence.EVERY_14_DAYS)
+    private val folderUriFlow = MutableStateFlow<String?>(null)
+    private val folderNameFlow = MutableStateFlow<String?>(null)
+    private val autoAfterWorkoutFlow = MutableStateFlow(false)
     private lateinit var viewModel: BackupViewModel
 
     @Before
@@ -53,15 +71,28 @@ class BackupViewModelTest {
         every { context.contentResolver } returns contentResolver
         every { userPrefsRepository.lastBackupAt } returns flowOf(null)
         every { userPrefsRepository.lastBackupSizeBytes } returns flowOf(null)
+        every { userPrefsRepository.backupReminderCadence } returns reminderCadenceFlow
+        every { userPrefsRepository.autoBackupFolderUri } returns folderUriFlow
+        every { userPrefsRepository.autoBackupFolderName } returns folderNameFlow
+        every { userPrefsRepository.autoBackupAfterWorkout } returns autoAfterWorkoutFlow
+        mockkStatic(Uri::class)
+        every { Uri.parse("content://tree/ironlog") } returns folderUri
         viewModel = newViewModel()
     }
 
+    @After
+    fun tearDown() {
+        unmockkStatic(Uri::class)
+    }
+
     private fun newViewModel() = BackupViewModel(
-        backupRepository,
-        userPrefsRepository,
-        timeSource,
-        testDispatcher,
-        context
+        backupRepository = backupRepository,
+        userPrefsRepository = userPrefsRepository,
+        timeSource = timeSource,
+        ioDispatcher = testDispatcher,
+        context = context,
+        savedStateHandle = SavedStateHandle(),
+        safAutoBackupHelper = safAutoBackupHelper
     )
 
     @Test
@@ -271,5 +302,90 @@ class BackupViewModelTest {
         assertEquals(142, pending?.backupWorkoutCount)
         assertEquals(3, pending?.backupProgramCount)
         assertEquals(148, pending?.phoneWorkoutCount)
+    }
+
+    @Test
+    fun `setBackupReminderCadence delegates to preferences repository`() {
+        viewModel.setBackupReminderCadence(BackupReminderCadence.OFF)
+
+        coVerify(exactly = 1) { userPrefsRepository.setBackupReminderCadence(BackupReminderCadence.OFF) }
+    }
+
+    @Test
+    fun `picking an auto-backup folder persists permission, resolves name and saves it`() {
+        every { folderUri.toString() } returns "content://tree/ironlog"
+        coEvery { safAutoBackupHelper.persistFolderPermission(folderUri) } returns Result.success(Unit)
+        coEvery { safAutoBackupHelper.resolveFolderDisplayName(folderUri) } returns "IronLog"
+
+        viewModel.onAutoBackupFolderPicked(folderUri)
+
+        coVerify(exactly = 1) { safAutoBackupHelper.persistFolderPermission(folderUri) }
+        coVerify(exactly = 1) { userPrefsRepository.setAutoBackupFolder("content://tree/ironlog", "IronLog") }
+        assertEquals("Backup folder set: IronLog", viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `failing to persist folder permission reports error and does not save folder`() {
+        coEvery { safAutoBackupHelper.persistFolderPermission(folderUri) } returns
+            Result.failure(SecurityException("Persistable permission denied"))
+
+        viewModel.onAutoBackupFolderPicked(folderUri)
+
+        coVerify(exactly = 0) { userPrefsRepository.setAutoBackupFolder(any(), any()) }
+        assertTrue(viewModel.uiState.value.message?.startsWith("Could not connect backup folder:") == true)
+    }
+
+    @Test
+    fun `setAutoBackupAfterWorkout ignores enabling without a selected folder`() {
+        viewModel.setAutoBackupAfterWorkout(true)
+
+        coVerify(exactly = 0) { userPrefsRepository.setAutoBackupAfterWorkout(true) }
+
+        folderUriFlow.value = "content://tree/ironlog"
+        viewModel.setAutoBackupAfterWorkout(true)
+
+        coVerify(exactly = 1) { userPrefsRepository.setAutoBackupAfterWorkout(true) }
+    }
+
+    @Test
+    fun `disconnectAutoBackupFolder releases permission and clears stored folder`() {
+        folderUriFlow.value = "content://tree/ironlog"
+        coEvery { safAutoBackupHelper.releaseFolderPermission(folderUri) } just Runs
+
+        viewModel.disconnectAutoBackupFolder()
+
+        coVerify(exactly = 1) { safAutoBackupHelper.releaseFolderPermission(folderUri) }
+        coVerify(exactly = 1) { userPrefsRepository.clearAutoBackupFolder() }
+    }
+
+    @Test
+    fun `backUpToFolderNow exports to folder and stamps backup time and size on success`() {
+        folderUriFlow.value = "content://tree/ironlog"
+        coEvery { backupRepository.exportBackupToFolder(folderUri, safAutoBackupHelper) } returns
+            Result.success(SafAutoBackupResult(uri, "ironlog-auto-backup.json", 2048L))
+
+        viewModel.backUpToFolderNow()
+
+        coVerify(exactly = 1) { userPrefsRepository.setLastBackupAt(1_755_400_000_000L) }
+        coVerify(exactly = 1) { userPrefsRepository.setLastBackupSizeBytes(2048L) }
+        assertEquals("Folder backup complete", viewModel.uiState.value.message)
+        assertFalse(viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `runAutoBackupIfEnabled runs only when toggle is on and folder is connected`() {
+        folderUriFlow.value = "content://tree/ironlog"
+        autoAfterWorkoutFlow.value = false
+
+        viewModel.runAutoBackupIfEnabled()
+        coVerify(exactly = 0) { backupRepository.exportBackupToFolder(any(), any()) }
+
+        autoAfterWorkoutFlow.value = true
+        coEvery { backupRepository.exportBackupToFolder(folderUri, safAutoBackupHelper) } returns
+            Result.success(SafAutoBackupResult(uri, "ironlog-auto-backup.json", 512L))
+
+        viewModel.runAutoBackupIfEnabled()
+        coVerify(exactly = 1) { backupRepository.exportBackupToFolder(folderUri, safAutoBackupHelper) }
+        coVerify(exactly = 1) { userPrefsRepository.setLastBackupAt(1_755_400_000_000L) }
     }
 }

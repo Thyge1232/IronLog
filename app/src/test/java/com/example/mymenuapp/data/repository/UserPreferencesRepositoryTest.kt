@@ -50,6 +50,10 @@ class UserPreferencesRepositoryTest {
         assertFalse(prefs.isTimerBeepEnabled)        // the beep is opt-in, unlike the ducking
         assertTrue(prefs.isTimerVibrateEnabled)      // tactile alert on unless turned off
         assertFalse(prefs.keepScreenAwakeDuringWorkout) // screen wake-lock is opt-in
+        assertEquals(BackupReminderCadence.EVERY_14_DAYS, prefs.backupReminderCadence)
+        assertNull(prefs.autoBackupFolderUri)
+        assertNull(prefs.autoBackupFolderName)
+        assertFalse(prefs.autoBackupAfterWorkout)
         assertTrue(prefs.hiddenMuscleGroups.isEmpty())
     }
 
@@ -274,6 +278,7 @@ class UserPreferencesRepositoryTest {
         repository.setTimerVibrateEnabled(false)
         repository.setKeepScreenAwakeDuringWorkout(true)
         repository.setThemeMode(ThemeMode.DARK)
+        repository.setBackupReminderCadence(BackupReminderCadence.OFF)
         val exported = repository.exportSnapshot()
 
         val fresh = UserPreferencesRepository(FakeDataStore())
@@ -287,12 +292,14 @@ class UserPreferencesRepositoryTest {
         assertEquals(false, restored.timerVibrateEnabled)
         assertEquals(true, restored.keepScreenAwakeDuringWorkout)
         assertEquals("DARK", restored.themeMode)
+        assertEquals("OFF", restored.backupReminderCadence)
         assertNull(restored.volumeCockpitEnabled)
         assertEquals(setOf(1L, 5L), fresh.getPinnedKeyLiftIds().first())
         assertEquals(setOf(2L, 9L), fresh.getAiSelectedExercises().first())
         assertEquals(ThemeMode.DARK, fresh.userPreferencesFlow.first().themeMode)
         assertFalse(fresh.userPreferencesFlow.first().isTimerVibrateEnabled)
         assertTrue(fresh.userPreferencesFlow.first().keepScreenAwakeDuringWorkout)
+        assertEquals(BackupReminderCadence.OFF, fresh.userPreferencesFlow.first().backupReminderCadence)
     }
 
     // K3:DATA-16 / R8:LOGIC-009
@@ -305,6 +312,7 @@ class UserPreferencesRepositoryTest {
         repository.setTimerVibrateEnabled(false)
         repository.setKeepScreenAwakeDuringWorkout(true)
         repository.setThemeMode(ThemeMode.DARK)
+        repository.setBackupReminderCadence(BackupReminderCadence.EVERY_30_DAYS)
         val old = Json.decodeFromString(
             PreferencesSnapshot.serializer(),
             """
@@ -327,6 +335,7 @@ class UserPreferencesRepositoryTest {
         assertTrue(repository.userPreferencesFlow.first().isTimerVibrateEnabled)
         assertFalse(repository.userPreferencesFlow.first().keepScreenAwakeDuringWorkout)
         assertEquals(ThemeMode.SYSTEM, repository.userPreferencesFlow.first().themeMode)
+        assertEquals(BackupReminderCadence.EVERY_14_DAYS, repository.userPreferencesFlow.first().backupReminderCadence)
     }
 
     // K3:DATA-16 / R8:LOGIC-009
@@ -428,5 +437,39 @@ class UserPreferencesRepositoryTest {
             setOf(MuscleGroup.CHEST),
             repository.userPreferencesFlow.first().hiddenMuscleGroups
         )
+    }
+
+    @Test
+    fun `backup reminder cadence round-trips and unknown stored value falls back to 14 days`() = runTest {
+        assertEquals(BackupReminderCadence.EVERY_14_DAYS, repository.backupReminderCadence.first())
+
+        repository.setBackupReminderCadence(BackupReminderCadence.OFF)
+        assertEquals(BackupReminderCadence.OFF, repository.backupReminderCadence.first())
+
+        repository.setBackupReminderCadence(BackupReminderCadence.EVERY_30_DAYS)
+        assertEquals(BackupReminderCadence.EVERY_30_DAYS, repository.backupReminderCadence.first())
+
+        dataStore.updateData {
+            it.toMutablePreferences().apply {
+                this[stringPreferencesKey("backup_reminder_cadence")] = "FUTURE_CADENCE"
+            }
+        }
+        assertEquals(BackupReminderCadence.EVERY_14_DAYS, repository.backupReminderCadence.first())
+    }
+
+    @Test
+    fun `auto backup folder and toggle persist and disconnect resets all three`() = runTest {
+        repository.setAutoBackupFolder("content://tree/ironlog", "IronLog")
+        repository.setAutoBackupAfterWorkout(true)
+
+        assertEquals("content://tree/ironlog", repository.autoBackupFolderUri.first())
+        assertEquals("IronLog", repository.autoBackupFolderName.first())
+        assertTrue(repository.autoBackupAfterWorkout.first())
+
+        repository.clearAutoBackupFolder()
+
+        assertNull(repository.autoBackupFolderUri.first())
+        assertNull(repository.autoBackupFolderName.first())
+        assertFalse(repository.autoBackupAfterWorkout.first())
     }
 }

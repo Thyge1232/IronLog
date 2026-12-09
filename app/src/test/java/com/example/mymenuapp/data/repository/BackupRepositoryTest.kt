@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.backup.BackupPayload
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
+import com.example.mymenuapp.data.backup.SafAutoBackupHelper
+import com.example.mymenuapp.data.backup.SafAutoBackupResult
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.BackupDao
 import com.example.mymenuapp.data.models.Exercise
@@ -654,5 +656,28 @@ class BackupRepositoryTest {
         val counts = repository.previewRestoreCounts(uri)
 
         assertEquals(null, counts)
+    }
+
+    @Test
+    fun `exportBackupToFolder delegates to SafAutoBackupHelper and writes verified backup`() = runTest {
+        val folderUri = mockk<Uri>()
+        val docUri = mockk<Uri>()
+        val safHelper = mockk<SafAutoBackupHelper>()
+        val outFile = temporaryFolder.newFile("ironlog-auto-backup.json")
+        every { context.contentResolver.openOutputStream(docUri, "wt") } answers { FileOutputStream(outFile) }
+        every { context.contentResolver.openInputStream(docUri) } answers { FileInputStream(outFile) }
+        coEvery { safHelper.writeBackupToFolder(folderUri, any(), any()) } coAnswers {
+            val writer = thirdArg<suspend (Uri) -> Result<Unit>>()
+            writer(docUri).map {
+                SafAutoBackupResult(docUri, SafAutoBackupHelper.AUTO_BACKUP_FILE_NAME, outFile.length())
+            }
+        }
+
+        val result = repository.exportBackupToFolder(folderUri, safHelper)
+
+        assertTrue("expected success, got ${result.exceptionOrNull()}", result.isSuccess)
+        assertEquals(SafAutoBackupHelper.AUTO_BACKUP_FILE_NAME, result.getOrThrow().fileName)
+        val decoded = Json.decodeFromString(BackupPayload.serializer(), outFile.readText(Charsets.UTF_8))
+        assertEquals(APP_DB_VERSION, decoded.dbVersion)
     }
 }

@@ -8,11 +8,13 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.BackupReminderCadence
 import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
@@ -127,6 +129,31 @@ class BackupScreenshotTest {
         lastBackupAt = Instant.parse("2026-10-23T12:00:00Z").toEpochMilli(),
         lastBackupSizeBytes = 4_404_019L
     )
+
+    private fun folderConnectedState() = BackupViewModel.UiState(
+        lastBackupAt = Instant.parse("2026-10-23T12:00:00Z").toEpochMilli(),
+        lastBackupSizeBytes = 4_404_019L,
+        backupReminderCadence = BackupReminderCadence.EVERY_30_DAYS,
+        autoBackupFolderUri = "content://tree/ironlog",
+        autoBackupFolderName = "IronLog Backups",
+        autoBackupAfterWorkout = true
+    )
+
+    @Test
+    fun `backup folder connected light`() {
+        showScreen(dark = false, state = folderConnectedState())
+        compose.onNodeWithText("Disconnect folder").performScrollTo()
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/backup-folder-light.png")
+    }
+
+    @Test
+    fun `backup folder connected dark`() {
+        showScreen(dark = true, state = folderConnectedState())
+        compose.onNodeWithText("Disconnect folder").performScrollTo()
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/backup-folder-dark.png")
+    }
 
     @Test
     fun `backup with pre-restore copies light`() {

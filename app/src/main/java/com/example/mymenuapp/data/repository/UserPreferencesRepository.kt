@@ -33,6 +33,13 @@ private const val EXERCISE_REST_PREFIX = "rest_seconds_exercise_"
 // AC10: SYSTEM is the default; the override exists for gym lighting.
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+// UX-29b: optional backup reminder cadence; EVERY_14_DAYS matches legacy BACKUP_DUE_DAYS.
+enum class BackupReminderCadence(val days: Int?) {
+    OFF(null),
+    EVERY_14_DAYS(14),
+    EVERY_30_DAYS(30)
+}
+
 data class UserPreferences(
     val startDate: LocalDate?,
     val nextWorkoutIndex: Int,
@@ -46,7 +53,11 @@ data class UserPreferences(
     val lastBackupAt: Long? = null,
     // Vibrate is on by default (silent tactile cue); keepScreenAwake is opt-in (battery impact).
     val isTimerVibrateEnabled: Boolean = true,
-    val keepScreenAwakeDuringWorkout: Boolean = false
+    val keepScreenAwakeDuringWorkout: Boolean = false,
+    val backupReminderCadence: BackupReminderCadence = BackupReminderCadence.EVERY_14_DAYS,
+    val autoBackupFolderUri: String? = null,
+    val autoBackupFolderName: String? = null,
+    val autoBackupAfterWorkout: Boolean = false
 )
 
 
@@ -75,6 +86,10 @@ class UserPreferencesRepository @Inject constructor(
     private val AI_IMPORT_UNDO_KEY = stringPreferencesKey("ai_import_undo_json")
     private val DATA_SEEDED_KEY = booleanPreferencesKey("data_seeded")
     private val ASKED_NOTIFICATION_PERMISSION_KEY = booleanPreferencesKey("asked_notification_permission")
+    private val BACKUP_REMINDER_CADENCE_KEY = stringPreferencesKey("backup_reminder_cadence")
+    private val AUTO_BACKUP_FOLDER_URI_KEY = stringPreferencesKey("auto_backup_folder_uri")
+    private val AUTO_BACKUP_FOLDER_NAME_KEY = stringPreferencesKey("auto_backup_folder_name")
+    private val AUTO_BACKUP_AFTER_WORKOUT_KEY = booleanPreferencesKey("auto_backup_after_workout")
 
     // IOException falls back to defaults for reads; exportSnapshot must not use this.
     private val prefsData: Flow<Preferences> = dataStore.data.catch { e ->
@@ -110,6 +125,46 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { prefs -> prefs[lastBackupSizeBytesKey] = bytes }
     }
 
+    val backupReminderCadence: Flow<BackupReminderCadence> = prefsData.map { prefs ->
+        parseBackupReminderCadence(prefs[BACKUP_REMINDER_CADENCE_KEY])
+    }.distinctUntilChanged()
+
+    val autoBackupFolderUri: Flow<String?> =
+        prefsData.map { prefs -> prefs[AUTO_BACKUP_FOLDER_URI_KEY] }.distinctUntilChanged()
+
+    val autoBackupFolderName: Flow<String?> =
+        prefsData.map { prefs -> prefs[AUTO_BACKUP_FOLDER_NAME_KEY] }.distinctUntilChanged()
+
+    val autoBackupAfterWorkout: Flow<Boolean> =
+        prefsData.map { prefs -> prefs[AUTO_BACKUP_AFTER_WORKOUT_KEY] ?: false }.distinctUntilChanged()
+
+    suspend fun setBackupReminderCadence(cadence: BackupReminderCadence) {
+        dataStore.edit { prefs -> prefs[BACKUP_REMINDER_CADENCE_KEY] = cadence.name }
+    }
+
+    suspend fun setAutoBackupFolder(uri: String, displayName: String) {
+        dataStore.edit { prefs ->
+            prefs[AUTO_BACKUP_FOLDER_URI_KEY] = uri
+            prefs[AUTO_BACKUP_FOLDER_NAME_KEY] = displayName
+        }
+    }
+
+    suspend fun clearAutoBackupFolder() {
+        dataStore.edit { prefs ->
+            prefs.remove(AUTO_BACKUP_FOLDER_URI_KEY)
+            prefs.remove(AUTO_BACKUP_FOLDER_NAME_KEY)
+            prefs[AUTO_BACKUP_AFTER_WORKOUT_KEY] = false
+        }
+    }
+
+    suspend fun setAutoBackupAfterWorkout(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[AUTO_BACKUP_AFTER_WORKOUT_KEY] = enabled }
+    }
+
+    private fun parseBackupReminderCadence(raw: String?): BackupReminderCadence =
+        raw?.let { runCatching { BackupReminderCadence.valueOf(it) }.getOrNull() }
+            ?: BackupReminderCadence.EVERY_14_DAYS
+
 
     val userPreferencesFlow: Flow<UserPreferences> = prefsData.map { preferences ->
         val dateString = preferences[START_DATE_KEY]
@@ -132,7 +187,11 @@ class UserPreferencesRepository @Inject constructor(
             hiddenMuscleGroups = hiddenMuscles,
             lastBackupAt = preferences[lastBackupAtKey],
             isTimerVibrateEnabled = preferences[TIMER_VIBRATE_ENABLED_KEY] ?: true,
-            keepScreenAwakeDuringWorkout = preferences[KEEP_SCREEN_AWAKE_KEY] ?: false
+            keepScreenAwakeDuringWorkout = preferences[KEEP_SCREEN_AWAKE_KEY] ?: false,
+            backupReminderCadence = parseBackupReminderCadence(preferences[BACKUP_REMINDER_CADENCE_KEY]),
+            autoBackupFolderUri = preferences[AUTO_BACKUP_FOLDER_URI_KEY],
+            autoBackupFolderName = preferences[AUTO_BACKUP_FOLDER_NAME_KEY],
+            autoBackupAfterWorkout = preferences[AUTO_BACKUP_AFTER_WORKOUT_KEY] ?: false
         )
     }.distinctUntilChanged()
 
@@ -158,7 +217,8 @@ class UserPreferencesRepository @Inject constructor(
                     name.removePrefix(EXERCISE_REST_PREFIX).toLongOrNull()?.let { it to value }
                 }.toMap(),
                 timerVibrateEnabled = p[TIMER_VIBRATE_ENABLED_KEY],
-                keepScreenAwakeDuringWorkout = p[KEEP_SCREEN_AWAKE_KEY]
+                keepScreenAwakeDuringWorkout = p[KEEP_SCREEN_AWAKE_KEY],
+                backupReminderCadence = p[BACKUP_REMINDER_CADENCE_KEY]
             )
         }
 
@@ -203,6 +263,13 @@ class UserPreferencesRepository @Inject constructor(
                 p.remove(KEEP_SCREEN_AWAKE_KEY)
             }
             if (s.themeMode != null) p[THEME_MODE_KEY] = s.themeMode else p.remove(THEME_MODE_KEY)
+            val cadence = s.backupReminderCadence
+                ?.takeIf { runCatching { BackupReminderCadence.valueOf(it) }.isSuccess }
+            if (cadence != null) {
+                p[BACKUP_REMINDER_CADENCE_KEY] = cadence
+            } else {
+                p.remove(BACKUP_REMINDER_CADENCE_KEY)
+            }
             p.asMap().keys
                 .filter { it.name.startsWith(EXERCISE_REST_PREFIX) }
                 .forEach { p.remove(it) }

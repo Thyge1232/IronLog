@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.backup.SafAutoBackupHelper
+import com.example.mymenuapp.data.repository.BackupReminderCadence
 import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
@@ -57,7 +59,8 @@ class BackupViewModel @Inject constructor(
     private val timeSource: TimeSource,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @ApplicationContext private val context: Context,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val safAutoBackupHelper: SafAutoBackupHelper = SafAutoBackupHelper(context, ioDispatcher)
 ) : ViewModel() {
     data class UiState(
         val isWorking: Boolean = false,
@@ -66,7 +69,11 @@ class BackupViewModel @Inject constructor(
         val lastBackupAt: Long? = null,
         val lastBackupSizeBytes: Long? = null,
         val nowMillis: Long = 0L,
-        val pendingRestore: PendingRestore? = null
+        val pendingRestore: PendingRestore? = null,
+        val backupReminderCadence: BackupReminderCadence = BackupReminderCadence.EVERY_14_DAYS,
+        val autoBackupFolderUri: String? = null,
+        val autoBackupFolderName: String? = null,
+        val autoBackupAfterWorkout: Boolean = false
     )
     private val _uiState = MutableStateFlow(
         UiState(
@@ -87,26 +94,115 @@ class BackupViewModel @Inject constructor(
                 _uiState.update { it.copy(lastBackupAt = at, lastBackupSizeBytes = size) }
             }
         }
+        viewModelScope.launch {
+            combine(
+                userPrefsRepository.backupReminderCadence,
+                userPrefsRepository.autoBackupFolderUri,
+                userPrefsRepository.autoBackupFolderName,
+                userPrefsRepository.autoBackupAfterWorkout
+            ) { cadence, folderUri, folderName, afterWorkout ->
+                AutomationPrefs(cadence, folderUri, folderName, afterWorkout)
+            }.collect { prefs ->
+                _uiState.update {
+                    it.copy(
+                        backupReminderCadence = prefs.cadence,
+                        autoBackupFolderUri = prefs.folderUri,
+                        autoBackupFolderName = prefs.folderName,
+                        autoBackupAfterWorkout = prefs.afterWorkout
+                    )
+                }
+            }
+        }
     }
 
     fun onBackupUri(uri: Uri?) {
+        if (uri == null) return
+        runExport(successMessage = "Backup complete") {
+            backupRepository.exportBackup(uri).map { writtenSizeBytes(uri) ?: 0L }
+        }
+    }
+
+    fun setBackupReminderCadence(cadence: BackupReminderCadence) {
+        viewModelScope.launch {
+            userPrefsRepository.setBackupReminderCadence(cadence)
+        }
+    }
+
+    fun onAutoBackupFolderPicked(uri: Uri?) {
         if (uri == null || _uiState.value.isWorking) return
+        viewModelScope.launch {
+            try {
+                safAutoBackupHelper.persistFolderPermission(uri).getOrThrow()
+                val displayName = safAutoBackupHelper.resolveFolderDisplayName(uri)
+                userPrefsRepository.setAutoBackupFolder(uri.toString(), displayName)
+                _uiState.update { it.copy(message = "Backup folder set: $displayName") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        message = "Could not connect backup folder: ${e.message ?: "permission denied"}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun setAutoBackupAfterWorkout(enabled: Boolean) {
+        if (enabled && _uiState.value.autoBackupFolderUri == null) return
+        viewModelScope.launch {
+            userPrefsRepository.setAutoBackupAfterWorkout(enabled)
+        }
+    }
+
+    fun disconnectAutoBackupFolder() {
+        val uriString = _uiState.value.autoBackupFolderUri ?: return
+        viewModelScope.launch {
+            Uri.parse(uriString)?.let { safAutoBackupHelper.releaseFolderPermission(it) }
+            userPrefsRepository.clearAutoBackupFolder()
+        }
+    }
+
+    fun backUpToFolderNow() {
+        val folderUriString = _uiState.value.autoBackupFolderUri ?: return
+        val folderUri = Uri.parse(folderUriString) ?: return
+        exportToAutoFolder(folderUri)
+    }
+
+    fun runAutoBackupIfEnabled() {
+        val state = _uiState.value
+        if (!state.autoBackupAfterWorkout) return
+        val folderUriString = state.autoBackupFolderUri ?: return
+        val folderUri = Uri.parse(folderUriString) ?: return
+        exportToAutoFolder(folderUri)
+    }
+
+    private fun exportToAutoFolder(folderUri: Uri) {
+        runExport(successMessage = "Folder backup complete") {
+            backupRepository.exportBackupToFolder(folderUri, safAutoBackupHelper)
+                .map { it.bytesWritten }
+        }
+    }
+
+    private fun runExport(
+        successMessage: String,
+        action: suspend () -> Result<Long>
+    ) {
+        if (_uiState.value.isWorking) return
         _uiState.update { it.copy(isWorking = true, message = null) }
         viewModelScope.launch {
             try {
-                backupRepository.exportBackup(uri)
-                    .onSuccess {
-                        // B2. Stamped only on success, and only here. A failed export that still
-                        // moved the date would be worse than no date at all — the Data card exists
-                        // to say when the history was last actually safe.
+                action()
+                    .onSuccess { sizeBytes ->
+                        // B2. Stamped only on success, and only here.
                         val now = timeSource.wallClockMs()
                         userPrefsRepository.setLastBackupAt(now)
-                        userPrefsRepository.setLastBackupSizeBytes(writtenSizeBytes(uri) ?: 0L)
+                        userPrefsRepository.setLastBackupSizeBytes(sizeBytes)
                         _uiState.update {
                             it.copy(
                                 isWorking = false,
                                 nowMillis = now,
-                                message = "Backup complete"
+                                message = successMessage
                             )
                         }
                     }
@@ -287,6 +383,13 @@ class BackupViewModel @Inject constructor(
             phoneWorkoutCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS)
         )
     }
+
+    private data class AutomationPrefs(
+        val cadence: BackupReminderCadence,
+        val folderUri: String?,
+        val folderName: String?,
+        val afterWorkout: Boolean
+    )
 
     private companion object {
         const val KEY_PENDING_RESTORE_URI = "pending_restore_uri"

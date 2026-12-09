@@ -49,5 +49,6 @@ data class PreferencesSnapshot(
     /** Per-exercise rest length, keyed by exercise id; null for backups written before it existed. */
     val exerciseRestSeconds: Map<Long, Int>? = null,
     val timerVibrateEnabled: Boolean? = null,
-    val keepScreenAwakeDuringWorkout: Boolean? = null
+    val keepScreenAwakeDuringWorkout: Boolean? = null,
+    val backupReminderCadence: String? = null
 )
