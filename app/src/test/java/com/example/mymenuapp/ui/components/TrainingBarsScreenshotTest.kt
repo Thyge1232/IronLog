@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -19,6 +20,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -187,7 +190,7 @@ class TrainingBarsScreenshotTest {
     fun `muscle bar 360dp dark`() =
         capture("k1-musclebar-360dp-dark", dark = true) { MuscleBarSample() }
 
-    // #92e: muskelbaren er én linje; ved 360dp/1,3 må den ikke løbe ud over skærmkanten.
+    // UX-15: muskelbaren er én horisontalt scrollende linje; ved 360dp/1,3 må Quads 10/10 aldrig klippes med ellipsis.
     @Test
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
     fun `muscle bar is one line within the screen at 360dp`() {
@@ -199,9 +202,15 @@ class TrainingBarsScreenshotTest {
             }
         }
 
-        val line = compose.onNodeWithText("Chest 2/8 · Triceps 4/4 · Back 6/12 · Quads 10/10")
-        line.assertIsDisplayed()
-        assertTrue("Linjen må ikke klippes af skærmkanten", line.getUnclippedBoundsInRoot().right.value <= 360f)
+        val chest = compose.onNodeWithText("Chest 2/8")
+        chest.assertIsDisplayed()
+        assertTrue("Første element må ikke klippes", chest.getUnclippedBoundsInRoot().left.value >= 0f)
+        val quads = compose.onNodeWithText("Quads 10/10")
+        quads.performScrollTo().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        quads.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        assertEquals("Quads 10/10 skal stå på én linje", 1, layouts.first().lineCount)
+        assertTrue("Quads 10/10 må ikke få ellipsis", !layouts.first().didOverflowWidth)
         compose.onAllNodesWithText("Chest", substring = true).assertCountEquals(1)
     }
 

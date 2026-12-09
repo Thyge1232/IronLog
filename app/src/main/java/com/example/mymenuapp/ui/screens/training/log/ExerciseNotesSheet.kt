@@ -15,13 +15,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,11 +56,13 @@ import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -72,9 +82,27 @@ fun ExerciseNotesSheet(
     onSaveNotes: (String?) -> Unit,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
     /** Callers pass the TimeSource-derived date. */
-    today: LocalDate
+    today: LocalDate,
+    initialPinnedNotes: String = "",
+    onSavePinnedNotes: ((String?) -> Unit)? = null
 ) {
-    var notesText by rememberSaveable { mutableStateOf(initialNotes) }
+    val hasPinSupport = onSavePinnedNotes != null
+    val trimmedInitialSession = initialNotes.trim()
+    val trimmedInitialPinned = initialPinnedNotes.trim()
+    val hasSeparatePinnedCue = hasPinSupport &&
+        trimmedInitialSession.isNotEmpty() &&
+        trimmedInitialPinned.isNotEmpty() &&
+        trimmedInitialSession != trimmedInitialPinned
+    val effectiveInitialText = when {
+        trimmedInitialSession.isNotEmpty() -> initialNotes
+        hasPinSupport -> initialPinnedNotes
+        else -> ""
+    }
+    val initialPinnedState = hasPinSupport && !hasSeparatePinnedCue && trimmedInitialPinned.isNotEmpty()
+
+    var notesText by rememberSaveable { mutableStateOf(effectiveInitialText) }
+    var pinToExercise by rememberSaveable { mutableStateOf(initialPinnedState) }
+    var keepExistingPinnedCue by rememberSaveable { mutableStateOf(hasSeparatePinnedCue) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var historicalNotes by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(true) }
@@ -82,11 +110,13 @@ fun ExerciseNotesSheet(
 
     // En kilde til "ændret": styrer både dismiss-guard og Save-knappens tilstand.
     val trimmedCurrent = notesText.trim()
-    val trimmedInitial = initialNotes.trim()
-    val isDirty = trimmedCurrent != trimmedInitial
+    val isTextDirty = trimmedCurrent != effectiveInitialText.trim()
+    val isPinDirty = hasPinSupport && (pinToExercise != initialPinnedState)
+    val isExistingCueRemoved = hasSeparatePinnedCue && !keepExistingPinnedCue
+    val isDirty = isTextDirty || isPinDirty || isExistingCueRemoved
     val isEmpty = trimmedCurrent.isEmpty()
-    val hadInitial = trimmedInitial.isNotEmpty()
-    val isClearMode = isEmpty && hadInitial
+    val hadInitial = effectiveInitialText.trim().isNotEmpty()
+    val isClearMode = isEmpty && (hadInitial || isExistingCueRemoved)
     val saveEnabled = !isEmpty && isDirty
 
     val requestDismiss: () -> Unit = {
@@ -141,9 +171,27 @@ fun ExerciseNotesSheet(
                         primaryText = if (isClearMode) "Clear note" else "Save note",
                         onPrimaryClick = {
                             if (isClearMode) {
-                                onSaveNotes(null)
+                                if (!hasPinSupport || trimmedInitialSession.isNotEmpty()) {
+                                    onSaveNotes(null)
+                                }
+                                if (hasPinSupport && trimmedInitialPinned.isNotEmpty()) {
+                                    onSavePinnedNotes?.invoke(null)
+                                }
                             } else {
-                                onSaveNotes(notesText.takeIf { it.isNotBlank() })
+                                val value = notesText.takeIf { it.isNotBlank() }
+                                if (hasPinSupport && pinToExercise) {
+                                    onSavePinnedNotes?.invoke(value)
+                                    if (trimmedInitialSession.isNotEmpty()) {
+                                        onSaveNotes(null)
+                                    }
+                                } else {
+                                    onSaveNotes(value)
+                                    if (hasPinSupport && trimmedInitialPinned.isNotEmpty() &&
+                                        (!hasSeparatePinnedCue || !keepExistingPinnedCue)
+                                    ) {
+                                        onSavePinnedNotes?.invoke(null)
+                                    }
+                                }
                             }
                             onDismiss()
                         },
@@ -194,15 +242,98 @@ fun ExerciseNotesSheet(
                 .heightIn(min = 160.dp)
         ) {
             when (selectedTab) {
-                0 -> IronLogTextField(
-                    value = notesText,
-                    onValueChange = { notesText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 4,
-                    maxLines = 6,
-                    singleLine = false,
-                    placeholder = { Text("e.g. slow tempo, seat height 4, pause at bottom") }
-                )
+                0 -> Column(modifier = Modifier.fillMaxWidth()) {
+                    if (hasSeparatePinnedCue && keepExistingPinnedCue) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PushPin,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Pinned setup cue",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = trimmedInitialPinned,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                IconButton(onClick = { keepExistingPinnedCue = false }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Remove pinned setup cue",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    IronLogTextField(
+                        value = notesText,
+                        onValueChange = { notesText = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 4,
+                        maxLines = 6,
+                        singleLine = false,
+                        placeholder = { Text("e.g. slow tempo, seat height 4, pause at bottom") }
+                    )
+                    if (hasPinSupport) {
+                        Spacer(Modifier.height(12.dp))
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            IronLogSettingRow(
+                                icon = Icons.Default.PushPin,
+                                label = "Pin to exercise",
+                                subtitle = "Show as setup cue in future workouts",
+                                minHeight = SecondaryActionHeight,
+                                modifier = Modifier
+                                    .toggleable(
+                                        value = pinToExercise,
+                                        role = Role.Switch,
+                                        onValueChange = { pinToExercise = it }
+                                    )
+                                    .padding(horizontal = 12.dp)
+                            ) {
+                                Switch(
+                                    checked = pinToExercise,
+                                    onCheckedChange = null,
+                                    thumbContent = if (pinToExercise) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null
+                                )
+                            }
+                        }
+                    }
+                }
 
                 1 -> when {
                     isLoadingHistory -> LoadingArea(

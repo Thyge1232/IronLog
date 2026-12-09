@@ -7,7 +7,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +35,9 @@ class NoWorkoutContentTest {
         hasWorkoutHistory: Boolean = true,
         nextUpDayName: String? = null,
         onStartNextUp: () -> Unit = {},
-        onCreateProgram: () -> Unit = {}
+        onCreateProgram: () -> Unit = {},
+        nextUpPreview: NextUpPreview? = null,
+        isRestDay: Boolean = false
     ) {
         compose.setContent {
             IronLogTheme {
@@ -52,7 +56,9 @@ class NoWorkoutContentTest {
                         hasWorkoutHistory = hasWorkoutHistory,
                         nextUpDayName = nextUpDayName,
                         onStartNextUp = onStartNextUp,
-                        onCreateProgram = onCreateProgram
+                        onCreateProgram = onCreateProgram,
+                        nextUpPreview = nextUpPreview,
+                        isRestDay = isRestDay
                     )
                 }
             }
@@ -129,5 +135,53 @@ class NoWorkoutContentTest {
         compose.onNodeWithText("Nothing logged yet").assertIsDisplayed()
         compose.onNodeWithText("Rest day · 8-day rotation").assertDoesNotExist()
         compose.onNodeWithText("Nothing planned").assertDoesNotExist()
+    }
+
+    @Test
+    fun `rich next up preview card displays exercises, planned sets, muscles, and starts workout`() {
+        var started = false
+        val preview = NextUpPreview(
+            dayId = 5L,
+            dayName = "Push A",
+            rotationDays = 6,
+            exercises = persistentListOf(
+                NextUpExercisePreview("Bench Press", targetSets = 3, targetReps = 6),
+                NextUpExercisePreview("Overhead Press", targetSets = 4, targetReps = 8)
+            ),
+            targetMuscles = persistentListOf(MuscleGroup.CHEST, MuscleGroup.SHOULDERS)
+        )
+        show(
+            isFuture = false,
+            isToday = true,
+            nextUpPreview = preview,
+            onStartNextUp = { started = true }
+        )
+
+        compose.onNodeWithText("Next up: Push A").assertIsDisplayed()
+        compose.onNodeWithText("6-day rotation").assertIsDisplayed()
+        compose.onNodeWithText("Chest · Shoulders").assertIsDisplayed()
+        compose.onNodeWithText("Bench Press").assertIsDisplayed()
+        compose.onNodeWithText("3 × 6").assertIsDisplayed()
+        compose.onNodeWithText("Overhead Press").assertIsDisplayed()
+        compose.onNodeWithText("4 × 8").assertIsDisplayed()
+        compose.onNodeWithText("Start Push A").assertIsDisplayed().performClick()
+        assertTrue(started)
+    }
+
+    @Test
+    fun `rest day shows discreet next up shortcut to train extra`() {
+        var started = false
+        show(
+            isFuture = false,
+            isToday = true,
+            nextUpDayName = "Pull A",
+            isRestDay = true,
+            onStartNextUp = { started = true }
+        )
+
+        compose.onNodeWithText("Nothing planned").assertIsDisplayed()
+        compose.onNodeWithText("Rest day · 8-day rotation").assertIsDisplayed()
+        compose.onNodeWithText("Next up: Pull A").assertIsDisplayed().performClick()
+        assertTrue(started)
     }
 }

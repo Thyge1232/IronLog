@@ -35,6 +35,23 @@ data class MuscleVolume(
 )
 
 @Immutable
+data class NextUpExercisePreview(
+    val name: String,
+    val targetSets: Int,
+    val targetReps: Int,
+    val primaryMuscles: ImmutableList<MuscleGroup> = persistentListOf()
+)
+
+@Immutable
+data class NextUpPreview(
+    val dayId: Long,
+    val dayName: String,
+    val rotationDays: Int,
+    val exercises: ImmutableList<NextUpExercisePreview> = persistentListOf(),
+    val targetMuscles: ImmutableList<MuscleGroup> = persistentListOf()
+)
+
+@Immutable
 data class ExerciseWithSets(
     val blockBest1RM: Double = 0.0,
     val progressionPreset: ProgressionPreset = ProgressionPreset.BLOCK_DEFAULT,
@@ -51,7 +68,10 @@ data class ExerciseWithSets(
     val nextSessionTargetRpe: Float? = null,
     val progressionStrategy: ProgressionStrategy? = null,
     val targetDisplay: String? = null
-)
+) {
+    /** Fast opsætningsnote fra øvelsens stamdata (Exercise.notes). */
+    val setupCue: String? get() = template?.notes?.takeIf { it.isNotBlank() }
+}
 
 /** The numbers written to `nextSessionTarget*` when the session was finished. */
 @Immutable
@@ -245,6 +265,7 @@ data class WorkoutSessionState(
     val lastBackupAt: Long? = null,
     val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf(),
     val programStatusKnown: Boolean = false,
+    val nextUpPreview: NextUpPreview? = null,
 )
 
 

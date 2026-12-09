@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.example.mymenuapp.data.models.DayLabel
+import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.LoggingRepository.CreateSessionResult
 import com.example.mymenuapp.data.repository.ProgramRepository
@@ -40,6 +41,8 @@ internal class WorkoutSessionWorkout(
     private val activeInput: MutableStateFlow<ActiveInputTarget?>? = null,
     private val activeFocusTarget: MutableStateFlow<FocusTarget?>? = null,
     private val drainToggleDbChannel: suspend () -> Unit = {},
+    private val exerciseRepository: ExerciseRepository? = null,
+    private val caches: PageSupportCaches? = null,
 ) {
     private fun getVolumeMultiplier(): Float =
         state.value.activeProgramPeriodization?.weekConfig?.volumeMultiplier ?: 1.0f
@@ -104,6 +107,56 @@ internal class WorkoutSessionWorkout(
                 // note was indistinguishable from a note the lifter forgot to confirm. They had
                 // typed it, closed the sheet, and it was gone.
                 dbSyncError.trySend("Note not saved — try again")
+                pages.invalidateCache(date)
+            }
+        }
+    }
+
+    fun updatePinnedExerciseNotes(templateExerciseId: Long, notes: String?, date: LocalDate) {
+        val normalized = notes?.trim()?.takeIf { it.isNotEmpty() }
+        caches?.template(templateExerciseId)?.let { tpl ->
+            caches.putTemplate(templateExerciseId, tpl.copy(notes = normalized))
+        }
+        state.update { current ->
+            var persistentCache = current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+            var changed = false
+            current.pageCache.forEach { (cachedDate, page) ->
+                val hasMatch = page.exercises.any {
+                    it.exercise.exerciseId == templateExerciseId && it.template != null
+                }
+                if (hasMatch) {
+                    val updatedExercises = page.exercises.map { ex ->
+                        if (ex.exercise.exerciseId == templateExerciseId && ex.template != null) {
+                            ex.copy(template = ex.template.copy(notes = normalized))
+                        } else {
+                            ex
+                        }
+                    }.toImmutableList()
+                    persistentCache = persistentCache.put(cachedDate, page.copy(exercises = updatedExercises))
+                    changed = true
+                }
+            }
+            if (changed) current.copy(pageCache = persistentCache) else current
+        }
+        scope.launch {
+            try {
+                exerciseRepository?.updateExerciseNotes(templateExerciseId, normalized)
+                val name = state.value.pageCache[date]
+                    ?.exercises
+                    ?.firstOrNull { it.exercise.exerciseId == templateExerciseId }
+                    ?.template?.name
+                val msg = if (normalized == null) {
+                    "Pinned note cleared"
+                } else {
+                    "Pinned note saved${name?.let { " to $it" } ?: ""}"
+                }
+                notesSaved.trySend(msg)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to persist pinned exercise notes", e)
+                dbSyncError.trySend("Pinned note not saved — try again")
+                caches?.clearTemplates()
                 pages.invalidateCache(date)
             }
         }

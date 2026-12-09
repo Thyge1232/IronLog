@@ -1,17 +1,25 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
@@ -19,6 +27,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -35,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.CalendarArrowUp
 import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.Dumbbell
@@ -44,17 +55,24 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesHorizontal
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.volume.DELOAD_NOT_COUNTED
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
+import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.IronLogDataLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
-import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.SpacingLarge
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.ImmutableList
@@ -85,16 +103,21 @@ fun NoWorkoutContent(
     hasWorkoutHistory: Boolean = true,
     nextUpDayName: String? = null,
     onStartNextUp: () -> Unit = {},
-    onCreateProgram: () -> Unit = {}
+    onCreateProgram: () -> Unit = {},
+    nextUpPreview: NextUpPreview? = null,
+    isRestDay: Boolean = false
 ) {
     val wasPlanned = !isToday && !isFuture
-    val nextUp = nextUpDayName?.takeIf { isToday && hasProgram }
+    val resolvedNextUpName = nextUpPreview?.dayName ?: nextUpDayName
+    val resolvedRotationDays = nextUpPreview?.rotationDays ?: rotationDays
+    val showNextUpCard = isToday && !isRestDay && hasProgram && resolvedNextUpName != null
+    val showRestDayShortcut = !showNextUpCard && hasProgram && resolvedNextUpName != null
     // LOGIC-009: "Next up" er næste dag i sekvensen, ikke en hviledag; en fremtidig dag er ulogget.
     val subtitle = when {
         wasPlanned && !plannedDayType.isNullOrBlank() -> "$plannedDayType planned · no sets logged"
         wasPlanned -> "No sets logged"
-        nextUp != null -> "$rotationDays-day rotation"
-        isToday -> "Rest day · $rotationDays-day rotation"
+        showNextUpCard -> "$resolvedRotationDays-day rotation"
+        isToday -> "Rest day · $resolvedRotationDays-day rotation"
         else -> null
     }
 
@@ -102,7 +125,8 @@ fun NoWorkoutContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = EmptyStatePadding),
+            .verticalScroll(rememberScrollState())
+            .padding(top = EmptyStatePadding, bottom = SpacingLarge),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         when {
@@ -114,14 +138,15 @@ fun NoWorkoutContent(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            nextUp != null -> EmptyStateCompact(
-                title = "Next up: $nextUp",
-                subtitle = subtitle,
-                icon = Lucide.Dumbbell,
-                actionLabel = "Start $nextUp",
-                onAction = onStartNextUp,
-                modifier = Modifier.fillMaxWidth()
-            )
+            showNextUpCard -> {
+                NextUpPreviewCard(
+                    dayName = resolvedNextUpName!!,
+                    rotationDays = resolvedRotationDays,
+                    preview = nextUpPreview,
+                    onStartNextUp = onStartNextUp
+                )
+                Spacer(Modifier.height(12.dp))
+            }
 
             else -> EmptyStateCompact(
                 title = when {
@@ -144,11 +169,18 @@ fun NoWorkoutContent(
                 modifier = Modifier.fillMaxWidth()
             )
         }
-        if (!hasProgram || nextUp != null) {
+        if (!hasProgram || showNextUpCard) {
             EmptyDayTextAction(
                 text = if (wasPlanned) "Log it now" else "Start empty workout",
                 icon = Icons.Default.Add,
                 onClick = onStart
+            )
+        }
+        if (showRestDayShortcut) {
+            EmptyDayTextAction(
+                text = "Next up: $resolvedNextUpName",
+                icon = Lucide.Dumbbell,
+                onClick = onStartNextUp
             )
         }
         if (hasWorkoutHistory) {
@@ -175,17 +207,130 @@ fun NoWorkoutContent(
     }
 }
 
-/** UX-010/#126.2: banneret er ren status; Discard bor i topmenuen. */
 @Composable
-fun PartialDayBanner(loggedSets: Int, totalSets: Int) {
-    Text(
-        text = partialDayStatus(loggedSets, totalSets),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun NextUpPreviewCard(
+    dayName: String,
+    rotationDays: Int,
+    preview: NextUpPreview?,
+    onStartNextUp: () -> Unit
+) {
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = ScreenPadding)
-    )
+            .padding(horizontal = ScreenPadding),
+        shape = CardShape,
+        border = CardDefaultBorder,
+        shadowElevation = CardShadowElevation,
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Lucide.Dumbbell,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Next up: $dayName",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "$rotationDays-day rotation",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            if (preview != null && preview.targetMuscles.isNotEmpty()) {
+                Text(
+                    text = preview.targetMuscles.joinToString(" · ") { it.displayName() },
+                    style = IronLogDataLabel,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (preview != null && preview.exercises.isNotEmpty()) {
+                HorizontalDivider(color = CardHairline)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    preview.exercises.forEach { exercise ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = exercise.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "${exercise.targetSets} × ${exercise.targetReps}",
+                                style = IronLogDataLabel,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+            IronLogPrimaryButton(
+                text = "Start $dayName",
+                icon = Lucide.Dumbbell,
+                onClick = onStartNextUp,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** UX-12 del 2: banner med luft og direkte Finish-handling; Discard bor stadig i topmenuen. */
+@Composable
+fun PartialDayBanner(
+    loggedSets: Int,
+    totalSets: Int,
+    onFinishWorkout: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = partialDayStatus(loggedSets, totalSets),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        IronLogSecondaryButton(
+            text = "Finish",
+            onClick = onFinishWorkout
+        )
+    }
 }
 
 internal fun partialDayStatus(loggedSets: Int, totalSets: Int): String =
@@ -225,28 +370,60 @@ internal fun EmptyDayTextAction(
 }
 
 
-/** Én linje, fx "Chest 2/8 · Triceps 4/4" (#92e); ingen kort, ingen bjælker. */
+/** Én horisontalt scrollende linje med blød fade-kant; opfyldte mål i tertiary (#144.6). */
 @Composable
 fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, isDeloadWeek: Boolean = false) {
     if (muscleVolumes.isEmpty()) return
+    val scrollState = rememberScrollState()
+    val fadeColor = MaterialTheme.colorScheme.background
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
+            .padding(bottom = 8.dp)
     ) {
-        Text(
-            text = rotationVolumeLine(muscleVolumes),
-            style = IronLogDataLabel,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .scrollAwareFadeEdgesHorizontal(
+                    color = fadeColor,
+                    canScrollStart = { scrollState.canScrollBackward },
+                    canScrollEnd = { scrollState.canScrollForward },
+                    fadeWidth = 24.dp
+                )
+                .horizontalScroll(scrollState)
+                .padding(horizontal = ScreenPadding),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            muscleVolumes.forEachIndexed { index, volume ->
+                if (index > 0) {
+                    Text(
+                        text = " · ",
+                        style = IronLogDataLabel,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                val isGoalMet = volume.weeklyTarget > 0 && volume.hardSetsDone >= volume.weeklyTarget
+                Text(
+                    text = rotationVolumeItemText(volume),
+                    style = IronLogDataLabel,
+                    color = if (isGoalMet) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
         // LOGIC-004/#76: deload tæller 0 hårde sæt; cockpittet forklarer det, Todays bar skal også.
         rotationVolumeNote(isDeloadWeek)?.let { note ->
             Text(
                 text = note,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp),
                 style = IronLogDataLabel,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -256,6 +433,15 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, isDeloadWeek: 
 
 internal fun rotationVolumeNote(isDeloadWeek: Boolean): String? =
     if (isDeloadWeek) DELOAD_NOT_COUNTED else null
+
+internal fun rotationVolumeItemText(volume: MuscleVolume): String {
+    val name = volume.muscleGroup.displayName()
+    return if (volume.weeklyTarget > 0) "$name ${volume.hardSetsDone}/${volume.weeklyTarget}"
+    else "$name ${volume.hardSetsDone}"
+}
+
+internal fun rotationVolumeLine(muscleVolumes: List<MuscleVolume>): String =
+    muscleVolumes.joinToString(" · ", transform = ::rotationVolumeItemText)
 
 /** UX-001: påmindelsen vises, mens ugen er fuldført; den skjules når programmets ugetæller er rykket videre. */
 internal fun shouldOfferWeekAdvance(sessionsDone: Int, sessionsTotal: Int): Boolean =
@@ -269,41 +455,52 @@ internal fun weekAdvanceReminderVisible(
     weekWhenCompleted: Int?
 ): Boolean = weekComplete && (weekWhenCompleted == null || weekWhenCompleted == programWeek)
 
+internal fun weekAdvanceButtonLabel(label: String): String {
+    val trimmed = label.removePrefix("Advance to ").trim()
+    val formatted = trimmed.replaceFirstChar { ch ->
+        if (ch.isLowerCase()) ch.titlecase(Locale.ENGLISH) else ch.toString()
+    }
+    return "$formatted →"
+}
+
 @Composable
 fun WeekAdvanceReminder(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
+    Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        shape = CardShape,
+        border = CardDefaultBorder,
+        shadowElevation = CardShadowElevation,
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
-        Text(
-            text = "Week complete",
-            style = IronLogDataLabel,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(
-            onClick = onClick,
-            modifier = Modifier.heightIn(min = SecondaryActionHeight),
-            contentPadding = PaddingValues(horizontal = 12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Icon(
+                imageVector = Lucide.CalendarArrowUp,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
             Text(
-                text = label,
+                text = "Week complete",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight(650),
-                color = TextBlue
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            IronLogSecondaryButton(
+                text = weekAdvanceButtonLabel(label),
+                onClick = onClick
             )
         }
     }
 }
-
-internal fun rotationVolumeLine(muscleVolumes: List<MuscleVolume>): String =
-    muscleVolumes.joinToString(" · ") { volume ->
-        val name = volume.muscleGroup.displayName()
-        if (volume.weeklyTarget > 0) "$name ${volume.hardSetsDone}/${volume.weeklyTarget}"
-        else "$name ${volume.hardSetsDone}"
-    }
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)

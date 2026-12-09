@@ -290,6 +290,15 @@ class WorkoutSessionViewModel @Inject constructor(
         initialValue = initialUiMetaSnapshot(today())
     )
 
+    val nextUpPreviewFlow: StateFlow<NextUpPreview?> = _state
+        .map { it.nextUpPreview }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
     val exercisePickerStateFlow: StateFlow<ExercisePickerState> = _state.map { s ->
         ExercisePickerState(
             query = s.exercisePickerQuery,
@@ -442,6 +451,8 @@ class WorkoutSessionViewModel @Inject constructor(
         dbSyncError = _dbSyncError, weekAdvancedEvent = _weekAdvancedEvent, pages = pages,
         activeInput = _activeInput, activeFocusTarget = _activeFocusTarget,
         drainToggleDbChannel = toggle::drainToggleDbChannel,
+        exerciseRepository = exerciseRepository,
+        caches = caches,
     )
 
     private val input = WorkoutSessionInput(
@@ -473,6 +484,7 @@ class WorkoutSessionViewModel @Inject constructor(
             _activeFocusTarget.value = null
             savedStateHandle[KEY_PAGE_DATE] = newDate.toEpochDay()
         },
+        exerciseRepository = exerciseRepository,
     )
 
     init {
@@ -738,6 +750,9 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun updateExerciseNotes(plannedExerciseId: Long, notes: String?, date: LocalDate) =
         workout.updateExerciseNotes(plannedExerciseId, notes, date)
+
+    fun updatePinnedExerciseNotes(templateExerciseId: Long, notes: String?, date: LocalDate) =
+        workout.updatePinnedExerciseNotes(templateExerciseId, notes, date)
 
     fun requestCreateWorkoutFromTemplate(
         templateDayId: Long, date: LocalDate, forceOverwrite: Boolean = false
