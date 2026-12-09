@@ -18,12 +18,8 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * SettingsViewModel er en tynd combine + fire delegerende setters — men kombinationen
- * prefs × lastBackupAt og skrivevejene er det eneste sted i appen der binder dem sammen,
- * så de pinnes her (regel 5: én delt dispatcher; regel 10: begge flows stubbes ved
- * konstruktion, så ingen init-kollektør slipper løs i en anden testklasse).
- */
+// Binder prefs × lastBackupAt og skriveveje (regel 5: én delt dispatcher;
+// regel 10: begge flows stubbes ved konstruktion, så ingen init-kollektør slipper løs).
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
 
@@ -57,7 +53,9 @@ class SettingsViewModelTest {
                 isTimerBeepEnabled = true,
                 restTimerSeconds = 90,
                 themeMode = ThemeMode.DARK,
-                lastBackupAt = 1_700_000_000_000L
+                lastBackupAt = 1_700_000_000_000L,
+                isTimerVibrateEnabled = false,
+                keepScreenAwakeDuringWorkout = true
             ),
             backupAt = 1_700_000_000_000L
         )
@@ -68,6 +66,8 @@ class SettingsViewModelTest {
         assertEquals(90, vm.uiState.value.restTimerSeconds)
         assertEquals(false, vm.uiState.value.isTimerSoundEnabled)
         assertEquals(true, vm.uiState.value.isTimerBeepEnabled)
+        assertEquals(false, vm.uiState.value.isTimerVibrateEnabled)
+        assertEquals(true, vm.uiState.value.keepScreenAwakeDuringWorkout)
         assertEquals(ThemeMode.DARK, vm.uiState.value.themeMode)
         assertEquals(1_700_000_000_000L, vm.uiState.value.lastBackupAt)
     }
@@ -111,5 +111,21 @@ class SettingsViewModelTest {
         val vm = SettingsViewModel(repo, testDispatcher)
         vm.setTimerBeepEnabled(true)
         coVerify { repo.setTimerBeepEnabled(true) }
+    }
+
+    @Test
+    fun `setTimerVibrateEnabled delegates to the repository`() = runTest(testDispatcher) {
+        val repo = repository(prefs(), null)
+        val vm = SettingsViewModel(repo, testDispatcher)
+        vm.setTimerVibrateEnabled(false)
+        coVerify { repo.setTimerVibrateEnabled(false) }
+    }
+
+    @Test
+    fun `setKeepScreenAwakeDuringWorkout delegates to the repository`() = runTest(testDispatcher) {
+        val repo = repository(prefs(), null)
+        val vm = SettingsViewModel(repo, testDispatcher)
+        vm.setKeepScreenAwakeDuringWorkout(true)
+        coVerify { repo.setKeepScreenAwakeDuringWorkout(true) }
     }
 }

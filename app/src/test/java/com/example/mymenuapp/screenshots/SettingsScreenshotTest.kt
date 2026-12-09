@@ -93,11 +93,13 @@ class SettingsScreenshotTest {
     }
 
     @Test
-    fun `default rest displays formatted time and change label`() {
+    fun `default rest displays compact pill and fallback subtitle`() {
         setContent(dark = false)
 
-        compose.onNodeWithText("2:00").assertExists()
-        compose.onNodeWithText(" · Change").assertExists()
+        compose.onNodeWithText("2:00 ▾").assertExists()
+        compose.onNodeWithText("Fallback when an exercise has no custom timer").assertExists()
+        compose.onAllNodesWithText(" · Change").assertCountEquals(0)
+        compose.onAllNodesWithText("Used when an exercise has no own rest").assertCountEquals(0)
     }
 
     @Test
@@ -125,13 +127,17 @@ class SettingsScreenshotTest {
     }
 
     @Test
-    fun `the rest-timer switches are toggled by their whole row`() {
+    fun `the rest-timer and workout switches are toggled by their whole row`() {
         setContent(dark = false)
 
-        compose.onAllNodes(isToggleable()).assertCountEquals(2)
+        compose.onAllNodes(isToggleable()).assertCountEquals(4)
         compose.onAllNodes(isToggleable())[0].assertIsOn()
         compose.onAllNodes(isToggleable())[1].assertIsOff()
+        compose.onAllNodes(isToggleable())[2].assertIsOn()
+        compose.onAllNodes(isToggleable())[3].assertIsOff()
         compose.onNodeWithText("Beep when rest ends").assertExists()
+        compose.onNodeWithText("Vibrate when rest ends").assertExists()
+        compose.onNodeWithText("Keep screen awake during workout").assertExists()
     }
 
     @Test

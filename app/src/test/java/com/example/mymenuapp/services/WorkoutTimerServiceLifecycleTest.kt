@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.repository.UserPreferences
@@ -16,6 +19,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
@@ -46,6 +50,7 @@ class WorkoutTimerServiceLifecycleTest {
     private lateinit var service: WorkoutTimerService
     private lateinit var timerManager: TimerManager
     private lateinit var audioManager: AudioManager
+    private lateinit var vibrator: Vibrator
     private lateinit var clock: FixedClock
 
     @Before
@@ -73,6 +78,9 @@ class WorkoutTimerServiceLifecycleTest {
         service.userPrefsRepository = prefs
         service.timeSource = clock
         setPrivate("audioManager", audioManager)
+        vibrator = mockk(relaxed = true)
+        every { vibrator.hasVibrator() } returns true
+        setPrivate("vibratorOverride", vibrator)
     }
 
     private fun setPrivate(name: String, value: Any?) {
@@ -210,5 +218,42 @@ class WorkoutTimerServiceLifecycleTest {
 
         shadowOf(Looper.getMainLooper()).idleFor(1200, TimeUnit.MILLISECONDS)
         assertNotNull(shadowOf(audioManager).lastAbandonedAudioFocusRequest)
+    }
+
+    @Test
+    fun `rest end vibrates when vibrate preference is enabled`() {
+        setPrivate("isVibrateEnabled", true)
+
+        finishRest()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        verify(exactly = 1) {
+            vibrator.vibrate(any<VibrationEffect>(), any<VibrationAttributes>())
+        }
+    }
+
+    @Test
+    fun `rest end does not vibrate when vibrate preference is disabled`() {
+        setPrivate("isVibrateEnabled", false)
+
+        finishRest()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        verify(exactly = 0) {
+            vibrator.vibrate(any<VibrationEffect>(), any<VibrationAttributes>())
+        }
+    }
+
+    @Test
+    fun `rest end skips vibration when device reports no vibrator`() {
+        setPrivate("isVibrateEnabled", true)
+        every { vibrator.hasVibrator() } returns false
+
+        finishRest()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        verify(exactly = 0) {
+            vibrator.vibrate(any<VibrationEffect>(), any<VibrationAttributes>())
+        }
     }
 }
