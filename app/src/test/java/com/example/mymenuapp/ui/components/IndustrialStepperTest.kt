@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -95,22 +96,13 @@ class IndustrialStepperTest {
         return results.first()
     }
 
-    private fun assertRestIsBrightWithOutline(dark: Boolean) {
+    private fun assertRestIsBrightTonal(dark: Boolean) {
         val probe = probeRest(dark)
-        val card = probe.scheme.surfaceVariant
         assertEquals(probe.scheme.surfaceBright, probe.rest)
-        assertNotEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.rest)
+        assertNotEquals(probe.scheme.primary.copy(alpha = PressedStateAlpha), probe.rest)
         assertTrue(
             "minus/plus paa hvilefladen skal maale mindst 4,5:1, var ${contrast(probe.scheme.onSurface, probe.rest)}",
             contrast(probe.scheme.onSurface, probe.rest) >= 4.5
-        )
-        assertTrue(
-            "rammen mod kortet skal maale mindst 3:1, var ${contrast(probe.scheme.outline, card)}",
-            contrast(probe.scheme.outline, card) >= 3.0
-        )
-        assertTrue(
-            "rammen mod hvilefladen skal maale mindst 3:1, var ${contrast(probe.scheme.outline, probe.rest)}",
-            contrast(probe.scheme.outline, probe.rest) >= 3.0
         )
     }
 
@@ -133,10 +125,10 @@ class IndustrialStepperTest {
     }
 
     @Test
-    fun `hvilefladen er surfaceBright med outline-ramme i lyst tema`() = assertRestIsBrightWithOutline(dark = false)
+    fun `hvilefladen er tonal surfaceBright i lyst tema`() = assertRestIsBrightTonal(dark = false)
 
     @Test
-    fun `hvilefladen er surfaceBright med outline-ramme i moerkt tema`() = assertRestIsBrightWithOutline(dark = true)
+    fun `hvilefladen er tonal surfaceBright i moerkt tema`() = assertRestIsBrightTonal(dark = true)
 
     @Test
     fun `vaerdien staar i onSurface i lyst tema`() = assertValueIsOnSurface(dark = false)
@@ -151,18 +143,18 @@ class IndustrialStepperTest {
     fun `labelen staar i onSurfaceVariant i moerkt tema`() = assertLabelIsOnSurfaceVariant(dark = true)
 
     @Test
-    fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i moerkt tema`() {
+    fun `pressed-tilstand bruger primaer tint og beholder mindst 4,5 til 1 ikonkontrast i moerkt tema`() {
         val probe = probeRest(dark = true)
-        assertEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.pressed)
+        assertEquals(probe.scheme.primary.copy(alpha = PressedStateAlpha), probe.pressed)
         val pressedSurface = composite(probe.pressed, probe.rest)
         val ratio = contrast(probe.scheme.onSurface, pressedSurface)
         assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
     }
 
     @Test
-    fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i lyst tema`() {
+    fun `pressed-tilstand bruger primaer tint og beholder mindst 4,5 til 1 ikonkontrast i lyst tema`() {
         val probe = probeRest(dark = false)
-        assertEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.pressed)
+        assertEquals(probe.scheme.primary.copy(alpha = PressedStateAlpha), probe.pressed)
         val pressedSurface = composite(probe.pressed, probe.rest)
         val ratio = contrast(probe.scheme.onSurface, pressedSurface)
         assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
@@ -319,6 +311,15 @@ class IndustrialStepperTest {
         compose.onNodeWithContentDescription("Increase Step")
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun `label har mindst 8dp luft ned til stepper-cirklerne`() {
+        showStepperCard()
+        val labelBounds = compose.onNodeWithText("Step").getUnclippedBoundsInRoot()
+        val buttonBounds = compose.onNodeWithContentDescription("Increase Step").getUnclippedBoundsInRoot()
+        val gap = buttonBounds.top - labelBounds.bottom
+        assertTrue("afstand mellem label og cirkel skal vaere mindst 8dp, var $gap", gap >= 8.dp)
     }
 }
 

@@ -35,10 +35,15 @@ class PostWorkoutSurveyScreenshotTest {
     private fun show(dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
-                PostWorkoutSurveyDialog(
-                    onDismiss = {},
-                    onSubmit = { _, _, _, _ -> }
-                )
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    PostWorkoutSurveyDialog(
+                        onDismiss = {},
+                        onSubmit = { _, _, _, _ -> }
+                    )
+                }
             }
         }
     }
@@ -116,11 +121,16 @@ class PostWorkoutSurveyScreenshotTest {
     private fun showFailingSave(dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
-                PostWorkoutSurveyDialog(
-                    onDismiss = {},
-                    onSubmit = { _, _, _, _ -> },
-                    saveState = SurveySaveState.FAILED
-                )
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    PostWorkoutSurveyDialog(
+                        onDismiss = {},
+                        onSubmit = { _, _, _, _ -> },
+                        saveState = SurveySaveState.FAILED
+                    )
+                }
             }
         }
     }

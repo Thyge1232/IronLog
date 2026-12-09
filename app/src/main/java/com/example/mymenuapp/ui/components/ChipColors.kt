@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -9,8 +11,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -24,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -42,6 +48,8 @@ import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.InputShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SegmentedActivePill
+import com.example.mymenuapp.ui.theme.SegmentedTrackContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -251,6 +259,84 @@ internal fun <T> PeriodChips(
                             )
                         }
                     }
+                )
+            }
+        }
+    }
+}
+
+private val SegmentedTrackPadding = 4.dp
+private val SegmentedPillMinHeight = 32.dp
+
+/** Kompakt 40dp segmenteret vælger (UX-16 / #144.2) med flydende aktiv pille i høj kontrast. */
+@Composable
+internal fun <T> IronLogSegmentedControl(
+    items: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier = Modifier,
+    equalWidth: Boolean = true,
+    enabled: Boolean = true
+) {
+    val haptic = LocalHapticFeedback.current
+    val trackColor = SegmentedTrackContainer
+    val activePillColor = SegmentedActivePill
+    val activeBorderColor = MaterialTheme.colorScheme.outlineVariant
+
+    Row(
+        modifier = modifier
+            .heightIn(min = ChipMinHeight)
+            .clip(PillShape)
+            .background(trackColor, PillShape)
+            .border(1.dp, activeBorderColor, PillShape)
+            .padding(SegmentedTrackPadding)
+            .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        items.forEach { item ->
+            val isSelected = item == selected
+            val segmentModifier = if (equalWidth) Modifier.weight(1f) else Modifier
+            Box(
+                modifier = segmentModifier
+                    .heightIn(min = SegmentedPillMinHeight)
+                    .clip(PillShape)
+                    .background(if (isSelected) activePillColor else Color.Transparent, PillShape)
+                    .then(
+                        if (isSelected) Modifier.border(1.dp, activeBorderColor, PillShape)
+                        else Modifier
+                    )
+                    .selectable(
+                        selected = isSelected,
+                        enabled = enabled,
+                        role = Role.Tab,
+                        onClick = {
+                            if (!isSelected) {
+                                haptic.perform(TouchRole.TICK)
+                                onSelect(item)
+                            }
+                        }
+                    )
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label(item),
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = if (isSelected) FontWeight(650) else FontWeight(500)
+                    ),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = IronLogAutoSizeFloorMeta,
+                        maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                    )
                 )
             }
         }

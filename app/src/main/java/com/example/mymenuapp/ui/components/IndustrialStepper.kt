@@ -1,17 +1,20 @@
 package com.example.mymenuapp.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -29,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -45,10 +49,11 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.Plus
-import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
+import com.example.mymenuapp.ui.theme.SpatialFastSpring
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
@@ -60,8 +65,10 @@ import kotlinx.coroutines.launch
  *  så værdien beholder luft til de to 48dp-knapper. */
 private val StepperValueMinWidth = 40.dp
 private const val StepperValueGrowFontScale = 2.0f
+private const val StepperPressedScale = 0.92f
+private val StepperLabelSpacing = 8.dp
 
-/** Den ene stepper (DS-011): pill-knapper med 48 dp trykareal på en 16 dp-kortflade; skærme bygger ikke egen. */
+/** Den ene stepper (DS-011 / UX-16): rammeløse tonale pill-knapper med 48 dp trykareal på en 16 dp-kortflade. */
 @Composable
 internal fun IndustrialStepperCard(
     label: String,
@@ -79,7 +86,6 @@ internal fun IndustrialStepperCard(
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, CardHairline),
         modifier = modifier
     ) {
         // Label on its own line: three-across breaks the half-width Reps/Backoffs pair in
@@ -98,6 +104,7 @@ internal fun IndustrialStepperCard(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(StepperLabelSpacing))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -131,18 +138,14 @@ internal fun IndustrialStepperCard(
     }
 }
 
-/** Den ene definition af tryktone på flader uden egen indication (B3-16, R7:DS-005). */
+/** Tryktone på stepper-knapper (UX-16): primær tint med ≥4,5:1 ikonkontrast i begge temaer. */
 @Composable
 internal fun pressedStateTone(): Color =
-    MaterialTheme.colorScheme.onSurface.copy(alpha = PressedStateAlpha)
+    MaterialTheme.colorScheme.primary.copy(alpha = PressedStateAlpha)
 
-/** Hvileflade: surfaceBright med outline-ramme (målt >= 3:1 mod kort og flade); trykket lægges ovenpå. */
+/** Hvileflade: tonal surfaceBright uden dobbelt-ramme (UX-01 / UX-16); trykket lægges ovenpå. */
 @Composable
 internal fun industrialStepperContainerColor(): Color = MaterialTheme.colorScheme.surfaceBright
-
-@Composable
-private fun industrialStepperBorder(enabled: Boolean): BorderStroke? =
-    if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
 
 /** Deaktiveret knap har ingen flade; ikonet skal stadig måle ≥ 3:1 mod kortet. */
 @Composable
@@ -170,7 +173,6 @@ internal fun IndustrialStepperButton(
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
     val containerColor = industrialStepperButtonContainer(enabled)
     val tint = industrialStepperIconTint(enabled)
-    val border = industrialStepperBorder(enabled)
     // Alias: `androidx.compose.ui.semantics.onClick` is also in scope inside the semantics
     // block below, so the parameter cannot keep that name (PB-1, #23).
     val step = onClick
@@ -182,7 +184,6 @@ internal fun IndustrialStepperButton(
             modifier = modifier
                 .size(48.dp)
                 .background(containerColor, shape)
-                .then(if (border != null) Modifier.border(border, shape) else Modifier)
                 .semantics {
                     role = Role.Button
                     contentDescription = label
@@ -201,20 +202,38 @@ internal fun IndustrialStepperButton(
         // ripple. It has never had a haptic — which made the two branches of the SAME control
         // feel different for no reason a lifter could discover.
         val haptic = LocalHapticFeedback.current
+        val interactionSource = remember { MutableInteractionSource() }
+        val pressed by interactionSource.collectIsPressedAsState()
+        val motionOn = motionEnabled()
+        val pressScale by animateFloatAsState(
+            targetValue = if (pressed && motionOn) StepperPressedScale else 1f,
+            animationSpec = SpatialFastSpring,
+            label = "stepperPressScale"
+        )
         Surface(
             onClick = {
                 haptic.perform(TouchRole.TICK)
                 step()
             },
             enabled = enabled,
+            interactionSource = interactionSource,
             shape = shape,
             color = containerColor,
-            border = border,
             modifier = modifier
                 .size(48.dp)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .semantics { contentDescription = label }
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier.background(
+                    if (pressed) pressedStateTone() else Color.Transparent,
+                    shape
+                ),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
             }
         }
@@ -239,9 +258,19 @@ internal fun RepeatablePressBox(
     val currentOnStep by rememberUpdatedState(onStep)
     val haptic = LocalHapticFeedback.current
     val shape = pressedShape ?: PillShape
+    val motionOn = motionEnabled()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && motionOn) StepperPressedScale else 1f,
+        animationSpec = SpatialFastSpring,
+        label = "repeatablePressScale"
+    )
 
     Box(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
             // Applied unconditionally with a transparent colour rather than wrapped in an `if`,
             // so the modifier chain keeps its identity across the press.
             .background(

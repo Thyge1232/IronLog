@@ -115,6 +115,74 @@ class ThemeTokensTest {
         assertFalse("IronLogRowStatusStyle er tilbage", theme.contains("IronLogRowStatusStyle"))
         assertFalse("IronLogRowSubtitleStyle er tilbage", theme.contains("IronLogRowSubtitleStyle"))
     }
+
+    @Test
+    fun `light mode bruger koelig graa canvas, hvide kort, 0dp skygge og rammeloest neutral-badge`() {
+        var shadow: androidx.compose.ui.unit.Dp? = null
+        var neutralBorder: Color? = Color.Black
+        var s: ColorScheme? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                s = MaterialTheme.colorScheme
+                shadow = CardShadowElevation
+                neutralBorder = signalPalette(SignalRole.NEUTRAL).border
+            }
+        }
+        compose.waitForIdle()
+        val light = requireNotNull(s)
+        assertEquals(Color(0xFFF4F6F9), light.background)
+        assertEquals(Color(0xFFF4F6F9), light.surface)
+        assertEquals(Color(0xFFFFFFFF), light.surfaceContainer)
+        assertEquals(0.dp, shadow)
+        assertEquals(null, neutralBorder)
+    }
+
+    @Test
+    fun `moerk snackbar bruger haevet moerk flade med border og hoej kontrast`() {
+        var darkContainer: Color? = null
+        var darkContent: Color? = null
+        var darkAction: Color? = null
+        var darkBorderPresent = false
+        var darkHighest: Color? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = true) {
+                darkContainer = SnackbarContainer
+                darkContent = SnackbarContent
+                darkAction = SnackbarAction
+                darkBorderPresent = SnackbarBorder != null
+                darkHighest = MaterialTheme.colorScheme.surfaceContainerHighest
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(darkHighest, darkContainer)
+        assertTrue("moerk snackbar skal have subtil border", darkBorderPresent)
+        assertTrue(
+            "moerk snackbar-tekst skal maale >= 4,5:1",
+            contrast(requireNotNull(darkContent), requireNotNull(darkContainer)) >= 4.5
+        )
+        assertTrue(
+            "moerk snackbar Undo skal maale >= 4,5:1",
+            contrast(requireNotNull(darkAction), requireNotNull(darkContainer)) >= 4.5
+        )
+    }
+
+    @Test
+    fun `lys snackbar har mindst 7 til 1 Undo-kontrast`() {
+        var lightContainer: Color? = null
+        var lightAction: Color? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                lightContainer = SnackbarContainer
+                lightAction = SnackbarAction
+            }
+        }
+        compose.waitForIdle()
+        val lightRatio = contrast(requireNotNull(lightAction), requireNotNull(lightContainer))
+        assertTrue(
+            "lyst tema snackbar Undo skal maale >= 7:1, var ${String.format(java.util.Locale.US, "%.2f", lightRatio)}",
+            lightRatio >= 7.0
+        )
+    }
 }
 
 private fun luminance(color: Color): Double =

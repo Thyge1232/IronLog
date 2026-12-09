@@ -67,16 +67,17 @@ internal fun ironLogSecondaryButtonColors(contentColor: Color = TextBlue): Butto
     )
 
 
-// Tre knaptrin (DS-005): primær 56 dp = fladens ene handling, sekundær 48 dp = primaryContainer-flade,
-// tertiær 48 dp = kant og kun til Cancel/Close. IronLogExtendedFab er den eneste dokumenterede undtagelse.
+// Tre knaptrin (DS-005 / UX-16 #144.2): alle tre trin deler standardhøjden 48 dp (SecondaryActionHeight),
+// så Filled/Tonal/Outlined flugter i samme række; 56 dp (PrimaryActionHeight) reserveres til eksplicitte hero-CTA'er
+// (fx FinishWorkoutBar) og IronLogExtendedFab.
 
-/** Filled primary action; [height] is a parameter so footer rows can match [IronLogSecondaryButton]. */
+/** Filled primary action; defaults to 48dp ([SecondaryActionHeight]), pass [PrimaryActionHeight] for hero CTAs. */
 @Composable
 internal fun IronLogPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    height: Dp = PrimaryActionHeight,
+    height: Dp = SecondaryActionHeight,
     shape: Shape = PillShape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
@@ -101,7 +102,7 @@ internal fun IronLogPrimaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    height: Dp = PrimaryActionHeight,
+    height: Dp = SecondaryActionHeight,
     shape: Shape = PillShape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding

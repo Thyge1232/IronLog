@@ -89,7 +89,7 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFDCE9FF),
     onPrimaryContainer = Color(0xFF0B3A80),
-    inversePrimary = Color(0xFF4C9AFF),
+    inversePrimary = Color(0xFF8CC0FF),
     secondary = Color(0xFF4F5B6E),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFD3DEEE),
@@ -102,25 +102,25 @@ private val LightColorScheme = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF9FAFB),
+    background = Color(0xFFF4F6F9),
     onBackground = Color(0xFF14171C),
-    surface = Color(0xFFF9FAFB),
+    surface = Color(0xFFF4F6F9),
     onSurface = Color(0xFF14171C),
-    surfaceVariant = Color(0xFFDEE3EA),
+    surfaceVariant = Color(0xFFE8ECF2),
     onSurfaceVariant = Color(0xFF555D6B),
     surfaceTint = Color.Transparent,
     inverseSurface = Color(0xFF2A2F36),
     inverseOnSurface = Color(0xFFEEF1F5),
     outline = Color(0xFF6F7787),
-    outlineVariant = Color(0xFFC3C8D0),
+    outlineVariant = Color(0xFFD8DDE6),
     scrim = Color(0xFF000000),
     surfaceDim = Color(0xFFD9DEE5),
-    surfaceBright = Color(0xFFF9FAFB),
+    surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF3F5F8),
-    surfaceContainer = Color(0xFFE6E9EE),
-    surfaceContainerHigh = Color(0xFFDEE3EA),
-    surfaceContainerHighest = Color(0xFFD5DBE3),
+    surfaceContainerLow = Color(0xFFF0F3F7),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFE8ECF2),
+    surfaceContainerHighest = Color(0xFFDFE4EC),
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -321,7 +321,7 @@ val SheetContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
 
 val SheetSectionContainer: Color
-    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+    @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
 
 val DialogContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -390,13 +390,36 @@ val WarningIndicator: Color
     @Composable get() = warning
 
 
-/** Lyst tema: 1dp hairline sammen med skyggen; mørkt: ingen kant. Standard for IndustrialSectionCard. */
+/** Lyst tema: subtil 1dp kant på hvide kort mod kølig grå baggrund; mørkt: ingen kant. Standard for IndustrialSectionCard. */
 val CardDefaultBorder: BorderStroke?
     @Composable get() = if (isDark) null else BorderStroke(1.dp, CardHairline)
 
-/** Kortskygge: kun lyst tema. Se DESIGN.md Elevation. */
+/** Kortskygge: 0dp i begge temaer (UX-01 / #144.1 — tonal overflade + subtil 1dp kant i lyst tema). */
 val CardShadowElevation: Dp
-    @Composable get() = if (isDark) 0.dp else 2.dp
+    @Composable get() = 0.dp
+
+private val SnackbarActionDark = Color(0xFF8CC0FF)
+
+/** Snackbar-flade (UX-10 / #144.2): hævet mørk flade i mørkt tema, mørk kontrastflade i lyst. */
+val SnackbarContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.inverseSurface
+
+val SnackbarContent: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.inverseOnSurface
+
+/** Undo/action-farve: 6,43:1 mod surfaceContainerHighest (mørkt) og 7,12:1 mod inverseSurface (lyst). */
+val SnackbarAction: Color
+    @Composable get() = if (isDark) SnackbarActionDark else MaterialTheme.colorScheme.inversePrimary
+
+val SnackbarBorder: BorderStroke?
+    @Composable get() = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+
+/** Segmented control-flader (UX-16 / #144.2): forsænket track med flydende aktiv pille i høj kontrast. */
+val SegmentedTrackContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh
+
+val SegmentedActivePill: Color
+    @Composable get() = MaterialTheme.colorScheme.surfaceBright
 
 
 val TextBlue: Color
@@ -469,7 +492,7 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
         base = MaterialTheme.colorScheme.onSurfaceVariant,
         tint = MaterialTheme.colorScheme.surfaceVariant,
         onTint = MaterialTheme.colorScheme.onSurfaceVariant,
-        border = ControlBorder
+        border = null
     )
 }
 

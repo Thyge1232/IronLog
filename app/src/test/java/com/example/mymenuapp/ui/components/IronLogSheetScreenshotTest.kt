@@ -47,7 +47,14 @@ class IronLogSheetScreenshotTest {
 
     private fun capture(name: String, dark: Boolean, content: @Composable () -> Unit) {
         compose.setContent {
-            IronLogTheme(darkTheme = dark) { content() }
+            IronLogTheme(darkTheme = dark) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    content()
+                }
+            }
         }
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png")
