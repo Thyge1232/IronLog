@@ -58,12 +58,12 @@ private const val ShapeRadiusRatio = 0.4f
 private const val ShapeStrokeRatio = 0.05f
 private val ShapeStroke = Stroke(width = ShapeStrokeRatio / ShapeRadiusRatio)
 
-private const val ActiveAmplitude = 0.07f
+internal const val ActiveFillAlpha = 0.12f
+internal const val ActiveTickAlpha = 0.55f
 internal const val DoneWaveAmplitude = 0.09f
 internal const val DoneWaveFillAlpha = 0.16f
 
 private val PlannedPolygon = RoundedPolygon.circle(numVertices = ShapeSegments, radius = 1f)
-private val ActivePolygon = petalPolygon(lobes = 4, amplitude = ActiveAmplitude, phase = PI.toFloat())
 
 /** 9-lappet bølge for færdigt sæt; datostriben tegner samme form (DS-015). */
 internal val DoneWavePolygon = petalPolygon(lobes = 9, amplitude = DoneWaveAmplitude, phase = 0f)
@@ -73,7 +73,7 @@ private fun SetStatus.sizeRatio(): Float =
 
 private fun SetStatus.amplitude(): Float = when (this) {
     SetStatus.Planned -> 0f
-    SetStatus.Active -> ActiveAmplitude
+    SetStatus.Active -> 0f
     SetStatus.Done -> DoneWaveAmplitude
 }
 
@@ -95,8 +95,8 @@ internal fun SetStatus.clipShape(): Shape = object : Shape {
 }
 
 private fun SetStatus.polygon(): RoundedPolygon = when (this) {
-    SetStatus.Planned -> PlannedPolygon
-    SetStatus.Active -> ActivePolygon
+    // UX-02 / #144.3: aktivt sæt er en cirkel med subtilt tint + dæmpet flueben (aldrig tomt squircle).
+    SetStatus.Planned, SetStatus.Active -> PlannedPolygon
     SetStatus.Done -> DoneWavePolygon
 }
 
@@ -199,11 +199,16 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
         // Ringen bærer færdig-tilstanden; den 16 %-flade måler under 3:1 alene (#R4:A11Y-009).
         SetStatus.Done -> scheme.tertiary
     }
-    fun fillColor(status: SetStatus): Color =
-        if (status == SetStatus.Done) scheme.tertiary.copy(alpha = DoneWaveFillAlpha)
-        else scheme.tertiary.copy(alpha = 0f)
-    fun tickColor(status: SetStatus): Color =
-        if (status == SetStatus.Done) scheme.tertiary else scheme.tertiary.copy(alpha = 0f)
+    fun fillColor(status: SetStatus): Color = when (status) {
+        SetStatus.Planned -> scheme.primary.copy(alpha = 0f)
+        SetStatus.Active -> scheme.primary.copy(alpha = ActiveFillAlpha)
+        SetStatus.Done -> scheme.tertiary.copy(alpha = DoneWaveFillAlpha)
+    }
+    fun tickColor(status: SetStatus): Color = when (status) {
+        SetStatus.Planned -> scheme.primary.copy(alpha = 0f)
+        SetStatus.Active -> scheme.primary.copy(alpha = ActiveTickAlpha)
+        SetStatus.Done -> scheme.tertiary
+    }
 
     val fromRing = ringColor(from)
     val toRing = ringColor(to)

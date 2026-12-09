@@ -66,4 +66,12 @@ class SetStatusShapeTest {
         assertTrue(shouldDrawTick(animated, motionEnabled = true))
         assertFalse(shouldDrawTick(animated, motionEnabled = false))
     }
+
+    @Test
+    fun `aktivt saet har subtilt fyld og daempet flueben mens faerdigt saet bevarer boelgebadge`() {
+        assertTrue("ActiveFillAlpha skal vaere subtilt > 0", ActiveFillAlpha in 0.05f..0.25f)
+        assertTrue("ActiveTickAlpha skal vaere synligt men daempet", ActiveTickAlpha in 0.35f..0.75f)
+        assertEquals(0.09f, DoneWaveAmplitude, 0.0001f)
+        assertEquals(0.16f, DoneWaveFillAlpha, 0.0001f)
+    }
 }

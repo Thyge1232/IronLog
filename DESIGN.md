@@ -45,7 +45,7 @@ colors:
   light-on-primary: "#FFFFFF"
   light-primary-container: "#DCE9FF"
   light-on-primary-container: "#0B3A80"
-  light-inverse-primary: "#4C9AFF"
+  light-inverse-primary: "#8CC0FF"
   light-secondary: "#4F5B6E"
   light-on-secondary: "#FFFFFF"
   light-secondary-container: "#D3DEEE"
@@ -58,23 +58,23 @@ colors:
   light-on-error: "#FFFFFF"
   light-error-container: "#FFDAD6"
   light-on-error-container: "#410002"
-  light-background: "#F9FAFB"
+  light-background: "#F4F6F9"
   light-on-background: "#14171C"
-  light-surface: "#F9FAFB"
+  light-surface: "#F4F6F9"
   light-on-surface: "#14171C"
-  light-surface-variant: "#DEE3EA"
+  light-surface-variant: "#E8ECF2"
   light-on-surface-variant: "#555D6B"
   light-inverse-surface: "#2A2F36"
   light-inverse-on-surface: "#EEF1F5"
   light-outline: "#6F7787"
-  light-outline-variant: "#C3C8D0"
+  light-outline-variant: "#D8DDE6"
   light-surface-dim: "#D9DEE5"
-  light-surface-bright: "#F9FAFB"
+  light-surface-bright: "#FFFFFF"
   light-surface-container-lowest: "#FFFFFF"
-  light-surface-container-low: "#F3F5F8"
-  light-surface-container: "#E6E9EE"
-  light-surface-container-high: "#DEE3EA"
-  light-surface-container-highest: "#D5DBE3"
+  light-surface-container-low: "#F0F3F7"
+  light-surface-container: "#FFFFFF"
+  light-surface-container-high: "#E8ECF2"
+  light-surface-container-highest: "#DFE4EC"
   light-scrim: "#000000"
   light-warning: "#8A5A00"
   light-on-warning: "#FFFFFF"
@@ -183,12 +183,12 @@ components:
     backgroundColor: "{colors.light-primary}"
     textColor: "{colors.light-on-primary}"
     rounded: "{rounded.pill}"
-    height: "56dp"
+    height: "48dp"
   button-primary-dark:
     backgroundColor: "{colors.dark-primary}"
     textColor: "{colors.dark-on-primary}"
     rounded: "{rounded.pill}"
-    height: "56dp"
+    height: "48dp"
   keypad-cell:
     backgroundColor: "{colors.light-surface-container-high}"
     textColor: "{colors.light-on-surface}"
@@ -227,14 +227,14 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 - **Destruktiv flade (#76):** `DestructiveFill` = `#C62828` lyst / `#EF5350` mørkt; `OnDestructiveFill` = `#FFFFFF` lyst / `#1C2026` mørkt. Mørkt måler 4,08:1 mod `surfaceContainerHigh` og 4,69:1 tekst.
 - **Sekundærflade i mørkt (UI-004):** mørk `primaryContainer` = `#1A3F63`, målt **1,51:1** mod `surfaceContainer` (og 1,70:1 mod `surface`), så fladen læses som knap og ikke som en tekstlabel; `TextBlue` på den måler 7,70:1.
 
-- **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceVariant` = `surfaceContainerHigh` (#128.3); `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `contentColorFor(surfaceContainer)` ellers giver `onSurfaceVariant`; kort mod skærmbaggrund måler 1,16:1 (lys) / 1,13:1 (mørk).
-**Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt`).
+- **Flader (#144.1):** baggrund = `surface` (lyst: kølig grå `#F4F6F9`, mørkt: `#121418`); kort = `surfaceContainer` (lyst: rent hvidt `#FFFFFF` + subtil 1dp `outlineVariant`-kant `#D8DDE6`, mørkt: `#1C2026`); sæt-celler = `surfaceContainerHighest`; timer-bar og ark-sektioner = `surfaceContainerHigh`; `surfaceVariant` = `surfaceContainerHigh` (#128.3); `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `contentColorFor(surfaceContainer)` ellers giver `onSurfaceVariant`.
+**Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt`). `SignalRole.NEUTRAL` har `border = null` (ren tonal adskillelse, #144.1).
 
-- **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til hairline-adskillelse.
+- **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til subtil 1dp kortkant i lyst tema og mørke skeletons (#74).
 - **Blokke:** `primaryContainer` (Accumulation), `warningContainer` (Intensification), `errorContainer` (Peak), `tertiaryContainer` (Deload).
-- **Tonal mapping:** samme rolle pr. element i begge temaer; lyst tema giver kort en 1px `outlineVariant`-kant mod genskin.
-- **`onPrimary` pr. tema (DS-08):** hvid på `primary` i lyst tema (5,81:1) og `#04203F` i mørkt (5,74:1); begge ≥ 4,5:1, og snackbar (4,73:1) samt sekundær grå (5,20–7,88:1) er målt og uændret.
-- **Placeholder:** `onSurface` med `PlaceholderAlpha` 0,65 (5,15:1 lys / 6,39:1 mørk på `surfaceVariant`); `onSurfaceVariant` ved samme alfa måler under 3:1 og bruges ikke.
+- **Tonal mapping:** samme rolle pr. element i begge temaer; lyst tema bruger rene hvide kort (`#FFFFFF`) på kølig grå canvas (`#F4F6F9`) med 1dp `outlineVariant`-kant uden skygge.
+- **`onPrimary` & snackbar pr. tema (DS-08 / #144.2):** hvid på `primary` i lyst tema (5,81:1) og `#04203F` i mørkt (5,74:1); begge ≥ 4,5:1. Snackbar (`SnackbarContainer`/`SnackbarContent`/`SnackbarAction`/`SnackbarBorder`): mørkt tema bruger hævet `surfaceContainerHighest` + 1dp `outlineVariant` med `onSurface`-tekst og lys accent-blå `Undo` (`#8CC0FF`, 6,43:1); lyst tema bruger mørk `inverseSurface` med `inversePrimary` (`#8CC0FF`, 7,12:1 ≥ 7:1).
+- **Placeholder:** `onSurface` med `PlaceholderAlpha` 0,65 (5,18:1 lys / 6,39:1 mørk på `surfaceVariant`); `onSurfaceVariant` ved samme alfa måler under 3:1 og bruges ikke.
 
 ## Typography
 Én variabel font: `app/src/main/res/font/roboto_flex.ttf` (Roboto Flex). Vægtene er **kun 500, 650 og 800**; bredden (`wdth`) følger typeskalaen, og `GRAD` er **−25 i mørkt tema** — typografien bygges pr. tema i `IronLogTheme`, fordi `TextStyle` ikke har nogen `wdth`/`GRAD`-akse. Hver bredde er én `FontFamily` med netop de tre vægte, så `FontWeight.Bold`/`Black` hos en kalder matcher 800 og `SemiBold` 650 — aldrig syntetisk fed. Alle rækker har `fontFeatureSettings = "tnum"`.
@@ -295,8 +295,8 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 
 ## Elevation, tonale flader og overlays
-- **Tonale flader frem for 1dp-kasserammer:** kort, taster og inputfelter adskilles i mørkt tema via tonen, i lyst tema via tonen + `CardShadowElevation`: `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Synlig kant (`primary` / `ControlBorderStroke`) på det aktive/fokuserede felt; timerhandlingerne er `IronLogTertiaryButton` uden egen kant.
-- **Kortskygge (`CardShadowElevation`):** `2.dp` i lyst tema, `0.dp` i mørkt. `GroupedCardItem` klipper skyggen ved rækkegrænsen (ingen sømme).
+- **Tonale flader frem for 1dp-kasserammer (#144.1):** kort, taster og inputfelter adskilles i mørkt tema via tonen alene, og i lyst tema via rene hvide kort (`#FFFFFF`) på kølig grå canvas (`#F4F6F9`) med subtil 1dp `outlineVariant`-kant. Indre stepper-cirkler og `NEUTRAL`-badges bruger ren tonal overflade uden rammer. Synlig kant (`primary` / `ControlBorderStroke`) på det aktive/fokuserede felt; timerhandlingerne er `IronLogTertiaryButton` uden egen kant.
+- **Kortskygge (`CardShadowElevation`):** `0.dp` i begge temaer (#144.1 — ingen drop-shadows i lyst tema). `GroupedCardItem` deler samme `CardShadowElevation`.
 - **Menuflade (`MenuBorder`):** `IronLogOverflowMenu` har 16dp hjørner; mørkt: `surfaceContainerHighest` uden kant; lyst: `surfaceContainer` + `1dp outline` + skygge.
 - **Sticky bars og floating overlays:** `Haze` (`1.5.4`) kun på bundbjælken (`IronLogScaffold.kt` `hazeEffect`); top-bar og hviletimer er tonale flader. Ingen ny Haze (#92e).
 - **Grafer:** ingen lodrette gitterlinjer; vandrette hjælpelinjer solide og afdæmpede (`alpha ≤ 0.14f`), så datakurven dominerer.
@@ -322,9 +322,9 @@ Gentages et UI-mønster 2+ steder, skal det bruge standardkomponenten i `ui/comp
 - `KpiTile` (`ui/screens/analytics/ProgressScreenComponents.kt`) — 3-/2-kolonne KPI-flise med tal-token som primærværdi og `LabelSmall`-sublabel.
 - `IronLogSheetHeader` — `titleLarge`, valgfrit ikon i 36dp `primaryContainer`-cirkel, luk i 40dp cirkel med 48dp touch.
 - `IronLogScreenHeader` / `IronLogRootHeader` / `CompactIndustrialTopBar` — ét skærmhoved i to størrelser: rod 32 sp, underskærm 18 sp + undertitel; begge 56 dp med `Lucide.ChevronLeft` (DS-001).
-- `IronLogFilterChip` — pill = enkeltvalg, `multiSelect` = 8 dp + flueben; `IronLogRemovableChip` er den valgte, fjernbare chip (DS-004).
-- `IronLogPrimaryButton`, `IronLogSecondaryButton`, `IronLogTertiaryButton` — de tre knaptrin; `IronLogExtendedFab` er den eneste undtagelse (DS-005).
-- `IndustrialStepperCard` — den ene stepper: pill-knapper med 48 dp trykareal på en 16 dp-kortflade (DS-011).
+- `IronLogFilterChip` — pill = enkeltvalg, `multiSelect` = 8 dp + flueben; `IronLogRemovableChip` er den valgte, fjernbare chip (DS-004); `IronLogSegmentedControl` er den kompakte `40.dp` periode-/toggle-vælger med flydende aktiv pille (#144.2).
+- `IronLogPrimaryButton`, `IronLogSecondaryButton`, `IronLogTertiaryButton` — de tre knaptrin med fælles standardhøjde `48.dp` (`SecondaryActionHeight`); `56.dp` (`PrimaryActionHeight`) bruges kun på eksplicitte hero-CTA'er (fx `FinishWorkoutBar`) og `IronLogExtendedFab` (DS-005 / #144.2).
+- `IndustrialStepperCard` — den ene stepper: rammeløse tonale pill-knapper med 48 dp trykareal, 8 dp luft under labelen og primær tryk-tint + let scale på en 16 dp-kortflade (DS-011 / #144.2).
 - `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` på alle knapper; ark-footeren har `.footerTopEdge()`, `IronLogBottomSheet.kt`).
 - `CustomNumpad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
 - `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `6dp` `primary`-prik ved aktivt fokus/numpad åben (#20/#83) og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
