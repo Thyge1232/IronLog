@@ -11,6 +11,7 @@ import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.theme.SignalRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -136,8 +137,40 @@ class VolumeStatusLabelTest {
         assertEquals(1f, volumeBarFillFraction(40, 16))
     }
 
-    @Test fun `overshoot is neutral data, not a warning`() {
-        assertEquals(SignalRole.NEUTRAL, volumeOvershootRole())
+    @Test fun `overshoot role signals amber for moderate overload and danger at 50 percent or more`() {
+        assertEquals(SignalRole.WARNING, volumeOvershootRole(VolumeRowStatus.OVER, planned = 21, target = 16))
+        assertEquals(SignalRole.DANGER, volumeOvershootRole(VolumeRowStatus.OVER, planned = 12, target = 5))
+        assertEquals(SignalRole.DANGER, volumeOvershootRole(VolumeRowStatus.OVER, planned = 24, target = 16))
+        assertEquals(SignalRole.NEUTRAL, volumeOvershootRole(VolumeRowStatus.IN_BAND, planned = 19, target = 16))
+        assertEquals(SignalRole.NEUTRAL, volumeOvershootRole(VolumeRowStatus.UNDER, planned = 8, target = 16))
+    }
+
+    @Test fun `supplier muscle summary tracks initial to live sets and band status`() {
+        assertEquals(
+            "Chest: 12 → 14 / 16 sets · In band",
+            supplierMuscleSummary("Chest", initialPlanned = 12, livePlanned = 14, target = 16, VolumeRowStatus.IN_BAND)
+        )
+        assertEquals(
+            "Chest: 12 / 16 sets · In band",
+            supplierMuscleSummary("Chest", initialPlanned = 12, livePlanned = 12, target = 16, VolumeRowStatus.IN_BAND)
+        )
+        assertEquals(
+            "Chest: 12 → 21 / 16 sets · Above band",
+            supplierMuscleSummary("Chest", initialPlanned = 12, livePlanned = 21, target = 16, VolumeRowStatus.OVER)
+        )
+    }
+
+    @Test fun `target calculation example formats user numbers and picks active muscle`() {
+        val exampleText = targetCalculationExampleText(
+            TargetCalculationExample("Chest", baseline = 12, blockMultiplier = 1.40f, rotationDays = 8, target = 19)
+        )
+        assertEquals("Chest: 12 × 1.40 × (8÷7) = 19 sets", exampleText)
+
+        assertNull(targetCalculationExample(emptyList(), blockMultiplier = 1.40f, rotationDays = 8))
+        val row = ledgerRow(planned = 12, target = 19)
+        val picked = targetCalculationExample(listOf(row), blockMultiplier = 1.40f, rotationDays = 8)
+        assertEquals("Chest", picked!!.muscleName)
+        assertEquals(19, picked.target)
     }
 
     @Test fun `actual names the selected week and shows a dash without data`() {

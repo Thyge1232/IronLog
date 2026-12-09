@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -84,7 +85,8 @@ class RestDaysStepperTest {
         restDays: Int,
         trainingDays: Int,
         editorHost: VolumeCockpitEditorHost?,
-        restInList: Int = 0
+        restInList: Int = 0,
+        onBack: () -> Unit = {}
     ) {
         val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
         every { targets.getAllTargetsFlow() } returns flowOf(mapOf(MuscleGroup.CHEST to 10))
@@ -93,7 +95,7 @@ class RestDaysStepperTest {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     VolumeCockpitScreen(
-                        onBack = {},
+                        onBack = onBack,
                         host = FakeHost(MutableStateFlow(inputs(restDays, trainingDays, restInList))),
                         editorHost = editorHost,
                         vm = vm
@@ -176,5 +178,21 @@ class RestDaysStepperTest {
         compose.onNodeWithText("Edit in Program Builder").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Decrease rest days").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Increase rest days").assertCountEquals(0)
+    }
+
+    @Test
+    fun `Edit in Program Builder er klikbar med builder-host`() {
+        var navigatedToBuilder = 0
+        setContent(
+            restDays = 3,
+            trainingDays = 4,
+            editorHost = FakeEditorHost(),
+            restInList = 2,
+            onBack = { navigatedToBuilder++ }
+        )
+
+        compose.onNodeWithText("Edit in Program Builder").performClick()
+
+        assertEquals(1, navigatedToBuilder)
     }
 }

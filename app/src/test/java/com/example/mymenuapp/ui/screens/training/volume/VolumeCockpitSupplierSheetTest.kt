@@ -127,4 +127,45 @@ class VolumeCockpitSupplierSheetTest {
         // Skrivning sker kun på stepper-tryk, aldrig på DONE (jf. klassedokumentationen).
         assertEquals(0, host.setUpdates.size)
     }
+
+    @Test
+    fun `sheet shows live muscle bar that updates when sets change`() {
+        val flow = MutableStateFlow(inputs())
+        val host = object : VolumeCockpitEditorHost {
+            override fun setRestDaysPerRotation(days: Int) {}
+            override fun requestFocusDay(dayId: Long, slotId: Long) {}
+            override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {
+                flow.value = flow.value.copy(
+                    slots = flow.value.slots.map {
+                        if (it.slotId == slotId) it.copy(declaredSets = newSets) else it
+                    }
+                )
+            }
+        }
+        val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
+        every { targets.getAllTargetsFlow() } returns flowOf(
+            mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
+        )
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    VolumeCockpitScreen(
+                        onBack = {},
+                        host = FakeHost(flow),
+                        editorHost = host,
+                        vm = vm
+                    )
+                }
+            }
+        }
+
+        openSheet("Quads", "Squat")
+        compose.onNodeWithText("Quads: 8 / 16 sets · Under band").assertExists()
+
+        host.updateSlotSets(0L, 2L, 12)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Quads: 8 → 12 / 16 sets · In band").assertExists()
+    }
 }

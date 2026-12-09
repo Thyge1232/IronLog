@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.domain.volume.CyclePlan
@@ -90,7 +92,8 @@ import kotlin.math.roundToInt
 
 private data class EditingSupplierKey(
     val muscle: MuscleGroup,
-    val slotUiKey: Long
+    val slotUiKey: Long,
+    val initialMusclePlanned: Int
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -101,7 +104,8 @@ fun VolumeCockpitScreen(
     editorHost: VolumeCockpitEditorHost?,
     modifier: Modifier = Modifier,
     vm: VolumeCockpitViewModel = hiltViewModel(),
-    snackbarHostState: SnackbarHostState? = null
+    snackbarHostState: SnackbarHostState? = null,
+    onOpenProgramBuilder: (() -> Unit)? = if (editorHost != null) onBack else null
 ) {
     DisposableEffect(host, vm) {
         vm.bind(host)
@@ -188,6 +192,9 @@ fun VolumeCockpitScreen(
         val (activeRows, zeroRows) = remember(s.rows) {
             s.rows.partition { it.planned > 0 }
         }
+        val isDeloadRecovery = remember(s.hasError, s.rows, s.week.block, activeRows) {
+            !s.hasError && s.rows.isNotEmpty() && s.week.block == BlockType.DELOAD && activeRows.isEmpty()
+        }
         val onToggleMuscle: (MuscleGroup) -> Unit = remember(vm, haptic) {
             { muscle ->
                 haptic.perform(TouchRole.TICK)
@@ -206,6 +213,7 @@ fun VolumeCockpitScreen(
                     s = s,
                     selectedWeek = selectedWeek,
                     editorHost = editorHost,
+                    isDeloadRecovery = isDeloadRecovery,
                     onSelectWeek = vm::selectWeek
                 )
             }
@@ -214,6 +222,7 @@ fun VolumeCockpitScreen(
                 VolumeLedgerHeader(
                     s = s,
                     selectedWeek = selectedWeek,
+                    isDeloadRecovery = isDeloadRecovery,
                     onInfo = { showCalculationInfo = true },
                     modifier = Modifier.padding(top = 16.dp)
                 )
@@ -237,8 +246,16 @@ fun VolumeCockpitScreen(
                         title = "No muscles visible",
                         subtitle = "Unhide muscles to see your volume ledger",
                         icon = Icons.Default.FitnessCenter,
+                        actionLabel = if (editorHost != null) "Show muscles" else null,
+                        onAction = if (editorHost != null) {
+                            { showTargetEditor = true }
+                        } else null,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                     )
+                }
+            } else if (isDeloadRecovery) {
+                item(key = "ledger_deload", contentType = "deload_banner") {
+                    DeloadRecoveryBanner()
                 }
             } else {
                 itemsIndexed(
@@ -252,7 +269,7 @@ fun VolumeCockpitScreen(
                         expanded = expanded == row.muscle,
                         onToggle = { onToggleMuscle(row.muscle) },
                         onSupplier = if (editorHost != null) { sup ->
-                            editingSupplierKey = EditingSupplierKey(row.muscle, sup.slotUiKey)
+                            editingSupplierKey = EditingSupplierKey(row.muscle, sup.slotUiKey, row.planned)
                         } else null,
                         shape = ledgerTileShape(
                             isFirst = index == 0,
@@ -317,7 +334,7 @@ fun VolumeCockpitScreen(
                                 expanded = expanded == row.muscle,
                                 onToggle = { onToggleMuscle(row.muscle) },
                                 onSupplier = if (editorHost != null) { sup ->
-                                    editingSupplierKey = EditingSupplierKey(row.muscle, sup.slotUiKey)
+                                    editingSupplierKey = EditingSupplierKey(row.muscle, sup.slotUiKey, row.planned)
                                 } else null,
                                 shape = ledgerTileShape(
                                     isFirst = false,
@@ -337,6 +354,7 @@ fun VolumeCockpitScreen(
                     s = s,
                     editorHost = editorHost,
                     onEditBaselines = { showTargetEditor = true },
+                    onOpenProgramBuilder = onOpenProgramBuilder,
                     modifier = Modifier.padding(top = 16.dp)
                 )
             }
@@ -345,12 +363,13 @@ fun VolumeCockpitScreen(
 
     val editingKey = editingSupplierKey
     val currentState = state
-    val liveSupplier = remember(currentState, editingKey) {
+    val liveMuscleRow = remember(currentState, editingKey) {
         if (currentState == null || editingKey == null) null
-        else currentState.rows
-            .firstOrNull { it.muscle == editingKey.muscle }
-            ?.suppliers
-            ?.firstOrNull { it.slotUiKey == editingKey.slotUiKey }
+        else currentState.rows.firstOrNull { it.muscle == editingKey.muscle }
+    }
+    val liveSupplier = remember(liveMuscleRow, editingKey) {
+        if (liveMuscleRow == null || editingKey == null) null
+        else liveMuscleRow.suppliers.firstOrNull { it.slotUiKey == editingKey.slotUiKey }
     }
     LaunchedEffect(currentState, editingKey, liveSupplier) {
         if (currentState != null && editingKey != null && liveSupplier == null) {
@@ -362,6 +381,8 @@ fun VolumeCockpitScreen(
     if (liveSupplier != null && editorHost != null && currentWeek != null) {
         SupplierSetEditorSheet(
             supplier = liveSupplier,
+            muscleRow = liveMuscleRow,
+            initialMusclePlanned = editingKey?.initialMusclePlanned ?: liveMuscleRow?.planned ?: 0,
             onUpdateSets = { newSets ->
                 editorHost.updateSlotSets(
                     liveSupplier.dayId,
@@ -394,7 +415,18 @@ fun VolumeCockpitScreen(
     }
 
     if (showCalculationInfo) {
-        TargetCalculationInfoDialog(onDismiss = { showCalculationInfo = false })
+        val example = remember(currentState) {
+            if (currentState == null || currentState.hasError) null
+            else targetCalculationExample(
+                rows = currentState.rows,
+                blockMultiplier = currentState.week.multiplier,
+                rotationDays = currentState.rotationDays
+            )
+        }
+        TargetCalculationInfoDialog(
+            onDismiss = { showCalculationInfo = false },
+            example = example
+        )
     }
 }
 
@@ -403,6 +435,7 @@ private fun CycleBlockCard(
     s: VolumeCockpitViewModel.CockpitState,
     selectedWeek: Int,
     editorHost: VolumeCockpitEditorHost?,
+    isDeloadRecovery: Boolean,
     onSelectWeek: (Int) -> Unit
 ) {
     IndustrialSectionCard(
@@ -435,19 +468,13 @@ private fun CycleBlockCard(
             editorHost = editorHost,
             blockSyncSummary = remember(s) { editorHost?.blockSyncSummary() }
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = PLANNED_SETS_NOTE,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         val note = weekCountNote(
             block = s.week.block,
             hasTargets = s.hasTargets,
             countedTargets = s.rows.countedTargets(),
             hasError = s.hasError
         )
-        if (note != null) {
+        if (note != null && !isDeloadRecovery) {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = note,
@@ -569,6 +596,7 @@ private fun StatColumn(
 private fun VolumeLedgerHeader(
     s: VolumeCockpitViewModel.CockpitState,
     selectedWeek: Int,
+    isDeloadRecovery: Boolean,
     onInfo: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -608,8 +636,8 @@ private fun VolumeLedgerHeader(
             }
 
             // Fejlen ejer fladen; båndstatus oveni ville være en dom uden mål (#35).
-            // UX-041: en tom liste har ingen båndstatus at vise.
-            if (!s.hasError && s.rows.isNotEmpty()) InBandLine(s = s)
+            // UX-041: en tom liste har ingen båndstatus at vise; i deload erstattes den af banneret.
+            if (!s.hasError && s.rows.isNotEmpty() && !isDeloadRecovery) InBandLine(s = s)
 
             val totalMuscles = MuscleGroup.entries.size
             val hiddenCount = totalMuscles - s.rows.size
@@ -663,6 +691,7 @@ private fun RestDaysCard(
     s: VolumeCockpitViewModel.CockpitState,
     editorHost: VolumeCockpitEditorHost?,
     onEditBaselines: () -> Unit,
+    onOpenProgramBuilder: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     IndustrialSectionCard(
@@ -758,11 +787,49 @@ private fun RestDaysCard(
         }
         if (!editable) {
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Edit in Program Builder",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            val builderAction = onOpenProgramBuilder
+            val haptic = LocalHapticFeedback.current
+            val linkColor = if (builderAction != null) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (builderAction != null) {
+                            Modifier
+                                .heightIn(min = SecondaryActionHeight)
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Edit in Program Builder"
+                                ) {
+                                    haptic.perform(TouchRole.TICK)
+                                    builderAction()
+                                }
+                                .padding(horizontal = 4.dp)
+                        } else {
+                            Modifier.padding(top = 4.dp)
+                        }
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Edit in Program Builder",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = if (builderAction != null) FontWeight(650) else FontWeight.Normal
+                    ),
+                    color = linkColor
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = linkColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
