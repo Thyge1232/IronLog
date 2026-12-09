@@ -7,7 +7,6 @@ ui/components/IronLogSettingRow.kt:1
 ui/components/IronLogSheetHeader.kt:1
 ui/components/Skeleton.kt:1
 ui/screens/analytics/KeyLiftPickerSheet.kt:1
-ui/screens/training/log/PostSessionFlashComponents.kt:1
 ui/screens/training/log/WorkoutCalendarComponents.kt:1
 ui/screens/training/program/create/ProgramBuilderSheets.kt:1
 ui/screens/training/volume/CycleStrip.kt:1
