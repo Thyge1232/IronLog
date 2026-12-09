@@ -221,7 +221,7 @@ object StarterSplits {
     fun normalizeExerciseName(name: String): String = name.trim().lowercase(Locale.US)
 
     /** Matches each template exercise by name and skips any missing/deleted ones without failing. */
-    fun <T> resolveSplitDays(
+    fun <T : Any> resolveSplitDays(
         spec: StarterSplitSpec,
         exercises: List<T>,
         nameOf: (T) -> String,

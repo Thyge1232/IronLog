@@ -741,7 +741,7 @@ private fun BodyweightTrendSection(points: List<BodyweightTrendPoint>) {
 
             if (points.size >= 2) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 44.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 48.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
@@ -795,7 +795,7 @@ private fun RecentWeighInsSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = label,
                         style = MaterialTheme.typography.bodySmall,

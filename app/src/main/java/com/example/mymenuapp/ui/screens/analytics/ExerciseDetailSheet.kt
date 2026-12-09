@@ -332,7 +332,7 @@ private fun InteractiveExerciseChart(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = activePoint.headlineText,
                     style = MaterialTheme.typography.titleLarge,
@@ -563,7 +563,7 @@ private fun InteractiveExerciseChart(
             val useYear = datedPoints.first().year != datedPoints.last().year
             val fmt = if (useYear) AXIS_DATE_YEAR_FORMAT else PROGRESS_DATE_FORMAT
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 44.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 48.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(

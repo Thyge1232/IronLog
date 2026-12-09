@@ -760,7 +760,7 @@ private fun ProgramBuilderEmptyState(
             },
             modifier = Modifier.testTag(AddFirstDayButtonTag)
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(24.dp))
         Text(
             text = "Or start with a split",
             style = MaterialTheme.typography.labelMedium,
