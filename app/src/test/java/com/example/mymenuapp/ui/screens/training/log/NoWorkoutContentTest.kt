@@ -184,4 +184,17 @@ class NoWorkoutContentTest {
         compose.onNodeWithText("Next up: Pull A").assertIsDisplayed().performClick()
         assertTrue(started)
     }
+
+    @Test
+    fun `missed past day does not show Next up shortcut even when nextUpDayName is passed`() {
+        show(
+            isFuture = false,
+            isToday = false,
+            plannedDayType = "Legs A",
+            nextUpDayName = "Pull A"
+        )
+
+        compose.onNodeWithText("Legs A planned · no sets logged").assertIsDisplayed()
+        compose.onNodeWithText("Next up: Pull A").assertDoesNotExist()
+    }
 }

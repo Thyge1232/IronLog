@@ -111,7 +111,7 @@ fun NoWorkoutContent(
     val resolvedNextUpName = nextUpPreview?.dayName ?: nextUpDayName
     val resolvedRotationDays = nextUpPreview?.rotationDays ?: rotationDays
     val showNextUpCard = isToday && !isRestDay && hasProgram && resolvedNextUpName != null
-    val showRestDayShortcut = !showNextUpCard && hasProgram && resolvedNextUpName != null
+    val showRestDayShortcut = isToday && isRestDay && hasProgram && resolvedNextUpName != null
     // LOGIC-009: "Next up" er næste dag i sekvensen, ikke en hviledag; en fremtidig dag er ulogget.
     val subtitle = when {
         wasPlanned && !plannedDayType.isNullOrBlank() -> "$plannedDayType planned · no sets logged"
