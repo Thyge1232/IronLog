@@ -35,6 +35,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -209,8 +210,13 @@ class TrainingBarsScreenshotTest {
         quads.performScrollTo().assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         quads.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-        assertEquals("Quads 10/10 skal stå på én linje", 1, layouts.first().lineCount)
-        assertTrue("Quads 10/10 må ikke få ellipsis", !layouts.first().didOverflowWidth)
+        val layout = layouts.first()
+        assertEquals("Quads 10/10 skal stå på én linje", 1, layout.lineCount)
+        assertFalse("Quads 10/10 må ikke få ellipsis", layout.isLineEllipsized(0))
+        assertTrue(
+            "Quads 10/10 må ikke klippes af sin boks (${layout.multiParagraph.maxIntrinsicWidth} > ${layout.size.width})",
+            layout.multiParagraph.maxIntrinsicWidth <= layout.size.width + 1f
+        )
         compose.onAllNodesWithText("Chest", substring = true).assertCountEquals(1)
     }
 
