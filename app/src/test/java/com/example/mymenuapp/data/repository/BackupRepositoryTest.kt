@@ -666,7 +666,13 @@ class BackupRepositoryTest {
         val outFile = temporaryFolder.newFile("ironlog-auto-backup.json")
         every { context.contentResolver.openOutputStream(docUri, "wt") } answers { FileOutputStream(outFile) }
         every { context.contentResolver.openInputStream(docUri) } answers { FileInputStream(outFile) }
-        coEvery { safHelper.writeBackupToFolder(folderUri, any(), any()) } coAnswers {
+        coEvery {
+            safHelper.writeBackupToFolder(
+                folderUri,
+                any<String>(),
+                any<suspend (Uri) -> Result<Unit>>()
+            )
+        } coAnswers {
             val writer = thirdArg<suspend (Uri) -> Result<Unit>>()
             writer(docUri).map {
                 SafAutoBackupResult(docUri, SafAutoBackupHelper.AUTO_BACKUP_FILE_NAME, outFile.length())
