@@ -217,9 +217,15 @@ private fun DayCell(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DateStripCellGap, Alignment.Top)
         ) {
+            val fontScale = LocalDensity.current.fontScale
+            val labelText = when {
+                isToday && fontScale >= 1.3f -> "Td"
+                isToday -> "Today"
+                else -> weekday
+            }
             val labelMax = MaterialTheme.typography.labelMedium.fontSize
             Text(
-                text = if (isToday) "Today" else weekday,
+                text = labelText,
                 style = MaterialTheme.typography.labelMedium,
                 color = if (isToday) navigationBlue else scheme.onSurfaceVariant,
                 maxLines = 1,

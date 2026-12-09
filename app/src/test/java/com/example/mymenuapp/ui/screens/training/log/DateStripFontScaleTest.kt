@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/** T-02: ved systemskala 2,0 må "Today" ikke ombrydes og skubbe datotallet ned. */
+/** T-02 + UX-15: ved fontScale >= 1.3 forkortes "Today" til "Td", så nabo-etiketter aldrig støder sammen. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi")
 // Native grafik måler rigtig tekst; uden den er etiketter 0 dp brede.
@@ -34,12 +35,11 @@ class DateStripFontScaleTest {
 
     private val today = LocalDate.of(2026, 10, 29)
 
-    @Test
-    fun `at font scale 2 the Today label is one line and the day numbers share a top`() {
+    private fun showAtScale(fontScale: Float) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
-                LocalDensity provides Density(density = density.density, fontScale = 2.0f)
+                LocalDensity provides Density(density = density.density, fontScale = fontScale)
             ) {
                 IronLogTheme {
                     Surface(color = MaterialTheme.colorScheme.background) {
@@ -53,11 +53,17 @@ class DateStripFontScaleTest {
                 }
             }
         }
+    }
 
-        val label = compose.onNodeWithText("Today", useUnmergedTree = true)
+    @Test
+    fun `at font scale 2 the Today label shortens to Td on one line and day numbers share a top`() {
+        showAtScale(2.0f)
+
+        compose.onNodeWithText("Today", useUnmergedTree = true).assertDoesNotExist()
+        val label = compose.onNodeWithText("Td", useUnmergedTree = true)
         val layout = label.textLayout()
-        assertEquals("Today skal stå på én linje", 1, layout.lineCount)
-        assertFalse("Today må ikke klippes i bredden", layout.didOverflowWidth)
+        assertEquals("Td skal stå på én linje", 1, layout.lineCount)
+        assertFalse("Td må ikke klippes i bredden", layout.didOverflowWidth)
 
         val todayNumber = compose.onNodeWithText("29", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val neighbourNumber = compose.onNodeWithText("28", useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -67,6 +73,24 @@ class DateStripFontScaleTest {
             todayNumber.top.value,
             0.5f
         )
+    }
+
+    @Test
+    fun `at font scale 1_3 Td does not collide with neighbor day labels`() {
+        showAtScale(1.3f)
+
+        val tdBounds = compose.onNodeWithText("Td", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val wedBounds = compose.onNodeWithText("Wed", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val friBounds = compose.onNodeWithText("Fri", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("Wed må ikke overlappe Td", wedBounds.right.value <= tdBounds.left.value)
+        assertTrue("Td må ikke overlappe Fri", tdBounds.right.value <= friBounds.left.value)
+    }
+
+    @Test
+    fun `at normal font scale Today keeps its full label`() {
+        showAtScale(1.0f)
+
+        compose.onNodeWithText("Today", useUnmergedTree = true).assertExists()
     }
 
     private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {

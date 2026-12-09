@@ -3,9 +3,11 @@ package com.example.mymenuapp.ui.screens.training.log
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import com.example.mymenuapp.data.local.ExerciseDao
+import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -1886,5 +1888,70 @@ class WorkoutSessionViewModelTest {
         coVerify(exactly = 1) { loggingRepository.restoreExercise(200L) }
         assertEquals(100L, viewModel.state.value.deletedExerciseId)
         assertTrue(viewModel.state.value.showUndoSnackbar)
+    }
+
+    @Test
+    fun `nextUpPreviewFlow loads exercises, planned sets, and target muscles for the next scheduled day`() {
+        val program = ProgramTemplate(id = 1L, name = "PPL", isActive = true, isDraft = false, restDaysPerRotation = 1)
+        val pushDay = WorkoutDayTemplate(id = 10L, programId = 1L, name = "Push A", orderIndex = 0)
+        val pullDay = WorkoutDayTemplate(id = 11L, programId = 1L, name = "Pull A", orderIndex = 1)
+        val slots = listOf(
+            ExerciseSlot(id = 1L, workoutDayId = 11L, exerciseId = 101L, orderIndex = 0, targetSets = 3, targetReps = 8),
+            ExerciseSlot(id = 2L, workoutDayId = 11L, exerciseId = 102L, orderIndex = 1, targetSets = 4, targetReps = 10)
+        )
+        coEvery { loggingRepository.getNextScheduledDayId() } returns 11L
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns flowOf(
+            listOf(
+                ProgramDao.WorkoutDayWithSlots(pushDay, emptyList()),
+                ProgramDao.WorkoutDayWithSlots(pullDay, slots)
+            )
+        )
+        coEvery { exerciseRepository.getExercisesByIds(setOf(101L, 102L)) } returns listOf(
+            Exercise(id = 101L, name = "Barbell Row", primaryMuscles = listOf(MuscleGroup.BACK)),
+            Exercise(id = 102L, name = "Curl", primaryMuscles = listOf(MuscleGroup.BICEPS))
+        )
+
+        collectors.launch { viewModel.nextUpPreviewFlow.collect {} }
+        activeProgram.value = program
+        settle()
+
+        val preview = viewModel.nextUpPreviewFlow.value
+        assertNotNull(preview)
+        assertEquals(11L, preview!!.dayId)
+        assertEquals("Pull A", preview.dayName)
+        assertEquals(2, preview.exercises.size)
+        assertEquals("Barbell Row", preview.exercises[0].name)
+        assertEquals(3, preview.exercises[0].targetSets)
+        assertEquals(8, preview.exercises[0].targetReps)
+        assertEquals(listOf(MuscleGroup.BACK, MuscleGroup.BICEPS), preview.targetMuscles)
+    }
+
+    @Test
+    fun `updatePinnedExerciseNotes updates template cache, page cache setupCue, and persists via ExerciseRepository`() {
+        val day = LocalDate.of(2026, 10, 28)
+        val tpl = Exercise(id = 55L, name = "Leg Press", equipment = EquipmentType.MACHINE, notes = null)
+        pageLoader.caches.putTemplate(55L, tpl)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(plannedId = 500L, templateId = 55L, name = "Leg Press")
+                        .copy(template = tpl)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val messages = mutableListOf<String>()
+        collectors.launch { viewModel.notesSaved.collect { messages.add(it) } }
+
+        viewModel.updatePinnedExerciseNotes(55L, "Seat height 4", day)
+        settle()
+
+        coVerify(exactly = 1) { exerciseRepository.updateExerciseNotes(55L, "Seat height 4") }
+        assertEquals("Seat height 4", viewModel.state.value.pageCache[day]?.exercises?.single()?.setupCue)
+        assertEquals("Seat height 4", pageLoader.caches.template(55L)?.notes)
+        assertEquals(listOf("Pinned note saved to Leg Press"), messages)
     }
 }

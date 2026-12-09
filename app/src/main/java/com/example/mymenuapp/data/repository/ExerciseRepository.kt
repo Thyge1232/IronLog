@@ -45,6 +45,17 @@ class ExerciseRepository @Inject constructor(
         return if (db != null) db.withTransaction { execute() } else execute()
     }
 
+    /** Opdaterer kun øvelsens faste opsætningsnote (Exercise.notes). */
+    suspend fun updateExerciseNotes(exerciseId: Long, notes: String?) {
+        val normalized = notes?.trim()?.takeIf { it.isNotEmpty() }
+        suspend fun execute() {
+            val stored = exerciseDao.getExerciseById(exerciseId) ?: return
+            if (stored.notes == normalized) return
+            exerciseDao.insertExercise(stored.copy(notes = normalized))
+        }
+        if (db != null) db.withTransaction { execute() } else execute()
+    }
+
     /** Antal programmer øvelsen indgår i; til slette-dialogen. */
     suspend fun getExerciseUsageCount(id: Long): Int = exerciseDao.getExerciseUsageCount(id)
 

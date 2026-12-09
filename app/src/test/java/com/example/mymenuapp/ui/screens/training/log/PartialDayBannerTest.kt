@@ -1,7 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertTrue
@@ -10,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** UX-010/#126.2: banneret er ren status; Discard bor i topmenuen. */
+/** UX-12 del 2: banneret giver luft og en direkte Finish-knap til højre; Discard bor i topmenuen. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class PartialDayBannerTest {
@@ -18,10 +20,14 @@ class PartialDayBannerTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(logged: Int, total: Int) {
+    private fun show(logged: Int, total: Int, onFinish: () -> Unit = {}) {
         compose.setContent {
             IronLogTheme {
-                PartialDayBanner(loggedSets = logged, totalSets = total)
+                PartialDayBanner(
+                    loggedSets = logged,
+                    totalSets = total,
+                    onFinishWorkout = onFinish
+                )
             }
         }
     }
@@ -30,15 +36,17 @@ class PartialDayBannerTest {
     fun `the banner states how much of the day is logged`() {
         show(logged = 3, total = 8)
 
-        compose.onNodeWithText("Unfinished · 3/8 sets").assertExists()
+        compose.onNodeWithText("Unfinished · 3/8 sets").assertIsDisplayed()
+        assertTrue(partialDayStatus(3, 8).startsWith("Unfinished · 3/8 sets"))
     }
 
     @Test
-    fun `the banner offers no second Finish`() {
-        show(logged = 3, total = 8)
+    fun `the banner offers a direct Finish action`() {
+        var finished = false
+        show(logged = 3, total = 8, onFinish = { finished = true })
 
-        compose.onNodeWithText("Finish").assertDoesNotExist()
-        assertTrue(partialDayStatus(3, 8).startsWith("Unfinished · 3/8 sets"))
+        compose.onNodeWithText("Finish").assertIsDisplayed().performClick()
+        assertTrue("Finish-knappen kalder onFinishWorkout", finished)
     }
 
     @Test

@@ -1,11 +1,16 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +27,13 @@ class ExerciseNotesSheetTest {
 
     private val today = LocalDate.of(2026, 11, 2)
 
-    private fun show(initial: String, history: List<Pair<String, String>>) {
+    private fun show(
+        initial: String,
+        history: List<Pair<String, String>>,
+        initialPinned: String = "",
+        onSaveNotes: (String?) -> Unit = {},
+        onSavePinnedNotes: ((String?) -> Unit)? = null
+    ) {
         compose.setContent {
             IronLogTheme {
                 ExerciseNotesSheet(
@@ -30,9 +41,11 @@ class ExerciseNotesSheetTest {
                     initialNotes = initial,
                     exerciseId = 7L,
                     onDismiss = {},
-                    onSaveNotes = {},
+                    onSaveNotes = onSaveNotes,
                     onFetchHistoryNotes = { history },
-                    today = today
+                    today = today,
+                    initialPinnedNotes = initialPinned,
+                    onSavePinnedNotes = onSavePinnedNotes
                 )
             }
         }
@@ -82,5 +95,65 @@ class ExerciseNotesSheetTest {
 
         compose.onNodeWithText("First session note").assertExists()
         compose.onNodeWithText("Second session note").assertExists()
+    }
+
+    @Test
+    fun `pin to exercise toggle saves note as pinned without writing session note`() {
+        var savedSession: String? = "UNSET"
+        var savedPinned: String? = "UNSET"
+        show(
+            initial = "",
+            history = emptyList(),
+            onSaveNotes = { savedSession = it },
+            onSavePinnedNotes = { savedPinned = it }
+        )
+
+        compose.onNode(hasSetTextAction()).performTextReplacement("Seat height 4")
+        compose.onNodeWithText("Pin to exercise").assertIsOff().performClick()
+        compose.onNodeWithText("Pin to exercise").assertIsOn()
+        compose.onNodeWithText("Save note").performClick()
+
+        assertEquals("UNSET", savedSession)
+        assertEquals("Seat height 4", savedPinned)
+    }
+
+    @Test
+    fun `unpinning an existing pinned note moves it to session note and clears pin`() {
+        var savedSession: String? = "UNSET"
+        var savedPinned: String? = "UNSET"
+        show(
+            initial = "",
+            initialPinned = "Seat height 4",
+            history = emptyList(),
+            onSaveNotes = { savedSession = it },
+            onSavePinnedNotes = { savedPinned = it }
+        )
+
+        compose.onNodeWithText("Seat height 4").assertExists()
+        compose.onNodeWithText("Pin to exercise").assertIsOn().performClick()
+        compose.onNodeWithText("Pin to exercise").assertIsOff()
+        compose.onNodeWithText("Save note").performClick()
+
+        assertEquals("Seat height 4", savedSession)
+        assertEquals(null, savedPinned)
+    }
+
+    @Test
+    fun `clearing a pinned note invokes onSavePinnedNotes with null`() {
+        var savedPinned: String? = "Seat height 4"
+        var sessionCalled = false
+        show(
+            initial = "",
+            initialPinned = "Seat height 4",
+            history = emptyList(),
+            onSaveNotes = { sessionCalled = true },
+            onSavePinnedNotes = { savedPinned = it }
+        )
+
+        compose.onNode(hasSetTextAction()).performTextReplacement("")
+        compose.onNodeWithText("Clear note").performClick()
+
+        assertFalse(sessionCalled)
+        assertEquals(null, savedPinned)
     }
 }

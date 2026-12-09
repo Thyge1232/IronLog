@@ -4,7 +4,9 @@ import android.util.Log
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.data.repository.AnalyticsRepository
+import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
@@ -94,6 +96,7 @@ internal class WorkoutSessionObservers(
     private val hiddenMuscleGroups: MutableStateFlow<Set<MuscleGroup>>,
     private val reactiveToday: MutableStateFlow<LocalDate>,
     private val onRolloverPageDate: (previousDate: LocalDate, newDate: LocalDate) -> Unit = { _, _ -> },
+    private val exerciseRepository: ExerciseRepository? = null,
 ) {
     // Excludes empty training days (BUG-12); falls back to raw days when tests stub only getWorkoutDaysForProgram.
     private fun observeProgramDays(programId: Long): Flow<Pair<List<WorkoutDayTemplate>, Int>> =
@@ -236,6 +239,73 @@ internal class WorkoutSessionObservers(
 
         // 6. Observe Next Day Template
         finish.observeNextDayTemplate(activeProgramFlow)
+
+        // 6b. Next up preview (exercises, planned sets, target muscles) for Today empty card.
+        scope.launch {
+            combine(
+                activeProgramFlow,
+                state.map { it.nextDayTemplateId }.distinctUntilChanged()
+            ) { program, nextDayId -> program to nextDayId }
+                .distinctUntilChanged()
+                .flatMapLatest { (program, nextDayId) ->
+                    if (program == null || nextDayId == null) {
+                        flowOf(null)
+                    } else {
+                        trainingProgramRepository.getDaysWithSlotsForProgram(program.id)
+                            .onEmpty { emit(emptyList()) }
+                            .map { daysWithSlots ->
+                                val target = daysWithSlots.firstOrNull { it.day.id == nextDayId }
+                                    ?: return@map null
+                                val trainingDays =
+                                    daysWithSlots.count { !it.day.isRestDay && it.slots.isNotEmpty() }
+                                val restDaysInList = daysWithSlots.count { it.day.isRestDay }
+                                val rotationDays = RotationCalculator.rotationLength(
+                                    trainingDays = trainingDays,
+                                    restDaysInList = restDaysInList,
+                                    restDaysPerRotation = program.restDaysPerRotation
+                                )
+                                val sortedSlots = target.slots.sortedBy { it.orderIndex }
+                                val exerciseIds = sortedSlots.map { it.exerciseId }.distinct().toSet()
+                                val exercisesById = if (exerciseIds.isEmpty() || exerciseRepository == null) {
+                                    emptyMap()
+                                } else {
+                                    exerciseRepository.getExercisesByIds(exerciseIds)
+                                        .filter { !it.isDeleted }
+                                        .associateBy { it.id }
+                                }
+                                val previewExercises = sortedSlots.mapNotNull { slot ->
+                                    val ex = exercisesById[slot.exerciseId] ?: return@mapNotNull null
+                                    NextUpExercisePreview(
+                                        name = ex.displayName(),
+                                        targetSets = slot.targetSets,
+                                        targetReps = slot.targetReps,
+                                        primaryMuscles = ex.primaryMuscles.toImmutableList()
+                                    )
+                                }.toImmutableList()
+                                val targetMuscles = previewExercises
+                                    .flatMap { it.primaryMuscles }
+                                    .distinct()
+                                    .sortedBy { it.ordinal }
+                                    .toImmutableList()
+                                NextUpPreview(
+                                    dayId = target.day.id,
+                                    dayName = target.day.name,
+                                    rotationDays = rotationDays,
+                                    exercises = previewExercises,
+                                    targetMuscles = targetMuscles
+                                )
+                            }
+                    }
+                }
+                .flowOn(ioDispatcher)
+                .catch { e ->
+                    Log.e(TAG, "NextUpPreview flow crashed", e)
+                    emit(null)
+                }
+                .collect { preview ->
+                    state.update { it.copy(nextUpPreview = preview) }
+                }
+        }
 
         // 7. Muscle Group Target Baselines
         scope.launch {
