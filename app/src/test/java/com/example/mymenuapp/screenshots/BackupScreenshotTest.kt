@@ -87,6 +87,9 @@ class BackupScreenshotTest {
                     RestoreConfirmDialog(
                         fileName = "ironlog-backup-2026-10-27-193000.json",
                         exportedAtLabel = "27 Oct 2026 19:30",
+                        backupWorkoutCount = 142,
+                        backupProgramCount = 3,
+                        phoneWorkoutCount = 148,
                         onConfirm = {},
                         onDismiss = {}
                     )

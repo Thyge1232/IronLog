@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,14 @@ internal fun backupAgeMessage(lastBackupAt: Long?, nowMillis: Long): String {
     return "Last backup $ago · $status"
 }
 
+/** 3-trins backup-statusfarve: grøn for OK/Today, neutral for Due 14d, amber for Overdue 30d+. */
+@Composable
+internal fun backupStatusColor(age: BackupAge): Color = when (age) {
+    BackupAge.RECENT -> MaterialTheme.colorScheme.tertiary
+    BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
+    BackupAge.OVERDUE, BackupAge.CRITICAL, BackupAge.NEVER -> WarningIndicator
+}
+
 /** Post-session backup statuslinje under eksportknapperne. */
 @Composable
 internal fun BackupAgeLine(
@@ -89,12 +98,7 @@ internal fun BackupAgeLine(
     // Kun dagen selv er en bekræftelse; 1-13 dage gamle backups tier stille som før.
     if (age == BackupAge.RECENT && days != 0L) return
     val justBackedUp = age == BackupAge.RECENT
-    // B12-09: ordet bærer tilstanden; DANGER er forbeholdt fejl og sletning (R4:UI-005).
-    val color = when {
-        justBackedUp -> MaterialTheme.colorScheme.onTertiaryContainer
-        age == BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> WarningIndicator
-    }
+    val color = backupStatusColor(age)
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

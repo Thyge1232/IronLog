@@ -55,4 +55,13 @@ class AiExportPrivacyTextTest {
 
         assertEquals("Every logged set with session context, as CSV", body)
     }
+
+    @Test
+    fun `full prompt consent groups disclosures into three sections`() {
+        val body = promptDisclosure(ExportConfig())
+
+        assertTrue(body, body.contains("• Workouts:"))
+        assertTrue(body, body.contains("• Trends & notes:"))
+        assertTrue(body, body.contains("• Program & recovery:"))
+    }
 }

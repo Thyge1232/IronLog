@@ -4,10 +4,12 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.example.mymenuapp.data.repository.BackupCounts
 import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
 import com.example.mymenuapp.data.repository.PreRestoreCopy
+import com.example.mymenuapp.data.repository.RestorePreviewCounts
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -253,5 +255,21 @@ class BackupViewModelTest {
         vm.onBackupUri(uri)
 
         assertEquals(1_755_400_060_000L, vm.uiState.value.nowMillis)
+    }
+
+    @Test
+    fun `picking a restore file populates backup and phone counts on pendingRestore`() {
+        every { uri.lastPathSegment } returns "ironlog-backup-2026-10-27-193000.json"
+        coEvery { backupRepository.previewRestoreCounts(uri) } returns RestorePreviewCounts(
+            backup = BackupCounts(workouts = 142, programs = 3),
+            onPhone = BackupCounts(workouts = 148, programs = 2)
+        )
+
+        viewModel.onRestoreFilePicked(uri)
+
+        val pending = viewModel.uiState.value.pendingRestore
+        assertEquals(142, pending?.backupWorkoutCount)
+        assertEquals(3, pending?.backupProgramCount)
+        assertEquals(148, pending?.phoneWorkoutCount)
     }
 }

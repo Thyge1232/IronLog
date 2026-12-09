@@ -630,4 +630,29 @@ class BackupRepositoryTest {
 
         coVerify { timerManager.stopTimer() }
     }
+
+    @Test
+    fun `previewRestoreCounts reads backup and phone workout and program counts`() = runTest {
+        val uri = mockk<Uri>()
+        every { context.contentResolver.openInputStream(uri) } returns validPayloadJson().byteInputStream()
+        coEvery { backupDao.getAllWorkouts() } returns listOf(
+            PlannedWorkout(id = 1L, scheduledDate = LocalDate.of(2026, 1, 1), programId = 1L, dayId = 1L, dayType = "A"),
+            PlannedWorkout(id = 2L, scheduledDate = LocalDate.of(2026, 1, 2), programId = 1L, dayId = 1L, dayType = "A")
+        )
+        coEvery { backupDao.getAllPrograms() } returns listOf(ProgramTemplate(id = 1L, name = "Base"))
+
+        val counts = repository.previewRestoreCounts(uri)
+
+        assertEquals(RestorePreviewCounts(backup = BackupCounts(1, 1), onPhone = BackupCounts(2, 1)), counts)
+    }
+
+    @Test
+    fun `previewRestoreCounts returns null for empty or foreign json`() = runTest {
+        val uri = mockk<Uri>()
+        every { context.contentResolver.openInputStream(uri) } returns "{}".byteInputStream()
+
+        val counts = repository.previewRestoreCounts(uri)
+
+        assertEquals(null, counts)
+    }
 }

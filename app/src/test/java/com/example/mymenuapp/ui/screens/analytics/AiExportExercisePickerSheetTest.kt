@@ -2,9 +2,11 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -103,8 +105,15 @@ class AiExportExercisePickerSheetTest {
     fun `the header carries the title and no subtitle`() {
         setSheet()
 
-        compose.onNodeWithText("Exercise filter").assertIsDisplayed()
+        compose.onNodeWithText("Trend exercises").assertIsDisplayed()
         compose.onNodeWithText("Shown in the Strength Trend section").assertDoesNotExist()
+    }
+
+    @Test
+    fun `both selected and unselected rows show circle indicators`() {
+        setSheet()
+
+        compose.onAllNodesWithTag(AiPickerSelectionIndicatorTag).assertCountEquals(2)
     }
 
     @Test
@@ -152,7 +161,7 @@ class AiExportExercisePickerSheetTest {
     }
 
     @Test
-    fun `clear all is the only destructive tinted action in the sheet`() {
+    fun `clear all uses neutral onSurfaceVariant color instead of error`() {
         val source = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, SOURCE_PATH) }
             .firstOrNull { it.isFile }
@@ -163,12 +172,12 @@ class AiExportExercisePickerSheetTest {
         assertTrue("Clear all-labelen skal findes i sheeten", clearAllIndex > 600)
         val clearAllBlock = text.substring(clearAllIndex - 600, clearAllIndex)
         assertTrue(
-            "Clear all skal bruge farefarven",
-            clearAllBlock.contains("contentColor = MaterialTheme.colorScheme.error")
+            "Clear all skal bruge neutral onSurfaceVariant",
+            clearAllBlock.contains("colorScheme.onSurfaceVariant")
         )
         assertFalse(
-            "Clear all må ikke være neutral",
-            clearAllBlock.contains("colorScheme.onSurfaceVariant")
+            "Clear all må ikke bruge rød error-farve",
+            clearAllBlock.contains("contentColor = MaterialTheme.colorScheme.error")
         )
     }
 

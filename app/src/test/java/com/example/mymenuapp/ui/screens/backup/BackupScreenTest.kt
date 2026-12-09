@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -25,6 +26,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -82,7 +84,8 @@ class BackupScreenTest {
     fun `pre-restore copies show local time and ask before restoring`() {
         show(BackupViewModel.UiState(preRestoreCopies = listOf(copy)))
 
-        compose.onNodeWithText("Pre-restore copies").assertExists()
+        compose.onNodeWithText("Automatic safety snapshots").assertExists()
+        compose.onNodeWithText("Saved automatically before every restore (keeps the last 3).").assertExists()
         compose.onNodeWithText("26 Oct 2026 14:32").assertExists()
 
         clickRestoreOnCopy()
@@ -107,7 +110,7 @@ class BackupScreenTest {
     fun `no pre-restore section without copies`() {
         show(BackupViewModel.UiState())
 
-        compose.onNodeWithText("Pre-restore copies").assertDoesNotExist()
+        compose.onNodeWithText("Automatic safety snapshots").assertDoesNotExist()
     }
 
     /** B12-05: the three facts that make the backup believable sit together. */
@@ -209,6 +212,45 @@ class BackupScreenTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("workouts, sets, programs", substring = true).assertExists()
+    }
+
+    @Test
+    fun `restore dialog shows backup counts vs phone counts when available`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                RestoreConfirmDialog(
+                    fileName = "ironlog-backup-2026-10-27-193000.json",
+                    exportedAtLabel = "27 Oct 2026 19:30",
+                    backupWorkoutCount = 142,
+                    backupProgramCount = 3,
+                    phoneWorkoutCount = 148,
+                    onConfirm = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Backup: 142 workouts · 3 programs", substring = true).assertExists()
+        compose.onNodeWithText("On this phone: 148 workouts", substring = true).assertExists()
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `backup metadata stacks vertically at 2x font scale`() {
+        show(
+            BackupViewModel.UiState(
+                lastBackupAt = Instant.parse("2026-10-23T12:00:00Z").toEpochMilli(),
+                lastBackupSizeBytes = 4_404_019L
+            )
+        )
+
+        val lastBackupBounds = compose.onNodeWithText("Last backup").getUnclippedBoundsInRoot()
+        val sizeBounds = compose.onNodeWithText("Size").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Size (${sizeBounds.top}) skal ligge under Last backup (${lastBackupBounds.bottom}) ved 2x",
+            sizeBounds.top >= lastBackupBounds.bottom
+        )
     }
 
     /** STATE-09: a recreate must keep the dialog for the file the owner already picked. */

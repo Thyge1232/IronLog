@@ -44,7 +44,10 @@ internal fun backupTooNewMessage(fileDbVersion: Int, appDbVersion: Int): String 
 data class PendingRestore(
     val uri: Uri,
     val fileName: String,
-    val exportedAtLabel: String?
+    val exportedAtLabel: String?,
+    val backupWorkoutCount: Int? = null,
+    val backupProgramCount: Int? = null,
+    val phoneWorkoutCount: Int? = null
 )
 
 @HiltViewModel
@@ -127,7 +130,15 @@ class BackupViewModel @Inject constructor(
             val fileName = pickedFileName(uri).ifBlank {
                 uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: uri.toString()
             }
-            val pending = PendingRestore(uri, fileName, restoreExportedAtLabel(fileName))
+            val preview = backupRepository.previewRestoreCounts(uri)
+            val pending = PendingRestore(
+                uri = uri,
+                fileName = fileName,
+                exportedAtLabel = restoreExportedAtLabel(fileName),
+                backupWorkoutCount = preview?.backup?.workouts,
+                backupProgramCount = preview?.backup?.programs,
+                phoneWorkoutCount = preview?.onPhone?.workouts
+            )
             persistPendingRestore(pending)
             _uiState.update { it.copy(pendingRestore = pending) }
         }
@@ -238,10 +249,28 @@ class BackupViewModel @Inject constructor(
             savedStateHandle.remove<String>(KEY_PENDING_RESTORE_URI)
             savedStateHandle.remove<String>(KEY_PENDING_RESTORE_NAME)
             savedStateHandle.remove<String>(KEY_PENDING_RESTORE_EXPORTED_AT)
+            savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_BACKUP_WORKOUTS)
+            savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_BACKUP_PROGRAMS)
+            savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS)
         } else {
             savedStateHandle[KEY_PENDING_RESTORE_URI] = pending.uri.toString()
             savedStateHandle[KEY_PENDING_RESTORE_NAME] = pending.fileName
             savedStateHandle[KEY_PENDING_RESTORE_EXPORTED_AT] = pending.exportedAtLabel.orEmpty()
+            if (pending.backupWorkoutCount != null) {
+                savedStateHandle[KEY_PENDING_RESTORE_BACKUP_WORKOUTS] = pending.backupWorkoutCount
+            } else {
+                savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_BACKUP_WORKOUTS)
+            }
+            if (pending.backupProgramCount != null) {
+                savedStateHandle[KEY_PENDING_RESTORE_BACKUP_PROGRAMS] = pending.backupProgramCount
+            } else {
+                savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_BACKUP_PROGRAMS)
+            }
+            if (pending.phoneWorkoutCount != null) {
+                savedStateHandle[KEY_PENDING_RESTORE_PHONE_WORKOUTS] = pending.phoneWorkoutCount
+            } else {
+                savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS)
+            }
         }
     }
 
@@ -249,12 +278,22 @@ class BackupViewModel @Inject constructor(
         val uriStr = savedStateHandle.get<String>(KEY_PENDING_RESTORE_URI) ?: return null
         val fileName = savedStateHandle.get<String>(KEY_PENDING_RESTORE_NAME) ?: return null
         val exportedAt = savedStateHandle.get<String>(KEY_PENDING_RESTORE_EXPORTED_AT)?.ifBlank { null }
-        return PendingRestore(Uri.parse(uriStr), fileName, exportedAt)
+        return PendingRestore(
+            uri = Uri.parse(uriStr),
+            fileName = fileName,
+            exportedAtLabel = exportedAt,
+            backupWorkoutCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_BACKUP_WORKOUTS),
+            backupProgramCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_BACKUP_PROGRAMS),
+            phoneWorkoutCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS)
+        )
     }
 
     private companion object {
         const val KEY_PENDING_RESTORE_URI = "pending_restore_uri"
         const val KEY_PENDING_RESTORE_NAME = "pending_restore_name"
         const val KEY_PENDING_RESTORE_EXPORTED_AT = "pending_restore_exported_at"
+        const val KEY_PENDING_RESTORE_BACKUP_WORKOUTS = "pending_restore_backup_workouts"
+        const val KEY_PENDING_RESTORE_BACKUP_PROGRAMS = "pending_restore_backup_programs"
+        const val KEY_PENDING_RESTORE_PHONE_WORKOUTS = "pending_restore_phone_workouts"
     }
 }
