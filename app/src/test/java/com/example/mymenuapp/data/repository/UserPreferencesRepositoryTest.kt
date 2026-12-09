@@ -48,6 +48,8 @@ class UserPreferencesRepositoryTest {
         assertEquals(180, prefs.restTimerSeconds)    // three minutes
         assertTrue(prefs.isTimerSoundEnabled)        // sound on unless turned off
         assertFalse(prefs.isTimerBeepEnabled)        // the beep is opt-in, unlike the ducking
+        assertTrue(prefs.isTimerVibrateEnabled)      // tactile alert on unless turned off
+        assertFalse(prefs.keepScreenAwakeDuringWorkout) // screen wake-lock is opt-in
         assertTrue(prefs.hiddenMuscleGroups.isEmpty())
     }
 
@@ -97,6 +99,16 @@ class UserPreferencesRepositoryTest {
         val prefs = repository.userPreferencesFlow.first()
         assertTrue(prefs.isTimerBeepEnabled)
         assertTrue(prefs.isTimerSoundEnabled)
+    }
+
+    @Test
+    fun `the vibrate and keep-screen-awake flags round-trip independently`() = runTest {
+        repository.setTimerVibrateEnabled(false)
+        repository.setKeepScreenAwakeDuringWorkout(true)
+
+        val prefs = repository.userPreferencesFlow.first()
+        assertFalse(prefs.isTimerVibrateEnabled)
+        assertTrue(prefs.keepScreenAwakeDuringWorkout)
     }
 
     @Test
@@ -259,6 +271,8 @@ class UserPreferencesRepositoryTest {
         repository.setRestTimerSeconds(240)
         repository.saveAiSelectedExercises(setOf(2L, 9L))
         repository.setTimerBeepEnabled(true)
+        repository.setTimerVibrateEnabled(false)
+        repository.setKeepScreenAwakeDuringWorkout(true)
         repository.setThemeMode(ThemeMode.DARK)
         val exported = repository.exportSnapshot()
 
@@ -270,11 +284,15 @@ class UserPreferencesRepositoryTest {
         assertEquals(240, restored.restTimerSeconds)
         assertEquals(setOf(2L, 9L), restored.aiSelectedExercises?.toSet())
         assertEquals(true, restored.timerBeepEnabled)
+        assertEquals(false, restored.timerVibrateEnabled)
+        assertEquals(true, restored.keepScreenAwakeDuringWorkout)
         assertEquals("DARK", restored.themeMode)
         assertNull(restored.volumeCockpitEnabled)
         assertEquals(setOf(1L, 5L), fresh.getPinnedKeyLiftIds().first())
         assertEquals(setOf(2L, 9L), fresh.getAiSelectedExercises().first())
         assertEquals(ThemeMode.DARK, fresh.userPreferencesFlow.first().themeMode)
+        assertFalse(fresh.userPreferencesFlow.first().isTimerVibrateEnabled)
+        assertTrue(fresh.userPreferencesFlow.first().keepScreenAwakeDuringWorkout)
     }
 
     // K3:DATA-16 / R8:LOGIC-009
@@ -284,6 +302,8 @@ class UserPreferencesRepositoryTest {
         repository.setRestTimerSeconds(240)
         repository.saveAiSelectedExercises(setOf(9L))
         repository.setTimerBeepEnabled(true)
+        repository.setTimerVibrateEnabled(false)
+        repository.setKeepScreenAwakeDuringWorkout(true)
         repository.setThemeMode(ThemeMode.DARK)
         val old = Json.decodeFromString(
             PreferencesSnapshot.serializer(),
@@ -304,6 +324,8 @@ class UserPreferencesRepositoryTest {
         assertEquals(180, repository.userPreferencesFlow.first().restTimerSeconds)
         assertEquals(emptySet<Long>(), repository.getAiSelectedExercises().first())
         assertFalse(repository.userPreferencesFlow.first().isTimerBeepEnabled)
+        assertTrue(repository.userPreferencesFlow.first().isTimerVibrateEnabled)
+        assertFalse(repository.userPreferencesFlow.first().keepScreenAwakeDuringWorkout)
         assertEquals(ThemeMode.SYSTEM, repository.userPreferencesFlow.first().themeMode)
     }
 

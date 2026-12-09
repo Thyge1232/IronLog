@@ -16,6 +16,10 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.IBinder
 import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.mymenuapp.MainActivity
@@ -45,6 +49,8 @@ class WorkoutTimerService : Service() {
 
     private var isSoundEnabled = true
     private var isBeepEnabled = false
+    private var isVibrateEnabled = true
+    private var vibratorOverride: Vibrator? = null
 
     // Extras for the upcoming set arrive only with ACTION_START.
     private var nextSet: NextSetInfo? = null
@@ -81,6 +87,7 @@ class WorkoutTimerService : Service() {
         private const val BEEP_COUNT = 3
         private const val BEEP_DURATION_MS = 200
         private const val BEEP_GAP_MS = 120L
+        private val REST_END_VIBRATION_PATTERN_MS = longArrayOf(0L, 180L, 90L, 260L)
 
         internal const val EXTRA_EXERCISE = "EXERCISE"
         internal const val EXTRA_SET_NUMBER = "SET_NUMBER"
@@ -99,6 +106,7 @@ class WorkoutTimerService : Service() {
             userPrefsRepository.userPreferencesFlow.collect { prefs ->
                 isSoundEnabled = prefs.isTimerSoundEnabled
                 isBeepEnabled = prefs.isTimerBeepEnabled
+                isVibrateEnabled = prefs.isTimerVibrateEnabled
             }
         }
 
@@ -152,7 +160,34 @@ class WorkoutTimerService : Service() {
             }
         }
         if (isBeepEnabled) playBeep()
+        if (isVibrateEnabled) vibrateRestEnd()
     }
+
+    private fun vibrateRestEnd() {
+        val vibrator = vibratorOverride ?: resolveVibrator()
+        if (vibrator == null || !vibrator.hasVibrator()) return
+        val effect = VibrationEffect.createWaveform(REST_END_VIBRATION_PATTERN_MS, -1)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attrs = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_ALARM)
+                    .build()
+                vibrator.vibrate(effect, attrs)
+            } else {
+                vibrator.vibrate(effect)
+            }
+        }.onFailure {
+            Log.w(TAG, "Vibration failed", it)
+        }
+    }
+
+    private fun resolveVibrator(): Vibrator? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
 
     // ToneGenerator bygges og frigives per bip: en delt instans ville reservere en audio-session
     // hvert par minutter, og konstruktøren kaster, hvis lydhardwaren er optaget.

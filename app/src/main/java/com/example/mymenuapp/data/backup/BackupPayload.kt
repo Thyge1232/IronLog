@@ -47,5 +47,7 @@ data class PreferencesSnapshot(
     val themeMode: String? = null,
     val volumeCockpitEnabled: Boolean? = null,
     /** Per-exercise rest length, keyed by exercise id; null for backups written before it existed. */
-    val exerciseRestSeconds: Map<Long, Int>? = null
+    val exerciseRestSeconds: Map<Long, Int>? = null,
+    val timerVibrateEnabled: Boolean? = null,
+    val keepScreenAwakeDuringWorkout: Boolean? = null
 )

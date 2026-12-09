@@ -21,6 +21,8 @@ data class SettingsUiState(
     val restTimerSeconds: Int = 180,
     val isTimerSoundEnabled: Boolean = true,
     val isTimerBeepEnabled: Boolean = false,
+    val isTimerVibrateEnabled: Boolean = true,
+    val keepScreenAwakeDuringWorkout: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Epoch millis when the last JSON backup succeeded, or null if never (B2). */
     val lastBackupAt: Long? = null
@@ -46,6 +48,8 @@ class SettingsViewModel @Inject constructor(
             restTimerSeconds = prefs.restTimerSeconds,
             isTimerSoundEnabled = prefs.isTimerSoundEnabled,
             isTimerBeepEnabled = prefs.isTimerBeepEnabled,
+            isTimerVibrateEnabled = prefs.isTimerVibrateEnabled,
+            keepScreenAwakeDuringWorkout = prefs.keepScreenAwakeDuringWorkout,
             themeMode = prefs.themeMode,
             lastBackupAt = lastBackup
         )
@@ -69,5 +73,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setTimerBeepEnabled(enabled: Boolean) = viewModelScope.launch {
         withContext(ioDispatcher) { userPrefsRepository.setTimerBeepEnabled(enabled) }
+    }
+
+    fun setTimerVibrateEnabled(enabled: Boolean) = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setTimerVibrateEnabled(enabled) }
+    }
+
+    fun setKeepScreenAwakeDuringWorkout(enabled: Boolean) = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setKeepScreenAwakeDuringWorkout(enabled) }
     }
 }

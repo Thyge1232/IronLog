@@ -43,7 +43,10 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
     // Mirrors lastBackupAt so WorkoutSessionViewModel needs no second init{} collector (rule 10).
-    val lastBackupAt: Long? = null
+    val lastBackupAt: Long? = null,
+    // Vibrate is on by default (silent tactile cue); keepScreenAwake is opt-in (battery impact).
+    val isTimerVibrateEnabled: Boolean = true,
+    val keepScreenAwakeDuringWorkout: Boolean = false
 )
 
 
@@ -54,6 +57,8 @@ class UserPreferencesRepository @Inject constructor(
 ) {
     private val TIMER_SOUND_ENABLED_KEY = booleanPreferencesKey("timer_sound_enabled")
     private val TIMER_BEEP_ENABLED_KEY = booleanPreferencesKey("timer_beep_enabled")
+    private val TIMER_VIBRATE_ENABLED_KEY = booleanPreferencesKey("timer_vibrate_enabled")
+    private val KEEP_SCREEN_AWAKE_KEY = booleanPreferencesKey("keep_screen_awake_during_workout")
     private val TIMER_DEADLINE_KEY = longPreferencesKey("timer_deadline_ms")
     private val SESSION_START_TIME_KEY = longPreferencesKey("session_start_time_ms")
     private val SESSION_START_DATE_KEY = stringPreferencesKey("session_start_date")
@@ -125,7 +130,9 @@ class UserPreferencesRepository @Inject constructor(
                 ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: ThemeMode.SYSTEM,
             hiddenMuscleGroups = hiddenMuscles,
-            lastBackupAt = preferences[lastBackupAtKey]
+            lastBackupAt = preferences[lastBackupAtKey],
+            isTimerVibrateEnabled = preferences[TIMER_VIBRATE_ENABLED_KEY] ?: true,
+            keepScreenAwakeDuringWorkout = preferences[KEEP_SCREEN_AWAKE_KEY] ?: false
         )
     }.distinctUntilChanged()
 
@@ -149,7 +156,9 @@ class UserPreferencesRepository @Inject constructor(
                     val name = key.name
                     if (!name.startsWith(EXERCISE_REST_PREFIX) || value !is Int) return@mapNotNull null
                     name.removePrefix(EXERCISE_REST_PREFIX).toLongOrNull()?.let { it to value }
-                }.toMap()
+                }.toMap(),
+                timerVibrateEnabled = p[TIMER_VIBRATE_ENABLED_KEY],
+                keepScreenAwakeDuringWorkout = p[KEEP_SCREEN_AWAKE_KEY]
             )
         }
 
@@ -182,6 +191,16 @@ class UserPreferencesRepository @Inject constructor(
                 p[TIMER_BEEP_ENABLED_KEY] = s.timerBeepEnabled
             } else {
                 p.remove(TIMER_BEEP_ENABLED_KEY)
+            }
+            if (s.timerVibrateEnabled != null) {
+                p[TIMER_VIBRATE_ENABLED_KEY] = s.timerVibrateEnabled
+            } else {
+                p.remove(TIMER_VIBRATE_ENABLED_KEY)
+            }
+            if (s.keepScreenAwakeDuringWorkout != null) {
+                p[KEEP_SCREEN_AWAKE_KEY] = s.keepScreenAwakeDuringWorkout
+            } else {
+                p.remove(KEEP_SCREEN_AWAKE_KEY)
             }
             if (s.themeMode != null) p[THEME_MODE_KEY] = s.themeMode else p.remove(THEME_MODE_KEY)
             p.asMap().keys
@@ -345,6 +364,14 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setTimerBeepEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[TIMER_BEEP_ENABLED_KEY] = enabled }
+    }
+
+    suspend fun setTimerVibrateEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[TIMER_VIBRATE_ENABLED_KEY] = enabled }
+    }
+
+    suspend fun setKeepScreenAwakeDuringWorkout(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEEP_SCREEN_AWAKE_KEY] = enabled }
     }
     fun getFavoriteExerciseIds(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[FAVORITE_EXERCISES_KEY]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()

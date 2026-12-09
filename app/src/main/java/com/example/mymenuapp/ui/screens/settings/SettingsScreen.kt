@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -125,7 +124,7 @@ fun SettingsScreen(
                         var restMenuOpen by remember { mutableStateOf(false) }
                         IronLogSettingRow(
                             label = "Default rest",
-                            subtitle = "Used when an exercise has no own rest",
+                            subtitle = "Fallback when an exercise has no custom timer",
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,
@@ -147,69 +146,34 @@ fun SettingsScreen(
                             )
                         }
                         HorizontalDivider(color = CardHairline)
-                        IronLogSettingRow(
+                        SettingsSwitchRow(
                             label = "Beep when rest ends",
-                            titleStyle = MaterialTheme.typography.titleMedium,
-                            subtitleStyle = MaterialTheme.typography.bodyMedium,
-                            minHeight = 64.dp,
-                            modifier = Modifier
-                                .toggleable(
-                                    value = state.isTimerBeepEnabled,
-                                    role = Role.Switch,
-                                    onValueChange = {
-                                        haptic.perform(TouchRole.TICK)
-                                        viewModel.setTimerBeepEnabled(it)
-                                    }
-                                )
-                                .padding(horizontal = 16.dp)
-                        ) {
-                            Switch(
-                                checked = state.isTimerBeepEnabled,
-                                onCheckedChange = null,
-                                thumbContent = if (state.isTimerBeepEnabled) {
-                                    {
-                                        Icon(
-                                            Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null
-                            )
-                        }
+                            checked = state.isTimerBeepEnabled,
+                            onCheckedChange = viewModel::setTimerBeepEnabled
+                        )
                         HorizontalDivider(color = CardHairline)
-                        IronLogSettingRow(
+                        SettingsSwitchRow(
                             label = "Lower music when rest ends",
-                            titleStyle = MaterialTheme.typography.titleMedium,
-                            subtitleStyle = MaterialTheme.typography.bodyMedium,
-                            minHeight = 64.dp,
-                            modifier = Modifier
-                                .toggleable(
-                                    value = state.isTimerSoundEnabled,
-                                    role = Role.Switch,
-                                    onValueChange = {
-                                        haptic.perform(TouchRole.TICK)
-                                        viewModel.setTimerSoundEnabled(it)
-                                    }
-                                )
-                                .padding(horizontal = 16.dp)
-                        ) {
-                            Switch(
-                                checked = state.isTimerSoundEnabled,
-                                onCheckedChange = null,
-                                thumbContent = if (state.isTimerSoundEnabled) {
-                                    {
-                                        Icon(
-                                            Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                } else null
-                            )
-                        }
+                            checked = state.isTimerSoundEnabled,
+                            onCheckedChange = viewModel::setTimerSoundEnabled
+                        )
+                        HorizontalDivider(color = CardHairline)
+                        SettingsSwitchRow(
+                            label = "Vibrate when rest ends",
+                            checked = state.isTimerVibrateEnabled,
+                            onCheckedChange = viewModel::setTimerVibrateEnabled
+                        )
+                    }
+                }
+
+                SettingsSection("WORKOUT") {
+                    SettingsCard {
+                        SettingsSwitchRow(
+                            label = "Keep screen awake during workout",
+                            subtitle = "Stays on during an active workout or rest timer",
+                            checked = state.keepScreenAwakeDuringWorkout,
+                            onCheckedChange = viewModel::setKeepScreenAwakeDuringWorkout
+                        )
                     }
                 }
 
@@ -278,6 +242,48 @@ fun SettingsScreen(
                     top = 8.dp,
                     bottom = 24.dp + LocalBottomBarPadding.current
                 )
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null
+) {
+    val haptic = LocalHapticFeedback.current
+    IronLogSettingRow(
+        label = label,
+        subtitle = subtitle,
+        titleStyle = MaterialTheme.typography.titleMedium,
+        subtitleStyle = MaterialTheme.typography.bodyMedium,
+        minHeight = 64.dp,
+        modifier = Modifier
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = {
+                    haptic.perform(TouchRole.TICK)
+                    onCheckedChange(it)
+                }
+            )
+            .padding(horizontal = 16.dp)
+    ) {
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            thumbContent = if (checked) {
+                {
+                    Icon(
+                        Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            } else null
         )
     }
 }
@@ -395,25 +401,17 @@ private fun RestValuePicker(
                 .heightIn(min = 48.dp)
                 .clip(PillShape)
                 .background(MaterialTheme.colorScheme.secondaryContainer)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.Center,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = formatRestTime(currentSeconds),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight(650),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    text = " · Change",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
+            Text(
+                text = "${formatRestTime(currentSeconds)} ▾",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1,
+                softWrap = false
+            )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             options.forEach { option ->
