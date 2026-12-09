@@ -114,6 +114,7 @@ fun WorkoutCalendarScreen(
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
     val exercisePickerState by viewModel.exercisePickerStateFlow.collectAsStateWithLifecycle()
     val dayLabels by viewModel.dayLabelsFlow.collectAsStateWithLifecycle()
+    val nextUpPreview by viewModel.nextUpPreviewFlow.collectAsStateWithLifecycle()
     val recentSessions by viewModel.recentSessionsFlow.collectAsStateWithLifecycle()
     val recentSessionSummaries by remember(viewModel) {
         viewModel.state.map { it.recentSessionSummaries }.distinctUntilChanged()
@@ -628,6 +629,9 @@ fun WorkoutCalendarScreen(
                     hasProgram = hasProgram,
                     hasWorkoutHistory = recentSessions.isNotEmpty(),
                     nextUpDayName = nextUpDay?.name,
+                    nextUpPreview = nextUpPreview,
+                    isRestDay = (dayLabels[today]?.dayType == "REST"),
+                    onFinishWorkout = { viewModel.openSurvey() },
                     onStartNextUp = { pageDate ->
                         nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }
                     },
@@ -700,6 +704,9 @@ fun WorkoutCalendarScreen(
                     },
                     onSaveNotes = { exId, notes, pageDate ->
                         viewModel.updateExerciseNotes(exId, notes, pageDate)
+                    },
+                    onSavePinnedNotes = { templateExId, notes, pageDate ->
+                        viewModel.updatePinnedExerciseNotes(templateExId, notes, pageDate)
                     },
                     onReorder = { list, pageDate -> viewModel.reorderExercises(list, pageDate) },
                     onAddExercise = { pageDate ->

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,6 +120,7 @@ fun WorkoutSessionScreen(
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: (Long) -> Unit,
     onSaveNotes: (Long, String?) -> Unit,
+    onSavePinnedNotes: ((Long, String?) -> Unit)? = null,
     onSetExerciseRestSeconds: (Long, Int) -> Unit,
     exerciseRestSeconds: Map<Long, Int> = emptyMap(),
     onReorder: (List<ExerciseWithSets>) -> Unit,
@@ -365,6 +367,9 @@ fun WorkoutSessionScreen(
                                     onDeleteExercise(exerciseId)
                                 },
                                 onSaveNotes = { notes -> onSaveNotes(exerciseId, notes) },
+                                onSavePinnedNotes = onSavePinnedNotes?.let { cb ->
+                                    { notes -> cb(currentItem.exercise.exerciseId, notes) }
+                                },
                                 onSetRestSeconds = { seconds ->
                                     onSetExerciseRestSeconds(currentItem.exercise.exerciseId, seconds)
                                 },
@@ -447,12 +452,6 @@ private fun EmptyWorkoutContent(
             icon = Icons.AutoMirrored.Filled.PlaylistAdd,
             onClick = { onAction(EmptyWorkoutAction.ImportTemplate(date)) }
         )
-        EmptyDayTextAction(
-            text = "Delete workout",
-            icon = Icons.Default.Delete,
-            contentColor = MaterialTheme.colorScheme.error,
-            onClick = { onAction(EmptyWorkoutAction.DeleteWorkout(date)) }
-        )
         if (!isToday) {
             EmptyDayTextAction(
                 text = "Jump to today",
@@ -460,5 +459,17 @@ private fun EmptyWorkoutContent(
                 onClick = onGoToToday
             )
         }
+        HorizontalDivider(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ScreenPadding, vertical = 8.dp),
+            color = MaterialTheme.colorScheme.outlineVariant
+        )
+        EmptyDayTextAction(
+            text = "Delete workout",
+            icon = Icons.Default.Delete,
+            contentColor = MaterialTheme.colorScheme.error,
+            onClick = { onAction(EmptyWorkoutAction.DeleteWorkout(date)) }
+        )
     }
 }

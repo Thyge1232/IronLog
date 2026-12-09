@@ -97,6 +97,7 @@ fun WorkoutCalendarContent(
     onDeleteSet: (Long, LocalDate) -> Unit,
     onDeleteExercise: (Long, LocalDate) -> Unit,
     onSaveNotes: (Long, String?, LocalDate) -> Unit,
+    onSavePinnedNotes: ((Long, String?, LocalDate) -> Unit)? = null,
     onReorder: (List<ExerciseWithSets>, LocalDate) -> Unit,
     onAddExercise: (LocalDate) -> Unit,
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
@@ -109,6 +110,9 @@ fun WorkoutCalendarContent(
     hasProgram: Boolean = true,
     hasWorkoutHistory: Boolean = true,
     nextUpDayName: String? = null,
+    nextUpPreview: NextUpPreview? = null,
+    isRestDay: Boolean = false,
+    onFinishWorkout: () -> Unit = {},
     onStartNextUp: (LocalDate) -> Unit = {},
     onCreateProgram: () -> Unit = {},
     onEditExercise: (Long) -> Unit = {},
@@ -132,7 +136,8 @@ fun WorkoutCalendarContent(
             val settledSets = pageCache[settled]?.exercises.orEmpty().flatMap { it.sets }
             PartialDayBanner(
                 loggedSets = settledSets.count { it.isCompleted },
-                totalSets = settledSets.size
+                totalSets = settledSets.size,
+                onFinishWorkout = onFinishWorkout
             )
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {
@@ -190,6 +195,11 @@ fun WorkoutCalendarContent(
             val saveNotes = remember(onSaveNotes, pageDate) {
                 { exId: Long, notes: String? -> onSaveNotes(exId, notes, pageDate) }
             }
+            val savePinnedNotes = remember(onSavePinnedNotes, pageDate) {
+                onSavePinnedNotes?.let { cb ->
+                    { exId: Long, notes: String? -> cb(exId, notes, pageDate) }
+                }
+            }
 
             AnimatedContent(
                 targetState = displayMode,
@@ -212,6 +222,8 @@ fun WorkoutCalendarContent(
                         hasProgram = hasProgram,
                         hasWorkoutHistory = hasWorkoutHistory,
                         nextUpDayName = nextUpDayName,
+                        nextUpPreview = nextUpPreview,
+                        isRestDay = isRestDay,
                         onStartNextUp = { onStartNextUp(pageDate) },
                         onCreateProgram = onCreateProgram
                     )
@@ -229,6 +241,8 @@ fun WorkoutCalendarContent(
                         hasProgram = hasProgram,
                         hasWorkoutHistory = hasWorkoutHistory,
                         nextUpDayName = nextUpDayName,
+                        nextUpPreview = nextUpPreview,
+                        isRestDay = isRestDay,
                         onStartNextUp = { onStartNextUp(pageDate) },
                         onCreateProgram = onCreateProgram
                     )
@@ -248,6 +262,7 @@ fun WorkoutCalendarContent(
                         onDeleteSet = deleteSet,
                         onDeleteExercise = deleteExercise,
                         onSaveNotes = saveNotes,
+                        onSavePinnedNotes = savePinnedNotes,
                         onReorder = reorder,
                         onAddExercise = { onAddExercise(pageDate) },
                         setsEditable = isEditingCompletedSession && pageDate == uiCurrentPageDate,

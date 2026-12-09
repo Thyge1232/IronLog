@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -130,6 +131,7 @@ fun ExerciseGridCard(
     setsEditable: Boolean = false,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
     onEditExercise: () -> Unit = {},
+    onSavePinnedNotes: ((String?) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
@@ -264,7 +266,9 @@ fun ExerciseGridCard(
                 showNotesDialog = false
             },
             onFetchHistoryNotes = onFetchHistoryNotes,
-            today = today
+            today = today,
+            initialPinnedNotes = item.setupCue.orEmpty(),
+            onSavePinnedNotes = onSavePinnedNotes
         )
     }
 
@@ -595,11 +599,11 @@ fun ExerciseGridCard(
                             Modifier.width(SetLabelColumnWidth)
                         )
                         Spacer(Modifier.width(SetGridGap))
-                        SetGridHeaderLabel("KG", Modifier.weight(1f))
+                        SetGridHeaderLabel("KG", Modifier.weight(SetWeightColumnWeight))
                         Spacer(Modifier.width(SetGridGap))
-                        SetGridHeaderLabel("REPS", Modifier.weight(1f))
+                        SetGridHeaderLabel("REPS", Modifier.weight(SetRepsColumnWeight))
                         Spacer(Modifier.width(SetGridGap))
-                        SetGridHeaderLabel("RPE", Modifier.weight(1f))
+                        SetGridHeaderLabel("RPE", Modifier.weight(SetRpeColumnWeight))
                         Spacer(Modifier.width(SetGridGap))
                         Spacer(Modifier.width(CheckColumnWidth))
                     }
@@ -646,7 +650,10 @@ fun ExerciseGridCard(
                             }
                         }
                     }
-                    item.exercise.notes?.takeIf { it.isNotBlank() }?.let { ExerciseNoteLine(it) }
+                    item.setupCue?.let { cue -> ExerciseNoteLine(cue, pinned = true) }
+                    item.exercise.notes
+                        ?.takeIf { it.isNotBlank() && it != item.setupCue }
+                        ?.let { ExerciseNoteLine(it) }
                     // Done maa aldrig mangle: den kan aabne slette-tilstand fra menuen i en laast,
                     // redigerbar session, hvor Add set-rækken ellers er skjult.
                     if (!isReadOnly || isDeleteMode) {
@@ -751,7 +758,7 @@ internal fun equipmentLabel(equipment: EquipmentType?, brand: String?): String? 
 }
 
 @Composable
-private fun ExerciseNoteLine(note: String) {
+private fun ExerciseNoteLine(note: String, pinned: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -760,9 +767,9 @@ private fun ExerciseNoteLine(note: String) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Lucide.NotebookPen,
+            imageVector = if (pinned) Icons.Default.PushPin else Lucide.NotebookPen,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp)
         )
         Text(
