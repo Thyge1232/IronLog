@@ -11,9 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,9 +44,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ArrowLeftRight
 import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -50,6 +56,8 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.equipmentBrandText
 import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.components.IronLogSettingRow
@@ -57,15 +65,18 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.ProgressionPresetTag
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatRpeText
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -96,6 +107,11 @@ internal fun ExerciseSlotCard(
     isNumpadOpen: Boolean = false,
     index: Int = 0,
     count: Int = 1,
+    restSeconds: Int? = null,
+    defaultRestSeconds: Int = 180,
+    onSetWeightIncrement: (Float) -> Unit = {},
+    onReplace: () -> Unit = {},
+    onSetRestSeconds: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showEditSheet by rememberSaveable { mutableStateOf(false) }
@@ -225,6 +241,8 @@ internal fun ExerciseSlotCard(
             dayName = dayName,
             blockLabel = blockLabel,
             backoffStrategy = backoffStrategy,
+            restSeconds = restSeconds,
+            defaultRestSeconds = defaultRestSeconds,
             onFetchNextSessionReps = onFetchNextSessionReps,
             onFetchNextSessionRpe = onFetchNextSessionRpe,
             onDismiss = { showEditSheet = false },
@@ -249,6 +267,11 @@ internal fun ExerciseSlotCard(
                 showEditSheet = false
                 showNotesSheet = true
             },
+            onReplace = {
+                showEditSheet = false
+                onReplace()
+            },
+            onSetRestSeconds = onSetRestSeconds,
             onRemove = {
                 showEditSheet = false
                 onRemove()
@@ -275,6 +298,7 @@ internal fun ExerciseSlotCard(
             minReps = doubleMinReps,
             maxReps = doubleMaxReps,
             onDoubleProgressionRange = onSetDoubleProgressionRange,
+            onSelectIncrement = onSetWeightIncrement,
             onSelectPreset = { preset ->
                 if (preset != ProgressionPreset.DOUBLE_PROGRESSION) {
                     showStrategySheet = false
@@ -346,6 +370,8 @@ private fun ExerciseSlotEditSheet(
     dayName: String?,
     blockLabel: String?,
     backoffStrategy: ProgressionStrategy.RpeAuto?,
+    restSeconds: Int?,
+    defaultRestSeconds: Int,
     onFetchNextSessionReps: suspend (Long) -> Int?,
     onFetchNextSessionRpe: suspend (Long) -> Float?,
     onDismiss: () -> Unit,
@@ -355,9 +381,12 @@ private fun ExerciseSlotEditSheet(
     onEditPreset: () -> Unit,
     onSwitchToCustom: () -> Unit,
     onEditNotes: () -> Unit,
+    onReplace: () -> Unit,
+    onSetRestSeconds: (Int) -> Unit,
     onRemove: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    var showRestMenu by remember { mutableStateOf(false) }
     var nextSessionReps by remember(slot.id) { mutableStateOf<Int?>(null) }
     var nextSessionRpe by remember(slot.id) { mutableStateOf<Float?>(null) }
     LaunchedEffect(slot.id) {
@@ -415,7 +444,19 @@ private fun ExerciseSlotEditSheet(
         }
     ) {
         val inputCellShape = MaterialTheme.shapes.medium
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scrollState = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .scrollAwareFadeEdgesVertical(
+                    color = SheetContainer,
+                    canScrollUp = { scrollState.canScrollBackward },
+                    canScrollDown = { scrollState.canScrollForward }
+                )
+                .verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             ProgressionButton(preset = slot.progressionPreset, onClick = onEditPreset)
             // #35-teksten kan ikke stå i en kvart bredde, så den låste celle fylder rækken;
             // forklaring og "Switch to Custom"-handling står direkte under den (UX-09).
@@ -539,6 +580,69 @@ private fun ExerciseSlotEditSheet(
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onEditNotes()
+                }
+            ) {
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Box {
+                IronLogSettingRow(
+                    icon = Lucide.Timer,
+                    label = "Default rest timer",
+                    subtitle = restSeconds?.let { formatRestTime(it) }
+                        ?: "Default (${formatRestTime(defaultRestSeconds)})",
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showRestMenu = true
+                    }
+                ) {
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IronLogOverflowMenu(
+                    expanded = showRestMenu,
+                    onDismissRequest = { showRestMenu = false },
+                    header = restSeconds
+                        ?.let { "Rest time · ${formatRestTime(it)}" }
+                        ?: "Rest time"
+                ) {
+                    RestTimePresets.forEach { seconds ->
+                        val isCurrent = restSeconds == seconds
+                        DropdownMenuItem(
+                            text = { Text(formatRestTime(seconds)) },
+                            trailingIcon = if (isCurrent) {
+                                {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else null,
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                showRestMenu = false
+                                onSetRestSeconds(seconds)
+                            }
+                        )
+                    }
+                }
+            }
+            IronLogSettingRow(
+                icon = Lucide.ArrowLeftRight,
+                label = "Replace exercise",
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onReplace()
                 }
             ) {
                 Icon(

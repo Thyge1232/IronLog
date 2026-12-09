@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -42,6 +43,7 @@ class TrainingProgramListViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(testDispatcher)
 
     private val repository = mockk<TrainingProgramRepository>()
+    private val programRepository = mockk<ProgramRepository>(relaxed = true)
     private val clockDate = LocalDate.of(2030, 1, 15)
     private val timeSource = object : TimeSource {
         override fun elapsedRealtimeMs(): Long = 0L
@@ -73,7 +75,8 @@ class TrainingProgramListViewModelTest {
         coEvery { repository.renameProgram(any(), any()) } just Runs
         coEvery { repository.activateProgram(any()) } just Runs
         coEvery { repository.deleteProgram(any()) } just Runs
-        viewModel = TrainingProgramListViewModel(repository, timeSource)
+        coEvery { programRepository.duplicateProgram(any()) } returns 99L
+        viewModel = TrainingProgramListViewModel(repository, programRepository, timeSource)
     }
 
     @Test
@@ -108,7 +111,7 @@ class TrainingProgramListViewModelTest {
         val pendingRepository = mockk<TrainingProgramRepository>()
         every { pendingRepository.getAllProgramsDaySummary() } returns emptyFlow()
 
-        val pendingViewModel = TrainingProgramListViewModel(pendingRepository, timeSource)
+        val pendingViewModel = TrainingProgramListViewModel(pendingRepository, programRepository, timeSource)
 
         assertTrue(pendingViewModel.uiState.value.isLoading)
     }
@@ -120,7 +123,7 @@ class TrainingProgramListViewModelTest {
             throw IllegalStateException("SQLITE_ERROR: no such table: program_templates")
         }
 
-        val vm = TrainingProgramListViewModel(failingRepository, timeSource)
+        val vm = TrainingProgramListViewModel(failingRepository, programRepository, timeSource)
         advanceUntilIdle()
 
         // Fejlen er en tilstand med Retry — ikke en tom liste og ikke databasens tekst (R9:LOGIC-018).
@@ -141,7 +144,7 @@ class TrainingProgramListViewModelTest {
             flowOf(listOf(summary(1L, "Full Body 3x")))
         )
 
-        val vm = TrainingProgramListViewModel(retryingRepository, timeSource)
+        val vm = TrainingProgramListViewModel(retryingRepository, programRepository, timeSource)
         advanceUntilIdle()
         assertTrue(vm.uiState.value.loadError)
 
@@ -220,7 +223,7 @@ class TrainingProgramListViewModelTest {
             every { repository.getAllProgramsDaySummary() } returns flowOf(
                 listOf(summary(1L, "Full Body 3x"), summary(2L, "Upper/Lower Bench"))
             )
-            val vm = TrainingProgramListViewModel(repository, timeSource)
+            val vm = TrainingProgramListViewModel(repository, programRepository, timeSource)
 
             vm.onEvent(TrainingProgramListEvent.OnActivateProgram(1L))
 
@@ -288,7 +291,7 @@ class TrainingProgramListViewModelTest {
                 throw RuntimeException("disk error")
             }
 
-            val vm = TrainingProgramListViewModel(repository, timeSource)
+            val vm = TrainingProgramListViewModel(repository, programRepository, timeSource)
             vm.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(1L))
 
             // Concurrent list update arrives while activateProgram is suspended
@@ -305,4 +308,28 @@ class TrainingProgramListViewModelTest {
             assertFalse(byId.getValue(1L).program.isActive)
             assertTrue(byId.getValue(2L).program.isActive)
         }
+
+    @Test
+    fun `duplicating a program calls ProgramRepository and reports success`() = runTest(testDispatcher) {
+        viewModel.onEvent(TrainingProgramListEvent.OnDuplicateProgram(1L))
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { programRepository.duplicateProgram(1L) }
+        val effect = viewModel.effect.first()
+        assertEquals("Program duplicated", (effect as TrainingProgramListEffect.ShowMessage).message)
+    }
+
+    @Test
+    fun `duplicating a missing program emits an error`() = runTest(testDispatcher) {
+        coEvery { programRepository.duplicateProgram(1L) } returns null
+
+        viewModel.onEvent(TrainingProgramListEvent.OnDuplicateProgram(1L))
+        advanceUntilIdle()
+
+        val effect = viewModel.effect.first()
+        assertEquals(
+            "Failed to duplicate program. Check storage.",
+            (effect as TrainingProgramListEffect.ShowError).message
+        )
+    }
 }

@@ -186,4 +186,44 @@ class ProgramRepository @Inject constructor(
         withContext(ioDispatcher) {
             programDao.getSlotsForDaySync(dayId)
         }
+
+    /** Clones the program, its days, and its exercise slots in one transaction as an inactive copy. */
+    suspend fun duplicateProgram(programId: Long): Long? = withContext(ioDispatcher) {
+        db.withTransaction {
+            val original = programDao.getProgramById(programId) ?: return@withTransaction null
+            val daysWithSlots = programDao.getDaysWithSlotsForProgramSync(programId)
+                .sortedBy { it.day.orderIndex }
+            val baseName = original.name.ifBlank { "Untitled program" }
+            val newProgramId = programDao.insertProgram(
+                original.copy(
+                    id = 0L,
+                    name = "$baseName (Copy)",
+                    isActive = false,
+                    isDraft = false,
+                    createdAt = timeSource.wallClockMs()
+                )
+            )
+            daysWithSlots.forEachIndexed { dayIndex, (day, slots) ->
+                val newDayId = programDao.insertDay(
+                    day.copy(
+                        id = 0L,
+                        programId = newProgramId,
+                        orderIndex = dayIndex
+                    )
+                )
+                if (slots.isNotEmpty()) {
+                    val copiedSlots = slots.sortedBy { it.orderIndex }.mapIndexed { slotIndex, slot ->
+                        slot.copy(
+                            id = 0L,
+                            workoutDayId = newDayId,
+                            orderIndex = slotIndex,
+                            previousTargetWeight = null
+                        )
+                    }
+                    programDao.insertSlots(copiedSlots)
+                }
+            }
+            newProgramId
+        }
+    }
 }

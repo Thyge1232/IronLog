@@ -15,6 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -48,6 +52,8 @@ import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
@@ -55,6 +61,7 @@ import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
@@ -84,7 +91,8 @@ internal fun ProgressionStrategySheet(
     incrementKg: Float? = null,
     minReps: Int = 8,
     maxReps: Int = 12,
-    onDoubleProgressionRange: (Int, Int) -> Unit = { _, _ -> }
+    onDoubleProgressionRange: (Int, Int) -> Unit = { _, _ -> },
+    onSelectIncrement: (Float) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
@@ -142,8 +150,8 @@ internal fun ProgressionStrategySheet(
                     selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT)
                 }
             )
-            if (blockPreview != null) {
-                BlockDefaultMetrics(blockPreview, incrementKg)
+            if (blockPreview != null && currentPreset == ProgressionPreset.BLOCK_DEFAULT) {
+                BlockDefaultMetrics(blockPreview)
             }
             SheetGroupLabel("Fixed scheme · ignores the block")
             FixedSchemeGroup(
@@ -155,6 +163,12 @@ internal fun ProgressionStrategySheet(
                 onPick = selectOrConfirm,
                 onOpenCustom = onOpenCustom
             )
+            if (currentPreset != ProgressionPreset.NONE) {
+                IncrementChipRow(
+                    incrementKg = incrementKg?.takeIf { it > 0f } ?: 2.5f,
+                    onSelectIncrement = onSelectIncrement
+                )
+            }
             if (pendingOverwrite != null) {
                 IronLogConfirmDialog(
                     title = "Overwrite custom strategy?",
@@ -283,7 +297,7 @@ private fun BlockDefaultCard(
 
 // Read-only stribe, ikke en vælger: ingen flade eller skygge som de klikbare rækker (B13-04).
 @Composable
-private fun BlockDefaultMetrics(preview: BlockDefaultPreview, incrementKg: Float?) {
+private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
     val config = remember(preview.blockType, preview.weekInBlock) {
         preview.blockType.weekConfig(preview.weekInBlock)
     }
@@ -316,15 +330,66 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview, incrementKg: Float
                 modifier = Modifier.weight(1f)
             )
         }
-        if (incrementKg != null && incrementKg > 0f) {
-            Text(
-                text = incrementLabel(incrementKg),
-                style = IronLogSheetSubtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-            )
-        }
         HorizontalDivider(thickness = 1.dp, color = hairline)
+    }
+}
+
+private val WEIGHT_INCREMENT_OPTIONS = listOf(1.25f, 2.5f, 5.0f)
+
+@Composable
+private fun IncrementChipRow(
+    incrementKg: Float,
+    onSelectIncrement: (Float) -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SheetGroupLabel("Weight increment")
+        Box {
+            IronLogFilterChip(
+                selected = false,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    showMenu = true
+                },
+                minHeight = SecondaryActionHeight,
+                label = { Text(incrementLabel(incrementKg)) },
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.ArrowDropDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            )
+            IronLogOverflowMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+                header = "Weight increment"
+            ) {
+                WEIGHT_INCREMENT_OPTIONS.forEach { option ->
+                    val isCurrent = kotlin.math.abs(incrementKg - option) < 0.001f
+                    DropdownMenuItem(
+                        text = { Text("+${fmtInc(option)} kg") },
+                        trailingIcon = if (isCurrent) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        } else null,
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            showMenu = false
+                            onSelectIncrement(option)
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -492,7 +557,7 @@ private fun FixedSchemeRow(
                 }
                 if (showChevron) {
                     Icon(
-                        imageVector = Lucide.ChevronRight,
+                        imageVector = if (content != null) Icons.Default.KeyboardArrowUp else Lucide.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)

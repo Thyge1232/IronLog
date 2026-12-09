@@ -10,7 +10,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.serialization.json.Json
@@ -283,5 +285,80 @@ class ProgramBuilderSheetPreviewTest {
         showCustomSheet(dayName = null)
 
         compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `custom progression discard dialog says unsaved instead of uncommitted`() {
+        showCustomSheet(dayName = "Push A")
+
+        compose.onNodeWithText("7.5").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Discard unsaved custom progression settings?").assertExists()
+        compose.onAllNodesWithText("uncommitted", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `progression sheet collapses block preview when another preset is selected`() {
+        var preset by mutableStateOf(ProgressionPreset.BLOCK_DEFAULT)
+        val preview = BlockDefaultPreview(
+            blockType = BlockType.ACCUMULATION,
+            weekInBlock = 1,
+            topSetReps = "6",
+            topSetRpe = 7.0f
+        )
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProgressionStrategySheet(
+                        currentPreset = preset,
+                        exerciseName = "Bench Press",
+                        onSelectPreset = { preset = it },
+                        onOpenCustom = {},
+                        onDismiss = {},
+                        blockPreview = preview,
+                        incrementKg = 2.5f
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("This week", useUnmergedTree = true).assertExists()
+
+        preset = ProgressionPreset.STRAIGHT_SETS
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText("This week", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `progression sheet shows tappable increment chip with 1_25 2_5 and 5 kg options`() {
+        var chosenIncrement: Float? = null
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProgressionStrategySheet(
+                        currentPreset = ProgressionPreset.STRAIGHT_SETS,
+                        exerciseName = "Bench Press",
+                        onSelectPreset = {},
+                        onOpenCustom = {},
+                        onDismiss = {},
+                        incrementKg = 2.5f,
+                        onSelectIncrement = { chosenIncrement = it }
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Increment +2.5 kg").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("+1.25 kg").assertExists()
+        compose.onNodeWithText("+5 kg").assertExists()
+        compose.onNodeWithText("+1.25 kg").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1.25f, chosenIncrement ?: 0f, 0.001f)
     }
 }

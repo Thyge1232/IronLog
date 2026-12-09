@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
+import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
@@ -37,12 +38,14 @@ data class TrainingProgramListUiState(
 
 sealed class TrainingProgramListEffect {
     data class ShowError(val message: String) : TrainingProgramListEffect()
+    data class ShowMessage(val message: String) : TrainingProgramListEffect()
     data class NavigateToEdit(val programId: Long) : TrainingProgramListEffect()
 }
 
 @HiltViewModel
 class TrainingProgramListViewModel @Inject constructor(
     private val repository: TrainingProgramRepository,
+    private val programRepository: ProgramRepository,
     private val timeSource: TimeSource
 ) : ViewModel() {
 
@@ -201,6 +204,26 @@ class TrainingProgramListViewModel @Inject constructor(
             is TrainingProgramListEvent.OnDismissRenameDialog -> {
                 _uiState.update { it.copy(showRenameForId = null) }
             }
+            is TrainingProgramListEvent.OnDuplicateProgram -> {
+                viewModelScope.launch {
+                    try {
+                        val newId = programRepository.duplicateProgram(event.programId)
+                        if (newId != null) {
+                            _effect.send(TrainingProgramListEffect.ShowMessage("Program duplicated"))
+                        } else {
+                            _effect.send(TrainingProgramListEffect.ShowError(
+                                "Failed to duplicate program. Check storage."
+                            ))
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _effect.send(TrainingProgramListEffect.ShowError(
+                            "Failed to duplicate program. Check storage."
+                        ))
+                    }
+                }
+            }
         }
     }
 }
@@ -217,4 +240,5 @@ sealed class TrainingProgramListEvent {
     data class OnRequestRenameProgram(val programId: Long) : TrainingProgramListEvent()
     data class OnConfirmRenameProgram(val programId: Long, val newName: String) : TrainingProgramListEvent()
     object OnDismissRenameDialog : TrainingProgramListEvent()
+    data class OnDuplicateProgram(val programId: Long) : TrainingProgramListEvent()
 }

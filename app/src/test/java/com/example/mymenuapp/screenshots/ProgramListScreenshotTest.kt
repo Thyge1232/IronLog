@@ -152,7 +152,7 @@ class ProgramListScreenshotTest {
     @Test
     fun `program list root tab has no back affordance`() {
         render(dark = false, state = populatedState)
-        compose.onAllNodesWithText("Program").assertCountEquals(1)
+        compose.onAllNodesWithText("Programs").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)
     }
 
@@ -228,33 +228,16 @@ class ProgramListScreenshotTest {
     }
 
     @Test
-    fun `program list has no per-day summary line`() {
+    fun `active program card shows split preview while inactive cards omit it`() {
         render(dark = false, state = populatedState)
 
-        compose.onAllNodesWithText("Upper Heavy").assertCountEquals(0)
-        compose.onAllNodesWithText("Push 1").assertCountEquals(0)
-        compose.onAllNodesWithText("4 days ·\u00A0next\u00A0Upper Heavy +3").assertCountEquals(0)
-        compose.onAllNodesWithText("6 days ·\u00A0next\u00A0Push 1 +5").assertCountEquals(0)
+        compose.onAllNodesWithText("Upper Heavy · Lower Quad · Upper Hypertrophy · Lower Hams")
+            .assertCountEquals(1)
+        compose.onAllNodesWithText("Push 1", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun `program list shows no day summary for a single day either`() {
-        render(
-            dark = false,
-            state = TrainingProgramListUiState(
-                programs = listOf(
-                    populatedPrograms.first().copy(dayNames = "Upper Heavy", daysCount = 1)
-                ),
-                isLoading = false
-            )
-        )
-
-        compose.onAllNodesWithText("1 day ·\u00A0next\u00A0Upper Heavy").assertCountEquals(0)
-    }
-
-    /** Formatet låses i `TrainingProgramListMetaTest`; her bevises blokbinding pr. kort og ingen "Week N of M". */
-    @Test
-    fun `program list shows the block name in the week line`() {
+    fun `program list shows Week X of Y on active card and block name on inactive cards`() {
         render(
             dark = false,
             state = TrainingProgramListUiState(
@@ -271,10 +254,41 @@ class ProgramListScreenshotTest {
             )
         )
 
-        compose.onAllNodesWithText("Accumulation", substring = true).assertCountEquals(1)
-        compose.onAllNodesWithText("Intensification", substring = true).assertCountEquals(1)
-        // Formen "Week N of M" må ikke kunne dukke op i nogen af kortets linjer.
-        compose.onAllNodesWithText(" of ", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Accumulation · Week 1 of 4", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Intensification week 2/3", substring = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `program list duplicate program action dispatches OnDuplicateProgram`() {
+        val viewModel = render(dark = false, state = populatedState)
+
+        compose.onNodeWithContentDescription(
+            "More options for Push Pull Legs Hypertrophy"
+        ).performClick()
+
+        compose.onNodeWithText("Duplicate program").performClick()
+
+        verify { viewModel.onEvent(TrainingProgramListEvent.OnDuplicateProgram(2L)) }
+    }
+
+    @Test
+    fun `overflow menu button sits in the top right corner on all program cards`() {
+        render(dark = false, state = populatedState)
+
+        populatedPrograms.forEach { summary ->
+            val card = compose.onNodeWithTag("$ProgramCardTestTagPrefix${summary.program.id}")
+                .getUnclippedBoundsInRoot()
+            val menu = compose.onNodeWithContentDescription("More options for ${summary.program.name}")
+                .getUnclippedBoundsInRoot()
+            assertTrue(
+                "${summary.program.name}: menu top (${menu.top}) skal sidde i øverste del af kortet (${card.top})",
+                menu.top.value - card.top.value <= 24f
+            )
+            assertTrue(
+                "${summary.program.name}: menu højre (${menu.right}) skal sidde ved højre kant (${card.right})",
+                card.right.value - menu.right.value <= 24f
+            )
+        }
     }
 
     @Test
@@ -410,8 +424,8 @@ class ProgramListScreenshotTest {
             pill.top >= name.bottom - 1.dp
         )
         assertTrue(
-            "navnet skal beholde kortets bredde: ${name.right - name.left} af ${card.right - card.left}",
-            name.right - name.left >= (card.right - card.left) * 0.8f
+            "navnet skal beholde bredden ved siden af top-højre menuen: ${name.right - name.left} af ${card.right - card.left}",
+            name.right - name.left >= (card.right - card.left) * 0.65f
         )
     }
 

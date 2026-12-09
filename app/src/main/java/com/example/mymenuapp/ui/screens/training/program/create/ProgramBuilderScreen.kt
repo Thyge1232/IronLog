@@ -136,9 +136,20 @@ fun ProgramBuilderScreen(
     }
     val selectedIds by selectedIdsFlow.collectAsStateWithLifecycle()
     val pendingAddExerciseDayId by viewModel.pendingAddExerciseDayId.collectAsStateWithLifecycle()
+    val pendingReplaceDayId by viewModel.pendingReplaceDayId.collectAsStateWithLifecycle()
+    val pendingReplaceSlotId by viewModel.pendingReplaceSlotId.collectAsStateWithLifecycle()
+    val exerciseRestSeconds by viewModel.exerciseRestSeconds.collectAsStateWithLifecycle()
+    val defaultRestTimerSeconds by viewModel.defaultRestTimerSeconds.collectAsStateWithLifecycle()
 
-    LaunchedEffect(selectedIds, pendingAddExerciseDayId) {
+    LaunchedEffect(selectedIds, pendingAddExerciseDayId, pendingReplaceDayId, pendingReplaceSlotId) {
         val ids = selectedIds ?: return@LaunchedEffect
+        val replaceDayId = pendingReplaceDayId
+        val replaceSlotId = pendingReplaceSlotId
+        if (replaceDayId != null && replaceSlotId != null) {
+            ids.firstOrNull()?.let { viewModel.onExerciseReplaced(replaceDayId, replaceSlotId, it) }
+            savedStateHandle?.remove<List<Long>>("selected_exercises")
+            return@LaunchedEffect
+        }
         val dayId = pendingAddExerciseDayId
         if (dayId == null) {
             savedStateHandle?.remove<List<Long>>("selected_exercises")
@@ -280,7 +291,16 @@ fun ProgramBuilderScreen(
         snackbarHostState = snackbarHostState,
         today = viewModel.today,
         actions = actions,
-        volumeSummary = volumeSummary
+        volumeSummary = volumeSummary,
+        onDuplicateDay = viewModel::duplicateDay,
+        onReplaceExercise = { dayId, slotId ->
+            viewModel.beginReplaceExercise(dayId, slotId)
+            navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
+        },
+        onSetWeightIncrement = viewModel::setWeightIncrement,
+        onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds,
+        exerciseRestSeconds = exerciseRestSeconds,
+        defaultRestTimerSeconds = defaultRestTimerSeconds
     )
 }
 
@@ -296,7 +316,13 @@ fun ProgramBuilderContent(
     pendingRpeCustom: PendingRpeCustom? = null,
     today: LocalDate,
     modifier: Modifier = Modifier,
-    volumeSummary: VolumeSummary? = null
+    volumeSummary: VolumeSummary? = null,
+    onDuplicateDay: (Long) -> Unit = {},
+    onReplaceExercise: (Long, Long) -> Unit = { _, _ -> },
+    onSetWeightIncrement: (Long, Long, Float) -> Unit = { _, _, _ -> },
+    onSetExerciseRestSeconds: (Long, Int) -> Unit = { _, _ -> },
+    exerciseRestSeconds: Map<Long, Int> = emptyMap(),
+    defaultRestTimerSeconds: Int = 180
 ) {
     val resolvedVolumeSummary = volumeSummary ?: run {
         val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
@@ -471,6 +497,7 @@ fun ProgramBuilderContent(
                         onRenameDay = actions.onUpdateDayName,
                         onToggleRestDay = actions.onToggleRestDay,
                         onRequestDeleteDay = actions.onRequestDeleteDay,
+                        onDuplicateDay = onDuplicateDay,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
@@ -620,7 +647,16 @@ fun ProgramBuilderContent(
                                     isActive = uiState.activeInput?.slotId == slot.id,
                                     isNumpadOpen = uiState.activeInput != null,
                                     index = slotIndex,
-                                    count = selectedDay.exercises.size
+                                    count = selectedDay.exercises.size,
+                                    restSeconds = exerciseRestSeconds[slot.exerciseId],
+                                    defaultRestSeconds = defaultRestTimerSeconds,
+                                    onSetWeightIncrement = { inc ->
+                                        onSetWeightIncrement(selectedDay.id, slot.id, inc)
+                                    },
+                                    onReplace = { onReplaceExercise(selectedDay.id, slot.id) },
+                                    onSetRestSeconds = { seconds ->
+                                        onSetExerciseRestSeconds(slot.exerciseId, seconds)
+                                    }
                                 )
                             }
                         }

@@ -343,4 +343,85 @@ class ProgramRepositoryTest {
         }
         coVerify(exactly = 0) { programDao.updateProgram(any()) }
     }
+
+    @Test
+    fun `duplicateProgram clones program, days and slots as an inactive copy in one transaction`() = runTest {
+        val original = ProgramTemplate(
+            id = 5L,
+            name = "Upper/Lower",
+            isActive = true,
+            isDraft = false,
+            blockType = "INTENSIFICATION",
+            currentWeek = 6,
+            weekInBlock = 2,
+            progressionScheme = "RPE-based",
+            createdAt = 1000L,
+            autoSyncTargets = true,
+            restDaysPerRotation = 2
+        )
+        val day1 = WorkoutDayTemplate(id = 40L, programId = 5L, name = "Upper A", orderIndex = 0)
+        val day2 = WorkoutDayTemplate(id = 41L, programId = 5L, name = "Rest", orderIndex = 1, isRestDay = true)
+        val slot1 = ExerciseSlot(
+            id = 400L,
+            workoutDayId = 40L,
+            exerciseId = 10L,
+            orderIndex = 0,
+            targetSets = 3,
+            targetReps = 6,
+            targetWeight = 100.0,
+            targetRpe = 8.5f,
+            notes = "Pause",
+            progressionStrategyJson = """{"type":"RpeAuto"}""",
+            progressionPreset = "STRAIGHT_SETS",
+            previousTargetWeight = 97.5
+        )
+        coEvery { programDao.getProgramById(5L) } returns original
+        coEvery { programDao.getDaysWithSlotsForProgramSync(5L) } returns listOf(
+            ProgramDao.WorkoutDayWithSlots(day1, listOf(slot1)),
+            ProgramDao.WorkoutDayWithSlots(day2, emptyList())
+        )
+        val insertedProgram = slot<ProgramTemplate>()
+        val insertedDays = mutableListOf<WorkoutDayTemplate>()
+        val insertedSlots = slot<List<ExerciseSlot>>()
+        coEvery { programDao.insertProgram(capture(insertedProgram)) } returns 99L
+        coEvery { programDao.insertDay(capture(insertedDays)) } returnsMany listOf(900L, 901L)
+        coEvery { programDao.insertSlots(capture(insertedSlots)) } returns listOf(9000L)
+
+        val newId = repository.duplicateProgram(5L)
+
+        assertEquals(99L, newId)
+        assertEquals(0L, insertedProgram.captured.id)
+        assertEquals("Upper/Lower (Copy)", insertedProgram.captured.name)
+        assertEquals(false, insertedProgram.captured.isActive)
+        assertEquals(false, insertedProgram.captured.isDraft)
+        assertEquals(testTimestamp, insertedProgram.captured.createdAt)
+        assertEquals("INTENSIFICATION", insertedProgram.captured.blockType)
+        assertEquals(2, insertedProgram.captured.weekInBlock)
+
+        assertEquals(2, insertedDays.size)
+        assertEquals(0L, insertedDays[0].id)
+        assertEquals(99L, insertedDays[0].programId)
+        assertEquals("Upper A", insertedDays[0].name)
+        assertEquals(0L, insertedDays[1].id)
+        assertEquals(99L, insertedDays[1].programId)
+        assertEquals(true, insertedDays[1].isRestDay)
+
+        val clonedSlot = insertedSlots.captured.single()
+        assertEquals(0L, clonedSlot.id)
+        assertEquals(900L, clonedSlot.workoutDayId)
+        assertEquals(10L, clonedSlot.exerciseId)
+        assertEquals(100.0, clonedSlot.targetWeight!!, 0.0)
+        assertEquals("Pause", clonedSlot.notes)
+        assertNull(clonedSlot.previousTargetWeight)
+    }
+
+    @Test
+    fun `duplicateProgram returns null when source program does not exist`() = runTest {
+        coEvery { programDao.getProgramById(999L) } returns null
+
+        val result = repository.duplicateProgram(999L)
+
+        assertNull(result)
+        coVerify(exactly = 0) { programDao.insertProgram(any()) }
+    }
 }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -134,5 +135,41 @@ class ProgramBuilderDayTabsTest {
                 tab.top < add.bottom && add.top < tab.bottom
             assertTrue("Add day ($add) overlapper fanen $name ($tab)", !overlaps)
         }
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `at fontScale 1_3 day tabs use single-line scroll with fixed add button and clear selected day menu`() {
+        var duplicatedDay: Long? = null
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.width(360.dp)) {
+                        DayTabsRow(
+                            days = sevenDays,
+                            selectedDayId = 7L,
+                            onSelect = {},
+                            onAddDay = {},
+                            onReorderDay = { _, _ -> },
+                            onRenameDay = { _, _ -> },
+                            onToggleRestDay = {},
+                            onRequestDeleteDay = {},
+                            onDuplicateDay = { duplicatedDay = it }
+                        )
+                    }
+                }
+            }
+        }
+
+        val addDay = compose.onNodeWithContentDescription("Add day").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(
+            "Add day skal staa fast inde i 360dp ved 1.3x: ${addDay.left}..${addDay.right}",
+            addDay.left.value >= -0.5f && addDay.right.value <= 360.5f
+        )
+        compose.onNodeWithText("Full body — Row · No exercises").assertIsDisplayed()
+        compose.onNodeWithTag(DayTabsMenuTag).performClick()
+        compose.onNodeWithText("Duplicate day").performClick()
+
+        assertEquals(7L, duplicatedDay)
     }
 }
