@@ -13,8 +13,11 @@ class SetRowRoleRulesTest {
     }
 
     @Test
-    fun `the role subtitle keeps only the percentage`() {
-        assertEquals("85%", setRoleSubtitle("set 2 · 85%"))
+    fun `the role subtitle keeps the set number on back-offs and compacts at large font`() {
+        assertEquals("2 · 85%", setRoleSubtitle("set 2 · 85%"))
+        assertEquals("2 · 85% of 100 kg", setRoleSubtitle("set 2 · 85% of 100 kg"))
+        assertEquals("2 · 85%", setRoleSubtitle("set 2 · 85% of 100 kg", compact = true))
         assertEquals("set 1", setRoleSubtitle("set 1"))
+        assertEquals("set 1", setRoleSubtitle("set 1", compact = true))
     }
 }

@@ -106,6 +106,10 @@ import java.util.Locale
 
 private val CardPadding = 16.dp
 private val CardEndPadding = 8.dp
+private const val EquipmentMetaStackFontScale = 1.15f
+
+internal fun shouldStackEquipmentMeta(fontScale: Float): Boolean =
+    fontScale > EquipmentMetaStackFontScale
 
 @Composable
 fun ExerciseGridCard(
@@ -307,28 +311,48 @@ fun ExerciseGridCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    // Navnet måles før udstyret; vægten sidder kun på udstyret, så det viger (UI-03).
-                    Row {
+                    val stackEquipment = shouldStackEquipmentMeta(fontScale)
+                    if (stackEquipment) {
                         Text(
                             text = exerciseName,
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = if (isExpanded) 2 else 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.alignByBaseline()
+                            overflow = TextOverflow.Ellipsis
                         )
                         equipmentTag?.let {
-                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = it,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f, fill = false)
-                                    .alignByBaseline()
+                                overflow = TextOverflow.Ellipsis
                             )
+                        }
+                    } else {
+                        // Navnet måles før udstyret; vægten sidder kun på udstyret, så det viger (UI-03).
+                        Row {
+                            Text(
+                                text = exerciseName,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = if (isExpanded) 2 else 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.alignByBaseline()
+                            )
+                            equipmentTag?.let {
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .alignByBaseline()
+                                )
+                            }
                         }
                     }
                     if (isExpanded) {

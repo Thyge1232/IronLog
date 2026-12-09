@@ -340,6 +340,45 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
+    fun `bottom nav destinations use distinct selected and unselected icons`() {
+        bottomNavItems.forEach { destination ->
+            assertTrue(
+                "${destination.label} skal have forskelligt valgt og uvalgt ikon",
+                destination.selectedIcon != destination.unselectedIcon
+            )
+        }
+    }
+
+    @Test
+    fun `top bar collapses settings into overflow menu when Done or timer pill is shown`() {
+        var settingsClicks = 0
+        compose.setContent {
+            IronLogTheme {
+                WorkoutLogTopBar(
+                    title = "Today",
+                    subtitle = "Thu 24 Oct · Push A · Editing",
+                    state = ScaffoldUiState(
+                        hasActiveWorkout = false,
+                        isCurrentPageCompleted = true,
+                        isEditingCompletedSession = true,
+                        currentPageIsToday = false
+                    ),
+                    canFinish = false,
+                    onSettingsClick = { settingsClicks++ },
+                    onFinishClick = {},
+                    onEditTargetsClick = {},
+                    onEditSetsClick = {},
+                    onDeleteClick = {}
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Settings").assertExists().performClick()
+        assertEquals(1, settingsClicks)
+    }
+
+    @Test
     fun `bottom nav log light`() = capture("nav-bottom-light", dark = false) {
         BottomNavSample(selectedTab = BottomNavDestination.Log)
     }

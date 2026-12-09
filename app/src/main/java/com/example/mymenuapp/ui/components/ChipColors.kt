@@ -5,9 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -196,7 +194,7 @@ internal fun IronLogRemovableChip(
     )
 }
 
-/** Lige brede periodechips i én række; uden flueben, som klippede "12W" ved stor skrift. */
+/** Lige brede periode-segmenter i én række også ved large font / 2× (UX-23). */
 @Composable
 internal fun <T> PeriodChips(
     items: List<T>,
@@ -205,64 +203,15 @@ internal fun <T> PeriodChips(
     label: (T) -> String,
     modifier: Modifier = Modifier
 ) {
-    val isLargeFont = LocalDensity.current.fontScale >= 1.3f
-    if (isLargeFont) {
-        FlowRow(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            items.forEach { item ->
-                IronLogFilterChip(
-                    selected = item == selected,
-                    onClick = { onSelect(item) },
-                    minHeight = SecondaryActionHeight,
-                    showSelectedCheck = false,
-                    label = {
-                        Text(
-                            text = label(item),
-                            maxLines = 1,
-                            softWrap = false,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = IronLogAutoSizeFloorMeta,
-                                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
-                            )
-                        )
-                    }
-                )
-            }
-        }
-    } else {
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            items.forEach { item ->
-                IronLogFilterChip(
-                    selected = item == selected,
-                    onClick = { onSelect(item) },
-                    minHeight = SecondaryActionHeight,
-                    showSelectedCheck = false,
-                    modifier = Modifier.weight(1f),
-                    // UI-003: lige brede chips kræver et fyldt label-område, ellers står teksten
-                    // venstrestillet i chippen. FlowRow-grenen ovenfor må ikke fylde (den er ikke vægtet).
-                    label = {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = label(item),
-                                maxLines = 1,
-                                softWrap = false,
-                                autoSize = TextAutoSize.StepBased(
-                                    minFontSize = IronLogAutoSizeFloorMeta,
-                                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize
-                                )
-                            )
-                        }
-                    }
-                )
-            }
-        }
-    }
+    IronLogSegmentedControl(
+        items = items,
+        selected = selected,
+        onSelect = onSelect,
+        label = label,
+        modifier = modifier.fillMaxWidth(),
+        equalWidth = true,
+        minHeight = SecondaryActionHeight
+    )
 }
 
 private val SegmentedTrackPadding = 4.dp
@@ -277,16 +226,18 @@ internal fun <T> IronLogSegmentedControl(
     label: (T) -> String,
     modifier: Modifier = Modifier,
     equalWidth: Boolean = true,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    minHeight: Dp = ChipMinHeight
 ) {
     val haptic = LocalHapticFeedback.current
     val trackColor = SegmentedTrackContainer
     val activePillColor = SegmentedActivePill
     val activeBorderColor = MaterialTheme.colorScheme.outlineVariant
+    val pillMinHeight = (minHeight - SegmentedTrackPadding * 2).coerceAtLeast(SegmentedPillMinHeight)
 
     Row(
         modifier = modifier
-            .heightIn(min = ChipMinHeight)
+            .heightIn(min = minHeight)
             .clip(PillShape)
             .background(trackColor, PillShape)
             .border(1.dp, activeBorderColor, PillShape)
@@ -300,7 +251,7 @@ internal fun <T> IronLogSegmentedControl(
             val segmentModifier = if (equalWidth) Modifier.weight(1f) else Modifier
             Box(
                 modifier = segmentModifier
-                    .heightIn(min = SegmentedPillMinHeight)
+                    .heightIn(min = pillMinHeight)
                     .clip(PillShape)
                     .background(if (isSelected) activePillColor else Color.Transparent, PillShape)
                     .then(
@@ -318,7 +269,7 @@ internal fun <T> IronLogSegmentedControl(
                             }
                         }
                     )
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

@@ -98,8 +98,26 @@ class SetRoleLabelTextTest {
         compose.onNodeWithText("Top set").assertIsDisplayed()
         compose.onNodeWithText("set 1").assertIsDisplayed()
         compose.onAllNodesWithText("Back-off").assertCountEquals(2)
-        compose.onAllNodesWithText("85% of", substring = true).assertCountEquals(2)
+        compose.onNodeWithText("2 · 85% of 100 kg").assertIsDisplayed()
+        compose.onNodeWithText("3 · 85% of 100 kg").assertIsDisplayed()
         compose.onNodeWithText("· then 2 back-offs at 85%", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.5f)
+    fun `at large font back-off rows keep set numbers without space before percent`() {
+        show(
+            item(
+                ProgressionStrategy.RpeAuto(
+                    targetReps = 8, targetRpe = 7.5f, backoffPercentage = 0.85f,
+                    backoffSetCount = 2, smallestIncrementKg = 2.5f
+                )
+            )
+        )
+
+        compose.onAllNodesWithText("B/O").assertCountEquals(2)
+        compose.onNodeWithText("2 · 85%").assertIsDisplayed()
+        compose.onNodeWithText("3 · 85%").assertIsDisplayed()
     }
 
     @Test
