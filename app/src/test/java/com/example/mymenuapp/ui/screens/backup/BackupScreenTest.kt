@@ -17,8 +17,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.BackupReminderCadence
 import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
@@ -333,6 +335,89 @@ class BackupScreenTest {
         compose.onNodeWithText("Restore this copy?").assertExists()
         compose.onNodeWithText("copy from 26 Oct 2026 14:32", substring = true).assertExists()
         verify(exactly = 0) { viewModel.restorePreRestoreCopy(any()) }
+    }
+
+    @Test
+    fun `selecting reminder cadence invokes viewModel`() {
+        show(BackupViewModel.UiState(backupReminderCadence = BackupReminderCadence.EVERY_14_DAYS))
+
+        compose.onNodeWithText("30 days").performScrollTo().performClick()
+
+        verify(exactly = 1) {
+            viewModel.setBackupReminderCadence(BackupReminderCadence.EVERY_30_DAYS)
+        }
+    }
+
+    @Test
+    fun `choosing a folder launches OpenDocumentTree and delivers Uri`() {
+        val registry = TestActivityResultRegistry()
+        every { viewModel.uiState } returns MutableStateFlow(BackupViewModel.UiState())
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides TestRegistryOwner(registry)
+            ) {
+                IronLogTheme(darkTheme = false) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        BackupScreen(
+                            onBack = {},
+                            viewModel = viewModel,
+                            nowMillis = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Choose folder").performScrollTo().performClick()
+        val picked = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3AIronLog")
+        compose.runOnIdle {
+            registry.deliver(Intent().setData(picked))
+        }
+        compose.waitForIdle()
+
+        verify(exactly = 1) { viewModel.onAutoBackupFolderPicked(picked) }
+    }
+
+    @Test
+    fun `connected folder displays name, auto-backup toggle and folder actions`() {
+        show(
+            BackupViewModel.UiState(
+                autoBackupFolderUri = "content://tree/ironlog",
+                autoBackupFolderName = "Syncthing Backups",
+                autoBackupAfterWorkout = false
+            )
+        )
+
+        compose.onNodeWithText("Syncthing Backups").performScrollTo().assertExists()
+        compose.onNodeWithText("Auto-backup after workout").performScrollTo().performClick()
+        verify(exactly = 1) { viewModel.setAutoBackupAfterWorkout(true) }
+
+        compose.onNodeWithText("Back up to folder now").performScrollTo().performClick()
+        verify(exactly = 1) { viewModel.backUpToFolderNow() }
+
+        compose.onNodeWithText("Disconnect folder").performScrollTo().performClick()
+        verify(exactly = 1) { viewModel.disconnectAutoBackupFolder() }
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `folder management buttons stack vertically at 2x font scale`() {
+        show(
+            BackupViewModel.UiState(
+                autoBackupFolderUri = "content://tree/ironlog",
+                autoBackupFolderName = "Syncthing Backups",
+                autoBackupAfterWorkout = true
+            )
+        )
+
+        compose.onNodeWithText("Disconnect folder").performScrollTo()
+        val changeBounds = compose.onNodeWithText("Change folder").getUnclippedBoundsInRoot()
+        val disconnectBounds = compose.onNodeWithText("Disconnect folder").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Disconnect (${disconnectBounds.top}) skal ligge under Change (${changeBounds.bottom}) ved 2x",
+            disconnectBounds.top >= changeBounds.bottom
+        )
     }
 }
 

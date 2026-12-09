@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.backup.BackupPayload
+import com.example.mymenuapp.data.backup.SafAutoBackupHelper
+import com.example.mymenuapp.data.backup.SafAutoBackupResult
 import com.example.mymenuapp.data.backup.withZeroIdsNormalized
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.domain.TimeSource
@@ -83,6 +85,14 @@ class BackupRepository internal constructor(
             }
         }
     }
+
+    suspend fun exportBackupToFolder(
+        folderUri: Uri,
+        safAutoBackupHelper: SafAutoBackupHelper
+    ): Result<SafAutoBackupResult> =
+        safAutoBackupHelper.writeBackupToFolder(folderUri) { docUri ->
+            exportBackup(docUri)
+        }
 
     // One transaction so the file holds a single point in time, not eight table reads.
     private suspend fun buildPayload(): BackupPayload = db.withTransaction {
