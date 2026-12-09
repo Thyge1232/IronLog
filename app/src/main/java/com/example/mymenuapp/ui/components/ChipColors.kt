@@ -293,7 +293,7 @@ internal fun <T> IronLogSegmentedControl(
             .padding(SegmentedTrackPadding)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         items.forEach { item ->
             val isSelected = item == selected
