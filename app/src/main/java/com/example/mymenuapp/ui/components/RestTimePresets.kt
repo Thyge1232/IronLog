@@ -2,8 +2,8 @@ package com.example.mymenuapp.ui.components
 
 import java.util.Locale
 
-/** De seks hviletider, som øvelseskortets menu, timerbaren og Settings tilbyder. */
-internal val RestTimePresets: List<Int> = listOf(60, 90, 120, 180, 240, 300)
+/** De syv hviletider, som øvelseskortets menu, timerbaren og Settings tilbyder. */
+internal val RestTimePresets: List<Int> = listOf(60, 90, 120, 150, 180, 240, 300)
 
 /** "2:00": ét tidsformat for hviletid i menu og timerbar. */
 internal fun formatRestTime(seconds: Int): String =

@@ -295,6 +295,51 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
+    fun `top bar viser direkte Done-knap i redigering og live pas-status under aktivt pas`() {
+        var doneClicks = 0
+        compose.setContent {
+            IronLogTheme {
+                Column {
+                    WorkoutLogTopBar(
+                        title = "Today",
+                        subtitle = "Upper Lower · Accumulation · Wk 3 · Editing",
+                        state = ScaffoldUiState(
+                            hasActiveWorkout = false,
+                            isCurrentPageCompleted = true,
+                            isEditingCompletedSession = true,
+                            currentPageIsToday = true
+                        ),
+                        canFinish = false,
+                        onSettingsClick = {},
+                        onFinishClick = {},
+                        onEditTargetsClick = {},
+                        onEditSetsClick = { doneClicks++ },
+                        onDeleteClick = {}
+                    )
+                    WorkoutLogTopBar(
+                        title = "Today",
+                        subtitle = "Upper Lower · Accumulation · Wk 3",
+                        state = ScaffoldUiState(
+                            hasActiveWorkout = true,
+                            currentPageIsToday = true
+                        ),
+                        canFinish = true,
+                        liveSessionStatus = LiveSessionStatus(loggedSets = 9, totalSets = 14, sessionStartTimeMs = 0L),
+                        onSettingsClick = {},
+                        onFinishClick = {},
+                        onEditTargetsClick = {},
+                        onEditSetsClick = {},
+                        onDeleteClick = {}
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Done").performClick()
+        assertEquals(1, doneClicks)
+        compose.onNodeWithText("9/14 sets").assertExists()
+    }
+
+    @Test
     fun `bottom nav log light`() = capture("nav-bottom-light", dark = false) {
         BottomNavSample(selectedTab = BottomNavDestination.Log)
     }

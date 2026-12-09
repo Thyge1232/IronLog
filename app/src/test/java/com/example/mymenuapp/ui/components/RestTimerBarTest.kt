@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -100,5 +101,30 @@ class RestTimerBarTest {
         compose.onNodeWithText("+30").performClick()
 
         compose.onNodeWithText("2:30 ▾").assertExists()
+    }
+
+    @Test
+    fun `tap paa tiden aabner preset-menuen med 2_30 og Custom stepper`() {
+        var picked = 0
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    RestTimerBar(
+                        secondsRemaining = 102,
+                        selectedDuration = 150,
+                        onPresetSelected = { picked = it },
+                        onAdd30 = {},
+                        onSkip = {}
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("1:42", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("2:30").assertExists()
+        compose.onNodeWithText("Custom").performClick()
+        compose.onNodeWithContentDescription("Increase custom rest").performClick()
+        compose.onNodeWithText("Set").performClick()
+        assertEquals(165, picked)
     }
 }

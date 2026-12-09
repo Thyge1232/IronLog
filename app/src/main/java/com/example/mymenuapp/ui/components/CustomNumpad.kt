@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,7 +45,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
-import com.example.mymenuapp.ui.theme.ControlOutline
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetShape
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -61,11 +62,11 @@ private val NumpadContextMinWidth = 72.dp
 /** Fire tasterækker plus kant. Overlays reserverer denne + [NumpadEchoHeight]; 640dp viser stadig én sæt-række (#R3:UX-001a). */
 val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 4 + 32.dp
 
-/** LX25: echo-striben reserveres oven på [NumpadHeight]; højden følger displayLarge + luft, så stor tekst ikke klippes. */
+/** LX25/UX-03: kompakt 1-linjes echo-stribe (~44dp ved 1.0x), skalerer med fontScale. */
 val NumpadEchoHeight: Dp
     @Composable get() = with(LocalDensity.current) {
         MaterialTheme.typography.displayLarge.lineHeight.toDp()
-    } + NumpadKeyGap * 2
+    } + 4.dp
 
 @Immutable
 data class NumpadConfig(
@@ -84,7 +85,7 @@ data class NumpadConfig(
     val showDoneButton: Boolean = true,
     /** Neutral: builder NEXT goes to the next field, not the next set (UI-04). */
     val nextLabel: String = "Next",
-    val doneLabel: String = "Done",
+    val doneLabel: String = "Save",
     /** Lukker pad'en uden at skrive den tastede værdi. null skjuler handlingen. */
     val cancelLabel: String = "Cancel",
     val onKeyPress: (String) -> Unit,
@@ -315,34 +316,24 @@ private fun NumpadKeyGrid(
     val onAddClick: () -> Unit = remember(onContextAdd) { { onContextAdd?.invoke() } }
     val onNextClick: () -> Unit = remember(onNext) { { onNext?.invoke() } }
     val onDoneClick: () -> Unit = remember(onDone) { { onDone?.invoke() } }
-    // UI-006: the two step keys share the fourth column, so they cannot be hit by mistake for
-    // each other, and the cell above Done is backspace — never a key that silently adds weight.
+    // UX-03 (#144.4): mobil cifferorden (1-2-3 øverst, . 0 ⌫ nederst), + over −, Next over Save.
     Column(verticalArrangement = Arrangement.spacedBy(NumpadKeyGap)) {
         NumpadKeyRow {
-            DigitKey("7", onKeyPress)
-            DigitKey("8", onKeyPress)
-            DigitKey("9", onKeyPress)
-            StepKey(contextStepSub, onSubClick)
+            DigitKey("1", onKeyPress)
+            DigitKey("2", onKeyPress)
+            DigitKey("3", onKeyPress)
+            StepKey(contextStepAdd, onAddClick)
         }
         NumpadKeyRow {
             DigitKey("4", onKeyPress)
             DigitKey("5", onKeyPress)
             DigitKey("6", onKeyPress)
-            StepKey(contextStepAdd, onAddClick)
+            StepKey(contextStepSub, onSubClick)
         }
         NumpadKeyRow {
-            DigitKey("1", onKeyPress)
-            DigitKey("2", onKeyPress)
-            DigitKey("3", onKeyPress)
-            NumpadButton(
-                modifier = Modifier.weight(1f),
-                role = NumpadKeyRole.BACKSPACE,
-                contentLabel = "Backspace",
-                icon = Lucide.Delete,
-                onClick = onBackspace
-            )
-        }
-        NumpadKeyRow {
+            DigitKey("7", onKeyPress)
+            DigitKey("8", onKeyPress)
+            DigitKey("9", onKeyPress)
             if (showNextButton) {
                 NumpadButton(
                     text = nextLabel,
@@ -351,8 +342,17 @@ private fun NumpadKeyGrid(
                     onClick = onNextClick
                 )
             } else NumpadKeySpacer()
-            DigitKey("0", onKeyPress)
+        }
+        NumpadKeyRow {
             if (decimalSeparatorEnabled) DigitKey(".", onKeyPress) else NumpadKeySpacer()
+            DigitKey("0", onKeyPress)
+            NumpadButton(
+                modifier = Modifier.weight(1f),
+                role = NumpadKeyRole.BACKSPACE,
+                contentLabel = "Backspace",
+                icon = Lucide.Delete,
+                onClick = onBackspace
+            )
             if (showDoneButton) {
                 NumpadButton(
                     text = doneLabel,
@@ -365,14 +365,15 @@ private fun NumpadKeyGrid(
     }
 }
 
-/** Trin-tasten beholder sin celle, også når feltet ikke har et trin (REPS/RPE uden spring). */
+/** Trin-tasten beholder sin celle, også når feltet ikke har et trin; ASCII-bindestreg normaliseres til \u2212. */
 @Composable
 private fun RowScope.StepKey(step: String?, onClick: () -> Unit) {
     if (step == null) {
         NumpadKeySpacer()
     } else {
+        val displayStep = if (step.startsWith('-')) "\u2212${step.drop(1)}" else step
         NumpadButton(
-            text = step,
+            text = displayStep,
             modifier = Modifier.weight(1f),
             role = NumpadKeyRole.STEP,
             onClick = onClick
@@ -445,21 +446,19 @@ internal data class NumpadKeyColors(
 @Composable
 internal fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     val scheme = MaterialTheme.colorScheme
+    val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
     return when (role) {
-        // A11Y-010: tonen alene skiller ikke tasten fra cellen (1,2:1); samme 3:1-kant som trin/naest.
-        NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE ->
+        // UX-03 (#144.4): rammeløse cifferfliser hævet over pad-fladen vs. mørkere tonale aktionsfliser.
+        NumpadKeyRole.DIGIT ->
             NumpadKeyColors(
-                container = scheme.surfaceContainerHighest,
-                content = scheme.onSurface,
-                border = BorderStroke(1.dp, ControlOutline)
+                container = if (isDark) scheme.surfaceContainerHighest else scheme.surfaceBright,
+                content = scheme.onSurface
             )
 
-        // Samme flade som pad'en; konturen bærer rollen (3,5:1 lys, 4,1:1 mørk) — B3-01.
-        NumpadKeyRole.STEP, NumpadKeyRole.NEXT ->
+        NumpadKeyRole.STEP, NumpadKeyRole.BACKSPACE, NumpadKeyRole.NEXT ->
             NumpadKeyColors(
-                container = scheme.surfaceContainerHigh,
-                content = scheme.onSurface,
-                border = BorderStroke(1.dp, ControlOutline)
+                container = if (isDark) scheme.surfaceContainer else scheme.surfaceDim,
+                content = scheme.onSurface
             )
 
         NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary)

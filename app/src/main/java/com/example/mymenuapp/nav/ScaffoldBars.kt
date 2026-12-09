@@ -7,28 +7,34 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -43,21 +49,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.ui.components.IndustrialStepperButton
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -65,9 +77,11 @@ import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
@@ -214,11 +228,14 @@ internal fun RestTimerBar(
         ((totalDuration - secondsRemaining).toFloat() / totalDuration).coerceIn(0f, 1f)
     } else 0f
     val stackActions = LocalDensity.current.fontScale >= TimerBarActionStackScale
+    var presetMenuOpen by remember { mutableStateOf(false) }
     val addThirty = {
         addedSeconds += 30
         justAdded = true
         onAdd30()
     }
+    val motion = motionEnabled()
+    val smoothProgress = rememberFrameProgress(elapsed, totalDuration, remainingMs, motion)
 
     Surface(
         color = scheme.background,
@@ -233,7 +250,16 @@ internal fun RestTimerBar(
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(TimerBarShape)
+            ) {
+                RestTimerBackgroundFill(
+                    progressState = smoothProgress,
+                    pulse = motion && shouldPulse(secondsRemaining),
+                    modifier = Modifier.matchParentSize()
+                )
                 if (stackActions) {
                     Column(
                         modifier = Modifier
@@ -247,10 +273,15 @@ internal fun RestTimerBar(
                             ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TimerReadout(timeText = timeText)
+                        TimerReadout(
+                            timeText = timeText,
+                            onClick = { presetMenuOpen = true }
+                        )
                         RestTimerActions(
                             selectedText = selectedText,
                             selectedDuration = selectedDuration,
+                            presetMenuOpen = presetMenuOpen,
+                            onPresetMenuOpenChange = { presetMenuOpen = it },
                             onPresetSelected = onPresetSelected,
                             onAdd30 = addThirty,
                             onSkip = onSkip,
@@ -272,42 +303,59 @@ internal fun RestTimerBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        TimerReadout(timeText = timeText)
+                        TimerReadout(
+                            timeText = timeText,
+                            onClick = { presetMenuOpen = true }
+                        )
                         RestTimerActions(
                             selectedText = selectedText,
                             selectedDuration = selectedDuration,
+                            presetMenuOpen = presetMenuOpen,
+                            onPresetMenuOpenChange = { presetMenuOpen = it },
                             onPresetSelected = onPresetSelected,
                             onAdd30 = addThirty,
                             onSkip = onSkip
                         )
                     }
                 }
-                // Indrykket, så pillens 32dp-hjørner ikke klipper stregen; den ligger under knapperne.
-                val motion = motionEnabled()
-                val smoothProgress = rememberFrameProgress(elapsed, totalDuration, remainingMs, motion)
-                RestTimerProgress(
-                    progressState = smoothProgress,
-                    pulse = motion && shouldPulse(secondsRemaining),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        // design-rules:allow GRID-4dp — 2dp lodret luft under stregen i 32dp-pillen (uændret fra før #114)
-                        .padding(horizontal = TimerProgressInset, vertical = 2.dp)
-                )
             }
         }
     }
 }
 
-/** Kun tiden; ejeren afviste "Rest"-labelen (#89). DS-007: aflæsningen er `onSurface`, ikke en handling. */
+/** Kun tiden; ejeren afviste "Rest"-labelen (#89). DS-007: aflæsningen er `onSurface`; tap åbner presets (UX-04). */
 @Composable
-private fun TimerReadout(timeText: String, description: String = "Rest time remaining $timeText") {
-    Text(
-        text = timeText,
-        style = MaterialTheme.typography.displayLarge,
-        color = timerReadoutColor(MaterialTheme.colorScheme),
-        modifier = Modifier.semantics { contentDescription = description }
-    )
+private fun TimerReadout(
+    timeText: String,
+    description: String = "Rest time remaining $timeText",
+    color: Color = timerReadoutColor(MaterialTheme.colorScheme),
+    onClick: (() -> Unit)? = null
+) {
+    val haptic = LocalHapticFeedback.current
+    val baseModifier = if (onClick != null) {
+        Modifier
+            .clip(ActionShape)
+            .clickable(
+                onClickLabel = "Change rest interval",
+                role = Role.Button,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onClick()
+                }
+            )
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp)
+    } else {
+        Modifier
+    }
+    Box(modifier = baseModifier, contentAlignment = Alignment.CenterStart) {
+        Text(
+            text = timeText,
+            style = MaterialTheme.typography.displayLarge,
+            color = color,
+            modifier = Modifier.semantics { contentDescription = description }
+        )
+    }
 }
 
 /** DS-007: primærfarven betyder "tryk her"; aflæsningen er et tal og bærer tekstfarven. */
@@ -318,12 +366,16 @@ private val TimerActionHeight = PrimaryActionHeight
 private val TimerBarVerticalPadding = 8.dp
 private val TimerBarMinHeight = TimerActionHeight + TimerBarVerticalPadding * 2
 private val TimerActionEndPadding = 8.dp
-private val TimerProgressInset = 24.dp
+private const val RestFillAlphaLight = 0.12f
+private const val RestFillAlphaDark = 0.14f
+private const val CustomRestMinSeconds = 15
+private const val CustomRestMaxSeconds = 600
+private const val CustomRestStepSeconds = 15
 
 /** UX-003: én fast bundplads; hvilebaren, "færdig"-baren og afslut-baren skifter med crossfade i samme højde. */
 internal val WorkoutBottomSlotHeight = TimerBarMinHeight + TimerBarVerticalPadding
 
-/** UX-004: kvittering efter 0:00 — samme flade som hvilebaren, men med ét "Done" i stedet for knapklyngen. */
+/** UX-004/UX-04 (#144.5): tydeligt grønt "klar til løft"-skift ved overtid med blød tertiaryContainer og klar Done-CTA. */
 @Composable
 private fun RestTimerDoneBar(
     secondsAgo: Int,
@@ -341,61 +393,58 @@ private fun RestTimerDoneBar(
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
         Surface(
-            color = scheme.surfaceContainerHigh,
+            color = scheme.tertiaryContainer,
             shape = TimerBarShape,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                if (stackActions) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = TimerBarMinHeight)
-                            .padding(
-                                start = 16.dp,
-                                end = TimerActionEndPadding,
-                                top = TimerBarVerticalPadding,
-                                bottom = TimerBarVerticalPadding
-                            ),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+            if (stackActions) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = TimerBarMinHeight)
+                        .padding(
+                            start = 16.dp,
+                            end = TimerActionEndPadding,
+                            top = TimerBarVerticalPadding,
+                            bottom = TimerBarVerticalPadding
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TimerReadout(
+                        timeText = timeText,
+                        description = description,
+                        color = scheme.onTertiaryContainer
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd
                     ) {
-                        TimerReadout(timeText = timeText, description = description)
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.CenterEnd
-                        ) {
-                            DoneButton(onDone)
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = TimerBarMinHeight)
-                            .padding(
-                                start = 16.dp,
-                                end = TimerActionEndPadding,
-                                top = TimerBarVerticalPadding,
-                                bottom = TimerBarVerticalPadding
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TimerReadout(timeText = timeText, description = description)
                         DoneButton(onDone)
                     }
                 }
-                RestTimerProgress(
-                    progressState = remember { mutableFloatStateOf(1f) },
-                    pulse = false,
+            } else {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        // design-rules:allow GRID-4dp — samme 2dp luft under stregen som hvilebaren
-                        .padding(horizontal = TimerProgressInset, vertical = 2.dp)
-                )
+                        .heightIn(min = TimerBarMinHeight)
+                        .padding(
+                            start = 16.dp,
+                            end = TimerActionEndPadding,
+                            top = TimerBarVerticalPadding,
+                            bottom = TimerBarVerticalPadding
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TimerReadout(
+                        timeText = timeText,
+                        description = description,
+                        color = scheme.onTertiaryContainer
+                    )
+                    DoneButton(onDone)
+                }
             }
         }
     }
@@ -403,12 +452,22 @@ private fun RestTimerDoneBar(
 
 @Composable
 private fun DoneButton(onDone: () -> Unit) {
-    RestTimerActionButton(
+    val scheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    IronLogPrimaryButton(
         text = "Done",
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onDone()
+        },
+        height = TimerActionHeight,
         shape = PillShape,
-        horizontalPadding = 16.dp,
-        contentLabel = "Dismiss rest timer",
-        onClick = onDone
+        colors = ButtonDefaults.buttonColors(
+            containerColor = scheme.tertiary,
+            contentColor = scheme.onTertiary
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        modifier = Modifier.semantics { contentDescription = "Dismiss rest timer" }
     )
 }
 
@@ -416,6 +475,8 @@ private fun DoneButton(onDone: () -> Unit) {
 private fun RestTimerActions(
     selectedText: String,
     selectedDuration: Int,
+    presetMenuOpen: Boolean,
+    onPresetMenuOpenChange: (Boolean) -> Unit,
     onPresetSelected: (Int) -> Unit,
     onAdd30: () -> Unit,
     onSkip: () -> Unit,
@@ -423,7 +484,10 @@ private fun RestTimerActions(
     arrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp)
 ) {
     val haptic = LocalHapticFeedback.current
-    var presetMenuOpen by remember { mutableStateOf(false) }
+    var customExpanded by remember { mutableStateOf(false) }
+    var customSeconds by remember(selectedDuration) {
+        mutableIntStateOf(selectedDuration.coerceIn(CustomRestMinSeconds, CustomRestMaxSeconds))
+    }
 
     Row(
         modifier = modifier,
@@ -436,11 +500,16 @@ private fun RestTimerActions(
                 shape = timerActionShape(roundStart = true, roundEnd = false),
                 horizontalPadding = 12.dp,
                 contentLabel = "Change rest interval, $selectedText",
-                onClick = { presetMenuOpen = true }
+                onClick = { onPresetMenuOpenChange(true) }
             )
+            // Anchor-knappen sidder 8dp inde i baren, så -16dp løfter menuen ~8dp fri af barens overkant.
             IronLogOverflowMenu(
                 expanded = presetMenuOpen,
-                onDismissRequest = { presetMenuOpen = false }
+                onDismissRequest = {
+                    customExpanded = false
+                    onPresetMenuOpenChange(false)
+                },
+                offset = DpOffset(0.dp, (-16).dp)
             ) {
                 RestTimePresets.forEach { preset ->
                     DropdownMenuItem(
@@ -465,25 +534,106 @@ private fun RestTimerActions(
                         onClick = {
                             haptic.perform(TouchRole.TICK)
                             onPresetSelected(preset)
-                            presetMenuOpen = false
+                            customExpanded = false
+                            onPresetMenuOpenChange(false)
                         }
                     )
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                val isCustomSelected = selectedDuration !in RestTimePresets
+                if (!customExpanded) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = if (isCustomSelected) "Custom (${formatRestTime(selectedDuration)})" else "Custom",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isCustomSelected) FontWeight(650) else FontWeight.Normal
+                            )
+                        },
+                        trailingIcon = if (isCustomSelected) {
+                            {
+                                Icon(
+                                    Lucide.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        } else null,
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            customSeconds = selectedDuration.coerceIn(CustomRestMinSeconds, CustomRestMaxSeconds)
+                            customExpanded = true
+                        }
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IndustrialStepperButton(
+                            icon = Lucide.Minus,
+                            onClick = {
+                                customSeconds = (customSeconds - CustomRestStepSeconds)
+                                    .coerceAtLeast(CustomRestMinSeconds)
+                            },
+                            enabled = customSeconds > CustomRestMinSeconds,
+                            repeatable = true,
+                            label = "Decrease custom rest"
+                        )
+                        Text(
+                            text = formatRestTime(customSeconds),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        IndustrialStepperButton(
+                            icon = Lucide.Plus,
+                            onClick = {
+                                customSeconds = (customSeconds + CustomRestStepSeconds)
+                                    .coerceAtMost(CustomRestMaxSeconds)
+                            },
+                            enabled = customSeconds < CustomRestMaxSeconds,
+                            repeatable = true,
+                            label = "Increase custom rest"
+                        )
+                        IronLogPrimaryButton(
+                            text = "Set",
+                            onClick = {
+                                haptic.perform(TouchRole.COMMIT)
+                                onPresetSelected(customSeconds)
+                                customExpanded = false
+                                onPresetMenuOpenChange(false)
+                            },
+                            height = SecondaryActionHeight,
+                            contentPadding = PaddingValues(horizontal = 12.dp)
+                        )
+                    }
                 }
             }
         }
         RestTimerActionButton(
             text = "+30",
-            shape = timerActionShape(roundStart = false, roundEnd = false),
+            shape = timerActionShape(roundStart = false, roundEnd = true),
             horizontalPadding = 12.dp,
             contentLabel = "Add 30 seconds",
             onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
         )
-        RestTimerActionButton(
+        Spacer(Modifier.width(8.dp))
+        IronLogTertiaryButton(
             text = "Skip",
-            shape = timerActionShape(roundStart = false, roundEnd = true),
-            horizontalPadding = 16.dp,
-            contentLabel = "Skip rest",
-            onClick = { haptic.perform(TouchRole.TICK); onSkip() }
+            onClick = { haptic.perform(TouchRole.TICK); onSkip() },
+            height = TimerActionHeight,
+            shape = PillShape,
+            border = null,
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            modifier = Modifier
+                .widthIn(min = 48.dp)
+                .semantics { contentDescription = "Skip rest" }
         )
     }
 }
@@ -561,15 +711,16 @@ private fun rememberFrameProgress(
 }
 
 @Composable
-private fun RestTimerProgress(
+private fun RestTimerBackgroundFill(
     progressState: State<Float>,
     pulse: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
     val pulseAlphaState: State<Float>? = if (pulse) {
         rememberInfiniteTransition(label = "restPulse").animateFloat(
             initialValue = 1f,
-            targetValue = 0.7f,
+            targetValue = 0.65f,
             animationSpec = infiniteRepeatable(
                 tween(durationMillis = PulseHalfPeriodMs, easing = LinearEasing),
                 RepeatMode.Reverse
@@ -577,27 +728,20 @@ private fun RestTimerProgress(
             label = "restPulseAlpha"
         )
     } else null
-    val used = MaterialTheme.colorScheme.primary
-    val remaining = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+    val baseAlpha = if (isDark) RestFillAlphaDark else RestFillAlphaLight
+    val fillColor = MaterialTheme.colorScheme.primary
     Box(
-        modifier = modifier
-            .height(3.dp)
-            .graphicsLayer { alpha = pulseAlphaState?.value ?: 1f }
-            .drawBehind {
-                val stroke = size.height
-                val y = stroke / 2f
-                val start = 0f
-                val end = size.width
-                val fraction = progressState.value.coerceIn(0f, 1f)
-                val split = start + (end - start) * fraction
-                when {
-                    fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke)
-                    fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke)
-                    else -> {
-                        drawLine(used, Offset(start, y), Offset(split, y), stroke)
-                        drawLine(remaining, Offset(split, y), Offset(end, y), stroke)
-                    }
-                }
-            }
+        modifier = modifier.drawBehind {
+            val fraction = progressState.value.coerceIn(0f, 1f)
+            if (fraction <= 0f) return@drawBehind
+            val fillWidth = size.width * fraction
+            val alpha = baseAlpha * (pulseAlphaState?.value ?: 1f)
+            drawRoundRect(
+                color = fillColor.copy(alpha = alpha),
+                topLeft = Offset.Zero,
+                size = Size(fillWidth, size.height),
+                cornerRadius = CornerRadius(16.dp.toPx())
+            )
+        }
     )
 }
