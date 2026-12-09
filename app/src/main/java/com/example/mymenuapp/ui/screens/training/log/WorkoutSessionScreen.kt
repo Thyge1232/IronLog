@@ -83,8 +83,8 @@ sealed interface EmptyWorkoutAction {
     data class DeleteWorkout(val date: LocalDate) : EmptyWorkoutAction
 }
 
-/** Fade over numpad-kanten: listen glider ud i baggrunden i stedet for et hårdt klip. */
-private val NumpadEdgeFade = 32.dp
+/** Fade over numpad-kanten: smal så det aktive sæt på 640dp ikke fader ud under scrimmen (UX-03). */
+private val NumpadEdgeFade = 16.dp
 private val EMPTY_WORKOUT_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
@@ -192,8 +192,8 @@ fun WorkoutSessionScreen(
         }
     }
 
-    // LX6: NumpadHeight is derived where the pad is built; this is only the clearance.
-    val numpadClearance = 16.dp
+    // LX6/UX-03: NumpadHeight + NumpadEchoHeight plus 24dp luft, så aktivt sæt står fri af pad og scrim.
+    val numpadClearance = 24.dp
     // LX25: the pad's echo strip adds exactly NumpadEchoHeight to the room the list reserves.
     // K3-04: the weight warning adds up to two lines above the keys, so it must be reserved too.
     val warningReserve = if (inputProjection.hasWarning) {
@@ -297,7 +297,7 @@ fun WorkoutSessionScreen(
                         top = 0.dp,
                         start = ScreenPadding,
                         end = ScreenPadding,
-                        bottom = 16.dp
+                        bottom = if (inputProjection.hasActiveInput) 32.dp else 16.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

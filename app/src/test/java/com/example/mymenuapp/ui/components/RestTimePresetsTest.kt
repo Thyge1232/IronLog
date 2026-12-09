@@ -9,7 +9,7 @@ class RestTimePresetsTest {
 
     @Test
     fun `presets run from one to five minutes in order`() {
-        assertEquals(listOf(60, 90, 120, 180, 240, 300), RestTimePresets)
+        assertEquals(listOf(60, 90, 120, 150, 180, 240, 300), RestTimePresets)
         assertTrue(RestTimePresets.zipWithNext().all { (a, b) -> a < b })
     }
 

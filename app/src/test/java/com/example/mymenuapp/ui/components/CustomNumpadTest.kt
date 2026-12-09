@@ -11,7 +11,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -248,10 +247,11 @@ class CustomNumpadTest {
         show()
 
         compose.onNodeWithText("Next").assertIsDisplayed()
-        compose.onNodeWithText("Done").assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsDisplayed()
         compose.onAllNodesWithText("Next set").assertCountEquals(0)
+        compose.onAllNodesWithText("Done").assertCountEquals(0)
         compose.onAllNodesWithText("NEXT").assertCountEquals(0)
-        compose.onAllNodesWithText("DONE").assertCountEquals(0)
+        compose.onAllNodesWithText("SAVE").assertCountEquals(0)
     }
 
     @Test
@@ -262,7 +262,7 @@ class CustomNumpadTest {
     }
 
     @Test
-    fun `trin-tasterne staar i samme kolonne og Done er ikke nabo til dem`() {
+    fun `mobil cifferorden og plus over minus med Save skilt fra trin`() {
         show(
             defaultConfig().copy(
                 contextStepAdd = "+2.5",
@@ -272,42 +272,30 @@ class CustomNumpadTest {
 
         val add = compose.onNodeWithText("+2.5").getUnclippedBoundsInRoot()
         val sub = compose.onNodeWithText("−2.5").getUnclippedBoundsInRoot()
+        val next = compose.onNodeWithText("Next").getUnclippedBoundsInRoot()
         val backspace = compose.onNodeWithContentDescription("Backspace").getUnclippedBoundsInRoot()
-        val done = compose.onNodeWithText("Done").getUnclippedBoundsInRoot()
+        val save = compose.onNodeWithText("Save").getUnclippedBoundsInRoot()
         val decimal = compose.onNodeWithText(".").getUnclippedBoundsInRoot()
         val zero = compose.onNodeWithText("0").getUnclippedBoundsInRoot()
-        val three = compose.onNodeWithText("3").getUnclippedBoundsInRoot()
+        val one = compose.onNodeWithText("1").getUnclippedBoundsInRoot()
+        val two = compose.onNodeWithText("2").getUnclippedBoundsInRoot()
+        val four = compose.onNodeWithText("4").getUnclippedBoundsInRoot()
+        val seven = compose.onNodeWithText("7").getUnclippedBoundsInRoot()
 
-        assertEquals(
-            "«−» og «+» skal stå i samme kolonne",
-            sub.left.value,
-            add.left.value,
-            0.5f
-        )
-        assertTrue("«+» skal stå under «−»", add.top > sub.bottom)
-        assertEquals(
-            "trin-kolonnen skal fortsætte i backspace, ikke i Done",
-            add.left.value,
-            backspace.left.value,
-            0.5f
-        )
-        assertEquals(
-            "Done skal stå i bundrækken",
-            zero.top.value,
-            done.top.value,
-            0.5f
-        )
-        assertTrue(
-            "et skævt tryk på Done må ikke ramme en trinknap (backspace bund ${backspace.bottom}, Done top ${done.top})",
-            done.top >= backspace.bottom
-        )
-        assertEquals(
-            "«.» skal stå i fjerde række, tredje kolonne",
-            three.left.value,
-            decimal.left.value,
-            0.5f
-        )
+        assertEquals("«1» og «2» skal dele øverste række", one.top.value, two.top.value, 0.5f)
+        assertTrue("1-2-3 skal ligge over 4-5-6", four.top > one.bottom)
+        assertTrue("4-5-6 skal ligge over 7-8-9", seven.top > four.bottom)
+        assertEquals("«+» og «−» skal stå i samme kolonne", add.left.value, sub.left.value, 0.5f)
+        assertTrue("«+» skal stå over «−»", sub.top > add.bottom)
+        assertEquals("Next skal dele fjerde kolonne med trinene", sub.left.value, next.left.value, 0.5f)
+        assertTrue("Next skal stå under «−»", next.top > sub.bottom)
+        assertEquals("Save skal stå i bundrækken", zero.top.value, save.top.value, 0.5f)
+        assertEquals("Save skal dele fjerde kolonne med Next", next.left.value, save.left.value, 0.5f)
+        assertTrue("Save skal være skilt fra trinene af Next", save.top >= next.bottom)
+        assertEquals("«.» skal stå i fjerde række, første kolonne", seven.left.value, decimal.left.value, 0.5f)
         assertEquals("«.» skal dele række med 0", zero.top.value, decimal.top.value, 0.5f)
+        assertEquals("⌫ skal dele række med 0", zero.top.value, backspace.top.value, 0.5f)
+        assertTrue("⌫ skal stå til højre for 0", backspace.left > zero.right)
     }
 
     @Test
@@ -321,10 +309,10 @@ class CustomNumpadTest {
 
         assertEquals(288.dp, NumpadHeight)
         listOf(
-            "7", "8", "9",
-            "4", "5", "6", ".",
-            "1", "2", "3", "-2.5",
-            "Next", "0", "+2.5", "Done"
+            "1", "2", "3", "+2.5",
+            "4", "5", "6", "−2.5",
+            "7", "8", "9", "Next",
+            ".", "0", "Save"
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithContentDescription("Backspace").assertIsDisplayed()
     }
@@ -432,7 +420,7 @@ class CustomNumpadTest {
             )
         )
 
-        val rows = listOf("7", "4", "1", "0")
+        val rows = listOf("1", "4", "7", "0")
             .map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
         rows.forEach { row ->
             assertEquals("hver tast skal stadig vaere 56dp hoej", 56.dp.value, row.height.value, 0.5f)
@@ -457,7 +445,7 @@ class CustomNumpadTest {
         assertEquals(1, cancelled)
         assertEquals(0, done)
 
-        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Save").performClick()
         assertEquals(1, done)
     }
 
@@ -467,7 +455,7 @@ class CustomNumpadTest {
 
         val cancel = compose.onNodeWithText("Cancel").getUnclippedBoundsInRoot()
         val backspace = compose.onNodeWithContentDescription("Backspace").getUnclippedBoundsInRoot()
-        val firstKey = compose.onNodeWithText("7").getUnclippedBoundsInRoot()
+        val firstKey = compose.onNodeWithText("1").getUnclippedBoundsInRoot()
 
         assertTrue(
             "Cancel-target ${cancel.width} x ${cancel.height} skal vaere mindst 48 x 48dp",
@@ -505,21 +493,16 @@ class CustomNumpadTest {
         return requireNotNull(probe)
     }
 
-    private fun assertStepAndNextAreOutlined(dark: Boolean) {
+    private fun assertActionTilesAreBorderlessAndDarkerThanDigits(dark: Boolean) {
         val probe = probeKeys(dark)
-        listOf(NumpadKeyRole.STEP, NumpadKeyRole.NEXT).forEach { role ->
+        val digit = probe.colors.getValue(NumpadKeyRole.DIGIT)
+        listOf(NumpadKeyRole.STEP, NumpadKeyRole.BACKSPACE, NumpadKeyRole.NEXT).forEach { role ->
             val colors = probe.colors.getValue(role)
-            assertNotEquals(
-                "$role maa ikke bruge secondaryContainer (1,0:1 mod tasten)",
-                probe.scheme.secondaryContainer,
-                colors.container
-            )
-            assertEquals("$role skal dele flade med pad'en", probe.scheme.surfaceContainerHigh, colors.container)
-            val border = requireNotNull(colors.border) { "$role mangler kontrolkant" }
-            val borderColor = (border.brush as SolidColor).value
+            assertNull("$role maa ikke have haard 1dp-ramme", colors.border)
+            assertNotEquals("$role skal adskille sig tonalt fra cifferfliser", digit.container, colors.container)
             assertTrue(
-                "$role-kant skal maale mindst 3:1, var ${contrast(borderColor, colors.container)}",
-                contrast(borderColor, colors.container) >= 3.0
+                "$role-flade skal vaere moerkere end cifferflisen",
+                luminance(colors.container) < luminance(digit.container)
             )
             assertTrue(
                 "$role-tekst skal maale mindst 4,5:1, var ${contrast(colors.content, colors.container)}",
@@ -528,33 +511,33 @@ class CustomNumpadTest {
         }
     }
 
-    private fun assertDigitsKeepFilledSurface(dark: Boolean) {
+    private fun assertDigitsAreBorderlessWithContrast(dark: Boolean) {
         val probe = probeKeys(dark)
         val digit = probe.colors.getValue(NumpadKeyRole.DIGIT)
-        assertEquals(probe.scheme.surfaceContainerHighest, digit.container)
+        assertNull("taltasten maa ikke have haard 1dp-ramme", digit.border)
         assertEquals(probe.scheme.onSurface, digit.content)
-        // A11Y-010: fladen er den samme som sæt-cellens, så kanten skal bære, at det er en tast.
-        val border = requireNotNull(digit.border) { "taltasten mangler kontrolkant (A11Y-010)" }
-        val borderColor = (border.brush as SolidColor).value
-        assertEquals(probe.scheme.outline, borderColor)
-        assertNotEquals(probe.scheme.outlineVariant, borderColor)
         assertTrue(
-            "taltastens kant skal maale mindst 3:1, var ${contrast(borderColor, digit.container)}",
-            contrast(borderColor, digit.container) >= 3.0
+            "taltastens tekst skal maale mindst 4,5:1, var ${contrast(digit.content, digit.container)}",
+            contrast(digit.content, digit.container) >= 4.5
         )
+        assertNotEquals("taltasten skal loeftes fra pad'ens flade", probe.scheme.surfaceContainerHigh, digit.container)
     }
 
     @Test
-    fun `trin- og naestetaster har kontrolkant i lyst tema`() = assertStepAndNextAreOutlined(dark = false)
+    fun `aktionsfliser er rammelose og moerkere end cifre i lyst tema`() =
+        assertActionTilesAreBorderlessAndDarkerThanDigits(dark = false)
 
     @Test
-    fun `trin- og naestetaster har kontrolkant i moerkt tema`() = assertStepAndNextAreOutlined(dark = true)
+    fun `aktionsfliser er rammelose og moerkere end cifre i moerkt tema`() =
+        assertActionTilesAreBorderlessAndDarkerThanDigits(dark = true)
 
     @Test
-    fun `taltaster har 3 til 1 kant i lyst tema`() = assertDigitsKeepFilledSurface(dark = false)
+    fun `taltaster er rammelose og har hoej kontrast i lyst tema`() =
+        assertDigitsAreBorderlessWithContrast(dark = false)
 
     @Test
-    fun `taltaster har 3 til 1 kant i moerkt tema`() = assertDigitsKeepFilledSurface(dark = true)
+    fun `taltaster er rammelose og har hoej kontrast i moerkt tema`() =
+        assertDigitsAreBorderlessWithContrast(dark = true)
 }
 
 @RunWith(AndroidJUnit4::class)

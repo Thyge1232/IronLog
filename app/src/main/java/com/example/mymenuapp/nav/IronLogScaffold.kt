@@ -17,10 +17,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -43,12 +45,14 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -86,6 +90,7 @@ import dev.chrisbanes.haze.HazeState
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
@@ -94,6 +99,9 @@ import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.navigationBlue
@@ -110,6 +118,7 @@ import kotlin.reflect.KClass
 
 private val DELETE_DIALOG_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val EMPTY_SCAFFOLD_STATE_FLOW = flowOf(ScaffoldUiState())
+private val EMPTY_LIVE_STATUS_FLOW = flowOf<LiveSessionStatus?>(null)
 private val FALSE_FLOW = flowOf(false)
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
@@ -154,6 +163,27 @@ fun IronLogScaffold(navController: NavHostController) {
         logViewModel?.scaffoldUiState ?: EMPTY_SCAFFOLD_STATE_FLOW
     }
     val scaffoldState by scaffoldStateFlow.collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
+    val liveStatusFlow = remember(logViewModel) {
+        logViewModel?.state?.map { s ->
+            val page = s.pageCache[s.currentPageDate]
+            val workout = page?.workout
+            val exercises = page?.exercises
+            if (workout == null || workout.isCompleted || exercises.isNullOrEmpty() || s.isSessionFinished) {
+                null
+            } else {
+                var logged = 0
+                var total = 0
+                for (ex in exercises) {
+                    for (set in ex.sets) {
+                        total++
+                        if (set.isCompleted) logged++
+                    }
+                }
+                if (total <= 0) null else LiveSessionStatus(logged, total, s.sessionStartTime)
+            }
+        }?.distinctUntilChanged() ?: EMPTY_LIVE_STATUS_FLOW
+    }
+    val liveSessionStatus by liveStatusFlow.collectAsStateWithLifecycle(initialValue = null)
     val isOnBuilderGraph = currentDestination?.hierarchy?.any {
         it.hasRoute(Screen.ProgramOverview::class)
     } == true
@@ -297,6 +327,9 @@ fun IronLogScaffold(navController: NavHostController) {
                     subtitle = header.subtitle,
                     state = scaffoldState,
                     canFinish = canFinish,
+                    liveSessionStatus = liveSessionStatus.takeIf {
+                        scaffoldState.hasActiveWorkout && !scaffoldState.isSessionFinished
+                    },
                     timerPill = {
                         TopBarTimerPill(
                             timerManager = timerManager,
@@ -625,6 +658,27 @@ internal fun WorkoutBottomSlot(
 internal fun countLoggedSets(page: WorkoutPageState?): Int =
     page?.exercises?.sumOf { exercise -> exercise.sets.count { it.isCompleted } } ?: 0
 
+internal data class LiveSessionStatus(
+    val loggedSets: Int,
+    val totalSets: Int,
+    val sessionStartTimeMs: Long = 0L
+)
+
+/** UX-26: kompakt live pas-status ("42 min · 9/14 sets" eller "0/14 sets" før første sæt). */
+internal fun formatLiveSessionStatus(
+    loggedSets: Int,
+    totalSets: Int,
+    elapsedMinutes: Int?
+): String? {
+    if (totalSets <= 0) return null
+    val setsText = "$loggedSets/$totalSets sets"
+    return if (elapsedMinutes != null && elapsedMinutes >= 0) {
+        "$elapsedMinutes min · $setsText"
+    } else {
+        setsText
+    }
+}
+
 /** LOGIC-008/DS-001: Today-fanens hoved. Titlen er fanens navn, ikke programmet. */
 internal data class LogTopBarHeader(val title: String, val subtitle: String?)
 
@@ -686,124 +740,186 @@ internal fun WorkoutLogTopBar(
     onEditTargetsClick: () -> Unit,
     onEditSetsClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    timerPill: (@Composable () -> Unit)? = null
+    timerPill: (@Composable () -> Unit)? = null,
+    liveSessionStatus: LiveSessionStatus? = null
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    CompactIndustrialTopBar(
-        title = title,
-        subtitle = subtitle,
-        // DS-001/DESIGN.md:324: Today er en rodfane og bærer derfor 32 sp-titlen, ikke underskærmens 18 sp.
-        titleStyle = MaterialTheme.typography.displaySmall,
-        modifier = Modifier.statusBarsPadding(),
-        actions = {
-            if (timerPill != null) {
-                timerPill()
-            } else if (timerSecondsRemaining != null) {
-                TimerPillBadge(timerSecondsRemaining)
-            }
-            Box {
-                IconButton(
-                    onClick = { showMenu = true },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        Icons.Default.MoreVert,
-                        contentDescription = "More options",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                IronLogOverflowMenu(
-                    expanded = showMenu,
-                    onDismissRequest = { showMenu = false }
-                ) {
-                    if (state.hasActiveWorkout && canFinish) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "Finish workout",
-                                    fontWeight = FontWeight(650),
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Lucide.Check,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onFinishClick()
-                            }
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            CompactIndustrialTopBar(
+                title = title,
+                subtitle = subtitle,
+                // DS-001/DESIGN.md:324: Today er en rodfane og bærer derfor 32 sp-titlen, ikke underskærmens 18 sp.
+                titleStyle = MaterialTheme.typography.displaySmall,
+                actions = {
+                    if (state.isEditingCompletedSession) {
+                        IronLogPrimaryButton(
+                            text = "Done",
+                            onClick = onEditSetsClick,
+                            height = SecondaryActionHeight,
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text("Weekly muscle targets") },
-                        leadingIcon = {
+                    if (timerPill != null) {
+                        timerPill()
+                    } else if (timerSecondsRemaining != null) {
+                        TimerPillBadge(timerSecondsRemaining)
+                    }
+                    Box {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Icon(
-                                Icons.Default.Tune,
-                                null,
-                                modifier = Modifier.size(18.dp)
+                                Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
                             )
-                        },
-                        onClick = {
-                            showMenu = false
-                            onEditTargetsClick()
                         }
-                    )
-                    // R4/PSM-12: Edit sets vises når sessionen kan redigeres.
-                    if (state.canEditSets) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(if (state.isEditingCompletedSession) "Done editing" else "Edit sets")
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    if (state.isEditingCompletedSession) Lucide.Check else Lucide.Pencil,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
+                        IronLogOverflowMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false }
+                        ) {
+                            if (state.hasActiveWorkout && canFinish) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            "Finish workout",
+                                            fontWeight = FontWeight(650),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Lucide.Check,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        onFinishClick()
+                                    }
                                 )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onEditSetsClick()
                             }
-                        )
-                    }
-                    // UX-010: deletion needs a deliberate unlock via Edit sets; an unfinished day
-                    // shares the slot for discarding the session it already logged.
-                    val destructiveAction = workoutDestructiveAction(state)
-                    if (destructiveAction != null) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    destructiveAction.menuLabel,
-                                    color = MaterialTheme.colorScheme.error
+                            DropdownMenuItem(
+                                text = { Text("Weekly muscle targets") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.Tune,
+                                        null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onEditTargetsClick()
+                                }
+                            )
+                            // R4/PSM-12: Edit sets vises når sessionen kan redigeres.
+                            if (state.canEditSets) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(if (state.isEditingCompletedSession) "Done editing" else "Edit sets")
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (state.isEditingCompletedSession) Lucide.Check else Lucide.Pencil,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        onEditSetsClick()
+                                    }
                                 )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Lucide.Trash2,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onDeleteClick()
                             }
-                        )
+                            // UX-010: deletion needs a deliberate unlock via Edit sets; an unfinished day
+                            // shares the slot for discarding the session it already logged.
+                            val destructiveAction = workoutDestructiveAction(state)
+                            if (destructiveAction != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            destructiveAction.menuLabel,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Lucide.Trash2,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showMenu = false
+                                        onDeleteClick()
+                                    }
+                                )
+                            }
+                        }
                     }
+                    SettingsTopBarAction(onClick = onSettingsClick)
                 }
+            )
+            if (liveSessionStatus != null && state.hasActiveWorkout && !state.isSessionFinished) {
+                LiveSessionStatusLine(status = liveSessionStatus)
             }
-            SettingsTopBarAction(onClick = onSettingsClick)
         }
-    )
+    }
+}
+
+@Composable
+private fun LiveSessionStatusLine(
+    status: LiveSessionStatus,
+    nowMillisProvider: () -> Long = System::currentTimeMillis
+) {
+    var nowMs by remember(status.sessionStartTimeMs) { mutableLongStateOf(nowMillisProvider()) }
+    LaunchedEffect(status.sessionStartTimeMs) {
+        if (status.sessionStartTimeMs <= 0L) return@LaunchedEffect
+        while (true) {
+            nowMs = nowMillisProvider()
+            delay(15_000L)
+        }
+    }
+    val elapsedMinutes = if (status.sessionStartTimeMs > 0L) {
+        ((nowMs - status.sessionStartTimeMs) / 60_000L).toInt().coerceAtLeast(0)
+    } else {
+        null
+    }
+    val label = formatLiveSessionStatus(status.loggedSets, status.totalSets, elapsedMinutes) ?: return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            shape = PillShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+    }
 }
 
 @Composable

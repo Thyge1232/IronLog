@@ -293,6 +293,13 @@ class ShellChromeRulesTest {
         )
     }
 
+    @Test
+    fun `live pas-status formateres med tid og saettaeller`() {
+        assertNull(formatLiveSessionStatus(loggedSets = 0, totalSets = 0, elapsedMinutes = 10))
+        assertEquals("0/14 sets", formatLiveSessionStatus(loggedSets = 0, totalSets = 14, elapsedMinutes = null))
+        assertEquals("42 min · 9/14 sets", formatLiveSessionStatus(loggedSets = 9, totalSets = 14, elapsedMinutes = 42))
+    }
+
     private fun periodization() = ProgramPeriodization(
         programId = 1L,
         programName = "Upper Lower",

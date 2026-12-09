@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RemoveCircle
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.clipShape
@@ -82,6 +86,10 @@ internal val SetLabelColumnWidth = 72.dp
 internal val SetGridGap = 8.dp
 internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
+/** UX-03: ekstra bredde til 4+ tegns vægte (102.5) i KG-kolonnen. */
+internal const val SetWeightColumnWeight = 1.15f
+internal const val SetRepsColumnWeight = 0.925f
+internal const val SetRpeColumnWeight = 0.925f
 private val NextSetMarkerSize = 6.dp
 
 /** Over 1,0× forkortes rollen i de 72dp; markøren har egen 8dp-kolonne til venstre for teksten. */
@@ -212,6 +220,11 @@ fun UnifiedSetRow(
         setLogButtonLabel(isCompleted, set.setNumber, liveWeightText, liveRepsText, set.rpe?.let { formatRpe(it) })
     }
     val interactionSource = remember { MutableInteractionSource() }
+    val setNumberInteractionSource = remember { MutableInteractionSource() }
+    var setMenuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(isEditable) {
+        if (!isEditable) setMenuOpen = false
+    }
     val labelColor = setRowLabelColor(isHighlighted = isEditing || showNextSetMarker)
     val wrapSetLabel = LocalDensity.current.fontScale > SetLabelWrapFontScale
 
@@ -223,7 +236,21 @@ fun UnifiedSetRow(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.width(SetLabelColumnWidth)
+            modifier = Modifier
+                .width(SetLabelColumnWidth)
+                .heightIn(min = SetRowHeight)
+                .clip(SetCellShape)
+                .clickable(
+                    enabled = isEditable,
+                    interactionSource = setNumberInteractionSource,
+                    indication = ripple(bounded = true),
+                    onClickLabel = "Set ${set.setNumber} options",
+                    role = Role.Button,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        setMenuOpen = true
+                    }
+                )
         ) {
             if (showNextSetMarker) {
                 NextSetMarkerDot(Modifier.align(Alignment.CenterStart))
@@ -275,6 +302,32 @@ fun UnifiedSetRow(
                     maxLines = 1
                 )
             }
+            IronLogOverflowMenu(
+                expanded = setMenuOpen,
+                onDismissRequest = { setMenuOpen = false }
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = "Remove set ${set.setNumber}",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Lucide.Trash2,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        setMenuOpen = false
+                        haptic.perform(TouchRole.COMMIT)
+                        onDelete()
+                    }
+                )
+            }
         }
         Spacer(Modifier.width(SetGridGap))
         SwipeAdjustCell(
@@ -285,7 +338,7 @@ fun UnifiedSetRow(
             setNumber = set.setNumber,
             fallbackText = weightText,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
+            modifier = Modifier.weight(SetWeightColumnWeight).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
             step = weightIncrement,
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
@@ -302,7 +355,7 @@ fun UnifiedSetRow(
             setNumber = set.setNumber,
             fallbackText = repsText,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
+            modifier = Modifier.weight(SetRepsColumnWeight).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
             step = 1.0,
             targetValue = targetReps?.toDouble(),
             onCommit = { newValue ->
@@ -325,7 +378,7 @@ fun UnifiedSetRow(
             setNumber = set.setNumber,
             fallbackText = set.rpe?.let { formatRpe(it) } ?: EmptyCellValue,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
+            modifier = Modifier.weight(SetRpeColumnWeight).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
             step = 0.5,
             targetValue = targetRpe?.toDouble(),
             onCommit = { newValue ->
