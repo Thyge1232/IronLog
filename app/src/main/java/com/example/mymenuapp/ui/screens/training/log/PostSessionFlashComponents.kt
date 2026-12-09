@@ -40,15 +40,18 @@ import com.composables.icons.lucide.Equal
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TrendingUp
 import com.composables.icons.lucide.TriangleAlert
+import com.composables.icons.lucide.Trophy
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatSetSummary
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
@@ -59,8 +62,11 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.onWarningContainer
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.warning
+import com.example.mymenuapp.ui.theme.warningContainer
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -81,7 +87,7 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 modifier = Modifier.weight(1f)
             )
             Text(
-                "written to the program",
+                "Auto-updated",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
@@ -89,12 +95,12 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 modifier = Modifier.weight(1f)
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         targets.forEachIndexed { index, target ->
             if (index > 0) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 HorizontalDivider(color = CardHairline)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(8.dp))
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -119,8 +125,7 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                VerdictLine(target = target)
-                Spacer(modifier = Modifier.weight(1f))
+                VerdictLine(target = target, modifier = Modifier.weight(1f))
                 // "30 →" sits above the target, not beside it: at 1.3× the verdict and the
                 // old weight together would leave the target clipped (A11Y-004).
                 Column(horizontalAlignment = Alignment.End) {
@@ -144,7 +149,7 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     )
                 }
             }
-            nextTargetNote(target)?.let { note ->
+            nextSessionExtraNote(target)?.let { note ->
                 Text(
                     text = note,
                     style = MaterialTheme.typography.bodySmall,
@@ -155,6 +160,10 @@ internal fun NextSessionCard(targets: List<NextSessionTargetUi>) {
         }
     }
 }
+
+/** Extra line below the row; Hold reasons are already merged into [verdictLabel]. */
+internal fun nextSessionExtraNote(target: NextSessionTargetUi): String? =
+    if (target.verdict == SessionVerdict.HOLD) null else nextTargetNote(target)
 
 /** The note under a row; null when the verdict and arrow already say it (UX-033). */
 internal fun nextTargetNote(target: NextSessionTargetUi): String? = when {
@@ -192,24 +201,35 @@ internal fun RecordsCard(
         val allTimeForHero = remember(summary, hero) {
             summary.liftDeltas.firstOrNull { it.name == hero }
         }
-        // Equal deltas mean the block best was already the all-time best, so beating it is both.
-        val isAllTimePr = isNonTestingPhase && delta > 0.0 && allTimeForHero != null &&
+        val blockForHero = remember(summary, hero) {
+            summary.blockLiftDeltas.firstOrNull { it.name == hero }
+        }
+        val heroRecord = if (isNonTestingPhase && blockForHero != null) blockForHero else allTimeForHero
+        val isAllTimePr = delta > 0.0 && allTimeForHero != null &&
+            allTimeForHero.deltaKg > 0.0 &&
             formatSignedKg(delta) == formatSignedKg(allTimeForHero.deltaKg)
-        Spacer(modifier = Modifier.height(16.dp))
+        val isBlockPr = !isAllTimePr && delta > 0.0 && isNonTestingPhase
+        Spacer(modifier = Modifier.height(12.dp))
 
         val selectionReason = when {
             isAllTimePr -> "New all-time PR"
-            delta > 0.0 && isNonTestingPhase -> "New block PR"
+            isBlockPr -> "New block PR"
             delta > 0.0 -> "Top gain"
             else -> "Closest to best"
         }
 
         // The delta is a computed e1RM, not kilos added to the bar (UX-013).
         val deltaText = "${formatSignedKg(delta)} e1RM"
+        val prLabelColor = when {
+            isAllTimePr -> warning
+            delta > 0.0 -> MaterialTheme.colorScheme.onTertiaryContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
@@ -219,19 +239,25 @@ internal fun RecordsCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (delta > 0.0 && isNonTestingPhase) {
+                    if (isAllTimePr) {
+                        Icon(
+                            imageVector = Lucide.Trophy,
+                            contentDescription = null,
+                            tint = warning,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    } else if (delta > 0.0) {
                         Icon(
                             imageVector = Lucide.TrendingUp,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(14.dp)
                         )
                     }
                     Text(
                         text = selectionReason,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = prLabelColor
                     )
                 }
                 Text(
@@ -240,38 +266,18 @@ internal fun RecordsCard(
                     fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                heroRecord?.let(::recordSetLabel)?.let { setLine ->
+                    Text(
+                        text = setLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             KgDeltaChip(
                 text = deltaText,
-                role = if (delta > 0.0) SignalRole.SUCCESS else SignalRole.NEUTRAL
-            )
-        }
-
-        if (isAllTimePr) {
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(thickness = 1.dp, color = CardHairline)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Also a block PR",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
-            )
-        } else if (isNonTestingPhase && allTimeForHero != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(thickness = 1.dp, color = CardHairline)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "All-time — same lift",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "vs all-time best ${formatSignedKg(allTimeForHero.deltaKg)} e1RM",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2
+                role = if (delta > 0.0) SignalRole.SUCCESS else SignalRole.NEUTRAL,
+                isAllTimePr = isAllTimePr
             )
         }
 
@@ -298,26 +304,48 @@ internal fun RecordsCard(
                 } else {
                     Spacer(modifier = Modifier.height(4.dp))
                 }
+                val otherAllTime = summary.liftDeltas.firstOrNull { it.name == lift.name }
+                val otherIsAllTime = otherAllTime != null && otherAllTime.deltaKg > 0.0 &&
+                    formatSignedKg(lift.deltaKg) == formatSignedKg(otherAllTime.deltaKg)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = lift.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = lift.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                        recordSetLabel(lift)?.let { setLine ->
+                            Text(
+                                text = setLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     KgDeltaChip(
                         text = "${formatSignedKg(lift.deltaKg)} e1RM",
-                        role = SignalRole.SUCCESS
+                        role = SignalRole.SUCCESS,
+                        isAllTimePr = otherIsAllTime
                     )
                 }
             }
         }
     }
+}
+
+internal fun recordSetLabel(delta: AnalyticsCalculator.LiftDelta): String? {
+    val weight = delta.bestWeight?.takeIf { it > 0.0 } ?: return null
+    val reps = delta.bestReps?.takeIf { it > 0 } ?: return null
+    val e1rm = delta.bestE1rm?.takeIf { it > 0.0 } ?: return null
+    return "${formatSetSummary(weight, reps.toString())} · ${formatComputedKg(e1rm)} kg e1RM"
 }
 
 @Composable
@@ -417,9 +445,13 @@ private fun nextWeightIconColor(target: NextSessionTargetUi): Color {
 }
 
 @Composable
-private fun VerdictLine(target: NextSessionTargetUi) {
+private fun VerdictLine(
+    target: NextSessionTargetUi,
+    modifier: Modifier = Modifier
+) {
     val color = verdictStatusColor(target.verdict)
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -436,18 +468,31 @@ private fun VerdictLine(target: NextSessionTargetUi) {
             style = MaterialTheme.typography.bodySmall,
             color = color,
             maxLines = 1,
-            softWrap = false
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 internal fun verdictLabel(target: NextSessionTargetUi): String = when (target.verdict) {
     SessionVerdict.PROGRESS -> "Progress"
-    SessionVerdict.HOLD -> "Hold"
+    SessionVerdict.HOLD -> holdVerdictLabel(target)
     SessionVerdict.REGRESS -> if (target.failureStreak <= 0) {
         "Reps short"
     } else {
         "Reps short · ${failureStreakOrdinal(target.failureStreak)}"
+    }
+}
+
+private fun holdVerdictLabel(target: NextSessionTargetUi): String = when {
+    target.isRpeMissing -> "Hold · RPE missing"
+    else -> when (target.holdReason) {
+        HoldReason.SETS_SHORT -> "Hold · sets short"
+        HoldReason.REPS_SHORT -> "Hold · reps short"
+        HoldReason.EFFORT_OVER -> "Hold · RPE over"
+        HoldReason.UNDER_PRESCRIBED -> "Hold · weight low"
+        HoldReason.NO_GOVERNING_SET,
+        HoldReason.RPE_MISSING,
+        null -> "Hold"
     }
 }
 
@@ -478,12 +523,21 @@ private fun verdictStatusColor(verdict: SessionVerdict) =
 internal fun KgDeltaChip(
     text: String,
     role: SignalRole,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isAllTimePr: Boolean = false
 ) {
-    val isPr = role == SignalRole.SUCCESS
-    val containerColor = if (isPr) MaterialTheme.colorScheme.tertiaryContainer else signalPalette(role).tint
-    val contentColor = if (isPr) MaterialTheme.colorScheme.onTertiaryContainer else signalPalette(role).onTint
-    val borderStroke = if (isPr) null else signalPalette(role).border?.let { BorderStroke(1.dp, it) }
+    val isBlockPr = !isAllTimePr && role == SignalRole.SUCCESS
+    val containerColor = when {
+        isAllTimePr -> warningContainer
+        isBlockPr -> MaterialTheme.colorScheme.tertiaryContainer
+        else -> signalPalette(role).tint
+    }
+    val contentColor = when {
+        isAllTimePr -> onWarningContainer
+        isBlockPr -> MaterialTheme.colorScheme.onTertiaryContainer
+        else -> signalPalette(role).onTint
+    }
+    val borderStroke = if (isAllTimePr || isBlockPr) null else signalPalette(role).border?.let { BorderStroke(1.dp, it) }
     Surface(
         color = containerColor,
         border = borderStroke,
@@ -530,4 +584,19 @@ internal fun rpeOnPlanFootnote(
 ): String = "${formatPercent(compliancePercent)} within ±${formatMultiplier(band)}"
 
 internal fun durationDeltaText(minutes: Long): String =
-    "vs same workout ${if (minutes > 0) "+" else "−"}${abs(minutes)} min"
+    "vs same workout · ${if (minutes > 0) "+" else "−"}${abs(minutes)} min"
+
+internal fun setsTileFootnote(summary: AnalyticsCalculator.SessionSummary): String {
+    if (summary.totalCompletedSets == 0) return "no sets logged"
+    val working = summary.workingSets
+    return when {
+        working != null && working < summary.totalCompletedSets ->
+            "$working working · ${summary.totalCompletedSets - working} warm-up"
+        summary.completedExercises > 0 ->
+            "across ${summary.completedExercises} ${if (summary.completedExercises == 1) "exercise" else "exercises"}"
+        else -> "${summary.totalCompletedSets} working sets"
+    }
+}
+
+internal fun backupNeedsAttention(lastBackupAt: Long?, nowMillis: Long): Boolean =
+    backupAge(lastBackupAt, nowMillis) != BackupAge.RECENT

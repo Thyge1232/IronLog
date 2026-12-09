@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -61,8 +62,9 @@ class PostSessionChromeTest {
         }
 
         compose.onNodeWithContentDescription("More actions").assertDoesNotExist()
-        compose.onNodeWithText("Export CSV").performClick()
+        compose.onNodeWithText("Done").assertExists()
+        compose.onNodeWithText("Export CSV").performScrollTo().performClick()
 
-        assertEquals("Export CSV must call the export action from the footer", 1, exports)
+        assertEquals("Export CSV must call the export action from the report", 1, exports)
     }
 }

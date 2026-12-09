@@ -511,4 +511,24 @@ class WorkoutSessionFinishFailureStreakTest {
         }
         assertEquals(BlockType.ACCUMULATION.weekConfig(1).baseRpe, written.single().single().rpe)
     }
+
+    @Test
+    fun `finishWorkout resolves lastBodyweightKg from prior completed sessions into summary`() {
+        val page = testPage(day, exercises = listOf(rpeAutoExercise()))
+        coEvery { loggingRepository.getRecentCompletedSessions(RecentSessionsLimit) } returns listOf(
+            testWorkout(id = 99L, date = day.minusDays(2), isCompleted = true).copy(bodyweightKg = 82.4)
+        )
+        val state = MutableStateFlow(
+            WorkoutSessionState(
+                currentPageDate = day,
+                pageCache = persistentMapOf(day to page)
+            )
+        )
+        val testDispatcher = UnconfinedTestDispatcher()
+        finishFor(state, testDispatcher)
+            .finishWorkout(day, sleep = null, stress = null, fatigueRating = null)
+        testDispatcher.scheduler.runCurrent()
+
+        assertEquals(82.4, state.value.sessionSummary?.lastBodyweightKg!!, 0.001)
+    }
 }

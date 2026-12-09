@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +29,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -37,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -51,17 +56,22 @@ import com.composables.icons.lucide.ClipboardX
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorMeta
 import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import kotlin.math.roundToInt
 
 private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 
@@ -81,6 +91,7 @@ fun PostWorkoutSurveyDialog(
     onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
     initial: SurveyAnswers = SurveyAnswers(),
     saveState: SurveySaveState = SurveySaveState.IDLE,
+    lastBodyweightKg: Double? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var sleep by rememberSaveable { mutableStateOf(initial.sleep) }
@@ -166,6 +177,18 @@ fun PostWorkoutSurveyDialog(
             }
         }
     ) {
+        val focusManager = LocalFocusManager.current
+        val windowInfo = LocalWindowInfo.current
+        var clearedInitialFocus by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            focusManager.clearFocus(force = true)
+        }
+        LaunchedEffect(windowInfo.isWindowFocused) {
+            if (windowInfo.isWindowFocused && !clearedInitialFocus) {
+                clearedInitialFocus = true
+                focusManager.clearFocus(force = true)
+            }
+        }
         SurveyFields(
             sleep = sleep,
             onSleep = { sleep = it },
@@ -175,6 +198,7 @@ fun PostWorkoutSurveyDialog(
             onRpe = { rpe = it },
             bodyweight = bodyweight,
             onBodyweight = { bodyweight = it },
+            lastBodyweightKg = lastBodyweightKg,
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
@@ -194,7 +218,8 @@ internal fun SurveyFields(
     onRpe: (Float?) -> Unit,
     bodyweight: String,
     onBodyweight: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lastBodyweightKg: Double? = null
 ) {
     Column(
         modifier = modifier,
@@ -207,7 +232,7 @@ internal fun SurveyFields(
             onValueChange = onSleep,
             display = { it.toString() },
             startLabel = "Poor",
-            endLabel = "Good ↑"
+            endLabel = "Good"
         )
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = CardHairline)
@@ -218,7 +243,7 @@ internal fun SurveyFields(
             onValueChange = onStress,
             display = { it.toString() },
             startLabel = "Low stress",
-            endLabel = "High stress ↑"
+            endLabel = "High stress"
         )
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = CardHairline)
@@ -227,12 +252,15 @@ internal fun SurveyFields(
             options = SESSION_RPE_WHOLE,
             selectedValue = rpe,
             onValueChange = onRpe,
-            display = { formatRpe(it) },
+            display = { if (it <= 6f) "≤6" else formatRpe(it) },
             startLabel = "Light",
-            endLabel = "Maximal ↑"
+            endLabel = "Maximal"
         )
         Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = CardHairline)
+        val suggestedBw = lastBodyweightKg?.takeIf { it > 0.0 }?.let(::formatWeightInput)
+        val currentBw = bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 }
+        val stepBase = currentBw ?: lastBodyweightKg?.takeIf { it > 0.0 }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -253,7 +281,8 @@ internal fun SurveyFields(
                 },
                 placeholder = {
                     Text(
-                        "—",
+                        text = suggestedBw ?: "—",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha),
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = FontWeight(650),
                             textAlign = TextAlign.Center
@@ -269,6 +298,42 @@ internal fun SurveyFields(
                 ),
                 modifier = Modifier.width(136.dp)
             )
+        }
+        if (suggestedBw != null || stepBase != null) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (suggestedBw != null) {
+                    val isChipSelected = bodyweight == suggestedBw
+                    IronLogFilterChip(
+                        selected = isChipSelected,
+                        onClick = { onBodyweight(if (isChipSelected) "" else suggestedBw) },
+                        label = { Text("$suggestedBw kg") }
+                    )
+                }
+                if (stepBase != null) {
+                    IronLogFilterChip(
+                        selected = false,
+                        onClick = {
+                            val next = ((stepBase - 0.1) * 10.0).roundToInt() / 10.0
+                            if (next >= 20.0) onBodyweight(formatWeightInput(next))
+                        },
+                        label = { Text("−0.1") }
+                    )
+                    IronLogFilterChip(
+                        selected = false,
+                        onClick = {
+                            val next = ((stepBase + 0.1) * 10.0).roundToInt() / 10.0
+                            if (next <= 300.0) onBodyweight(formatWeightInput(next))
+                        },
+                        label = { Text("+0.1") }
+                    )
+                }
+            }
         }
     }
 }
@@ -403,7 +468,13 @@ private fun SegmentedGridCell(
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = if (isSelected) FontWeight(650) else FontWeight(500)
                 ),
-                color = textColor
+                color = textColor,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = IronLogAutoSizeFloorMeta,
+                    maxFontSize = MaterialTheme.typography.bodyLarge.fontSize
+                )
             )
         }
     }

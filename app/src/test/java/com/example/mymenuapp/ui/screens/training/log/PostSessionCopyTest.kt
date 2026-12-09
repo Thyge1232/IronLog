@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.SessionVerdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,8 +27,38 @@ class PostSessionCopyTest {
 
     @Test
     fun `duration delta names what it is compared against`() {
-        assertEquals("vs same workout +3 min", durationDeltaText(3))
-        assertEquals("vs same workout −5 min", durationDeltaText(-5))
+        assertEquals("vs same workout · +3 min", durationDeltaText(3))
+        assertEquals("vs same workout · −5 min", durationDeltaText(-5))
+    }
+
+    @Test
+    fun `hold verdict merges reason onto one line and extra note stays suppressed`() {
+        val missingRpe = target(verdict = SessionVerdict.HOLD, isRpeMissing = true)
+        assertEquals("Hold · RPE missing", verdictLabel(missingRpe))
+        assertNull(nextSessionExtraNote(missingRpe))
+
+        val repsShort = target(verdict = SessionVerdict.HOLD).copy(holdReason = HoldReason.REPS_SHORT)
+        assertEquals("Hold · reps short", verdictLabel(repsShort))
+        assertNull(nextSessionExtraNote(repsShort))
+
+        val plainHold = target(verdict = SessionVerdict.HOLD)
+        assertEquals("Hold", verdictLabel(plainHold))
+    }
+
+    @Test
+    fun `sets footnote and record set label format cleanly`() {
+        assertEquals(
+            "15 working · 3 warm-up",
+            setsTileFootnote(summary(1000.0, 1000.0).copy(totalCompletedSets = 18, workingSets = 15))
+        )
+        assertEquals(
+            "across 5 exercises",
+            setsTileFootnote(summary(1000.0, 1000.0).copy(totalCompletedSets = 18, workingSets = 18, completedExercises = 5))
+        )
+        assertEquals(
+            "90 kg × 6 · 108.0 kg e1RM",
+            recordSetLabel(AnalyticsCalculator.LiftDelta("Bench", 5.0, bestWeight = 90.0, bestReps = 6, bestE1rm = 108.0))
+        )
     }
 
     @Test

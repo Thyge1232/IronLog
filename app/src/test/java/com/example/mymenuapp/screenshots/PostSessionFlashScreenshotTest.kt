@@ -46,15 +46,37 @@ class PostSessionFlashScreenshotTest {
         previousSessionDurationMinutes = 54,
         durationDeltaMinutes = 3,
         avgSignedRpeDeviation = 0.1f,
-        liftDeltas = listOf(AnalyticsCalculator.LiftDelta("Lat Pulldown", -7.9)),
+        liftDeltas = listOf(
+            AnalyticsCalculator.LiftDelta(
+                name = "Lat Pulldown",
+                deltaKg = -7.9,
+                bestWeight = 75.0,
+                bestReps = 8,
+                bestE1rm = 95.0
+            )
+        ),
         volumeDeltaKg = -51.0,
         blockPRsBroken = 2,
         topBlockLiftName = "Lat Pulldown",
         topBlockLiftDelta = 3.9,
         blockLiftDeltas = listOf(
-            AnalyticsCalculator.LiftDelta("Lat Pulldown", 3.9),
-            AnalyticsCalculator.LiftDelta("JM Press Smith", 1.7)
-        )
+            AnalyticsCalculator.LiftDelta(
+                name = "Lat Pulldown",
+                deltaKg = 3.9,
+                bestWeight = 75.0,
+                bestReps = 8,
+                bestE1rm = 95.0
+            ),
+            AnalyticsCalculator.LiftDelta(
+                name = "JM Press Smith",
+                deltaKg = 1.7,
+                bestWeight = 60.0,
+                bestReps = 8,
+                bestE1rm = 76.0
+            )
+        ),
+        workingSets = 15,
+        completedExercises = 5
     )
 
     private val periodization = ProgramPeriodization(
@@ -94,10 +116,30 @@ class PostSessionFlashScreenshotTest {
         topBlockLiftDelta = 27.1,
         prsBroken = 1,
         blockPRsBroken = 2,
-        liftDeltas = listOf(AnalyticsCalculator.LiftDelta("Lat Pulldown", 27.1)),
+        liftDeltas = listOf(
+            AnalyticsCalculator.LiftDelta(
+                name = "Lat Pulldown",
+                deltaKg = 27.1,
+                bestWeight = 90.0,
+                bestReps = 6,
+                bestE1rm = 108.0
+            )
+        ),
         blockLiftDeltas = listOf(
-            AnalyticsCalculator.LiftDelta("Lat Pulldown", 27.1),
-            AnalyticsCalculator.LiftDelta("JM Press Smith", 1.7)
+            AnalyticsCalculator.LiftDelta(
+                name = "Lat Pulldown",
+                deltaKg = 27.1,
+                bestWeight = 90.0,
+                bestReps = 6,
+                bestE1rm = 108.0
+            ),
+            AnalyticsCalculator.LiftDelta(
+                name = "JM Press Smith",
+                deltaKg = 1.7,
+                bestWeight = 60.0,
+                bestReps = 8,
+                bestE1rm = 76.0
+            )
         )
     )
 
@@ -154,7 +196,8 @@ class PostSessionFlashScreenshotTest {
             compose.onNodeWithText(label, useUnmergedTree = true).assertExists()
         }
         compose.onNodeWithText("57", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("vs same workout +3 min", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs same workout · +3 min", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("15 working · 3 warm-up", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("83% within ±0.25", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("on plan", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("plan", useUnmergedTree = true, substring = true)
@@ -171,18 +214,24 @@ class PostSessionFlashScreenshotTest {
         capture("post-session-report-first-session-dark", dark = true, state = firstSession)
 
     @Test
-    fun `post session report with recent backup`() = capture(
-        "post-session-report-backed-up",
-        dark = false,
-        backupAt = System.currentTimeMillis() - 3_600_000L
-    )
+    fun `post session report with recent backup`() {
+        capture(
+            "post-session-report-backed-up",
+            dark = false,
+            backupAt = System.currentTimeMillis() - 3_600_000L
+        )
+        compose.onAllNodesWithText("Last backup today", useUnmergedTree = true).assertCountEquals(0)
+    }
 
     @Test
-    fun `post session report with recent backup dark`() = capture(
-        "post-session-report-backed-up-dark",
-        dark = true,
-        backupAt = System.currentTimeMillis() - 3_600_000L
-    )
+    fun `post session report with recent backup dark`() {
+        capture(
+            "post-session-report-backed-up-dark",
+            dark = true,
+            backupAt = System.currentTimeMillis() - 3_600_000L
+        )
+        compose.onAllNodesWithText("Last backup today", useUnmergedTree = true).assertCountEquals(0)
+    }
 
     @Test
     fun `post session report when block best is all time best`() {
@@ -195,19 +244,24 @@ class PostSessionFlashScreenshotTest {
 
         compose.onAllNodesWithText("+27.1 kg e1RM", useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithText("New all-time PR", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Also a block PR", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("90 kg × 6 · 108.0 kg e1RM", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Also a block PR", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("New block PR", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("All-time — same lift", useUnmergedTree = true)
             .assertCountEquals(0)
     }
 
     @Test
-    fun `post session report keeps both deltas when they differ`() {
+    fun `post session report keeps block delta and drops negative all-time noise`() {
         render(dark = false)
 
         compose.onAllNodesWithText("+3.9 kg e1RM", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("New block PR", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("75 kg × 8 · 95.0 kg e1RM", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("vs all-time best −7.9 kg e1RM", useUnmergedTree = true)
-            .assertCountEquals(1)
+            .assertCountEquals(0)
+        compose.onAllNodesWithText("All-time — same lift", useUnmergedTree = true)
+            .assertCountEquals(0)
         compose.onAllNodesWithText("−7.9 kg", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
             .assertCountEquals(0)
@@ -220,8 +274,19 @@ class PostSessionFlashScreenshotTest {
             .assertExists()
         compose.onNodeWithText("Advance week early", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Advances program", useUnmergedTree = true).assertCountEquals(0)
-        // UX-011: Export CSV lives in the footer now, not behind a second top-bar menu.
+        // UX-07: Export CSV moved to a discreet scroll action so the footer stays slim.
         compose.onAllNodesWithText("Export CSV", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun `records card renders above next time card`() {
+        render(dark = false, targets = nextTargets)
+
+        val recordsTop = compose.onNodeWithText("Records", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().top
+        val nextTimeTop = compose.onNodeWithText("Next time", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().top
+        assertTrue("Records ($recordsTop) must appear above Next time ($nextTimeTop)", recordsTop < nextTimeTop)
     }
 
     @Test
@@ -442,7 +507,8 @@ class PostSessionFlashScreenshotTest {
         render(dark = false, targets = nextTargets)
 
         compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("written to the program", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Auto-updated", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("written to the program", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("102.5 kg × 5", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
@@ -450,9 +516,9 @@ class PostSessionFlashScreenshotTest {
         compose.onAllNodesWithText("102.5 kg × 5 @ 7", useUnmergedTree = true)
             .assertCountEquals(0)
         compose.onNodeWithText("Progress", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Hold", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Hold · RPE missing", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
-            .assertCountEquals(1)
+            .assertCountEquals(0)
         compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
             .assertCountEquals(0)
     }

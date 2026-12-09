@@ -155,8 +155,31 @@ class NextSessionTargetCardTest {
             }
         }
 
-        compose.onNodeWithText("Held — RPE missing on the working set").assertExists()
+        compose.onNodeWithText("Hold · RPE missing").assertExists()
+        compose.onAllNodesWithText("Held — RPE missing on the working set").assertCountEquals(0)
         compose.onAllNodesWithText("Weight held").assertCountEquals(0)
+    }
+
+    @Test
+    fun `next time header says auto-updated instead of written to the program`() {
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    nextSessionTargets = listOf(target(oldWeight = 100.0, direction = WeightDirection.UP)),
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
+                    onDone = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Auto-updated").assertExists()
+        compose.onAllNodesWithText("written to the program").assertCountEquals(0)
     }
 
     @Test

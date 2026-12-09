@@ -32,7 +32,7 @@ class PostWorkoutSurveyScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(dark: Boolean) {
+    private fun show(dark: Boolean, lastBodyweightKg: Double? = null) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(
@@ -41,7 +41,8 @@ class PostWorkoutSurveyScreenshotTest {
                 ) {
                     PostWorkoutSurveyDialog(
                         onDismiss = {},
-                        onSubmit = { _, _, _, _ -> }
+                        onSubmit = { _, _, _, _ -> },
+                        lastBodyweightKg = lastBodyweightKg
                     )
                 }
             }
@@ -93,6 +94,18 @@ class PostWorkoutSurveyScreenshotTest {
         show(dark = true)
         markSleepFiveAndRpeTen()
         capture("post-session-survey-selected-dark")
+    }
+
+    @Test
+    fun `post session survey with bodyweight suggestion light`() {
+        show(dark = false, lastBodyweightKg = 82.4)
+        capture("post-session-survey-bw-suggestion-light")
+    }
+
+    @Test
+    fun `post session survey with bodyweight suggestion dark`() {
+        show(dark = true, lastBodyweightKg = 82.4)
+        capture("post-session-survey-bw-suggestion-dark")
     }
 
     @Test
