@@ -265,6 +265,15 @@ class AnalyticsRepository @Inject constructor(
         }
     }
 
+    /** Clears mistaken bodyweight entries for [date] without removing any workout row (RD-R1). */
+    suspend fun deleteBodyweight(date: LocalDate) {
+        withContext(ioDispatcher) {
+            db.withTransaction {
+                analyticsDao.clearBodyweightOn(date)
+            }
+        }
+    }
+
 
     fun exportWorkoutDataFlow(
         start: LocalDate,

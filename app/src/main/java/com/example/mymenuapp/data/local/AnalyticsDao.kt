@@ -421,6 +421,9 @@ ORDER BY pw.scheduledDate ASC
     )
     suspend fun getLatestWeighIn(today: LocalDate): BodyweightRow?
 
+    @Query("UPDATE planned_workouts SET bodyweightKg = NULL WHERE scheduledDate = :date")
+    suspend fun clearBodyweightOn(date: LocalDate)
+
     @Query(
         """
     SELECT

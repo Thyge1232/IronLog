@@ -1007,4 +1007,38 @@ class ProgressScreenScreenshotTest {
             setNode.getUnclippedBoundsInRoot().top >= nameNode.getUnclippedBoundsInRoot().bottom
         )
     }
+
+    @Test
+    fun `when bodyweight is missing, xBW is visible and tapping it opens bodyweight logging`() {
+        var unlocked = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = noWeighIns,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _, _ -> },
+                    onOpenBodyweightSheetWithHint = { unlocked = true }
+                )
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("×BW").assertExists().performClick()
+
+        assertTrue("tapping ×BW without weigh-ins must open bodyweight logging", unlocked)
+    }
+
+    @Test
+    fun `All period displays all-time captions without last prefix`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Content(uiState.copy(selectedPeriod = ChartPeriod.ALL))
+            }
+        }
+        compose.onNodeWithText("All").assertIsSelected()
+        compose.onNodeWithText("e1RM · all time").assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Best this period"))
+        compose.onNodeWithText("best set · all time").assertExists()
+        compose.onNodeWithText("last all time", substring = true).assertDoesNotExist()
+    }
 }

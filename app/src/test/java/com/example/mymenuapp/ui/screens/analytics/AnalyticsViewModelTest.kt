@@ -1056,4 +1056,67 @@ class AnalyticsViewModelTest {
         val expectedE1rm = OneRMCalculator.estimate1RM(100.0, 5, 8.0f).toFloat()
         assertEquals(expectedE1rm / 80.0f, keyLift.relativeTrend.series.single(), 0.01f)
     }
+
+    @Test
+    fun `All period uses ALL_HISTORY_START_DATE and computes frequency from first logged session`() {
+        clockDate = LocalDate.of(2026, 10, 29)
+        every { analyticsRepository.getSessionsPerDay(ALL_HISTORY_START_DATE, clockDate) } returns flowOf(
+            mapOf(
+                clockDate.minusDays(13) to 1,
+                clockDate.minusDays(6) to 1,
+                clockDate to 1
+            )
+        )
+
+        val vm = createVm()
+        assertEquals(ALL_HISTORY_START_DATE, vm.windowStart(ChartPeriod.ALL))
+
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.ALL))
+        dispatcher.scheduler.runCurrent()
+
+        val freq = vm.uiState.value.frequency!!
+        assertEquals(3, freq.sessions)
+        assertEquals(14, freq.daysElapsed)
+        assertEquals(1.5f, freq.sessionsPerWeek, 0.01f)
+    }
+
+    @Test
+    fun `deleteBodyweight removes entry, stores undo, and undoDeleteBodyweight restores it`() {
+        val entryDate = today.minusDays(1)
+        val initialHistory = listOf(
+            BodyweightReading(entryDate, 81.5f),
+            BodyweightReading(today, 82.0f)
+        )
+        var currentHistory = initialHistory
+        every { analyticsRepository.getBodyweightInRange(any(), any()) } coAnswers { flowOf(currentHistory) }
+        coEvery { analyticsRepository.getBodyweightOn(today) } returns 82.0
+        coEvery { analyticsRepository.getLatestWeighIn(today) } returns BodyweightReading(today, 82.0f)
+        coEvery { analyticsRepository.deleteBodyweight(entryDate) } coAnswers {
+            currentHistory = listOf(BodyweightReading(today, 82.0f))
+        }
+        coEvery { analyticsRepository.logBodyweight(entryDate, 81.5) } coAnswers {
+            currentHistory = initialHistory
+        }
+
+        val vm = createVm()
+        vm.openBodyweightSheetWithHint("Log a weigh-in to unlock ×BW relative strength")
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals("Log a weigh-in to unlock ×BW relative strength", vm.uiState.value.bodyweightSheet?.unlockHint)
+        assertEquals(2, vm.uiState.value.bodyweightSheet?.history?.size)
+
+        vm.deleteBodyweight(entryDate)
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { analyticsRepository.deleteBodyweight(entryDate) }
+        assertEquals(BodyweightReading(entryDate, 81.5f), vm.uiState.value.bodyweightSheet?.lastDeleted)
+        assertEquals(1, vm.uiState.value.bodyweightSheet?.history?.size)
+
+        vm.undoDeleteBodyweight()
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { analyticsRepository.logBodyweight(entryDate, 81.5) }
+        assertNull(vm.uiState.value.bodyweightSheet?.lastDeleted)
+        assertEquals(2, vm.uiState.value.bodyweightSheet?.history?.size)
+    }
 }

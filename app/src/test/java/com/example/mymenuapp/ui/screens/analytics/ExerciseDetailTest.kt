@@ -196,5 +196,69 @@ class ExerciseDetailTest {
         assertEquals("Ask the coach · 12 weeks", coachCtaLabel(ChartPeriod.LAST_12_WEEKS))
         assertEquals("Ask the coach · 6 months", coachCtaLabel(ChartPeriod.LAST_6_MONTHS))
         assertEquals("Ask the coach · 1 year", coachCtaLabel(ChartPeriod.LAST_YEAR))
+        assertEquals("Ask the coach · all time", coachCtaLabel(ChartPeriod.ALL))
+    }
+
+    @Test
+    fun `buildExerciseDetail computes chartPoints, repPrs, and descending sessions across all history`() {
+        val olderDate = today.minusWeeks(20)
+        val recentDate = today.minusDays(2)
+        val detail = buildExerciseDetail(
+            exerciseId = 1L,
+            exerciseName = "Bench Press",
+            sets = listOf(
+                set(olderDate, 120.0, 1, 10f, setNumber = 1),
+                set(olderDate, 100.0, 5, 8f, setNumber = 2),
+                set(recentDate, 105.0, 5, 8f, setNumber = 1),
+                set(recentDate, 90.0, 8, 8f, setNumber = 2),
+                set(recentDate, 500.0, 1, 10f, id = 2L, setNumber = 1)
+            ),
+            since = today.minusWeeks(4),
+            slot = null
+        )
+
+        assertEquals(1, detail.chartPoints.size)
+        val pt = detail.chartPoints.single()
+        assertEquals(recentDate, pt.date)
+        assertEquals(105f, pt.maxWeightKg, 0.001f)
+        assertEquals(105.0 * 5 + 90.0 * 8, pt.volumeKg.toDouble(), 0.001)
+        assertEquals(90.0, pt.bestSetWeightKg, 0.001)
+        assertEquals(8, pt.bestSetReps)
+
+        val repMap = detail.repPrs.associateBy { it.targetReps }
+        assertEquals(120.0, repMap.getValue(1).weightKg ?: 0.0, 0.001)
+        assertNull(repMap.getValue(3).weightKg)
+        assertEquals(105.0, repMap.getValue(5).weightKg ?: 0.0, 0.001)
+        assertEquals(90.0, repMap.getValue(8).weightKg ?: 0.0, 0.001)
+        assertNull(repMap.getValue(10).weightKg)
+
+        assertEquals(listOf(recentDate, olderDate), detail.sessions.map { it.date })
+        assertEquals(105.0 * 5 + 90.0 * 8, detail.sessions.first().totalVolumeKg, 0.001)
+    }
+
+    @Test
+    fun `buildBodyweightTrendPoints averages trailing 7 days and handles same-day duplicates`() {
+        val trend = buildBodyweightTrendPoints(
+            listOf(
+                BodyweightReading(today.minusDays(10), 80.0f),
+                BodyweightReading(today.minusDays(10), 82.0f),
+                BodyweightReading(today.minusDays(2), 84.0f),
+                BodyweightReading(today, 82.0f)
+            )
+        )
+
+        assertEquals(3, trend.size)
+        assertEquals(81.0f, trend[0].rawKg, 0.001f)
+        assertEquals(81.0f, trend[0].trendKg, 0.001f)
+        assertEquals(84.0f, trend[1].trendKg, 0.001f)
+        assertEquals(83.0f, trend[2].trendKg, 0.001f)
+    }
+
+    @Test
+    fun `nearestChartPointIndex clamps to valid point indices`() {
+        assertEquals(0, nearestChartPointIndex(x = 0f, widthPx = 100f, padPx = 8f, count = 5))
+        assertEquals(2, nearestChartPointIndex(x = 50f, widthPx = 100f, padPx = 8f, count = 5))
+        assertEquals(4, nearestChartPointIndex(x = 999f, widthPx = 100f, padPx = 8f, count = 5))
+        assertEquals(0, nearestChartPointIndex(x = 50f, widthPx = 100f, padPx = 8f, count = 1))
     }
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.domain.HardSetConstants
@@ -81,7 +82,8 @@ internal fun PersonalRecordsCard(prs: List<PrRow>, span: String, onOpenDetail: (
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // recentPrs har alle øvelser; PR-mærket kun hvor sættet også er all-time rekord (#112).
-            SectionHeader(title = "Best this period", caption = "best set · last $span")
+            val caption = if (span == "all time") "best set · all time" else "best set · last $span"
+            SectionHeader(title = "Best this period", caption = caption)
             if (prs.isEmpty()) {
                 // Kun løftede sæt i 1–12 reps tæller: 0 kg og højrep forsvinder ellers uset (LOGIC-022).
                 EmptySectionText("No sets in 1\u201312 reps with load this period")
@@ -94,55 +96,67 @@ internal fun PersonalRecordsCard(prs: List<PrRow>, span: String, onOpenDetail: (
 
 @Composable
 internal fun RecordRow(pr: PrRow, onClick: () -> Unit) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = "Open ${pr.exerciseName} details", onClick = onClick)
             .padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = pr.exerciseName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight(650),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (pr.isRecord) RecordBadge()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = pr.exerciseName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight(650),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (pr.isRecord) RecordBadge()
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${formatWeight(pr.weight)}\u00A0kg × ${pr.reps}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight(650),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+                val maxDateSize = MaterialTheme.typography.bodySmall.fontSize
+                val minDateSize = ironLogScaleIndependentFloor(10f, maxDateSize)
+                Text(
+                    text = pr.date.format(PROGRESS_DATE_FORMAT),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = minDateSize, maxFontSize = maxDateSize)
+                )
+            }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "${formatWeight(pr.weight)}\u00A0kg × ${pr.reps}",
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight(650),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
-            )
-            val maxDateSize = MaterialTheme.typography.bodySmall.fontSize
-            val minDateSize = ironLogScaleIndependentFloor(10f, maxDateSize)
-            Text(
-                text = pr.date.format(PROGRESS_DATE_FORMAT),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End,
-                maxLines = 1,
-                softWrap = false,
-                autoSize = TextAutoSize.StepBased(minFontSize = minDateSize, maxFontSize = maxDateSize)
-            )
-        }
+        Icon(
+            imageVector = Lucide.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
 
@@ -386,6 +400,7 @@ internal fun chartPeriodSpanLabel(period: ChartPeriod): String = when (period) {
     ChartPeriod.LAST_12_WEEKS -> "12 weeks"
     ChartPeriod.LAST_6_MONTHS -> "6 months"
     ChartPeriod.LAST_YEAR -> "1 year"
+    ChartPeriod.ALL -> "all time"
 }
 
 /** The button names the chip the lifter picked, so "6M" never reads as "26 weeks". */
@@ -397,6 +412,7 @@ internal fun chartPeriodRange(period: ChartPeriod, today: LocalDate): Pair<Local
     val from = when (period) {
         ChartPeriod.LAST_6_MONTHS -> today.minusMonths(6)
         ChartPeriod.LAST_YEAR -> today.minusYears(1)
+        ChartPeriod.ALL -> ALL_HISTORY_START_DATE
         else -> today.minusWeeks(period.weeks.toLong())
     }
     return from to today

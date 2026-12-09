@@ -5,11 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,8 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -61,11 +56,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogRootHeader
+import com.example.mymenuapp.ui.components.IronLogSegmentedControl
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
@@ -107,9 +104,12 @@ fun ProgressScreen(
         onKeyLiftPickerVisibilityChange = viewModel::toggleKeyLiftPicker,
         onToggleKeyLiftPinned = viewModel::toggleKeyLiftPinned,
         onOpenBodyweightSheet = viewModel::openBodyweightSheet,
+        onOpenBodyweightSheetWithHint = viewModel::openBodyweightSheetWithHint,
         onBodyweightDateChange = viewModel::moveBodyweightDate,
         onDismissBodyweightSheet = viewModel::dismissBodyweightSheet,
         onLogBodyweight = viewModel::logBodyweight,
+        onDeleteBodyweightEntry = viewModel::deleteBodyweight,
+        onUndoDeleteBodyweight = viewModel::undoDeleteBodyweight,
         onRetry = viewModel::retryLoad,
         onToggleRelativeStrength = viewModel::setRelativeStrength,
         onOpenExerciseDetail = viewModel::openExerciseDetail,
@@ -129,9 +129,12 @@ internal fun ProgressContent(
     onKeyLiftPickerVisibilityChange: (Boolean) -> Unit = {},
     onToggleKeyLiftPinned: (Long, Boolean) -> Unit = { _, _ -> },
     onOpenBodyweightSheet: () -> Unit = {},
+    onOpenBodyweightSheetWithHint: (String) -> Unit = { onOpenBodyweightSheet() },
     onBodyweightDateChange: (Int) -> Unit = {},
     onDismissBodyweightSheet: () -> Unit = {},
     onLogBodyweight: (Double) -> Unit = {},
+    onDeleteBodyweightEntry: (LocalDate) -> Unit = {},
+    onUndoDeleteBodyweight: () -> Unit = {},
     onRetry: () -> Unit = {},
     onToggleRelativeStrength: (Boolean) -> Unit = {},
     onOpenExerciseDetail: (Long, String) -> Unit = { _, _ -> },
@@ -282,7 +285,10 @@ internal fun ProgressContent(
                         onToggleRelativeStrength = onToggleRelativeStrength,
                         onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) },
                         onOpenDetail = onOpenExerciseDetail,
-                        onOpenBodyweightSheet = onOpenBodyweightSheet
+                        onOpenBodyweightSheet = onOpenBodyweightSheet,
+                        onUnlockRelativeStrength = {
+                            onOpenBodyweightSheetWithHint("Log a weigh-in to unlock ×BW relative strength")
+                        }
                     )
                 }
                 item(key = "records") {
@@ -344,7 +350,12 @@ internal fun ProgressContent(
                 isSaving = sheet.isSaving,
                 onDateChange = onBodyweightDateChange,
                 onDismiss = onDismissBodyweightSheet,
-                onSave = onLogBodyweight
+                onSave = onLogBodyweight,
+                history = sheet.history,
+                lastDeleted = sheet.lastDeleted,
+                unlockHint = sheet.unlockHint,
+                onDeleteEntry = onDeleteBodyweightEntry,
+                onUndoDelete = onUndoDeleteBodyweight
             )
         }
     }
@@ -430,15 +441,15 @@ private fun KeyLiftsCard(
     onToggleRelativeStrength: (Boolean) -> Unit,
     onEditKeyLifts: () -> Unit,
     onOpenDetail: (Long, String) -> Unit,
-    onOpenBodyweightSheet: () -> Unit
+    onOpenBodyweightSheet: () -> Unit,
+    onUnlockRelativeStrength: () -> Unit = onOpenBodyweightSheet
 ) {
+    val hasBodyweight = bodyweightKg != null && bodyweightKg > 0.0
+    val stackControls = LocalDensity.current.fontScale >= 1.3f
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            val titleColumn: @Composable (Modifier) -> Unit = { m ->
+                Column(modifier = m) {
                     SectionTitle(title = "Key lifts")
                     SectionCaption(
                         // RPE 8-antagelsen (LOGIC-028) står i øvelsesarket, ikke på kortet (#132 R-3).
@@ -450,31 +461,54 @@ private fun KeyLiftsCard(
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
-                if (bodyweightKg != null && bodyweightKg > 0.0) {
-                    Spacer(modifier = Modifier.width(8.dp))
+            }
+            val controlsRow: @Composable () -> Unit = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     KeyLiftUnitToggle(
                         isRelativeStrength = isRelativeStrength,
-                        onToggle = onToggleRelativeStrength
+                        hasBodyweight = hasBodyweight,
+                        onToggle = onToggleRelativeStrength,
+                        onMissingBodyweightTap = onUnlockRelativeStrength
                     )
+                    IronLogTertiaryButton(
+                        onClick = onEditKeyLifts,
+                        height = SecondaryActionHeight,
+                        shape = PillShape,
+                        contentPadding = PaddingValues(horizontal = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Lucide.Pencil,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Edit",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight(650)
+                        )
+                    }
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                IronLogTertiaryButton(
-                    onClick = onEditKeyLifts,
-                    height = SecondaryActionHeight,
-                    shape = PillShape,
-                    contentPadding = PaddingValues(horizontal = 12.dp)
+            }
+            if (stackControls) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Lucide.Pencil,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Edit",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight(650)
-                    )
+                    titleColumn(Modifier.fillMaxWidth())
+                    controlsRow()
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    titleColumn(Modifier.weight(1f))
+                    controlsRow()
                 }
             }
             if (rows.isEmpty()) {
@@ -495,59 +529,29 @@ private fun KeyLiftsCard(
     }
 }
 
-/** kg/×BW som én segmenteret kontrol: valgt-tilstand og 48 dp trykflade pr. halvdel (A11Y-007). */
+/** kg/×BW som skarp IronLogSegmentedControl med 48 dp minimum trykflade pr. segment (A11Y-007). */
 @Composable
 private fun KeyLiftUnitToggle(
     isRelativeStrength: Boolean,
-    onToggle: (Boolean) -> Unit
+    hasBodyweight: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onMissingBodyweightTap: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shape = PillShape
-            )
-            // design-rules:allow GRID-4dp — segmented pill inner track inset (2dp)
-            .padding(2.dp)
-            .selectableGroup(),
-        // design-rules:allow GRID-4dp — segmented pill inner option gap (2dp)
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        UnitToggleSegment(
-            label = "kg",
-            selected = !isRelativeStrength,
-            onClick = { onToggle(false) }
-        )
-        UnitToggleSegment(
-            label = "×BW",
-            selected = isRelativeStrength,
-            onClick = { onToggle(true) }
-        )
-    }
-}
-
-@Composable
-private fun UnitToggleSegment(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            // Semantik uden på 48 dp-fladen, så både trykflade og TalkBack ser hele målet (A11Y-007).
-            .clip(PillShape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .background(
-                color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-            )
-            .minimumInteractiveComponentSize()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (selected) FontWeight(650) else FontWeight(500),
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+    IronLogSegmentedControl(
+        items = listOf(false, true),
+        selected = isRelativeStrength,
+        onSelect = { wantRelative ->
+            if (wantRelative && !hasBodyweight) {
+                onMissingBodyweightTap()
+            } else {
+                onToggle(wantRelative)
+            }
+        },
+        label = { if (it) "×BW" else "kg" },
+        modifier = Modifier.width(116.dp),
+        equalWidth = true,
+        minHeight = 56.dp
+    )
 }
 
 @Composable
@@ -563,7 +567,7 @@ private fun KeyLiftRowItem(
             .heightIn(min = 56.dp)
             .semantics(mergeDescendants = true) {}
             .clickable(role = Role.Button, onClickLabel = "Open ${row.exerciseName} details", onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -601,7 +605,7 @@ private fun KeyLiftRowItem(
                 E1rmSparkline(
                     series = relTrend.series,
                     isRelativeStrength = true,
-                    modifier = Modifier.width(96.dp).height(32.dp)
+                    modifier = Modifier.width(88.dp).height(32.dp)
                 )
                 Column(
                     modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 40.dp),
@@ -649,7 +653,7 @@ private fun KeyLiftRowItem(
             if (trend.series.isNotEmpty()) {
                 E1rmSparkline(
                     series = trend.series,
-                    modifier = Modifier.width(96.dp).height(32.dp)
+                    modifier = Modifier.width(88.dp).height(32.dp)
                 )
                 Column(
                     modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 40.dp),
@@ -688,6 +692,12 @@ private fun KeyLiftRowItem(
                 EmptyTrendValue(row.exerciseName)
             }
         }
+        Icon(
+            imageVector = Lucide.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
 
