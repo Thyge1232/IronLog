@@ -3,10 +3,12 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -129,7 +131,9 @@ class QuickExercisePickerSheetTest {
 
         compose.onNodeWithText("Replacing Bench Press").assertExists()
         compose.onNodeWithText("Chest").assertIsSelected()
-        compose.onNodeWithText("Back").assertIsNotSelected()
+        compose.onAllNodesWithText("Back").assertCountEquals(0)
+        compose.onNodeWithText("Chest").performClick()
+        compose.onNodeWithText("Back").assertExists()
     }
 
     @Test
@@ -255,7 +259,7 @@ class QuickExercisePickerSheetTest {
             }
         }
 
-        compose.onNodeWithText("Create new exercise").performClick()
+        compose.onNodeWithText("New").performClick()
 
         assertEquals(1, created)
     }
@@ -321,7 +325,99 @@ class QuickExercisePickerSheetTest {
             }
         }
 
-        compose.onNodeWithText("All").assertIsSelected()
-        compose.onNodeWithText("Back").assertIsNotSelected()
+        compose.onNodeWithText("All muscles").assertIsNotSelected()
+    }
+
+    @Test
+    fun `add mode hides footer when zero exercises selected and shows Add N exercises when selected`() {
+        var selected by mutableStateOf(persistentSetOf<Long>())
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(MuscleGroup.CHEST to persistentListOf(bench)),
+                    selectedIds = selected,
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onCreateExercise = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = false
+                )
+            }
+        }
+
+        compose.onAllNodesWithText("Select exercises").assertCountEquals(0)
+        compose.onAllNodesWithText("Add", substring = true).assertCountEquals(1) // only "Add exercise" header
+
+        selected = persistentSetOf(1L)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Add 1 exercise").assertExists()
+    }
+
+    @Test
+    fun `recent toggle filters to exercises performed within 30 days`() {
+        val today = LocalDate.of(2026, 10, 28)
+        val recentMs = java.time.Instant.parse("2026-10-20T12:00:00Z").toEpochMilli()
+        val staleMs = java.time.Instant.parse("2026-08-01T12:00:00Z").toEpochMilli()
+        val recentEx = bench.copy(lastPerformedAt = recentMs)
+        val staleEx = machine(null).copy(
+            exercise = machine(null).exercise.copy(id = 9L, name = "Old Chest Press"),
+            lastPerformedAt = staleMs
+        )
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(MuscleGroup.CHEST to persistentListOf(recentEx, staleEx)),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onCreateExercise = {},
+                    onDismiss = {},
+                    today = today,
+                    isSwapMode = false
+                )
+            }
+        }
+
+        compose.onNodeWithText("Old Chest Press").assertExists()
+        compose.onNodeWithText("Recent").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Bench Press").assertExists()
+        compose.onAllNodesWithText("Old Chest Press").assertCountEquals(0)
+    }
+
+    @Test
+    fun `equipment dropdown filters exercises by selected equipment`() {
+        val barbellEx = bench.copy(exercise = bench.exercise.copy(equipment = EquipmentType.BARBELL))
+        val machineEx = machine("Matrix")
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(MuscleGroup.CHEST to persistentListOf(barbellEx, machineEx)),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onCreateExercise = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = false
+                )
+            }
+        }
+
+        compose.onNodeWithText("All equipment").performClick()
+        compose.onNodeWithText("Machine").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Chest Press").assertExists()
+        compose.onAllNodesWithText("Bench Press").assertCountEquals(0)
     }
 }

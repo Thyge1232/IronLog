@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -172,7 +175,7 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
-    fun `the muscle filter chip is announced as a dropdown`() {
+    fun `the muscle and equipment filter chips are announced as dropdowns`() {
         renderLibrary(
             ExerciseLibraryUiState(
                 isLoading = false,
@@ -182,8 +185,14 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
-        compose.onNode(
+        compose.onAllNodes(
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+        ).assertCountEquals(2)
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasText("All muscles")
+        ).assertExists()
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasText("All equipment")
         ).assertExists()
     }
 
@@ -217,6 +226,10 @@ class ExerciseLibrarySemanticsTest {
             "\"row\" · Back · Barbell · Favorites",
             activeFilterSummary("row", MuscleGroup.BACK, EquipmentType.BARBELL, true)
         )
+        assertEquals(
+            "\"row\" · Back · Barbell · Favorites · Recent",
+            activeFilterSummary("row", MuscleGroup.BACK, EquipmentType.BARBELL, true, recentOnly = true)
+        )
         assertEquals(null, activeFilterSummary("  ", null, null, false))
     }
 
@@ -227,6 +240,7 @@ class ExerciseLibrarySemanticsTest {
         stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null,
         brandPickerGroup: ExerciseListItem.VariantGroup? = null,
         onEditExerciseClick: (Long) -> Unit = {},
+        onBatchAdd: (List<Long>) -> Unit = {},
         selectionMode: Boolean = false,
         selectedIds: Set<Long> = emptySet(),
         deleted: LibraryDeleteRequest? = null,
@@ -248,7 +262,7 @@ class ExerciseLibrarySemanticsTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseLibraryScreen(
                         onBack = {},
-                        onBatchAdd = {},
+                        onBatchAdd = onBatchAdd,
                         onAddExerciseClick = {},
                         onEditExerciseClick = onEditExerciseClick,
                         isBatchAddMode = isBatchAddMode,
@@ -555,8 +569,7 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
-    @Config(qualifiers = "w1200dp-h873dp-440dpi")
-    fun `equipment filter offers all seven equipment types`() {
+    fun `equipment filter dropdown offers all seven equipment types`() {
         renderLibrary(
             ExerciseLibraryUiState(
                 isLoading = false,
@@ -566,12 +579,74 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
+        compose.onNodeWithText("All equipment").performClick()
+
         listOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Band")
             .forEach { label -> compose.onNodeWithText(label).assertIsDisplayed() }
     }
 
     @Test
-    fun `edit exercise screen target muscle chips sit in a primary and a secondary row with selected state`() {
+    fun `batch selection places Add N exercises in sticky bottom bar`() {
+        var added: List<Long>? = null
+        renderLibrary(
+            state = ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(
+                        ExerciseListItem.Single(meta(1L, "Bench Press")),
+                        ExerciseListItem.Single(meta(2L, "Chest Fly"))
+                    )
+                )
+            ),
+            selectionMode = true,
+            selectedIds = setOf(1L, 2L),
+            onBatchAdd = { added = it }
+        )
+
+        compose.onAllNodesWithText("Add (2)").assertCountEquals(0)
+        compose.onNodeWithText("Add 2 exercises").assertIsEnabled().performClick()
+
+        assertEquals(listOf(1L, 2L), added)
+    }
+
+    @Test
+    fun `batch selection disables bottom button when zero selected`() {
+        renderLibrary(
+            state = ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            selectionMode = true,
+            selectedIds = emptySet()
+        )
+
+        compose.onNodeWithText("Select exercises").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `favorited and non-favorited titles keep identical left margin`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(
+                        ExerciseListItem.Single(meta(1L, "Bench Press")),
+                        ExerciseListItem.Single(meta(2L, "Chest Fly"))
+                    )
+                ),
+                favoriteIds = setOf(1L)
+            )
+        )
+
+        val favBounds = compose.onNodeWithText("Bench Press").getUnclippedBoundsInRoot()
+        val normalBounds = compose.onNodeWithText("Chest Fly").getUnclippedBoundsInRoot()
+        assertEquals(favBounds.left, normalBounds.left)
+    }
+
+    @Test
+    fun `edit exercise screen target muscle chips sit in a primary and an expandable secondary row`() {
         val editState = EditExerciseUiState(
             isLoading = false,
             name = "Incline Smith Press",
@@ -600,6 +675,11 @@ class ExerciseLibrarySemanticsTest {
         }
 
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Secondary muscles"))
+        compose.onNodeWithText("Shoulders, Triceps").assertIsDisplayed()
+        compose.onAllNodes(hasText("Chest")).assertCountEquals(1)
+
+        compose.onNodeWithText("Secondary muscles").performClick()
+        compose.waitForIdle()
 
         // S14: to rækker (Primary, Secondary) med hvert sit sæt chips; Primary står før Secondary i træet.
         compose.onAllNodes(hasText("Chest"))[0].assertIsSelected()

@@ -1,14 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import com.example.mymenuapp.ui.components.IronLogOverflowMenu
-import com.composables.icons.lucide.Trash2
-import com.composables.icons.lucide.Pencil
-import com.composables.icons.lucide.Star
-import com.composables.icons.lucide.StarOff
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Search
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,11 +18,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,28 +35,41 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.StarOff
+import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogSelectableRow
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Color
-import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.components.fmtInc
-import com.example.mymenuapp.ui.theme.HighlightAlpha
-import com.example.mymenuapp.ui.theme.PillShape
-import com.example.mymenuapp.ui.theme.SheetSectionShape
-import androidx.compose.ui.semantics.Role
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
-import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SelectedOutline
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
+import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
@@ -101,10 +112,13 @@ internal fun BrandPickerBottomSheet(
     onDeleteVariant: (Long) -> Unit,
     onDismiss: () -> Unit,
     /** Bedste e1RM pr. øvelse; vises pr. brand når den findes. */
-    e1RmByExerciseId: Map<Long, Double> = emptyMap()
+    e1RmByExerciseId: Map<Long, Double> = emptyMap(),
+    onAddBrand: (String) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     var query by rememberSaveable { mutableStateOf("") }
+    var addingBrand by rememberSaveable { mutableStateOf(false) }
+    var newBrandName by rememberSaveable { mutableStateOf("") }
     val (variants, favorites, others) = remember(group.variants, query, favoriteIds) {
         val filtered = if (query.isBlank()) {
             group.variants
@@ -157,55 +171,147 @@ internal fun BrandPickerBottomSheet(
             EmptyStateCompact(title = "No brands match", icon = Lucide.Search)
         } else {
             val listState = rememberLazyListState()
-            IronLogSheetSection(title = null) {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .scrollAwareFadeEdgesVertical(
-                            color = SheetSectionContainer,
-                            canScrollUp = { listState.canScrollBackward },
-                            canScrollDown = { listState.canScrollForward }
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .heightIn(max = 360.dp)
+                    .scrollAwareFadeEdgesVertical(
+                        color = SheetContainer,
+                        canScrollUp = { listState.canScrollBackward },
+                        canScrollDown = { listState.canScrollForward }
+                    )
+            ) {
+                if (favorites.isNotEmpty()) {
+                    item(key = "favorites_header") { BrandSectionLabel("FAVORITES") }
+                    items(favorites, key = { it.exercise.id }) { variant ->
+                        BrandVariantRow(
+                            variant = variant,
+                            isFavorite = true,
+                            isPicked = isSelecting && variant.exercise.id in selectedIds,
+                            isSelecting = isSelecting,
+                            isSingleSelect = isSingleSelect,
+                            e1RmKg = e1RmByExerciseId[variant.exercise.id],
+                            onSelect = { onSelectVariant(variant.exercise.id) },
+                            onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
+                            onEdit = { onEditVariant(variant.exercise.id) },
+                            onDelete = { onDeleteVariant(variant.exercise.id) }
                         )
-                ) {
-                    if (favorites.isNotEmpty()) {
-                        item(key = "favorites_header") { BrandSectionLabel("FAVORITES") }
-                        items(favorites, key = { it.exercise.id }) { variant ->
-                            BrandVariantRow(
-                                variant = variant,
-                                isFavorite = true,
-                                isPicked = isSelecting && variant.exercise.id in selectedIds,
-                                isSelecting = isSelecting,
-                                isSingleSelect = isSingleSelect,
-                                e1RmKg = e1RmByExerciseId[variant.exercise.id],
-                                onSelect = { onSelectVariant(variant.exercise.id) },
-                                onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
-                                onEdit = { onEditVariant(variant.exercise.id) },
-                                onDelete = { onDeleteVariant(variant.exercise.id) }
-                            )
-                        }
-                    }
-                    if (others.isNotEmpty()) {
-                        item(key = "all_brands_header") { BrandSectionLabel("ALL BRANDS") }
-                        items(others, key = { it.exercise.id }) { variant ->
-                            BrandVariantRow(
-                                variant = variant,
-                                isFavorite = false,
-                                isPicked = isSelecting && variant.exercise.id in selectedIds,
-                                isSelecting = isSelecting,
-                                isSingleSelect = isSingleSelect,
-                                e1RmKg = e1RmByExerciseId[variant.exercise.id],
-                                onSelect = { onSelectVariant(variant.exercise.id) },
-                                onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
-                                onEdit = { onEditVariant(variant.exercise.id) },
-                                onDelete = { onDeleteVariant(variant.exercise.id) }
-                            )
-                        }
                     }
                 }
+                if (others.isNotEmpty()) {
+                    item(key = "all_brands_header") { BrandSectionLabel("ALL BRANDS") }
+                    items(others, key = { it.exercise.id }) { variant ->
+                        BrandVariantRow(
+                            variant = variant,
+                            isFavorite = false,
+                            isPicked = isSelecting && variant.exercise.id in selectedIds,
+                            isSelecting = isSelecting,
+                            isSingleSelect = isSingleSelect,
+                            e1RmKg = e1RmByExerciseId[variant.exercise.id],
+                            onSelect = { onSelectVariant(variant.exercise.id) },
+                            onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
+                            onEdit = { onEditVariant(variant.exercise.id) },
+                            onDelete = { onDeleteVariant(variant.exercise.id) }
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        AddBrandSection(
+            adding = addingBrand,
+            brandName = newBrandName,
+            onBrandNameChange = { newBrandName = it },
+            onStartAdding = {
+                haptic.perform(TouchRole.TICK)
+                addingBrand = true
+            },
+            onCancel = {
+                newBrandName = ""
+                addingBrand = false
+            },
+            onConfirm = {
+                val trimmed = newBrandName.trim()
+                if (trimmed.isNotEmpty()) {
+                    haptic.perform(TouchRole.COMMIT)
+                    onAddBrand(trimmed)
+                    newBrandName = ""
+                    addingBrand = false
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddBrandSection(
+    adding: Boolean,
+    brandName: String,
+    onBrandNameChange: (String) -> Unit,
+    onStartAdding: () -> Unit,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    if (!adding) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = SecondaryActionHeight)
+                .clip(SheetSectionShape)
+                .background(SheetSectionContainer)
+                .clickable(onClick = onStartAdding)
+                .semantics { role = Role.Button }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Lucide.Plus,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = "Add brand",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(SheetSectionShape)
+                .background(SheetSectionContainer)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            IronLogTextField(
+                value = brandName,
+                onValueChange = onBrandNameChange,
+                placeholder = { Text("Brand name (e.g. Cybex)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IronLogTertiaryButton(
+                    text = "Cancel",
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f)
+                )
+                IronLogPrimaryButton(
+                    text = "Save brand",
+                    onClick = onConfirm,
+                    enabled = brandName.trim().isNotEmpty(),
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
@@ -235,44 +341,82 @@ private fun BrandVariantRow(
     onDelete: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
     var showBrandMenu by remember { mutableStateOf(false) }
     val brandName = brandDisplayName(variant.exercise.brand).ifBlank { "No brand" }
     val step = "Weight step ${fmtInc(variant.exercise.preferredIncrementKg)}\u00A0kg"
     val supporting = if (e1RmKg != null) "$step · ${e1RmKg.roundToInt()}\u00A0kg e1RM" else step
 
+    val rowBackground = when {
+        isPicked -> colors.secondaryContainer
+        showBrandMenu -> colors.primary.copy(alpha = HighlightAlpha)
+        else -> SheetSectionContainer
+    }
+    val rowContentColor = if (isPicked) colors.onSecondaryContainer else colors.onSurface
+    val rowSubtitleColor = if (isPicked) colors.onSecondaryContainer else colors.onSurfaceVariant
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                if (showBrandMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-                else Color.Transparent,
-                SheetSectionShape
+            .clip(SheetSectionShape)
+            .background(rowBackground)
+            .then(
+                if (isPicked) Modifier.border(1.dp, SelectedOutline, SheetSectionShape)
+                else Modifier
             )
     ) {
-        // Hele rækken vælger; kun overflow-knappen har sin egen handling.
-        IronLogSelectableRow(
-            selected = isPicked,
-            onClick = onSelect,
-            supportingText = supporting,
-            role = if (isSelecting) {
-                if (isSingleSelect) Role.RadioButton else Role.Checkbox
-            } else {
-                Role.Button
-            },
-            modifier = Modifier.weight(1f)
+        // Fuldbredde valgrække uden boks-i-boks; afkrydsningen holdes tydeligt fri af ⋮ (UX-21).
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 56.dp)
+                .selectable(
+                    selected = isPicked,
+                    role = if (isSelecting) {
+                        if (isSingleSelect) Role.RadioButton else Role.Checkbox
+                    } else {
+                        Role.Button
+                    },
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSelect()
+                    }
+                )
+                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isFavorite) {
-                    Icon(
-                        Icons.Default.Star,
-                        contentDescription = "Favorite",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = brandName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = rowContentColor,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    if (isFavorite) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            Icons.Default.Star,
+                            contentDescription = "Favorite",
+                            tint = colors.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
-                Text(text = brandName)
+                Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = rowSubtitleColor
+                )
+            }
+            if (isSelecting) {
+                Spacer(Modifier.width(12.dp))
+                ExerciseSelectionCircle(
+                    selected = isPicked,
+                    idleTint = colors.outline
+                )
             }
         }
         Box {
