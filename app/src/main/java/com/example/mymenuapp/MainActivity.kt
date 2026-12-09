@@ -2,12 +2,14 @@ package com.example.mymenuapp
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.Window
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -63,39 +65,22 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         setContent {
+            KeepScreenAwakeEffect(
+                window = window,
+                userPrefsRepository = userPrefsRepository,
+                timerManager = timerManager,
+                timeSource = timeSource
+            )
+
             // AC10: read here so IronLogTheme stays a pure function of its argument,
             // keeping @Preview and screenshot tests able to pick a scheme; SYSTEM
             // avoids a flash before DataStore answers.
-            val prefsFlow = remember(userPrefsRepository) {
+            val themeModeFlow = remember(userPrefsRepository) {
                 userPrefsRepository.userPreferencesFlow
-                    .map { it.themeMode to it.keepScreenAwakeDuringWorkout }
+                    .map { it.themeMode }
                     .distinctUntilChanged()
             }
-            val (mode, keepScreenAwakePref) = prefsFlow.collectAsState(
-                initial = ThemeMode.SYSTEM to false
-            ).value
-
-            val sessionStart by remember(userPrefsRepository) {
-                userPrefsRepository.getSessionStart()
-            }.collectAsState(initial = null)
-            val timerState by timerManager.timerState.collectAsState()
-            val keepScreenAwake = shouldKeepScreenAwake(
-                preferenceEnabled = keepScreenAwakePref,
-                sessionStart = sessionStart,
-                isTimerRunning = timerState.isRunning,
-                nowWallClockMs = timeSource.wallClockMs()
-            )
-
-            DisposableEffect(keepScreenAwake) {
-                if (keepScreenAwake) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
-                onDispose {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
-            }
+            val mode by themeModeFlow.collectAsState(initial = ThemeMode.SYSTEM)
 
             val dark = when (mode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -120,6 +105,45 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 IronLogScaffold(navController = navController)
             }
+        }
+    }
+}
+
+@Composable
+private fun KeepScreenAwakeEffect(
+    window: Window,
+    userPrefsRepository: UserPreferencesRepository,
+    timerManager: TimerManager,
+    timeSource: TimeSource
+) {
+    val keepScreenAwakePref by remember(userPrefsRepository) {
+        userPrefsRepository.userPreferencesFlow
+            .map { it.keepScreenAwakeDuringWorkout }
+            .distinctUntilChanged()
+    }.collectAsState(initial = false)
+    val sessionStart by remember(userPrefsRepository) {
+        userPrefsRepository.getSessionStart()
+    }.collectAsState(initial = null)
+    val isTimerRunning by remember(timerManager) {
+        timerManager.timerState
+            .map { it.isRunning }
+            .distinctUntilChanged()
+    }.collectAsState(initial = false)
+    val keepScreenAwake = shouldKeepScreenAwake(
+        preferenceEnabled = keepScreenAwakePref,
+        sessionStart = sessionStart,
+        isTimerRunning = isTimerRunning,
+        nowWallClockMs = timeSource.wallClockMs()
+    )
+
+    DisposableEffect(window, keepScreenAwake) {
+        if (keepScreenAwake) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 }
