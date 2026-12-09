@@ -272,4 +272,42 @@ class ProgramBuilderCardTextTest {
         assertNull(draft.copy(weight = "85").toExerciseSlot(json, 0, block, 1).previousTargetWeight)
         assertNull(draft.copy(weight = "").toExerciseSlot(json, 0, block, 1).previousTargetWeight)
     }
+
+    @Test
+    fun `BLOCK_DEFAULT syncs stale slot targetRpe to the active block week on load and save`() {
+        val block = com.example.mymenuapp.domain.BlockType.ACCUMULATION
+        val week1 = 1
+        val expectedBlockRpe = block.weekConfig(week1).baseRpe // 7.0f
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+        val stored = com.example.mymenuapp.data.local.ProgramDao.WorkoutDayWithSlots(
+            com.example.mymenuapp.data.models.WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+            listOf(
+                com.example.mymenuapp.data.models.ExerciseSlot(
+                    id = 5L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 0,
+                    targetSets = 1, targetReps = 6, targetRpe = 8.5f,
+                    progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+                ),
+                com.example.mymenuapp.data.models.ExerciseSlot(
+                    id = 6L, workoutDayId = 10L, exerciseId = 4L, orderIndex = 1,
+                    targetSets = 3, targetReps = 8, targetRpe = 8.5f,
+                    progressionPreset = ProgressionPreset.CUSTOM.name,
+                    progressionStrategyJson = """{"type":"RpeAuto","targetRpe":8.5,"targetReps":8,"backoffPercentage":0.0,"backoffSetCount":0,"smallestIncrementKg":2.5}"""
+                )
+            )
+        )
+
+        val drafts = buildDayDrafts(listOf(stored), emptyMap(), block, week1)
+            .first().exercises
+        val blockDraft = drafts[0]
+        val customDraft = drafts[1]
+
+        assertEquals("7.0", blockDraft.rpe)
+        assertEquals("8.5", customDraft.rpe)
+
+        val savedBlock = blockDraft.copy(rpe = "9.0").toExerciseSlot(json, 0, block, week1)
+        val savedCustom = customDraft.toExerciseSlot(json, 1, block, week1)
+        assertEquals(expectedBlockRpe, savedBlock.targetRpe!!, 0.001f)
+        assertEquals(8.5f, savedCustom.targetRpe!!, 0.001f)
+    }
 }

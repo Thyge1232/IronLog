@@ -114,9 +114,12 @@ class ProgramBuilderViewModel @Inject constructor(
         return lastSessionRowForSlot(slotId)?.nextSessionTargetReps?.takeIf { it > 0 }
     }
 
-    /** The RPE the log starts the next session with (IL-138); null keeps the slot's own RPE. */
-    suspend fun getNextSessionRpeForSlot(slotId: Long): Float? =
-        lastSessionRowForSlot(slotId)?.nextSessionTargetRpe?.takeIf { it > 0f }
+    /** The RPE the log starts the next session with (IL-138); BLOCK_DEFAULT always follows the week's baseRpe (#143). */
+    suspend fun getNextSessionRpeForSlot(slotId: Long): Float? {
+        val slot = _uiState.value.days.flatMap { it.exercises }.firstOrNull { it.id == slotId }
+        if (slot?.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) return null
+        return lastSessionRowForSlot(slotId)?.nextSessionTargetRpe?.takeIf { it > 0f }
+    }
 
     /** "Make active" (UX-017): lands the pending edits, activates the saved program, then tells the screen. */
     fun activateProgram(onActivated: (Long) -> Unit = {}) {

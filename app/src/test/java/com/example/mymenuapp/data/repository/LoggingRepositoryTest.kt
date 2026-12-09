@@ -11,6 +11,8 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.TimeSource
 import androidx.room.withTransaction
@@ -69,7 +71,10 @@ class LoggingRepositoryTest {
     private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher, fixedTime)
 
     // The soft-delete filter reads the whole slot batch in one call (K3:PERF-01).
-    init { coEvery { exerciseDao.getExercisesByIds(any<Set<Long>>()) } returns emptyList() }
+    init {
+        coEvery { exerciseDao.getExercisesByIds(any<Set<Long>>()) } returns emptyList()
+        coEvery { programDao.getProgramById(any()) } returns null
+    }
 
     private fun day(id: Long, orderIndex: Int, programId: Long = 1L, isRestDay: Boolean = false) =
         WorkoutDayTemplate(
@@ -460,7 +465,8 @@ class LoggingRepositoryTest {
         targetSets: Int = 1,
         targetReps: Int = 8,
         targetRpe: Float = 8.0f,
-        strategyJson: String? = null
+        strategyJson: String? = null,
+        progressionPreset: String? = null
     ) = ExerciseSlot(
         id = 500L,
         workoutDayId = templateDayId,
@@ -470,17 +476,20 @@ class LoggingRepositoryTest {
         targetReps = targetReps,
         targetWeight = cellWeight,
         targetRpe = targetRpe,
-        progressionStrategyJson = strategyJson
+        progressionStrategyJson = strategyJson,
+        progressionPreset = progressionPreset
     )
 
     private suspend fun importSlot(
         template: ExerciseSlot,
         volumeMultiplier: Float = 1.0f,
         lastExercise: PlannedExercise? = null,
-        lastSets: List<SetInput> = emptyList()
+        lastSets: List<SetInput> = emptyList(),
+        program: ProgramTemplate? = null
     ): Pair<PlannedExercise, List<SetInput>> {
         coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
             ProgramDao.WorkoutDayWithSlots(day(templateDayId, 0), listOf(template))
+        coEvery { programDao.getProgramById(any()) } returns program
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
             lastExercise?.let { completedWorkout(templateDayId) }
         coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOfNotNull(lastExercise)
@@ -559,10 +568,15 @@ class LoggingRepositoryTest {
 
     @Test
     fun `the previous session's next target RPE prescribes the new session's sets`() = runTest {
-        // Owner #76: the explicit next-session RPE wins when set. The slot's 8.0 is the block's
-        // prefill, so only the stored 7.5 can pass.
+        // Owner #76 / #143: for non-BLOCK_DEFAULT presets, explicit next-session RPE still wins.
         val (_, sets) = importSlot(
-            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8, targetRpe = 8.0f),
+            templateSlot(
+                cellWeight = 100.0,
+                targetSets = 2,
+                targetReps = 8,
+                targetRpe = 8.0f,
+                progressionPreset = ProgressionPreset.CUSTOM.name
+            ),
             lastExercise = plannedExercise(targetRpe = 9.5f, nextSessionTargetRpe = 7.5f)
         )
 
@@ -579,6 +593,56 @@ class LoggingRepositoryTest {
         )
 
         assertEquals(listOf(7.0f, 7.0f), sets.map { it.rpe })
+    }
+
+    @Test
+    fun `BLOCK_DEFAULT ignores last week's nextSessionTargetRpe and uses active periodization baseRpe`() = runTest {
+        val accWeek1Rpe = BlockType.ACCUMULATION.weekConfig(1).baseRpe
+        val program = ProgramTemplate(
+            id = 1L,
+            name = "PPL",
+            blockType = BlockType.ACCUMULATION.name,
+            weekInBlock = 1
+        )
+        val (exercise, sets) = importSlot(
+            templateSlot(
+                cellWeight = 100.0,
+                targetSets = 2,
+                targetReps = 8,
+                targetRpe = 8.0f,
+                progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+            ),
+            lastExercise = plannedExercise(targetRpe = 8.5f, nextSessionTargetRpe = 8.5f),
+            program = program
+        )
+
+        assertEquals(accWeek1Rpe, exercise.targetRpe!!, 0.001f)
+        assertEquals(listOf(accWeek1Rpe, accWeek1Rpe), sets.map { it.rpe })
+    }
+
+    @Test
+    fun `BLOCK_DEFAULT without history uses active periodization baseRpe over stale slot targetRpe`() = runTest {
+        val deloadRpe = BlockType.DELOAD.weekConfig(1).baseRpe
+        val program = ProgramTemplate(
+            id = 1L,
+            name = "PPL",
+            blockType = BlockType.DELOAD.name,
+            weekInBlock = 1
+        )
+        val (exercise, sets) = importSlot(
+            templateSlot(
+                cellWeight = 100.0,
+                targetSets = 2,
+                targetReps = 8,
+                targetRpe = 9.0f,
+                progressionPreset = null
+            ),
+            lastExercise = null,
+            program = program
+        )
+
+        assertEquals(deloadRpe, exercise.targetRpe!!, 0.001f)
+        assertEquals(listOf(deloadRpe, deloadRpe), sets.map { it.rpe })
     }
 
     @Test

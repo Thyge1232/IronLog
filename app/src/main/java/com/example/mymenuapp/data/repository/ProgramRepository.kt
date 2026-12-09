@@ -98,14 +98,25 @@ class ProgramRepository @Inject constructor(
         val now = timeSource.wallClockMs()
         daysWithSlots.forEach { (dayId, slots) ->
             slots.forEach { slot ->
+                val rpe = slot.targetRpe ?: 8.0f
                 workoutDao.updateOpenPlannedExerciseForWeek(
                     exerciseId = slot.exerciseId,
                     dayId = dayId,
                     sets = slot.targetSets,
-                    rpe = slot.targetRpe ?: 8.0f,
+                    rpe = rpe,
                     json = slot.progressionStrategyJson,
                     now = now
                 )
+                workoutDao.getOpenPlannedExercisesForExerciseAndDay(slot.exerciseId, dayId)
+                    .forEach { openExercise ->
+                        workoutDao.updateOpenSetInputsWeightAndRepsByPlannedExerciseId(
+                            plannedExerciseId = openExercise.id,
+                            weight = null,
+                            reps = null,
+                            rpe = rpe,
+                            now = now
+                        )
+                    }
             }
         }
     }

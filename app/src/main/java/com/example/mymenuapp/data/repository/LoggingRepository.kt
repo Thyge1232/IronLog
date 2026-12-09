@@ -10,6 +10,7 @@ import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -446,6 +447,10 @@ class LoggingRepository @Inject constructor(
             db.withTransaction {
                 val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
                     ?: return@withTransaction CreateSessionResult.TemplateNotFound
+                val program = programDao.getProgramById(dayWithSlots.day.programId)
+                val blockBaseRpe: Float? = program?.let {
+                    BlockType.fromString(it.blockType).weekConfig(it.weekInBlock).baseRpe
+                }
                 val slotExerciseIds = dayWithSlots.slots.map { it.exerciseId }.distinct()
                 val deletedExerciseIds = if (slotExerciseIds.isEmpty()) emptySet() else
                     exerciseDao.getExercisesByIds(slotExerciseIds.toSet())
@@ -515,6 +520,11 @@ class LoggingRepository @Inject constructor(
                     val hasBackoffs = ProgressionEngine.producesBackoffs(strategy)
                     // NULL/ukendt læses som BLOCK_DEFAULT, så ugen ejer også næste pas' RPE.
                     val preset = ProgressionPreset.fromStored(slot.progressionPreset)
+                    val slotRpe = if (preset == ProgressionPreset.BLOCK_DEFAULT) {
+                        blockBaseRpe ?: slot.targetRpe
+                    } else {
+                        slot.targetRpe
+                    }
 
 // Periodiseringen regulerer kun strategiens back-offs. Basis-sæt er brugerens
 // manuelle input og auto-skaleres ikke. Brugeren justerer selv ved deload/peak.
@@ -537,7 +547,7 @@ class LoggingRepository @Inject constructor(
                         order = slot.orderIndex,
                         targetSets = slot.targetSets,
                         targetReps = slot.targetReps,
-                        targetRpe = slot.targetRpe,
+                        targetRpe = slotRpe,
                         targetWeight = baseWeight.takeIf { it > 0.0 },
                         notes = slot.notes ?: "",
                         progressionStrategyJson = slot.progressionStrategyJson,
@@ -549,13 +559,18 @@ class LoggingRepository @Inject constructor(
                         ?.nextSessionTargetReps
                         ?.takeIf { it > 0 }
                         ?: slot.targetReps
-                    // Owner #76: an explicit next-session RPE wins; otherwise the slot's target,
-                    // which the builder writes from the block's baseRpe.
-                    val progressionRpe = matchedLastExercise
-                        ?.nextSessionTargetRpe
-                        ?.takeIf { it > 0f }
-                        ?: slot.targetRpe
-                        ?: 8.0f
+                    // Owner #143 (præciserer #2a/#76): BLOCK_DEFAULT følger altid den aktive periodiseringsuges
+                    // baseRpe, så sidste uges nextSessionTargetRpe eller et usynkroniseret slot ikke rammer Set 1.
+                    // Ikke-BLOCK_DEFAULT presets beholder eksplicit nextSessionTargetRpe før slot.targetRpe.
+                    val progressionRpe = if (preset == ProgressionPreset.BLOCK_DEFAULT) {
+                        blockBaseRpe ?: slot.targetRpe ?: 8.0f
+                    } else {
+                        matchedLastExercise
+                            ?.nextSessionTargetRpe
+                            ?.takeIf { it > 0f }
+                            ?: slot.targetRpe
+                            ?: 8.0f
+                    }
 
                     val sets = (1..setsToGenerate).map { i ->
                         // One target per exercise, repeated on every set: a program asks for

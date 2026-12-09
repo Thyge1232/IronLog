@@ -296,7 +296,11 @@ internal fun ExerciseSlotDraft.toExerciseSlot(
         orderIndex = slotIndex,
         targetSets = sets.toIntOrNull() ?: 3,
         targetReps = reps.toIntOrNull() ?: strategyReps ?: 8,
-        targetRpe = rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
+        targetRpe = if (progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
+            strategyRpe ?: blockType.weekConfig(weekInBlock).baseRpe
+        } else {
+            rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f
+        },
         targetWeight = savedWeight,
         notes = notes?.takeIf { it.isNotBlank() },
         progressionStrategyJson = jsonToSave,
@@ -314,6 +318,7 @@ internal fun buildDayDrafts(
 ): ImmutableList<WorkoutDayDraft> = daysWithSlots.map { item ->
     val exerciseDrafts = item.slots.sortedBy { it.orderIndex }.map { slot ->
         val exercise = exerciseMap[slot.exerciseId]
+        val preset = ProgressionPreset.fromStored(slot.progressionPreset)
         // The stored row is already the builder's own output; re-deriving the sets here rewrote
         // legacy counts on every open (R4:UX-013b).
         ExerciseSlotDraft(
@@ -325,11 +330,15 @@ internal fun buildDayDrafts(
             sets = slot.targetSets.toString(),
             reps = slot.targetReps.toString(),
             weight = slot.targetWeight?.let { formatWeightInput(it) } ?: "",
-            rpe = slot.targetRpe?.toString() ?: "%.1f".format(
-                Locale.US, blockType.weekConfig(weekInBlock).baseRpe
-            ),
+            rpe = if (preset == ProgressionPreset.BLOCK_DEFAULT) {
+                "%.1f".format(Locale.US, blockType.weekConfig(weekInBlock).baseRpe)
+            } else {
+                slot.targetRpe?.toString() ?: "%.1f".format(
+                    Locale.US, blockType.weekConfig(weekInBlock).baseRpe
+                )
+            },
             progressionStrategyJson = slot.progressionStrategyJson,
-            progressionPreset = ProgressionPreset.fromStored(slot.progressionPreset),
+            progressionPreset = preset,
             notes = slot.notes,
             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
             primaryMuscles = exercise?.primaryMuscles ?: emptyList(),

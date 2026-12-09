@@ -628,9 +628,49 @@ class ProgramBuilderViewModelTest {
         }
 
     @Test
-    fun `the next-session RPE comes from the matched last row and ignores zero`() =
+    fun `BLOCK_DEFAULT ignores last session's next target RPE so preview matches block week`() =
         runTest(testDispatcher) {
             loadTwoBenchSlots()
+            coEvery { loggingRepository.getLastCompletedExercisesForDay(10L) } returns listOf(
+                plannedBench(id = 21L, order = 0, nextReps = 5).copy(nextSessionTargetRpe = 7.5f),
+                plannedBench(id = 22L, order = 1, nextReps = 8).copy(nextSessionTargetRpe = 8.5f)
+            )
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            assertNull(viewModel.getNextSessionRpeForSlot(11L))
+            assertNull(viewModel.getNextSessionRpeForSlot(12L))
+        }
+
+    @Test
+    fun `the next-session RPE comes from the matched last row for non-block presets and ignores zero`() =
+        runTest(testDispatcher) {
+            coEvery { programRepository.getProgramById(7L) } returns ProgramTemplate(
+                id = 7L, name = "PPL", isDraft = false,
+                blockType = BlockType.ACCUMULATION.name, weekInBlock = 1
+            )
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+                Exercise(id = 3L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST))
+            )
+            coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+                listOf(
+                    ProgramDao.WorkoutDayWithSlots(
+                        WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+                        listOf(
+                            ExerciseSlot(
+                                id = 11L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 0,
+                                targetSets = 1, targetReps = 6, targetRpe = 8f,
+                                progressionPreset = ProgressionPreset.CUSTOM.name
+                            ),
+                            ExerciseSlot(
+                                id = 12L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 1,
+                                targetSets = 1, targetReps = 6, targetRpe = 8f,
+                                progressionPreset = ProgressionPreset.CUSTOM.name
+                            )
+                        )
+                    )
+                )
+            )
             coEvery { loggingRepository.getLastCompletedExercisesForDay(10L) } returns listOf(
                 plannedBench(id = 21L, order = 0, nextReps = 5).copy(nextSessionTargetRpe = 7.5f),
                 plannedBench(id = 22L, order = 1, nextReps = 8).copy(nextSessionTargetRpe = 0f)
