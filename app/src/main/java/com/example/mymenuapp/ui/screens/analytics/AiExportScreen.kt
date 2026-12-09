@@ -38,7 +38,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -76,6 +75,7 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -327,8 +327,8 @@ fun AiExportScreenContent(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
-            SnackbarHost(
-                snackbarHostState,
+            IronLogSnackbarHost(
+                hostState = snackbarHostState,
                 modifier = Modifier.padding(
                     bottom = if (selectedStudioTab == 0) 16.dp else 16.dp + LocalBottomBarPadding.current
                 )

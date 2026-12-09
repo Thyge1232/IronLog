@@ -225,22 +225,47 @@ class EditExerciseScreenshotTest {
         verify { viewModel.dismissDuplicate() }
     }
 
-    // R9:UX-026
+    // R9:UX-026 / UX-10
     @Test
     fun `the brand change dialog offers update, save as new and cancel`() {
-        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+        val viewModel = render(
+            dark = false,
+            state = editState.copy(showBrandChangeDialog = true, loggedSetCount = 14)
+        )
 
-        compose.onNodeWithText("Update existing").assertExists()
-        compose.onNodeWithText("Save as new").assertExists()
-        compose.onNodeWithText("Cancel").assertExists()
+        compose.onNodeWithText("14 logged sets", substring = true).assertExists()
+        val updateBounds = compose.onNodeWithText("Update existing").getUnclippedBoundsInRoot()
+        val saveAsNewBounds = compose.onNodeWithText("Save as new").getUnclippedBoundsInRoot()
+        val cancelBounds = compose.onNodeWithText("Cancel").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Update existing (${updateBounds.bottom}) skal stå over Save as new (${saveAsNewBounds.top})",
+            updateBounds.bottom <= saveAsNewBounds.top
+        )
+        assertTrue(
+            "Save as new (${saveAsNewBounds.bottom}) skal stå over Cancel (${cancelBounds.top})",
+            saveAsNewBounds.bottom <= cancelBounds.top
+        )
 
         compose.onNodeWithText("Save as new").performClick()
         verify { viewModel.saveExercise(asNew = true) }
     }
 
     @Test
+    fun `the brand change dialog formats singular logged set`() {
+        render(
+            dark = false,
+            state = editState.copy(showBrandChangeDialog = true, loggedSetCount = 1)
+        )
+
+        compose.onNodeWithText("1 logged set.", substring = true).assertExists()
+    }
+
+    @Test
     fun `cancel in the brand change dialog leaves the exercise unchanged`() {
-        val viewModel = render(dark = false, state = editState.copy(showBrandChangeDialog = true))
+        val viewModel = render(
+            dark = false,
+            state = editState.copy(showBrandChangeDialog = true, loggedSetCount = 14)
+        )
 
         compose.onNodeWithText("Cancel").performClick()
 
@@ -252,14 +277,14 @@ class EditExerciseScreenshotTest {
     fun `brand change dialog light`() = captureDialog(
         "edit-exercise-brand-change-dialog-light",
         dark = false,
-        state = editState.copy(showBrandChangeDialog = true)
+        state = editState.copy(showBrandChangeDialog = true, loggedSetCount = 14)
     )
 
     @Test
     fun `brand change dialog dark`() = captureDialog(
         "edit-exercise-brand-change-dialog-dark",
         dark = true,
-        state = editState.copy(showBrandChangeDialog = true)
+        state = editState.copy(showBrandChangeDialog = true, loggedSetCount = 14)
     )
 
     // #131: uvalgt chip er smal; valgt chip udvider sig med fluebenet.

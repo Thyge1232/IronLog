@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
@@ -39,6 +41,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -506,6 +509,11 @@ class ExerciseLibrarySemanticsTest {
 
         compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
             .assertCountEquals(1)
+        val createBounds = compose.onNodeWithContentDescription("Create exercise").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Create exercise touch target skal være mindst 48dp",
+            createBounds.right - createBounds.left >= 48.dp && createBounds.bottom - createBounds.top >= 48.dp
+        )
         compose.onNodeWithText("No exercises yet").assertDoesNotExist()
     }
 

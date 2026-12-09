@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.lifecycle.SavedStateHandle
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
@@ -26,13 +27,15 @@ class EditExerciseViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val exerciseRepository = mockk<ExerciseRepository>()
+    private val exerciseDao = mockk<ExerciseDao>()
     private val savedStateHandle = SavedStateHandle()
     private lateinit var viewModel: EditExerciseViewModel
 
     @Before
     fun setUp() {
         coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns emptyList()
-        viewModel = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        coEvery { exerciseDao.getCompletedSetCount(any()) } returns 0
+        viewModel = EditExerciseViewModel(exerciseRepository, savedStateHandle, exerciseDao)
     }
 
     private fun existingExercise(
@@ -487,12 +490,14 @@ class EditExerciseViewModelTest {
     fun `a brand change on an exercise with history asks before saving`() {
         coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
         coEvery { exerciseRepository.hasHistory(5L) } returns true
+        coEvery { exerciseDao.getCompletedSetCount(5L) } returns 14
         viewModel.loadExercise(5L)
         viewModel.setBrand("Gym80")
 
         viewModel.saveExercise()
 
         assertTrue(viewModel.uiState.value.showBrandChangeDialog)
+        assertEquals(14, viewModel.uiState.value.loggedSetCount)
         assertFalse(viewModel.uiState.value.isSaved)
         coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
     }
@@ -510,7 +515,7 @@ class EditExerciseViewModelTest {
         assertEquals(5L, captured.single().id)
         assertEquals("Gym80", captured.single().brand)
 
-        val other = EditExerciseViewModel(exerciseRepository, SavedStateHandle())
+        val other = EditExerciseViewModel(exerciseRepository, SavedStateHandle(), exerciseDao)
         other.loadExercise(5L)
         other.setBrand("Gym80")
         other.saveExercise(asNew = true)
@@ -591,7 +596,7 @@ class EditExerciseViewModelTest {
     @Test
     fun `edits survive view model recreation through SavedStateHandle`() {
         coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
-        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle, exerciseDao)
         first.loadExercise(5L)
         first.updateName("My Bench")
         first.togglePrimary(MuscleGroup.CHEST)
@@ -601,7 +606,7 @@ class EditExerciseViewModelTest {
         first.setBrand("Gym80")
         first.setPreferredIncrement(5f)
 
-        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle, exerciseDao)
 
         val restored = recreated.uiState.value
         assertFalse(restored.isLoading)
@@ -626,10 +631,10 @@ class EditExerciseViewModelTest {
             primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
             secondaryMuscles = listOf(MuscleGroup.GLUTES)
         )
-        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle, exerciseDao)
         first.loadExercise(5L)
 
-        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle, exerciseDao)
 
         val restored = recreated.uiState.value
         assertEquals(MuscleGroup.BACK, restored.primaryMuscle)
@@ -810,7 +815,8 @@ class EditExerciseViewModelTest {
                     "ee_secondaries" to arrayListOf("HAMSTRINGS", "GLUTES"),
                     "ee_is_dirty" to true
                 )
-            )
+            ),
+            exerciseDao
         )
         val captured = slot<Exercise>()
         coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L

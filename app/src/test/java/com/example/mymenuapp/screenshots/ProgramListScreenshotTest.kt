@@ -300,20 +300,24 @@ class ProgramListScreenshotTest {
     }
 
     @Test
-    fun `program list fab clears every card at scroll top`() {
+    fun `program list top bar create action has 48dp touch target and clears every card`() {
         render(dark = false, state = populatedState)
 
-        val fab = compose
+        val createButton = compose
             .onNodeWithContentDescription("Create program")
             .getUnclippedBoundsInRoot()
+        assertTrue(
+            "Create program touch target skal være mindst 48dp (var ${createButton.right - createButton.left} × ${createButton.bottom - createButton.top})",
+            createButton.right - createButton.left >= 48.dp && createButton.bottom - createButton.top >= 48.dp
+        )
 
         populatedPrograms.forEach { summary ->
             val card = compose
                 .onNodeWithTag("$ProgramCardTestTagPrefix${summary.program.id}")
                 .getUnclippedBoundsInRoot()
             assertTrue(
-                "${summary.program.name} ligger under FAB'en (kortets bund ${card.bottom}, FAB'ens top ${fab.top})",
-                card.bottom <= fab.top || card.top >= fab.bottom
+                "${summary.program.name} overlapper Create program-knappen (kortets top ${card.top}, knap bund ${createButton.bottom})",
+                card.bottom <= createButton.top || card.top >= createButton.bottom
             )
         }
     }
