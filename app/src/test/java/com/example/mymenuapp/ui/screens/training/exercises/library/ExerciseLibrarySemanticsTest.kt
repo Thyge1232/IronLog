@@ -466,7 +466,7 @@ class ExerciseLibrarySemanticsTest {
         )
         compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
 
-        compose.onNodeWithText("~ flat").assertExists()
+        compose.onNodeWithText("+1\u00A0kg").assertExists()
     }
 
     // R9:DS-012 — sletning melder navnet og tilbyder Undo.
