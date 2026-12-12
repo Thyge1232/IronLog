@@ -11,13 +11,13 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -101,11 +101,7 @@ internal fun BottomNavBar(
     val labelMeasurer = rememberTextMeasurer()
     val labelMinFontSize = NavLabelMinFontSize
     val density = LocalDensity.current
-    val containerWidthPx = LocalWindowInfo.current.containerSize.width
-    val configuration = LocalConfiguration.current
-    val containerWidthDp = with(density) { containerWidthPx.toDp() }
-        .takeIf { it > 0.dp }
-        ?: configuration.screenWidthDp.dp
+    val containerWidthDp = rememberWindowWidthDp()
     val labelBudgetPx = with(density) {
         ((containerWidthDp - NavLabelSlotBudget) / bottomNavItems.size).toPx()
     }
@@ -129,12 +125,12 @@ internal fun BottomNavBar(
             }
         )
     }
-    val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    val navColors = rememberIronLogNavColors()
     val hairlineColor = CardHairline
-    val navSurface = CardContainer
-    val selectedIconColor = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else navigationBlue
-    val selectedTextColor = if (isDark) MaterialTheme.colorScheme.primary else navigationBlue
-    val indicatorColor = if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+    val navSurface = navColors.containerColor
+    val selectedIconColor = navColors.selectedIconColor
+    val selectedTextColor = navColors.selectedTextColor
+    val indicatorColor = navColors.indicatorColor
     val navModifier = modifier
         .then(
             if (hazeState != null) {
@@ -230,6 +226,25 @@ internal fun sharedNavLabelFontSize(
 
 internal const val BottomNavOpaqueAlpha = 0.98f
 internal const val BottomNavHazeOverlayAlpha = 0.94f
+
+@Immutable
+internal data class IronLogNavColors(
+    val containerColor: Color,
+    val selectedIconColor: Color,
+    val selectedTextColor: Color,
+    val indicatorColor: Color
+)
+
+@Composable
+internal fun rememberIronLogNavColors(): IronLogNavColors {
+    val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    return IronLogNavColors(
+        containerColor = CardContainer,
+        selectedIconColor = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else navigationBlue,
+        selectedTextColor = if (isDark) MaterialTheme.colorScheme.primary else navigationBlue,
+        indicatorColor = if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+    )
+}
 
 /** Bredde uden for labels: M3-barens kant og 8 dp mellem faner plus 2 dp luft på hver side af hver label. */
 private val NavLabelSlotBudget = 72.dp

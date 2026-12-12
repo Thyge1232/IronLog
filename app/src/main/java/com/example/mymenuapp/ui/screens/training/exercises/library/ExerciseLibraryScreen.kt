@@ -54,6 +54,10 @@ import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.nav.MultiPaneMinWidthBreakpoint
+import com.example.mymenuapp.nav.WideListMaxWidth
+import com.example.mymenuapp.nav.adaptiveMaxWidth
+import com.example.mymenuapp.nav.rememberWindowWidthDp
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseFilterBar
@@ -102,6 +106,7 @@ fun ExerciseLibraryScreen(
     val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val isWide = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
 
     val view = LocalView.current
     val effectiveNavController = navController ?: remember(view) {
@@ -334,7 +339,11 @@ fun ExerciseLibraryScreen(
                             },
                             enabled = selectedIds.isNotEmpty(),
                             height = PrimaryActionHeight,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = if (isWide) {
+                                Modifier.adaptiveMaxWidth(WideListMaxWidth)
+                            } else {
+                                Modifier.fillMaxWidth()
+                            }
                         )
                     }
                 }
@@ -349,7 +358,11 @@ fun ExerciseLibraryScreen(
             // Sletning sker straks med Undo i snackbaren; ingen bekræftelsesdialog (#125.3).
             // Skeleton mens debounce(300) løber; ellers blinker tom-tilstanden ved hvert tastetryk.
             if (uiState.isLoading) {
-                ExerciseListSkeleton(modifier = Modifier.padding(top = 8.dp))
+                ExerciseListSkeleton(
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .then(if (isWide) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier)
+                )
             } else if (uiState.loadFailed) {
                 // Fejlet læsning er ikke en tom database; ellers beder skærmen om at oprette den første øvelse.
                 EmptyStateCompact(
@@ -374,6 +387,7 @@ fun ExerciseLibraryScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(if (isWide) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier)
                         .testTag(ExerciseLibraryListTag),
                     contentPadding = PaddingValues(
                         bottom = 24.dp + if (selectionMode) 0.dp else LocalBottomBarPadding.current

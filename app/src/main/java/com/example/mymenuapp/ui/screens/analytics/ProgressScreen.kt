@@ -63,6 +63,10 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.TrendingUp
 import com.composables.icons.lucide.TriangleAlert
+import com.example.mymenuapp.nav.MultiPaneMinWidthBreakpoint
+import com.example.mymenuapp.nav.WideListMaxWidth
+import com.example.mymenuapp.nav.adaptiveMaxWidth
+import com.example.mymenuapp.nav.rememberWindowWidthDp
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSegmentedControl
@@ -165,6 +169,7 @@ internal fun ProgressContent(
         }
     }
     val showCoachCta = hasWorkoutsInPeriod(uiState)
+    val isMultiPane = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
     val hasProgressData = showCoachCta ||
         uiState.relativeStrength.weighInY.isNotEmpty() ||
         uiState.recoverySummary.checkIns.isNotEmpty() ||
@@ -306,7 +311,7 @@ internal fun ProgressContent(
                 }
                 when (uiState.selectedLens) {
                     ProgressLens.OVERVIEW -> {
-                        item(key = "whole_body_stats") {
+                        val wholeBodyStatsBlock: @Composable () -> Unit = {
                             WholeBodyStats(
                                 frequency = uiState.frequency,
                                 relativeStrength = uiState.relativeStrength,
@@ -317,7 +322,7 @@ internal fun ProgressContent(
                                 streakWeeks = uiState.streakWeeks
                             )
                         }
-                        item(key = "key_lifts") {
+                        val keyLiftsBlock: @Composable () -> Unit = {
                             KeyLiftsCard(
                                 rows = uiState.keyLifts,
                                 span = periodSpan,
@@ -332,53 +337,95 @@ internal fun ProgressContent(
                                 }
                             )
                         }
-                        item(key = "records") {
+                        val recordsBlock: @Composable () -> Unit = {
                             PersonalRecordsCard(
                                 prs = uiState.recentPrs,
                                 span = periodSpan,
                                 onOpenDetail = onOpenExerciseDetail
                             )
                         }
-                        item(key = "volume_status") {
+                        val volumeStatusBlock: @Composable () -> Unit = {
                             VolumeOverviewBanner(
                                 rows = uiState.muscleVolumeRows,
                                 onOpenVolumeLens = { onSelectLens(ProgressLens.VOLUME) }
                             )
                         }
-                        if (showCoachCta) {
-                            item(key = "coach_cta") {
-                                val keyLiftExerciseIds = remember(uiState.keyLifts) {
-                                    uiState.keyLifts.map { it.exerciseId }
+                        val coachCtaBlock: @Composable () -> Unit = {
+                            val keyLiftExerciseIds = remember(uiState.keyLifts) {
+                                uiState.keyLifts.map { it.exerciseId }
+                            }
+                            CoachCta(
+                                period = uiState.selectedPeriod,
+                                today = uiState.today,
+                                exerciseIds = keyLiftExerciseIds,
+                                onNavigateToAiExport = onNavigateToAiExport,
+                                customRange = uiState.customRange
+                            )
+                        }
+
+                        if (isMultiPane) {
+                            item(key = "overview_two_pane") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        wholeBodyStatsBlock()
+                                        keyLiftsBlock()
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        recordsBlock()
+                                        volumeStatusBlock()
+                                        if (showCoachCta) {
+                                            coachCtaBlock()
+                                        }
+                                    }
                                 }
-                                CoachCta(
-                                    period = uiState.selectedPeriod,
-                                    today = uiState.today,
-                                    exerciseIds = keyLiftExerciseIds,
-                                    onNavigateToAiExport = onNavigateToAiExport,
-                                    customRange = uiState.customRange
-                                )
+                            }
+                        } else {
+                            item(key = "whole_body_stats") { wholeBodyStatsBlock() }
+                            item(key = "key_lifts") { keyLiftsBlock() }
+                            item(key = "records") { recordsBlock() }
+                            item(key = "volume_status") { volumeStatusBlock() }
+                            if (showCoachCta) {
+                                item(key = "coach_cta") { coachCtaBlock() }
                             }
                         }
                     }
 
                     ProgressLens.VOLUME -> {
                         item(key = "volume_lens") {
-                            VolumeLensSection(
-                                rows = uiState.muscleVolumeRows,
-                                span = periodSpan
-                            )
+                            Box(
+                                modifier = if (isMultiPane) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier
+                            ) {
+                                VolumeLensSection(
+                                    rows = uiState.muscleVolumeRows,
+                                    span = periodSpan
+                                )
+                            }
                         }
                     }
 
                     ProgressLens.BODY_RECOVERY -> {
                         item(key = "recovery_lens") {
-                            BodyAndRecoveryLensSection(
-                                relativeStrength = uiState.relativeStrength,
-                                bodyweightTrend = uiState.bodyweightTrend,
-                                recoverySummary = uiState.recoverySummary,
-                                span = periodSpan,
-                                onOpenBodyweightSheet = onOpenBodyweightSheet
-                            )
+                            Box(
+                                modifier = if (isMultiPane) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier
+                            ) {
+                                BodyAndRecoveryLensSection(
+                                    relativeStrength = uiState.relativeStrength,
+                                    bodyweightTrend = uiState.bodyweightTrend,
+                                    recoverySummary = uiState.recoverySummary,
+                                    span = periodSpan,
+                                    onOpenBodyweightSheet = onOpenBodyweightSheet
+                                )
+                            }
                         }
                     }
                 }
