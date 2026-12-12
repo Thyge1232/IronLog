@@ -10,7 +10,11 @@ import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -18,9 +22,12 @@ import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
+import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -37,6 +44,13 @@ data class SessionStats(
     val exerciseCount: Int,
     val totalVolumeKg: Double,
     val exerciseNames: List<String> = emptyList()
+)
+
+/** Read-only historical summary for reopening a completed workout without mutating targets. */
+data class CompletedWorkoutReport(
+    val workout: PlannedWorkout,
+    val summary: AnalyticsCalculator.SessionSummary,
+    val hasNewerSessions: Boolean
 )
 
 
@@ -828,6 +842,120 @@ class LoggingRepository @Inject constructor(
         withContext(ioDispatcher) {
             workoutDao.getPersonalRecordsForExercises(exerciseIds, excludeWorkoutId, IMPORT_CUTOFF)
                 .associate { it.exerciseId to it.personalRecord }
+        }
+
+    /** AP-25: read-only report for a finished workout with PRs strictly from scheduledDate < workout.scheduledDate. */
+    suspend fun getCompletedWorkoutReport(workoutId: Long): CompletedWorkoutReport? =
+        withContext(ioDispatcher) {
+            val workout = workoutDao.getWorkoutById(workoutId)?.takeIf { it.isCompleted }
+                ?: return@withContext null
+            val exercisesWithSets = workoutDao.getExercisesWithSetsDirect(workout.id)
+            val templateIds = exercisesWithSets.map { it.exercise.exerciseId }.distinct()
+            val templateIdSet = templateIds.toSet()
+            val templates = if (templateIdSet.isEmpty()) {
+                emptyMap()
+            } else {
+                exerciseDao.getExercisesByIds(templateIdSet).associateBy { it.id }
+            }
+
+            val allCompleted = workoutDao.getAllCompletedWorkouts().first()
+            val hasNewerSessions = allCompleted.any { it.scheduledDate.isAfter(workout.scheduledDate) }
+            val priorWorkouts = allCompleted.filter { it.scheduledDate.isBefore(workout.scheduledDate) }
+
+            val historicalBestByEx = mutableMapOf<Long, Double>()
+            val blockBestByEx = mutableMapOf<Long, Double>()
+            if (templateIdSet.isNotEmpty() && priorWorkouts.isNotEmpty()) {
+                val priorPlannedMeta = mutableMapOf<Long, Pair<Long, String?>>()
+                priorWorkouts.forEach { prior ->
+                    workoutDao.getExercisesForWorkoutDirect(prior.id)
+                        .filter { it.exerciseId in templateIdSet }
+                        .forEach { pe ->
+                            priorPlannedMeta[pe.id] = pe.exerciseId to prior.blockType
+                        }
+                }
+                if (priorPlannedMeta.isNotEmpty()) {
+                    priorPlannedMeta.keys.chunked(500).forEach { chunk ->
+                        workoutDao.getSetsForPlannedExercises(chunk).forEach { s ->
+                            if (!s.isCompleted || s.weight <= 0.0 ||
+                                !OneRMCalculator.isReliableSet(s.weight, s.reps)
+                            ) {
+                                return@forEach
+                            }
+                            val (exTemplateId, priorBlock) = priorPlannedMeta[s.plannedExerciseId]
+                                ?: return@forEach
+                            val e1rm = OneRMCalculator.estimate1RM(s.weight, s.reps, s.rpe)
+                            if (e1rm > (historicalBestByEx[exTemplateId] ?: 0.0)) {
+                                historicalBestByEx[exTemplateId] = e1rm
+                            }
+                            if (workout.blockType != null && priorBlock == workout.blockType &&
+                                e1rm > (blockBestByEx[exTemplateId] ?: 0.0)
+                            ) {
+                                blockBestByEx[exTemplateId] = e1rm
+                            }
+                        }
+                    }
+                }
+            }
+
+            val items = exercisesWithSets.map { rel ->
+                val sortedSets = rel.sets.sortedBy { it.setNumber }
+                val completed = sortedSets.filter { it.isCompleted }
+                val maxKg = completed.maxOfOrNull { it.weight } ?: 0.0
+                val currentBest = completed
+                    .filter {
+                        !HardSetConstants.isWarmup(it.weight, maxKg) &&
+                            OneRMCalculator.isReliableSet(it.weight, it.reps)
+                    }
+                    .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
+                val histBest = historicalBestByEx[rel.exercise.exerciseId] ?: 0.0
+                val strategy = ProgressionStrategyParser.parseOrNull(
+                    rel.exercise.progressionStrategyJson,
+                    jsonParser
+                )
+                ExerciseWithSets(
+                    clientId = "report-${rel.exercise.id}",
+                    exercise = rel.exercise,
+                    template = templates[rel.exercise.exerciseId],
+                    sets = sortedSets.toImmutableList(),
+                    historicalBest1RM = histBest,
+                    blockBest1RM = blockBestByEx[rel.exercise.exerciseId] ?: 0.0,
+                    isPrInSession = PrCalculator.isNewPr(currentBest, histBest),
+                    progressionStrategy = strategy,
+                    progressionPreset = ProgressionPreset.fromStored(rel.exercise.progressionPreset)
+                )
+            }
+
+            val previousVolume = workout.dayId.takeIf { it > 0L }?.let {
+                workoutDao.getPreviousCompletedVolumeForDay(it, workout.scheduledDate.toString())
+            }
+            val previousDuration = workout.dayId.takeIf { it > 0L }?.let {
+                workoutDao.getPreviousCompletedDurationForDay(it, workout.scheduledDate.toString())
+            }
+            val lastBodyweightKg = priorWorkouts
+                .firstOrNull { (it.bodyweightKg ?: 0.0) > 0.0 }
+                ?.bodyweightKg
+            val rawSummary = AnalyticsCalculator.calculateSessionSummary(
+                exercises = items,
+                startTimeMillis = workout.sessionStartedAt ?: 0L,
+                nowMillis = timeSource.wallClockMs(),
+                blockPRs = blockBestByEx,
+                previousSessionTonnage = previousVolume,
+                previousSessionDurationMinutes = previousDuration
+            )
+            val resolvedDuration = rawSummary.durationMinutes.takeIf { it > 0L }
+                ?: workout.durationMinutes ?: 0L
+            val resolvedDurationDelta = previousDuration
+                ?.takeIf { it > 0L && resolvedDuration > 0L }
+                ?.let { resolvedDuration - it }
+            CompletedWorkoutReport(
+                workout = workout,
+                summary = rawSummary.copy(
+                    durationMinutes = resolvedDuration,
+                    durationDeltaMinutes = resolvedDurationDelta,
+                    lastBodyweightKg = lastBodyweightKg
+                ),
+                hasNewerSessions = hasNewerSessions
+            )
         }
 
     suspend fun createBlankSession(date: LocalDate): Long {

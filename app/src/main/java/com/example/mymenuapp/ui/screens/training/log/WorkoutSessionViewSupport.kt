@@ -64,7 +64,13 @@ internal fun uiMetaSnapshotOf(s: WorkoutSessionState): UiMetaSnapshot = UiMetaSn
     weekSessionsTotal = s.weekSessionsTotal,
     lastBackupAt = s.lastBackupAt,
     nextSessionTargets = s.nextSessionTargets,
-    programStatusKnown = s.programStatusKnown
+    programStatusKnown = s.programStatusKnown,
+    favoriteExerciseIds = s.favoriteExerciseIds,
+    plate25KgEnabled = s.plate25KgEnabled,
+    plate125KgEnabled = s.plate125KgEnabled,
+    isHistoricalSummary = s.isHistoricalSummary,
+    completedReportWorkout = s.completedReportWorkout,
+    checkedWarmupStepsByExercise = s.checkedWarmupStepsByExercise
 )
 
 internal fun initialUiMetaSnapshot(today: LocalDate = LocalDate.now()): UiMetaSnapshot =

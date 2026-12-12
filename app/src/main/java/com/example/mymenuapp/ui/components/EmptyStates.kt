@@ -49,6 +49,7 @@ fun EmptyStateCompact(
     icon: ImageVector? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    primaryAction: Boolean = false,
     /** Farver ikonet; [SignalRole.DANGER] når listen er tom pga. fejl. */
     role: SignalRole = SignalRole.NEUTRAL
 ) {
@@ -100,13 +101,23 @@ fun EmptyStateCompact(
         }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
-            IronLogSecondaryButton(
-                text = actionLabel,
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onAction()
-                }
-            )
+            if (primaryAction) {
+                IronLogPrimaryButton(
+                    text = actionLabel,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onAction()
+                    }
+                )
+            } else {
+                IronLogSecondaryButton(
+                    text = actionLabel,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onAction()
+                    }
+                )
+            }
         }
     }
 }

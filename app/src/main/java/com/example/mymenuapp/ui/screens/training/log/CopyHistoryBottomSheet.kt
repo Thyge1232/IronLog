@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +24,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.repository.SessionStats
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
@@ -78,7 +78,7 @@ fun CopyHistoryBottomSheet(
             ) {
                 EmptyStateCompact(
                     title = "No completed workouts",
-                    icon = Icons.Default.History
+                    icon = Lucide.History
                 )
             }
         } else {

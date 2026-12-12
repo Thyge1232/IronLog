@@ -83,7 +83,8 @@ fun QuickExercisePickerSheet(
     modifier: Modifier = Modifier,
     isSwapMode: Boolean = false,
     replacing: Exercise? = null,
-    favoriteIds: ImmutableSet<Long>? = null
+    favoriteIds: ImmutableSet<Long>? = null,
+    swapTargetMuscle: MuscleGroup? = null
 ) {
     var localQuery by rememberSaveable { mutableStateOf(searchQuery) }
 
@@ -95,7 +96,9 @@ fun QuickExercisePickerSheet(
     val haptic = LocalHapticFeedback.current
     val availableMuscles = remember(exercises) { exercises.keys.sortedBy { it.name } }
     // SW-01: resultater kommer asynkront; land på den erstattede øvelses muskelgruppe, når den findes.
-    var landedOnReplacing by rememberSaveable { mutableStateOf(!isSwapMode || replacing == null) }
+    var landedOnReplacing by rememberSaveable {
+        mutableStateOf(!isSwapMode || (replacing == null && swapTargetMuscle == null))
+    }
     var selectedMuscleName by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedMuscle = remember(selectedMuscleName, availableMuscles) {
         selectedMuscleName?.let { name -> availableMuscles.firstOrNull { it.name == name } }
@@ -109,7 +112,7 @@ fun QuickExercisePickerSheet(
 
     LaunchedEffect(availableMuscles) {
         if (!landedOnReplacing && availableMuscles.isNotEmpty()) {
-            val targetMuscle = replacing?.primaryMuscles?.firstOrNull()
+            val targetMuscle = replacing?.primaryMuscles?.firstOrNull() ?: swapTargetMuscle
             selectedMuscleName = targetMuscle?.takeIf { it in availableMuscles }?.name
             landedOnReplacing = true
         }

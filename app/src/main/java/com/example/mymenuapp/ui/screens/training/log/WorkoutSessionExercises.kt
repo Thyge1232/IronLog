@@ -169,6 +169,9 @@ internal class WorkoutSessionExercises(
                     template = template,
                     sets = tempSets.toImmutableList(),
                     history = history.toImmutableList(),
+                    previousSetsByNumber = history.associate { prev ->
+                        prev.setNumber to PreviousSetUi(prev.weight, prev.reps, prev.rpe)
+                    }.toImmutableMap(),
                     historicalBest1RM = pr,
                     targetDisplay = null
                 )
@@ -544,6 +547,9 @@ internal class WorkoutSessionExercises(
                                 ),
                                 sets = swappedSets,
                                 history = history.toImmutableList(),
+                                previousSetsByNumber = history.associate { prev ->
+                                    prev.setNumber to PreviousSetUi(prev.weight, prev.reps, prev.rpe)
+                                }.toImmutableMap(),
                                 targetDisplay = null,
                                 suggestedWeight = null,
                                 isPrInSession = false,

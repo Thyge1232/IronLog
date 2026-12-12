@@ -1,8 +1,10 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,8 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,8 +47,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -56,8 +60,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.CircleMinus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.data.models.SetInput
@@ -73,6 +80,7 @@ import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.IronLogActiveCellValue
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.SetCellShape
 import com.example.mymenuapp.ui.theme.SetRowHeight
@@ -181,6 +189,7 @@ fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = 
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun UnifiedSetRow(
     isNextSet: Boolean = false,
@@ -196,12 +205,20 @@ fun UnifiedSetRow(
     weightIncrement: Double = 2.5,
     isReadOnly: Boolean = false,
     isDeleteMode: Boolean = false,
-    setRole: SetRoleLabel? = null
+    setRole: SetRoleLabel? = null,
+    isEditingRow: Boolean? = null,
+    previousSet: PreviousSetUi? = null,
+    onCopyPrevious: ((PreviousSetUi) -> Unit)? = null,
+    onLockedRowTap: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    val activeInput by remember(activeInputFlow, set.id) {
-        activeInputFlow.map { it?.takeIf { s -> s.setId == set.id } }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = activeInputFlow.value?.takeIf { it.setId == set.id })
+    val activeInput: ActiveInputTarget? = if (isEditingRow == false) {
+        null
+    } else {
+        remember(activeInputFlow, set.id) {
+            activeInputFlow.map { it?.takeIf { s -> s.setId == set.id } }.distinctUntilChanged()
+        }.collectAsStateWithLifecycle(initialValue = activeInputFlow.value?.takeIf { it.setId == set.id }).value
+    }
     val weightText = remember(set.weight) { formatWeight(set.weight) }
     val weightTapValue = remember(set.weight, targetWeight, set.isCompleted) {
         weightTapText(set.weight, targetWeight, set.isCompleted)
@@ -236,6 +253,31 @@ fun UnifiedSetRow(
     val labelColor = setRowLabelColor(isHighlighted = isEditing || showNextSetMarker)
     val wrapSetLabel = LocalDensity.current.fontScale > SetLabelWrapFontScale
 
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isReadOnly) {
+                    val rpePart = set.rpe?.let { " @ ${formatRpe(it)}" }.orEmpty()
+                    Modifier
+                        .clip(SetCellShape)
+                        .clickable(
+                            onClickLabel = "Unlock workout to edit",
+                            onClick = { onLockedRowTap?.invoke() }
+                        )
+                        .clearAndSetSemantics {
+                            role = Role.Button
+                            contentDescription = "Set ${set.setNumber}: $weightText kg x $repsText$rpePart"
+                            onClick(label = "Unlock workout to edit") {
+                                onLockedRowTap?.invoke()
+                                true
+                            }
+                        }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -248,15 +290,29 @@ fun UnifiedSetRow(
                 .width(SetLabelColumnWidth)
                 .heightIn(min = SetRowHeight)
                 .clip(SetCellShape)
-                .clickable(
-                    enabled = isEditable,
-                    interactionSource = setNumberInteractionSource,
-                    indication = ripple(bounded = true),
-                    onClickLabel = "Set ${set.setNumber} options",
-                    role = Role.Button,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        setMenuOpen = true
+                .then(
+                    if (isEditable) {
+                        Modifier
+                            .combinedClickable(
+                                interactionSource = setNumberInteractionSource,
+                                indication = ripple(bounded = true),
+                                onLongClickLabel = "Set ${set.setNumber} options",
+                                onLongClick = {
+                                    haptic.perform(TouchRole.GRAB)
+                                    setMenuOpen = true
+                                },
+                                onClick = {}
+                            )
+                            .semantics {
+                                customActions = listOf(
+                                    CustomAccessibilityAction("Remove set ${set.setNumber}") {
+                                        onDelete()
+                                        true
+                                    }
+                                )
+                            }
+                    } else {
+                        Modifier
                     }
                 )
         ) {
@@ -357,6 +413,7 @@ fun UnifiedSetRow(
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
             interactionEnabled = isEditable,
+            isEditingRow = isEditingRow,
             onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
             onTap = { onCellTap(AdjustType.WEIGHT, weightTapValue) }
         )
@@ -381,6 +438,7 @@ fun UnifiedSetRow(
             },
             isReadOnly = isReadOnly,
             interactionEnabled = isEditable,
+            isEditingRow = isEditingRow,
             onTap = { onCellTap(AdjustType.REPS, repsText) }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -404,6 +462,7 @@ fun UnifiedSetRow(
             },
             isReadOnly = isReadOnly,
             interactionEnabled = isEditable,
+            isEditingRow = isEditingRow,
             onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -412,18 +471,23 @@ fun UnifiedSetRow(
             modifier = Modifier
                 .width(CheckColumnWidth)
                 .heightIn(min = SetRowHeight)
-                .clickable(
-                    enabled = !isReadOnly,
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = {
-                        if (isDeleteMode) {
-                            haptic.perform(TouchRole.COMMIT)
-                            onDelete()
-                        } else {
-                            haptic.perform(TouchRole.TICK)
-                            currentOnToggleCompleted(!currentIsCompleted)
-                        }
+                .then(
+                    if (!isReadOnly) {
+                        Modifier.clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = {
+                                if (isDeleteMode) {
+                                    haptic.perform(TouchRole.COMMIT)
+                                    onDelete()
+                                } else {
+                                    haptic.perform(TouchRole.TICK)
+                                    currentOnToggleCompleted(!currentIsCompleted)
+                                }
+                            }
+                        )
+                    } else {
+                        Modifier
                     }
                 )
                 .clip(status.clipShape())
@@ -448,7 +512,7 @@ fun UnifiedSetRow(
         ) {
             if (isDeleteMode) {
                 Icon(
-                    imageVector = Icons.Default.RemoveCircle,
+                    imageVector = Lucide.CircleMinus,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(24.dp)
@@ -461,6 +525,40 @@ fun UnifiedSetRow(
             }
         }
     }
+    if (!isCompleted && isEditable && previousSet != null) {
+        val prevText = remember(previousSet) { formatPreviousSetLine(previousSet) }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(SetCellShape)
+                .clickable(
+                    enabled = onCopyPrevious != null,
+                    onClickLabel = "Fill set ${set.setNumber} from previous",
+                    role = Role.Button,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onCopyPrevious?.invoke(previousSet)
+                    }
+                )
+                .padding(start = SetLabelColumnWidth + SetGridGap, end = CheckColumnWidth + SetGridGap),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = prevText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+    }
+}
+
+internal fun formatPreviousSetLine(prev: PreviousSetUi): String {
+    val rpe = prev.rpe?.let { " @ ${formatRpe(it)}" }.orEmpty()
+    return "Prev: ${formatWeight(prev.weight)} × ${prev.reps}$rpe ↵"
 }
 
 @Composable
@@ -522,25 +620,30 @@ fun SwipeAdjustCell(
     onCommit: (Double) -> Unit,
     onTap: () -> Unit,
     isReadOnly: Boolean = false,
-    interactionEnabled: Boolean = !isReadOnly
+    interactionEnabled: Boolean = !isReadOnly,
+    isEditingRow: Boolean? = null
 ) {
-    val cellInputState by remember(activeInputFlow, setId, adjustType) {
-        activeInputFlow.map { target ->
-            val isRow = target?.setId == setId
-            val isCell = isRow && target?.type == adjustType
-            CellActiveState(
-                isActiveRow = isRow,
-                isActive = isCell,
-                currentValue = if (isCell) target?.currentValue else null
+    val cellInputState: CellActiveState = if (isEditingRow == false) {
+        CellActiveState(isActiveRow = false, isActive = false, currentValue = null)
+    } else {
+        remember(activeInputFlow, setId, adjustType) {
+            activeInputFlow.map { target ->
+                val isRow = target?.setId == setId
+                val isCell = isRow && target?.type == adjustType
+                CellActiveState(
+                    isActiveRow = isRow,
+                    isActive = isCell,
+                    currentValue = if (isCell) target?.currentValue else null
+                )
+            }.distinctUntilChanged()
+        }.collectAsStateWithLifecycle(
+            initialValue = CellActiveState(
+                isActiveRow = activeInputFlow.value?.setId == setId,
+                isActive = activeInputFlow.value?.setId == setId && activeInputFlow.value?.type == adjustType,
+                currentValue = activeInputFlow.value?.takeIf { it.setId == setId && it.type == adjustType }?.currentValue
             )
-        }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(
-        initialValue = CellActiveState(
-            isActiveRow = activeInputFlow.value?.setId == setId,
-            isActive = activeInputFlow.value?.setId == setId && activeInputFlow.value?.type == adjustType,
-            currentValue = activeInputFlow.value?.takeIf { it.setId == setId && it.type == adjustType }?.currentValue
-        )
-    )
+        ).value
+    }
     val isActive = cellInputState.isActive
     // Tavlen giver alle tre felter i den redigerede række activeCell-fladen (C1-Set-Weight.dc.html:125).
     val isActiveRow = cellInputState.isActiveRow
@@ -606,11 +709,16 @@ fun SwipeAdjustCell(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .clickable(
-                enabled = interactionEnabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = { currentOnTap() }
+            .then(
+                if (interactionEnabled) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { currentOnTap() }
+                    )
+                } else {
+                    Modifier
+                }
             )
             .semantics {
                 role = Role.Button
@@ -690,6 +798,26 @@ fun SwipeAdjustCell(
                 maxFontSize = visual.style.fontSize
             )
         )
+        if (isDragging) {
+            Popup(
+                alignment = Alignment.TopCenter,
+                offset = IntOffset(0, with(density) { -48.dp.roundToPx() })
+            ) {
+                Surface(
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    shadowElevation = 4.dp
+                ) {
+                    Text(
+                        text = displayText,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight(650),
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -585,7 +585,7 @@ internal fun rpeOnPlanFootnote(
 ): String = "${formatPercent(compliancePercent)} within ±${formatMultiplier(band)}"
 
 internal fun durationDeltaText(minutes: Long): String =
-    "vs same workout · ${if (minutes > 0) "+" else "−"}${abs(minutes)} min"
+    "${if (minutes > 0) "+" else "−"}${abs(minutes)} min vs last"
 
 internal fun setsTileFootnote(summary: AnalyticsCalculator.SessionSummary): String {
     if (summary.totalCompletedSets == 0) return "no sets logged"

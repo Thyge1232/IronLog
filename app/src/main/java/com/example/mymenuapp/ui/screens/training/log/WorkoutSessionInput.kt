@@ -31,8 +31,8 @@ internal fun weightNeedsEcho(raw: String, referenceMax: Double): Boolean {
     return referenceMax > 0.0 && typed > 2 * referenceMax
 }
 
-/** RPE er sidste felt: Next logger sættet, så knappen siger det (R5:UX-011). */
-internal fun numpadNextLabel(type: AdjustType): String = if (type == AdjustType.RPE) "Log set" else "Next"
+/** AP-13: Row 3 col 4 beholder "Next →"; på RPE logger den stadig uloggede aktuelle sæt (#2a/76). */
+internal fun numpadNextLabel(@Suppress("UNUSED_PARAMETER") type: AdjustType): String = "Next →"
 
 /** Heaviest weight this exercise has history for; 0 when none, which switches the 2x check off. */
 private fun referenceWeightMax(page: WorkoutPageState, plannedExerciseId: Long): Double =

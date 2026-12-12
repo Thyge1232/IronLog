@@ -4,7 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,12 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,22 +37,37 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Share2
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.SetStatus
@@ -90,6 +102,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
 private const val COMPARISON_CAPTION = "vs same workout"
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
@@ -106,7 +119,7 @@ fun PostSessionFlashScreen(
     weekSessionsTotal: Int = 0,
     lastBackupAt: Long? = null,
     nextSessionTargets: List<NextSessionTargetUi> = emptyList(),
-    onAdvanceWeek: () -> Unit,
+    onAdvanceWeek: (() -> Unit)?,
     weekAdvancedEvents: Flow<WeekAdvanceUndoPayload> = emptyFlow(),
     onUndoAdvanceWeek: (WeekAdvanceUndoPayload) -> Unit = {},
     onExport: () -> Unit,
@@ -116,7 +129,8 @@ fun PostSessionFlashScreen(
     surveySaveState: SurveySaveState = SurveySaveState.IDLE,
     onSurveySaveHandled: () -> Unit = {},
     /** The finished session as stored, so a reopened sheet shows what was saved (R7:LOGIC-007). */
-    completedWorkout: PlannedWorkout? = null
+    completedWorkout: PlannedWorkout? = null,
+    isHistoricalReplay: Boolean = false
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(weekAdvancedEvents) {
@@ -131,6 +145,7 @@ fun PostSessionFlashScreen(
     }
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
     var showMetrics by rememberSaveable { mutableStateOf(false) }
+    var showShareCard by rememberSaveable { mutableStateOf(false) }
     // Svarene huskes her, så arket åbner forudfyldt og intet går tabt, hvis gemningen fejler.
     var savedAnswers by rememberSaveable(completedWorkout?.id, stateSaver = SurveyAnswersSaver) {
         mutableStateOf(storedSurveyAnswers(completedWorkout))
@@ -167,7 +182,7 @@ fun PostSessionFlashScreen(
 
     val effectiveDone = if (isToday) maxOf(weekSessionsDone, 1) else weekSessionsDone
     val isLastSessionInWeek = weekSessionsTotal == 0 || effectiveDone >= weekSessionsTotal
-    if (showAdvanceConfirm) {
+    if (showAdvanceConfirm && onAdvanceWeek != null) {
         activePeriodization?.let { current ->
             AdvancePeriodizationDialog(
                 current = current,
@@ -180,7 +195,7 @@ fun PostSessionFlashScreen(
         }
     }
     // Back on the report finishes it instead of dropping the app to the background (UX-037).
-    if (!showAdvanceConfirm && !showMetrics) {
+    if (!showAdvanceConfirm && !showMetrics && !showShareCard) {
         BackHandler(onBack = onDone)
     }
     Scaffold(
@@ -217,10 +232,72 @@ fun PostSessionFlashScreen(
         val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
             summary.topBlockLiftDelta else summary.topLiftDelta
         val heroCardPresent = summary.totalCompletedSets > 0 && heroName != null && heroDelta != null
-        val sessionDate = remember(summary.sessionStartedAt) {
-            summary.sessionStartedAt?.let {
-                Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+        val sessionDate = remember(summary.sessionStartedAt, completedWorkout) {
+            val epochMs = summary.sessionStartedAt
+            when {
+                epochMs != null -> Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault()).toLocalDate()
                     .format(FLASH_SESSION_DATE_FORMAT)
+                completedWorkout != null -> completedWorkout.scheduledDate.format(FLASH_SESSION_DATE_FORMAT)
+                else -> null
+            }
+        }
+        val shareDateFile = remember(summary.sessionStartedAt, completedWorkout) {
+            val date = completedWorkout?.scheduledDate
+                ?: summary.sessionStartedAt?.let {
+                    Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+                }
+            (date ?: java.time.LocalDate.now()).toString()
+        }
+        val shareTitle = activePeriodization?.programName?.takeIf { it.isNotBlank() }
+            ?: completedWorkout?.dayType?.takeIf { it.isNotBlank() }
+            ?: "Workout complete"
+        if (showShareCard) {
+            val context = LocalContext.current
+            val shareScope = rememberCoroutineScope()
+            val graphicsLayer = rememberGraphicsLayer()
+            IronLogBottomSheet(
+                onDismissRequest = { showShareCard = false },
+                header = {
+                    IronLogSheetHeader(
+                        onClose = { showShareCard = false },
+                        icon = Lucide.Share2,
+                        closeContentDescription = "Close share card"
+                    ) {
+                        Text("Share workout card")
+                    }
+                },
+                footer = {
+                    IronLogPrimaryButton(
+                        text = "Share image",
+                        onClick = {
+                            shareScope.launch {
+                                val bitmap = graphicsLayer.toImageBitmap()
+                                shareBitmapAsCard(context, bitmap, shareDateFile)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        height = PrimaryActionHeight,
+                        shape = PillShape
+                    )
+                }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawWithContent {
+                            graphicsLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(graphicsLayer)
+                        }
+                ) {
+                    PostSessionShareCard(
+                        summary = summary,
+                        workoutTitle = shareTitle,
+                        dateLabel = sessionDate.orEmpty(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
         val subtitle = listOfNotNull(
@@ -305,45 +382,80 @@ fun PostSessionFlashScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                val density = LocalDensity.current
+                val containerSize = LocalWindowInfo.current.containerSize
+                val config = LocalConfiguration.current
+                val widthDp = with(density) { containerSize.width.toDp() }
+                    .takeIf { it > 0.dp } ?: config.screenWidthDp.dp
+                val stackStatTiles = density.fontScale >= 1.7f || widthDp < 340.dp
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    if (stackStatTiles) {
                         StatTile(
                             label = "Duration",
                             value = durationValue,
                             unit = durationUnit,
                             footnote = durationFootnote,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            modifier = Modifier.fillMaxWidth()
                         )
                         StatTile(
                             label = "Volume",
                             value = formatTonnage(summary.totalTonnage),
                             unit = "kg",
                             footnote = volumeFootnote,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            modifier = Modifier.fillMaxWidth()
                         )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
                         StatTile(
                             label = "RPE vs plan",
                             value = rpeText,
                             footnote = rpeFootnote,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            modifier = Modifier.fillMaxWidth()
                         )
                         StatTile(
                             label = "Sets",
                             value = summary.totalCompletedSets.toString(),
                             footnote = setsTileFootnote(summary),
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            modifier = Modifier.fillMaxWidth()
                         )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StatTile(
+                                label = "Duration",
+                                value = durationValue,
+                                unit = durationUnit,
+                                footnote = durationFootnote,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                            StatTile(
+                                label = "Volume",
+                                value = formatTonnage(summary.totalTonnage),
+                                unit = "kg",
+                                footnote = volumeFootnote,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            StatTile(
+                                label = "RPE vs plan",
+                                value = rpeText,
+                                footnote = rpeFootnote,
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                            StatTile(
+                                label = "Sets",
+                                value = summary.totalCompletedSets.toString(),
+                                footnote = setsTileFootnote(summary),
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            )
+                        }
                     }
                     if (expectsLowerVolumeNote(activePeriodization, summary)) {
                         Row(
@@ -351,7 +463,7 @@ fun PostSessionFlashScreen(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                         ) {
                             Icon(
-                                Icons.Default.Info,
+                                Lucide.Info,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(24.dp)
@@ -380,7 +492,7 @@ fun PostSessionFlashScreen(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                     ) {
                         Icon(
-                            Icons.Default.Info,
+                            Lucide.Info,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp)
@@ -393,8 +505,9 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
+                val showPeriodizationCard = !isHistoricalReplay && onAdvanceWeek != null
                 // UX-001: på rotationens sidste pas står fremryknings-knappen over NextSessionCard, ikke nederst.
-                if (isToday && isLastSessionInWeek) {
+                if (showPeriodizationCard && isToday && isLastSessionInWeek) {
                     activePeriodization?.let { current ->
                         PeriodizationCard(
                             current = current,
@@ -413,6 +526,8 @@ fun PostSessionFlashScreen(
                     showMetrics = true
                 })
                 when {
+                    !showPeriodizationCard -> Unit
+
                     // UX-001: sidste pas viser kortet ovenfor; grenen her er tom for det tilfælde.
                     isToday && activePeriodization != null && isLastSessionInWeek -> Unit
 
@@ -486,27 +601,36 @@ fun PostSessionFlashScreen(
                     }
                 }
                 val exportHaptic = LocalHapticFeedback.current
-                TextButton(
-                    onClick = {
-                        exportHaptic.perform(TouchRole.TICK)
-                        onExport()
-                    },
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .heightIn(min = SecondaryActionHeight)
+                FlowRow(
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Lucide.Share2,
-                        contentDescription = null,
-                        tint = TextBlue,
-                        modifier = Modifier.size(16.dp)
+                    IronLogSecondaryButton(
+                        text = "Share card",
+                        icon = Lucide.Share2,
+                        onClick = { showShareCard = true }
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Export CSV",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = TextBlue
-                    )
+                    TextButton(
+                        onClick = {
+                            exportHaptic.perform(TouchRole.TICK)
+                            onExport()
+                        },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    ) {
+                        Icon(
+                            imageVector = Lucide.Share2,
+                            contentDescription = null,
+                            tint = TextBlue,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Export CSV",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = TextBlue
+                        )
+                    }
                 }
             }
         }
@@ -552,7 +676,7 @@ private fun PeriodizationCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
+                    Lucide.ArrowRight,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -560,7 +684,7 @@ private fun PeriodizationCard(
         } else {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(50),
+                shape = PillShape,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -568,7 +692,7 @@ private fun PeriodizationCard(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Icon(
-                        Icons.Default.CalendarMonth,
+                        Lucide.Calendar,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp)
@@ -609,7 +733,7 @@ internal fun StatTile(
             BorderStroke(1.dp, CardHairline)
         },
         shadowElevation = CardShadowElevation,
-        modifier = modifier
+        modifier = modifier.semantics(mergeDescendants = true) {}
     ) {
         Column(
             modifier = Modifier

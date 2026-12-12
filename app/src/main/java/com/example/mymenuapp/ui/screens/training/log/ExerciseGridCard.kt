@@ -13,8 +13,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -22,11 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,10 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +75,7 @@ import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.DoneWavePolygon
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.RowChevron
@@ -91,13 +92,20 @@ import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.InputShape
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.CircleMinus
+import com.composables.icons.lucide.Disc
+import com.composables.icons.lucide.EllipsisVertical
+import com.composables.icons.lucide.Flame
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.Pin
+import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.Trash2
 import kotlinx.coroutines.flow.StateFlow
@@ -138,14 +146,30 @@ fun ExerciseGridCard(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
     onEditExercise: () -> Unit = {},
     onSavePinnedNotes: ((String?) -> Unit)? = null,
+    plate25KgEnabled: Boolean = true,
+    plate125KgEnabled: Boolean = true,
+    checkedWarmupSteps: Set<Int> = emptySet(),
+    onToggleWarmupStep: ((Int) -> Unit)? = null,
+    onStartWarmupRest: ((Int) -> Unit)? = null,
+    onCopyPreviousSet: ((Long, PreviousSetUi) -> Unit)? = null,
+    onLockedRowTap: (() -> Unit)? = null,
+    externalDeleteMode: Boolean? = null,
+    onExternalDeleteModeChange: ((Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var isDeleteMode by remember { mutableStateOf(false) }
+    var localDeleteMode by remember { mutableStateOf(false) }
+    val isDeleteMode = externalDeleteMode ?: localDeleteMode
+    val setDeleteMode: (Boolean) -> Unit = { next ->
+        if (onExternalDeleteModeChange != null) onExternalDeleteModeChange(next)
+        else localDeleteMode = next
+    }
     var showDeleteExerciseDialog by rememberSaveable { mutableStateOf(false) }
     var showRowMenu by remember { mutableStateOf(false) }
     var showRestMenu by remember { mutableStateOf(false) }
     var showSwapDialog by rememberSaveable { mutableStateOf(false) }
     var showNotesDialog by rememberSaveable { mutableStateOf(false) }
+    var showPlateCalculatorSheet by rememberSaveable { mutableStateOf(false) }
+    var showWarmupSheet by rememberSaveable { mutableStateOf(false) }
     val currentOnLogSet by rememberUpdatedState(onLogSet)
     val currentOnUpdateSet by rememberUpdatedState(onUpdateSet)
     val currentOnCellTap by rememberUpdatedState(onCellTap)
@@ -168,7 +192,7 @@ fun ExerciseGridCard(
     }
     val setReadOnly = isReadOnly && !setsEditable
     LaunchedEffect(isExpanded, setReadOnly) {
-        if (!isExpanded || setReadOnly) isDeleteMode = false
+        if (!isExpanded || setReadOnly) setDeleteMode(false)
     }
     // Numpad'ens overkant må ikke dække den aktive sæt-række; rækken beder listen scrolle sig fri (B3-05).
     val activeSetId = if (isExpanded) {
@@ -210,6 +234,9 @@ fun ExerciseGridCard(
     val plateBaseKg = remember(item.template?.equipment, item.template?.startingWeightKg) {
         plateBaseWeightKg(item.template?.equipment, item.template?.startingWeightKg)
     }
+    val availablePlatesKg = remember(plate25KgEnabled, plate125KgEnabled) {
+        PlateCalculator.availablePlates(plate25KgEnabled, plate125KgEnabled)
+    }
     // The plates follow the set being worked, not the unchanged target (LOGIC-027).
     val activeSetWeightKg = remember(item.sets, activeSetId) {
         item.sets.firstOrNull { it.id == activeSetId }?.weight
@@ -217,7 +244,9 @@ fun ExerciseGridCard(
     val plateWeightKg = remember(targetWeightKg, activeSetWeightKg, item.sets) {
         plateWeightForLine(targetWeightKg, activeSetWeightKg, item.sets)
     }
-    val plateLine = remember(plateWeightKg, plateBaseKg) { plateLineText(plateWeightKg, plateBaseKg) }
+    val plateLine = remember(plateWeightKg, plateBaseKg, availablePlatesKg) {
+        plateLineText(plateWeightKg, plateBaseKg, availablePlatesKg)
+    }
     // B2-02: last completed workout's top set, so a back-off never reads as the progression (LOGIC-010).
     val lastLine = remember(item.history, item.progressionStrategy) {
         lastSessionLine(item.history, item.progressionStrategy)
@@ -277,7 +306,41 @@ fun ExerciseGridCard(
             onSavePinnedNotes = onSavePinnedNotes
         )
     }
+    if (showPlateCalculatorSheet && plateBaseKg != null) {
+        val targetSet = item.sets.firstOrNull { it.id == activeSetId }
+            ?: item.sets.firstOrNull { !it.isCompleted }
+        val onApplyWeight: ((Double) -> Unit)? = if (!setReadOnly && targetSet != null) {
+            { chosenWeight ->
+                onUpdateSet(targetSet.id, chosenWeight, targetSet.reps, targetSet.rpe)
+                showPlateCalculatorSheet = false
+            }
+        } else null
+        PlateCalculatorSheet(
+            exerciseName = exerciseName,
+            initialWeightKg = plateWeightKg ?: plateBaseKg,
+            barWeightKg = plateBaseKg,
+            availablePlatesKg = availablePlatesKg,
+            onDismiss = { showPlateCalculatorSheet = false },
+            onApplyWeight = onApplyWeight
+        )
+    }
+    if (showWarmupSheet) {
+        val warmupBarKg = plateBaseKg ?: item.template?.startingWeightKg?.toDouble() ?: 0.0
+        val warmupWorkingKg = plateWeightKg ?: topSetWeight ?: 0.0
+        WarmupRampSheet(
+            exerciseName = exerciseName,
+            workingWeightKg = warmupWorkingKg,
+            barWeightKg = warmupBarKg,
+            incrementKg = item.template?.preferredIncrementKg?.toDouble() ?: 2.5,
+            availablePlatesKg = availablePlatesKg,
+            checkedSteps = checkedWarmupSteps,
+            onToggleStep = { step -> onToggleWarmupStep?.invoke(step) },
+            onStartWarmupRest = { sec -> onStartWarmupRest?.invoke(sec) },
+            onDismiss = { showWarmupSheet = false }
+        )
+    }
 
+    val accentColor = MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -288,7 +351,19 @@ fun ExerciseGridCard(
             .compositeOver(CardContainer)
         else CardContainer
     ) {
-        Column {
+        Column(
+            modifier = if (isExpanded) {
+                Modifier.drawBehind {
+                    drawRect(
+                        color = accentColor,
+                        topLeft = Offset.Zero,
+                        size = Size(3.dp.toPx(), size.height)
+                    )
+                }
+            } else {
+                Modifier
+            }
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -424,8 +499,37 @@ fun ExerciseGridCard(
                                         }
                                     }
                                 }
-                                targetRx?.let {
-                                    plateLine?.let { line ->
+                                plateLine?.let { line ->
+                                    if (plateBaseKg != null) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 48.dp)
+                                                .clip(InputShape)
+                                                .clickable(
+                                                    onClickLabel = "Open plate calculator",
+                                                    role = Role.Button,
+                                                    onClick = { showPlateCalculatorSheet = true }
+                                                )
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Lucide.Disc,
+                                                contentDescription = null,
+                                                tint = TextBlue,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = line,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextBlue,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    } else {
                                         Text(
                                             text = line,
                                             style = MaterialTheme.typography.bodySmall,
@@ -451,6 +555,27 @@ fun ExerciseGridCard(
                                 )
                             }
                         }
+                        item.setupCue?.takeIf { it.isNotBlank() }?.let { cue ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Lucide.Pin,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = cue,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
                 ExercisePrBadge(item.isPrInSession)
@@ -459,7 +584,7 @@ fun ExerciseGridCard(
                     Box {
                         RowTrailingIconButton(
                             onClick = { showRowMenu = true },
-                            icon = Icons.Default.MoreVert,
+                            icon = Lucide.EllipsisVertical,
                             contentDescription = "More options for $exerciseName"
                         )
                         IronLogOverflowMenu(
@@ -529,7 +654,7 @@ fun ExerciseGridCard(
                                         )
                                     },
                                     enabled = item.sets.isNotEmpty(),
-                                    onClick = { showRowMenu = false; isDeleteMode = true }
+                                    onClick = { showRowMenu = false; setDeleteMode(true) }
                                 )
                                 // One line only, so the destructive item stands apart (DS-016).
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -579,7 +704,7 @@ fun ExerciseGridCard(
                                     trailingIcon = if (isCurrent) {
                                         {
                                             Icon(
-                                                Icons.Default.Check,
+                                                Lucide.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
@@ -672,7 +797,13 @@ fun ExerciseGridCard(
                                         set.setNumber,
                                         item.progressionStrategy,
                                         topSetWeight
-                                    )
+                                    ),
+                                    isEditingRow = activeSetId == set.id,
+                                    previousSet = item.previousSetsByNumber[set.setNumber],
+                                    onCopyPrevious = onCopyPreviousSet?.let { cb ->
+                                        { prev -> cb(set.id, prev) }
+                                    },
+                                    onLockedRowTap = onLockedRowTap
                                 )
                             }
                         }
@@ -681,31 +812,47 @@ fun ExerciseGridCard(
                     item.exercise.notes
                         ?.takeIf { it.isNotBlank() && it != item.setupCue }
                         ?.let { ExerciseNoteLine(it) }
-                    // Done maa aldrig mangle: den kan aabne slette-tilstand fra menuen i en laast,
-                    // redigerbar session, hvor Add set-rækken ellers er skjult.
+                    val showWarmupChip = !setReadOnly && item.template?.equipment in WARMUP_EQUIPMENTS
                     if (!isReadOnly || isDeleteMode) {
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp),
-                            horizontalArrangement = if (isDeleteMode) Arrangement.Center
-                            else Arrangement.Start,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = if (isDeleteMode) {
+                                Arrangement.Center
+                            } else {
+                                Arrangement.spacedBy(8.dp)
+                            },
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (isDeleteMode) {
                                 SetActionPill(
                                     label = "Done",
-                                    icon = Icons.Default.Check,
+                                    icon = Lucide.Check,
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    onClick = { isDeleteMode = false }
+                                    onClick = { setDeleteMode(false) }
                                 )
                             } else {
                                 SetActionPill(
                                     label = "Add set",
-                                    icon = Icons.Default.Add,
+                                    icon = Lucide.Plus,
                                     tint = TextBlue,
                                     onClick = onAddSet
                                 )
+                                if (showWarmupChip) {
+                                    IronLogFilterChip(
+                                        selected = showWarmupSheet,
+                                        onClick = { showWarmupSheet = true },
+                                        label = { Text("Warm-up") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Lucide.Flame,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -739,11 +886,14 @@ internal fun topSetWeightKg(sets: List<SetInput>, suggestedWeight: Double?): Dou
     sets.firstOrNull { it.setNumber == 1 }?.weight?.takeIf { it > 0.0 }
         ?: suggestedWeight?.takeIf { it > 0.0 }
 
-internal fun plateBaseWeightKg(equipment: EquipmentType?, startingWeightKg: Float?): Double? = when (equipment) {
-    EquipmentType.BARBELL -> PlateCalculator.BAR_KG
-    EquipmentType.MACHINE -> startingWeightKg?.toDouble()?.takeIf { it > 0.0 }
-    else -> null
-}
+private val WARMUP_EQUIPMENTS = setOf(
+    EquipmentType.BARBELL,
+    EquipmentType.DUMBBELL,
+    EquipmentType.MACHINE
+)
+
+internal fun plateBaseWeightKg(equipment: EquipmentType?, startingWeightKg: Float?): Double? =
+    PlateCalculator.barWeightFor(equipment, startingWeightKg)
 
 /** Pladerne hører til vægten på det sæt, der arbejdes med, ellers det tungeste sæt (LOGIC-027). */
 internal fun plateWeightForLine(
@@ -755,9 +905,13 @@ internal fun plateWeightForLine(
     ?: targetWeightKg
 
 /** "40 kg/side: 2 x 20" — totalen pr. side først, så skiverne med antal (LOGIC-027). */
-internal fun plateLineText(weightKg: Double?, baseWeightKg: Double?): String? {
+internal fun plateLineText(
+    weightKg: Double?,
+    baseWeightKg: Double?,
+    availablePlatesKg: List<Double> = PlateCalculator.DEFAULT_PLATES_KG
+): String? {
     if (weightKg == null || baseWeightKg == null || weightKg <= baseWeightKg) return null
-    val breakdown = PlateCalculator.calculate(weightKg, baseWeightKg)
+    val breakdown = PlateCalculator.calculate(weightKg, baseWeightKg, availablePlatesKg)
     val perSideTotal = formatWeight((weightKg - baseWeightKg) / 2.0)
     val groups = breakdown.perSideKg.groupBy { it }.map { (plateKg, same) ->
         if (same.size > 1) "${same.size} x ${formatWeight(plateKg)}" else formatWeight(plateKg)
@@ -794,7 +948,7 @@ private fun ExerciseNoteLine(note: String, pinned: Boolean = false) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (pinned) Icons.Default.PushPin else Lucide.NotebookPen,
+            imageVector = if (pinned) Lucide.Pin else Lucide.NotebookPen,
             contentDescription = null,
             tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(14.dp)
@@ -829,7 +983,7 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
         ) {
             if (isComplete) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = Lucide.Check,
                     contentDescription = null,
                     tint = contentColor,
                     modifier = Modifier.size(16.dp)

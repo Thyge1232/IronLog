@@ -26,9 +26,9 @@ class PostSessionCopyTest {
     }
 
     @Test
-    fun `duration delta names what it is compared against`() {
-        assertEquals("vs same workout · +3 min", durationDeltaText(3))
-        assertEquals("vs same workout · −5 min", durationDeltaText(-5))
+    fun `duration delta formats delta inline with vs last`() {
+        assertEquals("+3 min vs last", durationDeltaText(3))
+        assertEquals("−5 min vs last", durationDeltaText(-5))
     }
 
     @Test

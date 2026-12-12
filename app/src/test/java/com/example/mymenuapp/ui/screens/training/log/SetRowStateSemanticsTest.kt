@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -10,10 +11,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -35,6 +39,7 @@ class SetRowStateSemanticsTest {
         completed: Boolean,
         isReadOnly: Boolean = false,
         onDelete: () -> Unit = {},
+        onLockedRowTap: (() -> Unit)? = null,
         onToggle: (Boolean) -> Unit
     ) {
         compose.setContent {
@@ -58,7 +63,8 @@ class SetRowStateSemanticsTest {
                             onUpdateSet = { _, _, _ -> },
                             onCellTap = { _, _ -> },
                             onDelete = onDelete,
-                            isReadOnly = isReadOnly
+                            isReadOnly = isReadOnly,
+                            onLockedRowTap = onLockedRowTap
                         )
                     }
                 }
@@ -87,12 +93,42 @@ class SetRowStateSemanticsTest {
     }
 
     @Test
-    fun `tap paa saetnummer aabner slet-popover og kalder onDelete naar redigerbar`() {
+    fun `single tap paa saetnummer aabner ikke slet-popover men long-press goer`() {
         var deleted = 0
         render(completed = false, isReadOnly = false, onDelete = { deleted++ }) {}
         compose.onNodeWithText("1", useUnmergedTree = true).performClick()
+        compose.onAllNodesWithText("Remove set 1").assertCountEquals(0)
+
+        compose.onNodeWithText("1", useUnmergedTree = true).performTouchInput { longClick() }
         compose.onNodeWithText("Remove set 1").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(1, deleted) }
+    }
+
+    @Test
+    fun `custom accessibility action fjerner saet naar redigerbar`() {
+        var deleted = 0
+        render(completed = false, isReadOnly = false, onDelete = { deleted++ }) {}
+        val action = compose.onNodeWithText("1", useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions]
+            .first { it.label == "Remove set 1" }
+        compose.runOnIdle { action.action() }
+        compose.runOnIdle { assertEquals(1, deleted) }
+    }
+
+    @Test
+    fun `laast raekke har én klikbar Unlock workout to edit knude`() {
+        var lockedTaps = 0
+        render(
+            completed = true,
+            isReadOnly = true,
+            onLockedRowTap = { lockedTaps++ }
+        ) {}
+        compose.onAllNodesWithContentDescription("Set 1: 100 kg x 5 @ 8").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Set 1: 100 kg x 5 @ 8")
+            .assert(hasClickAction())
+            .performClick()
+        compose.runOnIdle { assertEquals(1, lockedTaps) }
     }
 
     @Test

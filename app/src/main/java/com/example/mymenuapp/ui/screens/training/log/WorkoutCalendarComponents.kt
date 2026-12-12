@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +21,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -46,11 +42,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.CalendarArrowUp
+import com.composables.icons.lucide.CalendarCheck
 import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.CalendarX2
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.ListPlus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Moon
+import com.composables.icons.lucide.Plus
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.EmptyStateCompact
@@ -68,7 +69,9 @@ import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CardShape
+import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
+import com.example.mymenuapp.ui.theme.InputShape
 import com.example.mymenuapp.ui.theme.IronLogDataLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -136,7 +139,8 @@ fun NoWorkoutContent(
                 icon = Lucide.CalendarPlus,
                 actionLabel = "Pick a program",
                 onAction = onCreateProgram,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                primaryAction = true
             )
 
             showNextUpCard -> {
@@ -173,7 +177,7 @@ fun NoWorkoutContent(
         if (!hasProgram || showNextUpCard) {
             EmptyDayTextAction(
                 text = if (wasPlanned) "Log it now" else "Start empty workout",
-                icon = Icons.Default.Add,
+                icon = Lucide.Plus,
                 onClick = onStart
             )
         }
@@ -187,21 +191,21 @@ fun NoWorkoutContent(
         if (hasWorkoutHistory) {
             EmptyDayTextAction(
                 text = "Copy from history",
-                icon = Icons.Default.ContentCopy,
+                icon = Lucide.Copy,
                 onClick = onCopyFromHistory
             )
         }
         if (hasProgram) {
             EmptyDayTextAction(
                 text = "Import template",
-                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                icon = Lucide.ListPlus,
                 onClick = onImportFromProgram
             )
         }
         if (!isToday) {
             EmptyDayTextAction(
                 text = "Jump to today",
-                icon = Icons.Default.Today,
+                icon = Lucide.CalendarCheck,
                 onClick = onGoToToday
             )
         }
@@ -393,32 +397,51 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, isDeloadWeek: 
                     fadeWidth = 24.dp
                 )
                 .horizontalScroll(scrollState)
-                .padding(horizontal = ScreenPadding),
+                .padding(start = ScreenPadding),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            muscleVolumes.forEachIndexed { index, volume ->
-                if (index > 0) {
-                    Text(
-                        text = " · ",
-                        style = IronLogDataLabel,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+            muscleVolumes.forEach { volume ->
                 val isGoalMet = volume.weeklyTarget > 0 && volume.hardSetsDone >= volume.weeklyTarget
-                Text(
-                    text = rotationVolumeItemText(volume),
-                    style = IronLogDataLabel,
-                    color = if (isGoalMet) {
-                        MaterialTheme.colorScheme.tertiary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    maxLines = 1,
-                    softWrap = false
-                )
+                val chipContainer = if (isGoalMet) {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                }
+                val chipContent = if (isGoalMet) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Surface(
+                    shape = InputShape,
+                    color = chipContainer,
+                    border = BorderStroke(1.dp, ControlOutline)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (isGoalMet) {
+                            Icon(
+                                imageVector = Lucide.Check,
+                                contentDescription = null,
+                                tint = chipContent,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = rotationVolumeItemText(volume),
+                            style = IronLogDataLabel,
+                            color = chipContent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
+            Spacer(Modifier.width(12.dp))
         }
         // LOGIC-004/#76: deload tæller 0 hårde sæt; cockpittet forklarer det, Todays bar skal også.
         rotationVolumeNote(isDeloadWeek)?.let { note ->
@@ -578,7 +601,7 @@ fun TemplatePickerBottomSheet(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                        imageVector = Lucide.ListPlus,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)

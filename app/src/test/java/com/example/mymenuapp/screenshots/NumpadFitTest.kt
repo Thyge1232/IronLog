@@ -396,4 +396,18 @@ class NumpadFitTest {
         render(dark = true, openNumpad = false, barsVisible = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/shell-today-2x-dark.png")
     }
+
+    @Config(sdk = [34], qualifiers = "w800dp-h393dp-440dpi")
+    @Test
+    fun `numpad landscape 304dp light`() {
+        render(dark = false, openNumpad = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/numpad-landscape-304dp-light.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w800dp-h393dp-440dpi")
+    @Test
+    fun `numpad landscape 304dp dark`() {
+        render(dark = true, openNumpad = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/numpad-landscape-304dp-dark.png")
+    }
 }
