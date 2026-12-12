@@ -384,10 +384,10 @@ class EditExerciseScreenshotTest {
 
         compose.onAllNodes(hasText("Bar weight (kg)")).assertCountEquals(1)
         listOf("10", "12", "15", "20", "25").forEach { chip ->
-            compose.onAllNodes(hasText(chip)).assertCountEquals(1)
+            compose.onAllNodes(hasText(chip) and !hasSetTextAction()).assertCountEquals(1)
         }
-        compose.onAllNodes(hasText("20"))[0].assertIsSelected()
-        compose.onAllNodes(hasText("15"))[0].performClick()
+        compose.onAllNodes(hasText("20") and !hasSetTextAction())[0].assertIsSelected()
+        compose.onAllNodes(hasText("15") and !hasSetTextAction())[0].performClick()
 
         verify { viewModel.setStartingWeight("15") }
     }
