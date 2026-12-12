@@ -11,6 +11,7 @@ import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.repository.AnalyticsRepository
+import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -29,8 +30,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,7 +73,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class WorkoutSessionViewModel @Inject constructor(
+class WorkoutSessionViewModel internal constructor(
     private val loggingRepository: LoggingRepository,
     private val userPrefsRepository: UserPreferencesRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
@@ -87,13 +92,57 @@ class WorkoutSessionViewModel @Inject constructor(
     private val timeSource: TimeSource,
     // Defaulted only so directly constructed tests keep compiling; Hilt injects the real handle.
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val databaseRestoredEvents: Flow<Unit>? = null,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        loggingRepository: LoggingRepository,
+        userPrefsRepository: UserPreferencesRepository,
+        trainingProgramRepository: TrainingProgramRepository,
+        exerciseRepository: ExerciseRepository,
+        programRepository: ProgramRepository,
+        targetRepository: MuscleGroupTargetRepository,
+        analyticsRepository: AnalyticsRepository,
+        workoutRepository: WorkoutRepository,
+        pageLoader: WorkoutPageLoader,
+        timerManager: TimerManager,
+        @Named("ironlog_json") jsonParser: Json,
+        @ApplicationContext context: Context,
+        @Named("io_dispatcher") ioDispatcher: CoroutineDispatcher,
+        @Named("default_dispatcher") defaultDispatcher: CoroutineDispatcher,
+        @Named("main_dispatcher") mainDispatcher: CoroutineDispatcher,
+        timeSource: TimeSource,
+        savedStateHandle: SavedStateHandle,
+        backupRepository: BackupRepository,
+    ) : this(
+        loggingRepository = loggingRepository,
+        userPrefsRepository = userPrefsRepository,
+        trainingProgramRepository = trainingProgramRepository,
+        exerciseRepository = exerciseRepository,
+        programRepository = programRepository,
+        targetRepository = targetRepository,
+        analyticsRepository = analyticsRepository,
+        workoutRepository = workoutRepository,
+        pageLoader = pageLoader,
+        timerManager = timerManager,
+        jsonParser = jsonParser,
+        context = context,
+        ioDispatcher = ioDispatcher,
+        defaultDispatcher = defaultDispatcher,
+        mainDispatcher = mainDispatcher,
+        timeSource = timeSource,
+        savedStateHandle = savedStateHandle,
+        databaseRestoredEvents = backupRepository.onDatabaseRestored,
+    )
 
     companion object {
         private const val TAG = "IronLog"
 
         /** Epoch day of the viewed page, so process death does not send the log back to today. */
         private const val KEY_PAGE_DATE = "ws_page_date"
+        internal const val KEY_FINISHED_REPORT_EPOCH_DAY = "ws_finished_report_epoch_day"
+        private const val KEY_WARMUP_STEPS = "ws_warmup_steps"
     }
 
     /** Rotation containing the viewed day; scales targets and labels the volume strip. */
@@ -156,7 +205,10 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _state = MutableStateFlow(
         WorkoutSessionState(
             currentPageDate = savedStateHandle.get<Long>(KEY_PAGE_DATE)
-                ?.let(LocalDate::ofEpochDay) ?: today()
+                ?.let(LocalDate::ofEpochDay) ?: today(),
+            checkedWarmupStepsByExercise = decodeWarmupSteps(
+                savedStateHandle.get<String>(KEY_WARMUP_STEPS)
+            )
         )
     )
     private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
@@ -466,6 +518,9 @@ class WorkoutSessionViewModel @Inject constructor(
         workoutRepository = workoutRepository, programRepository = programRepository,
         trainingProgramRepository = trainingProgramRepository, jsonParser = jsonParser,
         toggle = toggle, timeSource = timeSource, surveySaveState = _surveySaveState,
+        onSessionFinishedSaved = { finishedDate ->
+            savedStateHandle[KEY_FINISHED_REPORT_EPOCH_DAY] = finishedDate.toEpochDay()
+        }
     )
 
     private val observers = WorkoutSessionObservers(
@@ -485,6 +540,8 @@ class WorkoutSessionViewModel @Inject constructor(
             savedStateHandle[KEY_PAGE_DATE] = newDate.toEpochDay()
         },
         exerciseRepository = exerciseRepository,
+        databaseRestoredEvents = databaseRestoredEvents,
+        onDatabaseRestored = ::handleDatabaseRestored,
     )
 
     init {
@@ -492,6 +549,7 @@ class WorkoutSessionViewModel @Inject constructor(
         observeFocusSeed()
         observeExerciseRestSeconds()
         observers.start()
+        restoreFinishedReportIfSaved()
     }
 
 
@@ -564,13 +622,50 @@ class WorkoutSessionViewModel @Inject constructor(
     fun onContextSub() = input.onContextSub()
 
     fun onNumpadNext(date: LocalDate) {
-        // Owner #76/#78: Next on RPE is the log action — never a second log of a set already logged.
+        // Owner #76/#78: Next on RPE is the log action — never a second log of a set already logged or future date.
         val setToLog = input.onNumpadNext(date) ?: return
+        if (date.isAfter(today())) return
         val page = _state.value.pageCache[date]
         val alreadyLogged = page != null && page.exercises.any { ex ->
             ex.sets.any { it.id == setToLog && it.isCompleted }
         }
         if (!alreadyLogged) toggleSetCompleted(setToLog, isCompleted = true, date = date)
+    }
+
+    /** AP-13: primary corner action "Log ✓" commits the field and logs the set in one tap. */
+    fun logActiveSetAndCommit(date: LocalDate) {
+        val target = _activeInput.value ?: return
+        input.commitActiveInput(date)
+        if (date.isAfter(today())) return
+        val page = _state.value.pageCache[date]
+        val alreadyLogged = page != null && page.exercises.any { ex ->
+            ex.sets.any { it.id == target.setId && it.isCompleted }
+        }
+        if (!alreadyLogged) toggleSetCompleted(target.setId, isCompleted = true, date = date)
+    }
+
+    /** AP-13: 1-tap fill from previous session micro-line without auto-completing the set. */
+    fun copyPreviousSetToRow(setId: Long, prev: PreviousSetUi, date: LocalDate) {
+        updateSetAtomically(setId, prev.weight, prev.reps, prev.rpe, date)
+    }
+
+    /** AP-38 Alt A: session-scoped warm-up checklist persisted in SavedStateHandle (0 DB writes). */
+    fun toggleWarmupStep(plannedExerciseId: Long, stepNumber: Int) {
+        _state.update { current ->
+            val existing = current.checkedWarmupStepsByExercise[plannedExerciseId] ?: persistentSetOf()
+            val updatedSteps = if (stepNumber in existing) {
+                (existing - stepNumber).toImmutableSet()
+            } else {
+                (existing + stepNumber).toImmutableSet()
+            }
+            val updatedMap = if (updatedSteps.isEmpty()) {
+                (current.checkedWarmupStepsByExercise - plannedExerciseId).toImmutableMap()
+            } else {
+                (current.checkedWarmupStepsByExercise + (plannedExerciseId to updatedSteps)).toImmutableMap()
+            }
+            savedStateHandle[KEY_WARMUP_STEPS] = encodeWarmupSteps(updatedMap)
+            current.copy(checkedWarmupStepsByExercise = updatedMap)
+        }
     }
 
     fun onNumpadKey(key: String) = input.onNumpadKey(key)
@@ -633,13 +728,78 @@ class WorkoutSessionViewModel @Inject constructor(
     ) = sets.updateSetAtomically(setId, weight, reps, rpe, date)
 
     fun dismissSessionSummary() {
+        savedStateHandle.remove<Long>(KEY_FINISHED_REPORT_EPOCH_DAY)
         _state.update {
             it.copy(
                 isSessionFinished = false,
+                isHistoricalSummary = false,
+                completedReportWorkout = null,
                 sessionSummary = null,
                 nextSessionTargets = persistentListOf()
             )
         }
+    }
+
+    /** AP-25: read-only replay of a completed workout report without mutating progression or periodization. */
+    fun openWorkoutSummary(workoutId: Long) {
+        viewModelScope.launch {
+            try {
+                val report = loggingRepository.getCompletedWorkoutReport(workoutId) ?: return@launch
+                savedStateHandle[KEY_FINISHED_REPORT_EPOCH_DAY] = report.workout.scheduledDate.toEpochDay()
+                _state.update {
+                    it.copy(
+                        isSessionFinished = true,
+                        isHistoricalSummary = true,
+                        completedReportWorkout = report.workout,
+                        sessionSummary = report.summary,
+                        nextSessionTargets = persistentListOf()
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "openWorkoutSummary failed", e)
+            }
+        }
+    }
+
+    private fun restoreFinishedReportIfSaved() {
+        val epochDay = savedStateHandle.get<Long>(KEY_FINISHED_REPORT_EPOCH_DAY) ?: return
+        if (_state.value.sessionSummary != null) return
+        val reportDate = LocalDate.ofEpochDay(epochDay)
+        viewModelScope.launch {
+            try {
+                val workout = loggingRepository.getWorkoutByDate(reportDate)
+                    ?.takeIf { it.isCompleted } ?: run {
+                    savedStateHandle.remove<Long>(KEY_FINISHED_REPORT_EPOCH_DAY)
+                    return@launch
+                }
+                val report = loggingRepository.getCompletedWorkoutReport(workout.id) ?: return@launch
+                if (_state.value.sessionSummary != null) return@launch
+                _state.update {
+                    it.copy(
+                        isSessionFinished = true,
+                        isHistoricalSummary = report.hasNewerSessions || reportDate != today(),
+                        completedReportWorkout = report.workout,
+                        sessionSummary = report.summary,
+                        nextSessionTargets = persistentListOf()
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "restoreFinishedReportIfSaved failed", e)
+            }
+        }
+    }
+
+    private fun handleDatabaseRestored() {
+        val visibleDates = getCurrentVisibleDates()
+        caches.clearTemplates()
+        caches.clearPersonalRecords()
+        refreshCalendarDates()
+        pages.dropPagesOutside(visibleDates)
+        visibleDates.forEach { date -> invalidateCache(date, visibleDates) }
     }
 
 
@@ -826,4 +986,21 @@ class WorkoutSessionViewModel @Inject constructor(
     ) = pages.invalidateCache(date, visibleDates)
 
     private fun getCurrentVisibleDates(): Set<LocalDate> = pages.getCurrentVisibleDates()
+}
+
+private fun encodeWarmupSteps(map: ImmutableMap<Long, ImmutableSet<Int>>): String =
+    map.entries.joinToString(";") { (id, steps) -> "$id:${steps.sorted().joinToString(",")}" }
+
+private fun decodeWarmupSteps(raw: String?): ImmutableMap<Long, ImmutableSet<Int>> {
+    if (raw.isNullOrBlank()) return persistentMapOf()
+    val result = mutableMapOf<Long, ImmutableSet<Int>>()
+    raw.split(";").forEach { entry ->
+        val exId = entry.substringBefore(':').toLongOrNull() ?: return@forEach
+        val steps = entry.substringAfter(':', "")
+            .split(",")
+            .mapNotNull { it.toIntOrNull() }
+            .toImmutableSet()
+        if (steps.isNotEmpty()) result[exId] = steps
+    }
+    return result.toImmutableMap()
 }

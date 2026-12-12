@@ -196,7 +196,7 @@ class PostSessionFlashScreenshotTest {
             compose.onNodeWithText(label, useUnmergedTree = true).assertExists()
         }
         compose.onNodeWithText("57", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("vs same workout · +3 min", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("+3 min vs last", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("15 working · 3 warm-up", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("83% within ±0.25", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("on plan", useUnmergedTree = true).assertCountEquals(0)

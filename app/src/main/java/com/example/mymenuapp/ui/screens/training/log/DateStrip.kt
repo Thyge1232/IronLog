@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
@@ -40,10 +38,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.components.setStatusCheckPath
+import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.CelebrationSpring
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.motionEnabled
@@ -113,42 +115,44 @@ fun DateStrip(
         if (min != null && max != null) min..max else null
     }
 
-    BoxWithConstraints(
+    val density = LocalDensity.current
+    val containerSize = LocalWindowInfo.current.containerSize
+    val config = LocalConfiguration.current
+    val availableWidth = with(density) { containerSize.width.toDp() }
+        .takeIf { it > 0.dp } ?: config.screenWidthDp.dp
+    val cellWidth = (availableWidth - DateStripGutter * 2).coerceAtLeast(0.dp) / 7
+
+    LazyRow(
+        state = listState,
         modifier = modifier
             .fillMaxWidth()
             .padding(start = DateStripGutter, end = DateStripGutter)
             .testTag(DateStripTag)
     ) {
-        val cellWidth = maxWidth / 7
-        LazyRow(
-            state = listState,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            items(
-                count = STRIP_TOTAL_DAYS,
-                key = { index -> index }
-            ) { index ->
-                val date = anchorMonday.plusDays((index - STRIP_CENTER_INDEX).toLong())
-                val isSelected = date == selectedDate
-                val isToday = date == today
-                val dayLabel = dayLabels[date]
-                val isLabelLoaded = dayLabel != null || (loadedRange != null && date in loadedRange)
-                DayCell(
-                    date = date,
-                    isSelected = isSelected,
-                    isToday = isToday,
-                    dayLabel = dayLabel,
-                    isLabelLoaded = isLabelLoaded,
-                    isPartialDate = date in partialDates,
-                    today = today,
-                    cellWidth = cellWidth,
-                    motion = motion,
-                    scheme = scheme,
-                    haptic = haptic,
-                    onSelectedDateTapped = onSelectedDateTapped,
-                    onDateSelected = onDateSelected
-                )
-            }
+        items(
+            count = STRIP_TOTAL_DAYS,
+            key = { index -> index }
+        ) { index ->
+            val date = anchorMonday.plusDays((index - STRIP_CENTER_INDEX).toLong())
+            val isSelected = date == selectedDate
+            val isToday = date == today
+            val dayLabel = dayLabels[date]
+            val isLabelLoaded = dayLabel != null || (loadedRange != null && date in loadedRange)
+            DayCell(
+                date = date,
+                isSelected = isSelected,
+                isToday = isToday,
+                dayLabel = dayLabel,
+                isLabelLoaded = isLabelLoaded,
+                isPartialDate = date in partialDates,
+                today = today,
+                cellWidth = cellWidth,
+                motion = motion,
+                scheme = scheme,
+                haptic = haptic,
+                onSelectedDateTapped = onSelectedDateTapped,
+                onDateSelected = onDateSelected
+            )
         }
     }
 }
@@ -200,7 +204,7 @@ private fun DayCell(
                 onDateSelected(date)
             }
         },
-        shape = RoundedCornerShape(12.dp),
+        shape = ActionShape,
         color = Color.Transparent,
         modifier = Modifier
             .width(cellWidth)
@@ -217,12 +221,7 @@ private fun DayCell(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(DateStripCellGap, Alignment.Top)
         ) {
-            val fontScale = LocalDensity.current.fontScale
-            val labelText = when {
-                isToday && fontScale >= 1.3f -> "Td"
-                isToday -> "Today"
-                else -> weekday
-            }
+            val labelText = if (isToday) "Today" else weekday
             val labelMax = MaterialTheme.typography.labelMedium.fontSize
             Text(
                 text = labelText,
@@ -279,23 +278,23 @@ private fun DayCell(
                         )
                     )
                     isPartial -> Canvas(Modifier.size(PartialMarkerSize)) {
-                        val stroke = PartialMarkerStroke.toPx()
-                        val arcSize = Size(size.width - stroke, size.height - stroke)
-                        drawArc(
+                        val ringStroke = PartialMarkerRingStroke.toPx()
+                        drawCircle(
                             color = scheme.outline,
-                            startAngle = 180f,
-                            sweepAngle = 180f,
-                            useCenter = false,
-                            topLeft = Offset(stroke / 2f, stroke / 2f),
-                            size = arcSize,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            radius = (size.minDimension - ringStroke) / 2f,
+                            style = Stroke(width = ringStroke)
+                        )
+                        drawCircle(
+                            color = scheme.outline,
+                            radius = PartialMarkerDotSize.toPx() / 2f
                         )
                     }
-                    isMissed -> Box(
-                        modifier = Modifier
-                            .size(MissedMarkerSize)
-                            .background(scheme.outlineVariant, CircleShape)
-                    )
+                    isMissed -> Canvas(Modifier.size(width = MissedMarkerWidth, height = MissedMarkerHeight)) {
+                        drawRoundRect(
+                            color = scheme.outline,
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                        )
+                    }
                     else -> Box(
                         modifier = Modifier
                             .size(UpcomingMarkerSize)
@@ -319,8 +318,10 @@ private const val CompletedMarkerMinScale = 0.55f
 private val CompletedMarkerSize = 14.dp
 private val CompletedMarkerCheckStroke = 1.5.dp
 private val PartialMarkerSize = 10.dp
-private val PartialMarkerStroke = 2.dp
-private val MissedMarkerSize = 6.dp
+private val PartialMarkerRingStroke = 1.5.dp
+private val PartialMarkerDotSize = 6.dp
+private val MissedMarkerWidth = 8.dp
+private val MissedMarkerHeight = 2.dp
 private val UpcomingMarkerSize = 8.dp
 private val UpcomingMarkerStroke = 2.dp
 

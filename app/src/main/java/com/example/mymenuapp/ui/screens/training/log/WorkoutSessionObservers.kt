@@ -27,6 +27,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -97,6 +98,8 @@ internal class WorkoutSessionObservers(
     private val reactiveToday: MutableStateFlow<LocalDate>,
     private val onRolloverPageDate: (previousDate: LocalDate, newDate: LocalDate) -> Unit = { _, _ -> },
     private val exerciseRepository: ExerciseRepository? = null,
+    private val databaseRestoredEvents: Flow<Unit>? = null,
+    private val onDatabaseRestored: () -> Unit = {},
 ) {
     // Excludes empty training days (BUG-12); falls back to raw days when tests stub only getWorkoutDaysForProgram.
     private fun observeProgramDays(programId: Long): Flow<Pair<List<WorkoutDayTemplate>, Int>> =
@@ -199,10 +202,30 @@ internal class WorkoutSessionObservers(
                 state.update {
                     it.copy(
                         restTimerDuration = prefs.restTimerSeconds,
-                        lastBackupAt = prefs.lastBackupAt
+                        lastBackupAt = prefs.lastBackupAt,
+                        plate25KgEnabled = prefs.plate25KgEnabled,
+                        plate125KgEnabled = prefs.plate125KgEnabled
                     )
                 }
                 hiddenMuscleGroups.value = prefs.hiddenMuscleGroups
+            }
+        }
+
+        // 3b. Favorite exercise IDs for QuickExercisePickerSheet (AP-16)
+        scope.launch {
+            userPrefsRepository.getFavoriteExerciseIds()
+                .catch { e -> Log.e(TAG, "FavoriteExerciseIds flow crashed", e); emit(emptySet()) }
+                .collect { ids ->
+                    state.update { it.copy(favoriteExerciseIds = ids.toImmutableSet()) }
+                }
+        }
+
+        // 3c. Invalidate page & support caches on backup restore (AP-18)
+        databaseRestoredEvents?.let { events ->
+            scope.launch {
+                events.collect {
+                    onDatabaseRestored()
+                }
             }
         }
 

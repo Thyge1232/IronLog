@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
 import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -105,7 +105,7 @@ internal fun BackupAgeLine(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = if (justBackedUp) Icons.Default.Check else Icons.Default.Warning,
+            imageVector = if (justBackedUp) Lucide.Check else Lucide.TriangleAlert,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(14.dp)

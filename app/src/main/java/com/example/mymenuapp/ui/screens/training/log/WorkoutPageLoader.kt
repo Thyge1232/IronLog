@@ -17,6 +17,7 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -230,6 +231,9 @@ class DefaultWorkoutPageLoader @Inject constructor(
                 ),
                 sets = sets.toImmutableList(),
                 history = history.toImmutableList(),
+                previousSetsByNumber = history.associate { prev ->
+                    prev.setNumber to PreviousSetUi(prev.weight, prev.reps, prev.rpe)
+                }.toImmutableMap(),
                 suggestedWeight = calculateLoadSuggestion(
                     ex, history, historicalBest, parsedStrategy
                 ),

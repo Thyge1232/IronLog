@@ -1,9 +1,12 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import kotlinx.coroutines.CoroutineScope
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.content.FileProvider
+import java.io.File
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -25,6 +28,7 @@ import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "IronLog"
+private const val SHARE_CACHE_TTL_MS = 24L * 60L * 60L * 1000L
 
 internal class WorkoutSessionWorkout(
     private val state: MutableStateFlow<WorkoutSessionState>,
@@ -397,18 +401,44 @@ internal class WorkoutSessionWorkout(
                 val safeName = "\"${name.replace("\"", "\"\"")}\""
                 csv.append("${workout.scheduledDate},$safeName,${s.setNumber},${s.weight},${s.reps},${s.rpe ?: ""},${s.volume},${s.estimated1RM}\n")
             }
-            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, csv.toString())
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val uri = runCatching {
+                kotlinx.coroutines.withContext(ioDispatcher) {
+                    cleanupStaleShareCache(context.cacheDir)
+                    val sharesDir = File(context.cacheDir, "shares").apply { mkdirs() }
+                    val csvFile = File(sharesDir, "ironlog-workout-${workout.scheduledDate}.csv")
+                    csvFile.writeText(csv.toString())
+                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", csvFile)
+                }
+            }.getOrElse { error ->
+                Log.e(TAG, "CSV export failed", error)
+                state.update { it.copy(errorMessage = "Failed to export workout CSV.") }
+                return@launch
             }
-            val chooser = Intent.createChooser(sendIntent, "Export Training Data").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/csv"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "IronLog ${workout.scheduledDate}")
+                clipData = ClipData.newUri(context.contentResolver, "Workout CSV", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val chooser = Intent.createChooser(sendIntent, "Export Workout CSV").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             runCatching {
                 context.startActivity(chooser)
             }.onFailure {
                 state.update { it.copy(errorMessage = "No app available to export training data.") }
+            }
+        }
+    }
+
+    private fun cleanupStaleShareCache(cacheDir: File) {
+        val cutoffMs = System.currentTimeMillis() - SHARE_CACHE_TTL_MS
+        listOf("shares", "exports").forEach { dirName ->
+            File(cacheDir, dirName).listFiles()?.forEach { file ->
+                if (file.isFile && file.lastModified() < cutoffMs) {
+                    runCatching { file.delete() }
+                }
             }
         }
     }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +46,8 @@ import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
+import com.example.mymenuapp.ui.components.WindowLayoutMode
+import com.example.mymenuapp.ui.components.rememberWindowLayoutMode
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
@@ -64,15 +68,25 @@ private val CALENDAR_SHORT_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 /** What Back closes on the calendar; `null` means Back leaves the screen. */
-internal enum class WorkoutBackAction { COMMIT_NUMPAD, CLOSE_CARD, GO_TO_TODAY }
+internal enum class WorkoutBackAction {
+    DISMISS_DELETE_MODE,
+    COMMIT_NUMPAD,
+    CLOSE_CARD,
+    EXIT_EDIT_SESSION,
+    GO_TO_TODAY
+}
 
 internal fun workoutBackAction(
     numpadOpen: Boolean,
     cardExpanded: Boolean,
-    settledIsToday: Boolean
+    settledIsToday: Boolean,
+    isDeleteMode: Boolean = false,
+    isEditingCompletedSession: Boolean = false
 ): WorkoutBackAction? = when {
+    isDeleteMode -> WorkoutBackAction.DISMISS_DELETE_MODE
     numpadOpen -> WorkoutBackAction.COMMIT_NUMPAD
     cardExpanded -> WorkoutBackAction.CLOSE_CARD
+    isEditingCompletedSession -> WorkoutBackAction.EXIT_EDIT_SESSION
     !settledIsToday -> WorkoutBackAction.GO_TO_TODAY
     else -> null
 }
@@ -108,7 +122,9 @@ fun WorkoutCalendarScreen(
     onCreateProgram: () -> Unit = {},
     /** IL-133: navnet på en øvelse oprettet fra vælgeren; skærmen vælger den og åbner vælgeren igen. */
     savedExerciseName: String? = null,
-    onConsumeSavedExercise: () -> Unit = {}
+    onConsumeSavedExercise: () -> Unit = {},
+    createdExerciseId: Long? = null,
+    onConsumeCreatedExerciseId: () -> Unit = {}
 ) {
     val pageCache by viewModel.pageCacheFlow.collectAsStateWithLifecycle()
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
@@ -254,11 +270,19 @@ fun WorkoutCalendarScreen(
     }
 
     val expandedStates = rememberExpandedStates()
+    val deleteModeStates = remember { mutableStateMapOf<String, Boolean>() }
     val anyExpandedOnSettled by remember {
         derivedStateOf {
             val settledDate = pageToDate(pagerState.settledPage)
             val exercises = pageCache[settledDate]?.exercises ?: emptyList()
             exercises.any { expandedStates[it.clientId] == true }
+        }
+    }
+    val anyDeleteModeOnSettled by remember {
+        derivedStateOf {
+            val settledDate = pageToDate(pagerState.settledPage)
+            val exercises = pageCache[settledDate]?.exercises ?: emptyList()
+            exercises.any { deleteModeStates[it.clientId] == true }
         }
     }
     LaunchedEffect(anyExpandedOnSettled) {
@@ -269,13 +293,23 @@ fun WorkoutCalendarScreen(
     }
 
     // LX2/UX-009: kun Cancel kasserer. Back gemmer feltet som de øvrige udgange, og lukker numpaden
-    // før kortet, dagsskiftet og appen.
+    // før kortet, redigeringstilstand, dagsskiftet og appen.
     val numpadOpen by remember(viewModel) {
         viewModel.activeInput.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
 
     val settledIsToday by remember(pagerState, pageToDate, today) {
         derivedStateOf { pageToDate(pagerState.settledPage) == today }
+    }
+    val isSwipeLocked by remember(pagerState, pageToDate, pageCache, today) {
+        derivedStateOf {
+            val settledDate = pageToDate(pagerState.settledPage)
+            val settledPage = pageCache[settledDate]
+            val workout = settledPage?.workout
+            val hasActiveWorkout = workout != null && !workout.isCompleted
+            val loggedCount = settledPage?.exercises?.sumOf { ex -> ex.sets.count { it.isCompleted } } ?: 0
+            numpadOpen || (settledIsToday && hasActiveWorkout && loggedCount > 0 && anyExpandedOnSettled)
+        }
     }
     // The post-session summary covers the pager, so "go to today" would be a Back press with no
     // visible effect. Before the handlers were merged Back left the screen from the summary, and
@@ -284,13 +318,17 @@ fun WorkoutCalendarScreen(
     val backAction = workoutBackAction(
         numpadOpen = numpadOpen,
         cardExpanded = anyExpandedOnSettled,
-        settledIsToday = settledIsToday || postSessionVisible
+        settledIsToday = settledIsToday || postSessionVisible,
+        isDeleteMode = anyDeleteModeOnSettled,
+        isEditingCompletedSession = uiMeta.isEditingCompletedSession
     )
     BackHandler(enabled = backAction != null) {
         when (backAction) {
+            WorkoutBackAction.DISMISS_DELETE_MODE -> deleteModeStates.clear()
             WorkoutBackAction.COMMIT_NUMPAD ->
                 viewModel.commitActiveInput(currentPageDateState.value)
             WorkoutBackAction.CLOSE_CARD -> expandedStates.clear()
+            WorkoutBackAction.EXIT_EDIT_SESSION -> viewModel.setEditCompletedSession(false)
             WorkoutBackAction.GO_TO_TODAY -> viewModel.requestScrollToToday()
             null -> Unit
         }
@@ -301,7 +339,10 @@ fun WorkoutCalendarScreen(
             val current = pageToDate(page)
             // A restored card belongs to the page the pager opens on; only a real day change
             // clears it. Clearing the first settle would undo the saveable state.
-            if (!firstSettle) expandedStates.clear()
+            if (!firstSettle) {
+                expandedStates.clear()
+                deleteModeStates.clear()
+            }
             firstSettle = false
             // setCurrentPageDate commits an open numpad on the outgoing day; clearing it here
             // first threw the typed value away (K3:BUG-01).
@@ -351,7 +392,16 @@ fun WorkoutCalendarScreen(
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
     val sheets = rememberWorkoutCalendarSheetState()
 
-    // IL-133: efter oprettelse fra vælgeren vælges den nye øvelse, og vælgeren åbnes igen.
+    // AP-28: direkte id fra oprettet øvelse kræver ingen navne-søgning.
+    LaunchedEffect(createdExerciseId) {
+        val id = createdExerciseId ?: return@LaunchedEffect
+        viewModel.loadExercisesForPicker()
+        if (sheets.swappingPlannedExerciseId != null) viewModel.selectSingleExercisePicker(id)
+        else if (id !in exercisePickerState.selectedIds) viewModel.toggleExercisePicker(id)
+        showExercisePicker = true
+        onConsumeCreatedExerciseId()
+    }
+    // IL-133 fallback hvis caller stadig kun sender savedExerciseName.
     LaunchedEffect(savedExerciseName) {
         val name = savedExerciseName ?: return@LaunchedEffect
         viewModel.loadExercisesForPicker()
@@ -361,7 +411,6 @@ fun WorkoutCalendarScreen(
                 .let { pickerIdForSavedName(it, name) }
         }
         if (id != null) {
-            // En genkørsel efter rotation må ikke vælge den samme øvelse fra igen.
             if (sheets.swappingPlannedExerciseId != null) viewModel.selectSingleExercisePicker(id)
             else if (id !in exercisePickerState.selectedIds) viewModel.toggleExercisePicker(id)
             showExercisePicker = true
@@ -370,16 +419,19 @@ fun WorkoutCalendarScreen(
     }
 
     if (showExercisePicker) {
+        val replacingExercise = sheets.swappingPlannedExerciseId?.let { swapId ->
+            sheets.exerciseTargetDate?.let { pageCache[it] }?.exercises
+                ?.firstOrNull { it.exercise.id == swapId }?.template
+        }
         QuickExercisePickerSheet(
             exercises = exercisePickerState.results,
             selectedIds = exercisePickerState.selectedIds,
             searchQuery = exercisePickerState.query,
             isSwapMode = sheets.swappingPlannedExerciseId != null,
             today = today,
-            replacing = sheets.swappingPlannedExerciseId?.let { swapId ->
-                sheets.exerciseTargetDate?.let { pageCache[it] }?.exercises
-                    ?.firstOrNull { it.exercise.id == swapId }?.template
-            },
+            replacing = replacingExercise,
+            favoriteIds = uiMeta.favoriteExerciseIds,
+            swapTargetMuscle = replacingExercise?.primaryMuscles?.firstOrNull(),
             onSearchChange = { viewModel.filterExercisePicker(it) },
             onToggle = { id ->
                 if (sheets.swappingPlannedExerciseId != null) {
@@ -563,17 +615,18 @@ fun WorkoutCalendarScreen(
             }
         }
         if (uiMeta.isSessionFinished && uiMeta.sessionSummary != null) {
-            val sessionDate = currentPageDateState.value
+            val sessionDate = uiMeta.completedReportWorkout?.scheduledDate ?: currentPageDateState.value
             val sessionIsToday = sessionDate == today
+            val isHistorical = uiMeta.isHistoricalSummary
             PostSessionFlashScreen(
                 summary = uiMeta.sessionSummary!!,
                 isToday = sessionIsToday,
-                activePeriodization = uiMeta.activeProgramPeriodization,
+                activePeriodization = if (isHistorical) null else uiMeta.activeProgramPeriodization,
                 weekSessionsDone = uiMeta.weekSessionsDone,
                 weekSessionsTotal = uiMeta.weekSessionsTotal,
                 lastBackupAt = uiMeta.lastBackupAt,
-                nextSessionTargets = uiMeta.nextSessionTargets,
-                onAdvanceWeek = { viewModel.advanceToNextWeek() },
+                nextSessionTargets = if (isHistorical) emptyList() else uiMeta.nextSessionTargets,
+                onAdvanceWeek = if (isHistorical) null else { { viewModel.advanceToNextWeek() } },
                 weekAdvancedEvents = viewModel.weekAdvancedEvent,
                 onUndoAdvanceWeek = viewModel::undoAdvanceWeek,
                 onExport = { viewModel.exportSessionData() },
@@ -590,7 +643,8 @@ fun WorkoutCalendarScreen(
                 surveySaveState = surveySaveState,
                 onSurveySaveHandled = viewModel::consumeSurveySaveResult,
                 onDone = { viewModel.dismissSessionSummary() },
-                completedWorkout = pageCache[sessionDate]?.workout
+                completedWorkout = uiMeta.completedReportWorkout ?: pageCache[sessionDate]?.workout,
+                isHistoricalReplay = isHistorical
             )
         } else {
             if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
@@ -607,129 +661,174 @@ fun WorkoutCalendarScreen(
                     onDismiss = { viewModel.closeSurvey() }
                 )
             }
-            Column(modifier = Modifier.fillMaxSize()) {
-                WorkoutCalendarContent(
+            val layoutMode = rememberWindowLayoutMode()
+            val isLandscapeDock = layoutMode == WindowLayoutMode.LandscapeSideDock
+            Row(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = if (isLandscapeDock) {
+                        Modifier.weight(1f).fillMaxHeight()
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                ) {
+                    WorkoutCalendarContent(
+                        today = today,
+                        pagerState = pagerState,
+                        pageToDate = pageToDate,
+                        dayLabels = dayLabels,
+                        pageCache = pageCache,
+                        rotationDays = rotationDays,
+                        exerciseRestSeconds = exerciseRestSeconds,
+                        activeInputFlow = viewModel.activeInput,
+                        activeFocusTarget = activeFocusTarget,
+                        expandedStates = expandedStates,
+                        isEditingCompletedSession = uiMeta.isEditingCompletedSession,
+                        uiCurrentPageDate = uiMeta.currentPageDate,
+                        muscleVolumes = muscleVolumes,
+                        isDeloadWeek = uiMeta.activeProgramPeriodization?.blockType == BlockType.DELOAD,
+                        weekAdvanceLabel = weekAdvanceLabel,
+                        onAdvanceWeek = { showAdvanceConfirm = true },
+                        hideDateChrome = anyExpandedOnSettled,
+                        hasProgram = hasProgram,
+                        hasWorkoutHistory = recentSessions.isNotEmpty(),
+                        nextUpDayName = nextUpDay?.name,
+                        nextUpPreview = nextUpPreview,
+                        isRestDay = (dayLabels[today]?.dayType == "REST"),
+                        onFinishWorkout = { viewModel.openSurvey() },
+                        onStartNextUp = { pageDate ->
+                            nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }
+                        },
+                        onCreateProgram = onCreateProgram,
+                        onDateSelected = { selectedDate ->
+                            val targetPage =
+                                (PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt())
+                                    .coerceIn(0, PAGER_PAGE_COUNT - 1)
+                            scope.launch { pagerState.animateScrollToPage(targetPage) }
+                        },
+                        onSelectedDateTapped = { showDatePicker = true },
+                        onBuildScratch = { pageDate ->
+                            sheets.startExerciseSheet(pageDate, swapId = null, adding = false)
+                            viewModel.loadExercisesForPicker()
+                            showExercisePicker = true
+                        },
+                        onImportFromProgram = { pageDate ->
+                            sheets.templateTargetEpochDay = pageDate.toEpochDay()
+                            viewModel.loadAllTemplateDays()
+                            showTemplatePicker = true
+                        },
+                        onCopyFromHistory = { pageDate ->
+                            sheets.copyTargetEpochDay = pageDate.toEpochDay()
+                            showCopyDatePicker = true
+                        },
+                        onGoToToday = { viewModel.requestScrollToToday() },
+                        onCellTap = { exId, setId, type, valStr ->
+                            viewModel.setActiveInput(exId, setId, type, valStr)
+                        },
+                        onEmptyAction = { action ->
+                            when (action) {
+                                is EmptyWorkoutAction.ImportTemplate -> {
+                                    sheets.templateTargetEpochDay = action.date.toEpochDay()
+                                    viewModel.loadAllTemplateDays()
+                                    showTemplatePicker = true
+                                }
+
+                                is EmptyWorkoutAction.CopyHistory -> {
+                                    sheets.copyTargetEpochDay = action.date.toEpochDay()
+                                    showCopyDatePicker = true
+                                }
+
+                                is EmptyWorkoutAction.BuildScratch -> {
+                                    sheets.startExerciseSheet(action.date, swapId = null, adding = false)
+                                    viewModel.loadExercisesForPicker()
+                                    showExercisePicker = true
+                                }
+
+                                is EmptyWorkoutAction.DeleteWorkout -> {
+                                    discardPartialDate = action.date.toEpochDay()
+                                }
+                            }
+                        },
+                        onLogSet = { setId, isCompleted, date ->
+                            viewModel.toggleSetCompleted(setId, isCompleted, date)
+                        },
+                        onUpdateSet = { setId, w, r, rpe, date ->
+                            viewModel.updateSetAtomically(setId, w, r, rpe, date)
+                        },
+                        onSwap = { plannedExId, pageDate ->
+                            sheets.startExerciseSheet(pageDate, swapId = plannedExId, adding = false)
+                            viewModel.clearExercisePickerSelection()
+                            viewModel.loadExercisesForPicker()
+                            showExercisePicker = true
+                        },
+                        onAddSet = { id, pageDate -> viewModel.addSet(id, pageDate) },
+                        onDeleteSet = { setId, pageDate -> viewModel.deleteSetWithUndo(setId, pageDate) },
+                        onDeleteExercise = { id, pageDate ->
+                            viewModel.deleteExercise(id, pageDate)
+                        },
+                        onSaveNotes = { exId, notes, pageDate ->
+                            viewModel.updateExerciseNotes(exId, notes, pageDate)
+                        },
+                        onSavePinnedNotes = { templateExId, notes, pageDate ->
+                            viewModel.updatePinnedExerciseNotes(templateExId, notes, pageDate)
+                        },
+                        onReorder = { list, pageDate -> viewModel.reorderExercises(list, pageDate) },
+                        onAddExercise = { pageDate ->
+                            sheets.startExerciseSheet(pageDate, swapId = null, adding = true)
+                            viewModel.loadExercisesForPicker()
+                            showExercisePicker = true
+                        },
+                        onFetchHistoryNotes = { exId, pageDate ->
+                            viewModel.getPreviousNotesForExercise(exId, pageDate)
+                        },
+                        onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds,
+                        onEditExercise = onEditExercise,
+                        isSwipeLocked = isSwipeLocked,
+                        plate25KgEnabled = uiMeta.plate25KgEnabled,
+                        plate125KgEnabled = uiMeta.plate125KgEnabled,
+                        checkedWarmupStepsByExercise = uiMeta.checkedWarmupStepsByExercise,
+                        onToggleWarmupStep = viewModel::toggleWarmupStep,
+                        onStartWarmupRest = viewModel::startRestTimer,
+                        onCopyPreviousSet = viewModel::copyPreviousSetToRow,
+                        onStartEditCompletedSession = { viewModel.setEditCompletedSession(true) },
+                        onFinishEditCompletedSession = { viewModel.setEditCompletedSession(false) },
+                        onOpenWorkoutSummary = viewModel::openWorkoutSummary,
+                        onLockedRowTap = {
+                            scope.launch {
+                                val res = snackbarHostState.showReplacing(
+                                    message = "Workout completed — unlock to edit",
+                                    actionLabel = "Edit",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    viewModel.setEditCompletedSession(true)
+                                }
+                            }
+                        },
+                        deleteModeStates = deleteModeStates
+                    )
+                }
+                if (isLandscapeDock) {
+                    NumpadOverlay(
+                        viewModel = viewModel,
+                        currentPageDateState = currentPageDateState,
+                        exercises = pageCache[currentPageDateState.value]?.exercises ?: emptyList(),
+                        today = today,
+                        modifier = Modifier.fillMaxHeight()
+                    )
+                }
+            }
+            if (!isLandscapeDock) {
+                NumpadOverlay(
+                    viewModel = viewModel,
+                    currentPageDateState = currentPageDateState,
+                    exercises = pageCache[currentPageDateState.value]?.exercises ?: emptyList(),
                     today = today,
-                    pagerState = pagerState,
-                    pageToDate = pageToDate,
-                    dayLabels = dayLabels,
-                    pageCache = pageCache,
-                    rotationDays = rotationDays,
-                    exerciseRestSeconds = exerciseRestSeconds,
-                    activeInputFlow = viewModel.activeInput,
-                    activeFocusTarget = activeFocusTarget,
-                    expandedStates = expandedStates,
-                    isEditingCompletedSession = uiMeta.isEditingCompletedSession,
-                    uiCurrentPageDate = uiMeta.currentPageDate,
-                    muscleVolumes = muscleVolumes,
-                    isDeloadWeek = uiMeta.activeProgramPeriodization?.blockType == BlockType.DELOAD,
-                    weekAdvanceLabel = weekAdvanceLabel,
-                    onAdvanceWeek = { showAdvanceConfirm = true },
-                    hideDateChrome = anyExpandedOnSettled,
-                    hasProgram = hasProgram,
-                    hasWorkoutHistory = recentSessions.isNotEmpty(),
-                    nextUpDayName = nextUpDay?.name,
-                    nextUpPreview = nextUpPreview,
-                    isRestDay = (dayLabels[today]?.dayType == "REST"),
-                    onFinishWorkout = { viewModel.openSurvey() },
-                    onStartNextUp = { pageDate ->
-                        nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }
-                    },
-                    onCreateProgram = onCreateProgram,
-                    onDateSelected = { selectedDate ->
-                        val targetPage =
-                            (PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt())
-                                .coerceIn(0, PAGER_PAGE_COUNT - 1)
-                        scope.launch { pagerState.animateScrollToPage(targetPage) }
-                    },
-                    onSelectedDateTapped = { showDatePicker = true },
-                    onBuildScratch = { pageDate ->
-                        sheets.startExerciseSheet(pageDate, swapId = null, adding = false)
-                        viewModel.loadExercisesForPicker()
-                        showExercisePicker = true
-                    },
-                    onImportFromProgram = { pageDate ->
-                        sheets.templateTargetEpochDay = pageDate.toEpochDay()
-                        viewModel.loadAllTemplateDays()
-                        showTemplatePicker = true
-                    },
-                    onCopyFromHistory = { pageDate ->
-                        sheets.copyTargetEpochDay = pageDate.toEpochDay()
-                        showCopyDatePicker = true
-                    },
-                    onGoToToday = { viewModel.requestScrollToToday() },
-                    onCellTap = { exId, setId, type, valStr ->
-                        viewModel.setActiveInput(exId, setId, type, valStr)
-                    },
-                    onEmptyAction = { action ->
-                        when (action) {
-                            is EmptyWorkoutAction.ImportTemplate -> {
-                                sheets.templateTargetEpochDay = action.date.toEpochDay()
-                                viewModel.loadAllTemplateDays()
-                                showTemplatePicker = true
-                            }
-
-                            is EmptyWorkoutAction.CopyHistory -> {
-                                sheets.copyTargetEpochDay = action.date.toEpochDay()
-                                showCopyDatePicker = true
-                            }
-
-                            is EmptyWorkoutAction.BuildScratch -> {
-                                sheets.startExerciseSheet(action.date, swapId = null, adding = false)
-                                viewModel.loadExercisesForPicker()
-                                showExercisePicker = true
-                            }
-
-                            is EmptyWorkoutAction.DeleteWorkout -> {
-                                discardPartialDate = action.date.toEpochDay()
-                            }
-                        }
-                    },
-                    onLogSet = { setId, isCompleted, date ->
-                        viewModel.toggleSetCompleted(setId, isCompleted, date)
-                    },
-                    onUpdateSet = { setId, w, r, rpe, date ->
-                        viewModel.updateSetAtomically(setId, w, r, rpe, date)
-                    },
-                    onSwap = { plannedExId, pageDate ->
-                        sheets.startExerciseSheet(pageDate, swapId = plannedExId, adding = false)
-                        viewModel.clearExercisePickerSelection()
-                        viewModel.loadExercisesForPicker()
-                        showExercisePicker = true
-                    },
-                    onAddSet = { id, pageDate -> viewModel.addSet(id, pageDate) },
-                    onDeleteSet = { setId, pageDate -> viewModel.deleteSetWithUndo(setId, pageDate) },
-                    onDeleteExercise = { id, pageDate ->
-                        viewModel.deleteExercise(id, pageDate)
-                    },
-                    onSaveNotes = { exId, notes, pageDate ->
-                        viewModel.updateExerciseNotes(exId, notes, pageDate)
-                    },
-                    onSavePinnedNotes = { templateExId, notes, pageDate ->
-                        viewModel.updatePinnedExerciseNotes(templateExId, notes, pageDate)
-                    },
-                    onReorder = { list, pageDate -> viewModel.reorderExercises(list, pageDate) },
-                    onAddExercise = { pageDate ->
-                        sheets.startExerciseSheet(pageDate, swapId = null, adding = true)
-                        viewModel.loadExercisesForPicker()
-                        showExercisePicker = true
-                    },
-                    onFetchHistoryNotes = { exId, pageDate ->
-                        viewModel.getPreviousNotesForExercise(exId, pageDate)
-                    },
-                    onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds,
-                    onEditExercise = onEditExercise
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .zIndex(10f)
                 )
             }
         }
-        NumpadOverlay(
-            viewModel = viewModel,
-            currentPageDateState = currentPageDateState,
-            exercises = pageCache[currentPageDateState.value]?.exercises ?: emptyList(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .zIndex(10f)
-        )
         IronLogSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)

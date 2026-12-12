@@ -56,14 +56,14 @@ class DateStripFontScaleTest {
     }
 
     @Test
-    fun `at font scale 2 the Today label shortens to Td on one line and day numbers share a top`() {
+    fun `at font scale 2 Today stays whole via autosize on one line and day numbers share a top`() {
         showAtScale(2.0f)
 
-        compose.onNodeWithText("Today", useUnmergedTree = true).assertDoesNotExist()
-        val label = compose.onNodeWithText("Td", useUnmergedTree = true)
+        compose.onNodeWithText("Td", useUnmergedTree = true).assertDoesNotExist()
+        val label = compose.onNodeWithText("Today", useUnmergedTree = true)
         val layout = label.textLayout()
-        assertEquals("Td skal stå på én linje", 1, layout.lineCount)
-        assertFalse("Td må ikke klippes i bredden", layout.didOverflowWidth)
+        assertEquals("Today skal stå på én linje", 1, layout.lineCount)
+        assertFalse("Today må ikke klippes i bredden", layout.didOverflowWidth)
 
         val todayNumber = compose.onNodeWithText("29", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val neighbourNumber = compose.onNodeWithText("28", useUnmergedTree = true).getUnclippedBoundsInRoot()
@@ -76,14 +76,14 @@ class DateStripFontScaleTest {
     }
 
     @Test
-    fun `at font scale 1_3 Td does not collide with neighbor day labels`() {
+    fun `at font scale 1_3 Today does not collide with neighbor day labels`() {
         showAtScale(1.3f)
 
-        val tdBounds = compose.onNodeWithText("Td", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val todayBounds = compose.onNodeWithText("Today", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val wedBounds = compose.onNodeWithText("Wed", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val friBounds = compose.onNodeWithText("Fri", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("Wed må ikke overlappe Td", wedBounds.right.value <= tdBounds.left.value)
-        assertTrue("Td må ikke overlappe Fri", tdBounds.right.value <= friBounds.left.value)
+        assertTrue("Wed må ikke overlappe Today", wedBounds.right.value <= todayBounds.left.value)
+        assertTrue("Today må ikke overlappe Fri", todayBounds.right.value <= friBounds.left.value)
     }
 
     @Test

@@ -4,7 +4,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,15 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -54,17 +54,32 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.CalendarCheck
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.ListPlus
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.EmptyStateCompact
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.LocalAppSnackbarHostState
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
-import com.example.mymenuapp.ui.components.NumpadHeight
+import com.example.mymenuapp.ui.components.WindowLayoutMode
+import com.example.mymenuapp.ui.components.numpadContentHeight
+import com.example.mymenuapp.ui.components.rememberWindowLayoutMode
+import com.example.mymenuapp.ui.components.showIronLogSnackbar
+import com.example.mymenuapp.ui.theme.CardContainer
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
+import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -130,9 +145,22 @@ fun WorkoutSessionScreen(
     onGoToToday: () -> Unit = {},
     onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null,
     onEditExercise: (Long) -> Unit = {},
-    isCurrentPage: Boolean = true
+    isCurrentPage: Boolean = true,
+    plate25KgEnabled: Boolean = true,
+    plate125KgEnabled: Boolean = true,
+    checkedWarmupStepsByExercise: Map<Long, Set<Int>> = emptyMap(),
+    onToggleWarmupStep: (Long, Int) -> Unit = { _, _ -> },
+    onStartWarmupRest: (Int) -> Unit = {},
+    onCopyPreviousSet: (Long, PreviousSetUi) -> Unit = { _, _ -> },
+    onStartEditCompletedSession: () -> Unit = {},
+    onFinishEditCompletedSession: () -> Unit = {},
+    onOpenWorkoutSummary: (Long) -> Unit = {},
+    onLockedRowTap: (() -> Unit)? = null,
+    deleteModeStates: SnapshotStateMap<String, Boolean>? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val snackbarHostState = LocalAppSnackbarHostState.current
+    val snackbarScope = rememberCoroutineScope()
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
@@ -194,16 +222,21 @@ fun WorkoutSessionScreen(
         }
     }
 
-    // LX6/UX-03: NumpadHeight + NumpadEchoHeight plus 24dp luft, så aktivt sæt står fri af pad og scrim.
-    val numpadClearance = 24.dp
+    val layoutMode = rememberWindowLayoutMode()
+    // LX6/UX-03: reserver plads til valgt numpad-layout; landscape-dock lægger ikke i bunden.
+    val numpadClearance = if (layoutMode == WindowLayoutMode.PortraitCompactHeight) 16.dp else 24.dp
     // LX25: the pad's echo strip adds exactly NumpadEchoHeight to the room the list reserves.
     // K3-04: the weight warning adds up to two lines above the keys, so it must be reserved too.
-    val warningReserve = if (inputProjection.hasWarning) {
+    val warningReserve = if (inputProjection.hasWarning && layoutMode != WindowLayoutMode.LandscapeSideDock) {
         with(LocalDensity.current) {
             MaterialTheme.typography.bodySmall.lineHeight.toDp() * 2
         } + 8.dp
     } else 0.dp
-    val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance + warningReserve
+    val numpadReserve = if (layoutMode == WindowLayoutMode.LandscapeSideDock) {
+        0.dp
+    } else {
+        numpadContentHeight(layoutMode) + NumpadEchoHeight + numpadClearance + warningReserve
+    }
     val screenBackground = MaterialTheme.colorScheme.background
 
     val density = LocalDensity.current
@@ -306,7 +339,10 @@ fun WorkoutSessionScreen(
                     itemsIndexed(
                         exercises,
                         key = { _, item -> item.clientId },
-                        contentType = { _, _ -> "exercise_card" }
+                        contentType = { _, item ->
+                            if (expandedStates[item.clientId] == true) "exercise_expanded"
+                            else "exercise_collapsed"
+                        }
                     ) { exerciseIndex, item ->
                         val currentItem = exerciseLookup[item.clientId] ?: item
                         val clientId = currentItem.clientId
@@ -380,7 +416,42 @@ fun WorkoutSessionScreen(
                                 isReadOnly = isReadOnly,
                                 setsEditable = setsEditable,
                                 onFetchHistoryNotes = { exId -> onFetchHistoryNotes?.invoke(exId) ?: emptyList() },
-                                onEditExercise = { onEditExercise(currentItem.exercise.exerciseId) }
+                                onEditExercise = { onEditExercise(currentItem.exercise.exerciseId) },
+                                plate25KgEnabled = plate25KgEnabled,
+                                plate125KgEnabled = plate125KgEnabled,
+                                checkedWarmupSteps = checkedWarmupStepsByExercise[exerciseId].orEmpty(),
+                                onToggleWarmupStep = { step -> onToggleWarmupStep(exerciseId, step) },
+                                onStartWarmupRest = onStartWarmupRest,
+                                onCopyPreviousSet = onCopyPreviousSet,
+                                onLockedRowTap = onLockedRowTap ?: {
+                                    snackbarScope.launch {
+                                        showIronLogSnackbar(
+                                            snackbarHostState,
+                                            message = "Workout completed — unlock to edit",
+                                            actionLabel = "Edit",
+                                            onAction = onStartEditCompletedSession
+                                        )
+                                    }
+                                },
+                                externalDeleteMode = deleteModeStates?.let { it[clientId] == true },
+                                onExternalDeleteModeChange = deleteModeStates?.let { map ->
+                                    { next ->
+                                        if (next) map[clientId] = true else map.remove(clientId)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    if (isReadOnly) {
+                        item(key = "completed_workout_banner", contentType = "completed_banner") {
+                            CompletedWorkoutCard(
+                                setsCount = pageState.exercises.sumOf { ex -> ex.sets.count { it.isCompleted } },
+                                setsEditable = setsEditable,
+                                onEdit = onStartEditCompletedSession,
+                                onDoneEditing = onFinishEditCompletedSession,
+                                onViewSummary = {
+                                    pageState.workout?.id?.let(onOpenWorkoutSummary)
+                                }
                             )
                         }
                     }
@@ -393,7 +464,7 @@ fun WorkoutSessionScreen(
                             ) {
                                 EmptyDayTextAction(
                                     text = "Add exercise",
-                                    icon = Icons.Default.Add,
+                                    icon = Lucide.Plus,
                                     onClick = onAddExercise
                                 )
                             }
@@ -408,13 +479,83 @@ fun WorkoutSessionScreen(
                                 // UX-031: samme tekstknap med ikon som tom-tilstanden.
                                 EmptyDayTextAction(
                                     text = "Jump to today",
-                                    icon = Icons.Default.Today,
+                                    icon = Lucide.CalendarCheck,
                                     onClick = onGoToToday
                                 )
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletedWorkoutCard(
+    setsCount: Int,
+    setsEditable: Boolean,
+    onEdit: () -> Unit,
+    onDoneEditing: () -> Unit,
+    onViewSummary: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        shape = CardShape,
+        border = CardDefaultBorder,
+        color = CardContainer
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (setsEditable) "Editing completed workout" else "Workout completed",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = if (setsCount == 1) "1 logged set" else "$setsCount logged sets",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (setsEditable) {
+                    IronLogSecondaryButton(
+                        text = "Done editing",
+                        onClick = onDoneEditing
+                    )
+                } else {
+                    IronLogSecondaryButton(
+                        text = "Edit",
+                        onClick = onEdit
+                    )
+                }
+                IronLogSecondaryButton(
+                    text = "View summary",
+                    onClick = onViewSummary
+                )
             }
         }
     }
@@ -431,6 +572,7 @@ private fun EmptyWorkoutContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(top = EmptyStatePadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -444,18 +586,18 @@ private fun EmptyWorkoutContent(
         )
         EmptyDayTextAction(
             text = "Copy from history",
-            icon = Icons.Default.ContentCopy,
+            icon = Lucide.Copy,
             onClick = { onAction(EmptyWorkoutAction.CopyHistory(date)) }
         )
         EmptyDayTextAction(
             text = "Import template",
-            icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+            icon = Lucide.ListPlus,
             onClick = { onAction(EmptyWorkoutAction.ImportTemplate(date)) }
         )
         if (!isToday) {
             EmptyDayTextAction(
                 text = "Jump to today",
-                icon = Icons.Default.Today,
+                icon = Lucide.CalendarCheck,
                 onClick = onGoToToday
             )
         }
@@ -467,7 +609,7 @@ private fun EmptyWorkoutContent(
         )
         EmptyDayTextAction(
             text = "Delete workout",
-            icon = Icons.Default.Delete,
+            icon = Lucide.Trash2,
             contentColor = MaterialTheme.colorScheme.error,
             onClick = { onAction(EmptyWorkoutAction.DeleteWorkout(date)) }
         )

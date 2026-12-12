@@ -62,6 +62,7 @@ internal class WorkoutSessionFinish(
     private val toggle: WorkoutSessionToggle,
     private val timeSource: TimeSource,
     private val surveySaveState: MutableStateFlow<SurveySaveState>,
+    private val onSessionFinishedSaved: (LocalDate) -> Unit = {},
 ) {
 
     private val caches: PageSupportCaches get() = pageLoader.caches
@@ -370,11 +371,14 @@ internal class WorkoutSessionFinish(
                         updatedBase.copy(
                             showSurvey = false,
                             isSessionFinished = true,
+                            isHistoricalSummary = false,
+                            completedReportWorkout = null,
                             sessionSummary = summary.copy(lastBodyweightKg = lastBodyweightKg),
                             nextSessionTargets = nextSessionTargets.toImmutableList(),
                             sessionStartTime = 0L
                         )
                     }
+                    onSessionFinishedSaved(date)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

@@ -842,6 +842,43 @@ class SetRowAndStatusTest {
             statusMorph(from = SetStatus.Done, target = SetStatus.Done, animationsEnabled = true)
         )
     }
+
+    @Test
+    fun `resolveWindowLayoutMode splits standard compact and landscape side dock`() {
+        assertEquals(
+            WindowLayoutMode.PortraitStandard,
+            resolveWindowLayoutMode(widthDp = 393.dp, heightDp = 873.dp)
+        )
+        assertEquals(
+            WindowLayoutMode.PortraitCompactHeight,
+            resolveWindowLayoutMode(widthDp = 360.dp, heightDp = 640.dp)
+        )
+        assertEquals(
+            WindowLayoutMode.LandscapeSideDock,
+            resolveWindowLayoutMode(widthDp = 800.dp, heightDp = 393.dp)
+        )
+    }
+
+    @Test
+    fun `portrait compact height reduces key height to 48dp not 44dp`() {
+        assertEquals(48.dp, NumpadCompactKeyHeight)
+        assertTrue(numpadContentHeight(WindowLayoutMode.PortraitCompactHeight) < NumpadHeight)
+        assertEquals(0.dp, numpadContentHeight(WindowLayoutMode.LandscapeSideDock))
+    }
+
+    @Test
+    fun `compact portrait keeps SET header above numpad at 640dp`() {
+        val compactReserve =
+            numpadContentHeight(WindowLayoutMode.PortraitCompactHeight) + 32.dp + 16.dp
+        val freeBand = setRowFreeBand(
+            screen = 640.dp,
+            topBar = 56.dp,
+            finishBar = 64.dp,
+            navInset = NavigationBarInset,
+            reserve = compactReserve
+        )
+        assertTrue("free band at 640dp ($freeBand) must exceed header + row (120dp)", freeBand >= 120.dp)
+    }
 }
 
 private fun luminance(color: Color): Double =

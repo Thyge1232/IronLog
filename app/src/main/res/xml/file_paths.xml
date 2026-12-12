@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Kun CSV-eksporten i cacheDir/exports må deles (AiExportViewModel.onShareCsvClicked).
-         Prompt-cachen og filesDir (fx pre_restore) er ikke eksponeret. -->
+    <!-- CSV-eksport i cacheDir/exports og post-session deling (kort + CSV) i cacheDir/shares. -->
     <cache-path name="csv_exports" path="exports" />
+    <cache-path name="workout_shares" path="shares" />
 </paths>

@@ -52,6 +52,13 @@ data class NextUpPreview(
 )
 
 @Immutable
+data class PreviousSetUi(
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float?
+)
+
+@Immutable
 data class ExerciseWithSets(
     val blockBest1RM: Double = 0.0,
     val progressionPreset: ProgressionPreset = ProgressionPreset.BLOCK_DEFAULT,
@@ -60,6 +67,7 @@ data class ExerciseWithSets(
     val template: Exercise?,
     val sets: ImmutableList<SetInput>,
     val history: ImmutableList<SetInput> = persistentListOf(),
+    val previousSetsByNumber: ImmutableMap<Int, PreviousSetUi> = persistentMapOf(),
     val suggestedWeight: Double? = null,
     val isPrInSession: Boolean = false,
     val historicalBest1RM: Double = 0.0,
@@ -224,7 +232,13 @@ data class UiMetaSnapshot(
     val lastBackupAt: Long? = null,
     val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf(),
     /** Sand, når det aktive program er slået op (også hvis der intet er); før da vises ingen tom-tilstand uden program. */
-    val programStatusKnown: Boolean = false
+    val programStatusKnown: Boolean = false,
+    val favoriteExerciseIds: ImmutableSet<Long> = persistentSetOf(),
+    val plate25KgEnabled: Boolean = false,
+    val plate125KgEnabled: Boolean = true,
+    val isHistoricalSummary: Boolean = false,
+    val completedReportWorkout: PlannedWorkout? = null,
+    val checkedWarmupStepsByExercise: ImmutableMap<Long, ImmutableSet<Int>> = persistentMapOf()
 )
 
 @Immutable
@@ -266,6 +280,12 @@ data class WorkoutSessionState(
     val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf(),
     val programStatusKnown: Boolean = false,
     val nextUpPreview: NextUpPreview? = null,
+    val favoriteExerciseIds: ImmutableSet<Long> = persistentSetOf(),
+    val plate25KgEnabled: Boolean = false,
+    val plate125KgEnabled: Boolean = true,
+    val isHistoricalSummary: Boolean = false,
+    val completedReportWorkout: PlannedWorkout? = null,
+    val checkedWarmupStepsByExercise: ImmutableMap<Long, ImmutableSet<Int>> = persistentMapOf(),
 )
 
 

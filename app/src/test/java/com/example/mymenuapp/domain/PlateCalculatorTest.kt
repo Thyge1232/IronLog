@@ -1,6 +1,8 @@
 package com.example.mymenuapp.domain
 
+import com.example.mymenuapp.data.models.EquipmentType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlateCalculatorTest {
@@ -73,5 +75,35 @@ class PlateCalculatorTest {
             assertEquals(emptyList<Double>(), breakdown.perSideKg)
             assertEquals(0.0, breakdown.remainderPerSideKg, 0.0)
         }
+    }
+
+    @Test
+    fun `availablePlates toggles 25kg and 1_25kg discs cleanly`() {
+        assertEquals(
+            listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
+            PlateCalculator.availablePlates(include25Kg = true, include125Kg = true)
+        )
+        assertEquals(
+            listOf(20.0, 15.0, 10.0, 5.0, 2.5),
+            PlateCalculator.availablePlates(include25Kg = false, include125Kg = false)
+        )
+    }
+
+    @Test
+    fun `barWeightFor uses startingWeight on barbell or falls back to 20kg`() {
+        assertEquals(20.0, PlateCalculator.barWeightFor(EquipmentType.BARBELL, null)!!, 1e-9)
+        assertEquals(20.0, PlateCalculator.barWeightFor(EquipmentType.BARBELL, 0f)!!, 1e-9)
+        assertEquals(15.0, PlateCalculator.barWeightFor(EquipmentType.BARBELL, 15f)!!, 1e-9)
+        assertEquals(35.0, PlateCalculator.barWeightFor(EquipmentType.MACHINE, 35f)!!, 1e-9)
+        assertNull(PlateCalculator.barWeightFor(EquipmentType.MACHINE, null))
+        assertNull(PlateCalculator.barWeightFor(EquipmentType.DUMBBELL, 10f))
+    }
+
+    @Test
+    fun `calculate respects custom available plate inventory`() {
+        val noSmallPlates = PlateCalculator.availablePlates(include25Kg = true, include125Kg = false)
+        val breakdown = PlateCalculator.calculate(totalKg = 72.5, baseWeightKg = 20.0, availablePlatesKg = noSmallPlates)
+        assertEquals(listOf(25.0), breakdown.perSideKg)
+        assertEquals(1.25, breakdown.remainderPerSideKg, 1e-9)
     }
 }

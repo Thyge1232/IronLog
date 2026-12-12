@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +70,7 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.groupedHorizontalItemShape
 import com.example.mymenuapp.ui.theme.perform
 import kotlin.math.roundToInt
 
@@ -221,6 +222,8 @@ internal fun SurveyFields(
     modifier: Modifier = Modifier,
     lastBodyweightKg: Double? = null
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -311,7 +314,11 @@ internal fun SurveyFields(
                     val isChipSelected = bodyweight == suggestedBw
                     IronLogFilterChip(
                         selected = isChipSelected,
-                        onClick = { onBodyweight(if (isChipSelected) "" else suggestedBw) },
+                        onClick = {
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
+                            onBodyweight(if (isChipSelected) "" else suggestedBw)
+                        },
                         label = { Text("$suggestedBw kg") }
                     )
                 }
@@ -319,6 +326,8 @@ internal fun SurveyFields(
                     IronLogFilterChip(
                         selected = false,
                         onClick = {
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
                             val next = ((stepBase - 0.1) * 10.0).roundToInt() / 10.0
                             if (next >= 20.0) onBodyweight(formatWeightInput(next))
                         },
@@ -327,6 +336,8 @@ internal fun SurveyFields(
                     IronLogFilterChip(
                         selected = false,
                         onClick = {
+                            focusManager.clearFocus(force = true)
+                            keyboardController?.hide()
                             val next = ((stepBase + 0.1) * 10.0).roundToInt() / 10.0
                             if (next <= 300.0) onBodyweight(formatWeightInput(next))
                         },
@@ -366,25 +377,17 @@ fun <T> SegmentedGridRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             options.forEachIndexed { index, option ->
+                val poleSuffix = when {
+                    index == 0 && startLabel != null -> " — $startLabel"
+                    index == options.lastIndex && endLabel != null -> " — $endLabel"
+                    else -> ""
+                }
                 SegmentedGridCell(
                     text = display(option),
                     label = label,
+                    poleSuffix = poleSuffix,
                     isSelected = selectedValue == option,
-                    shape = when {
-                        index == 0 -> RoundedCornerShape(
-                            topStart = 24.dp,
-                            bottomStart = 24.dp,
-                            topEnd = 6.dp,
-                            bottomEnd = 6.dp
-                        )
-                        index == options.lastIndex -> RoundedCornerShape(
-                            topStart = 6.dp,
-                            bottomStart = 6.dp,
-                            topEnd = 24.dp,
-                            bottomEnd = 24.dp
-                        )
-                        else -> RoundedCornerShape(6.dp)
-                    },
+                    shape = groupedHorizontalItemShape(index, options.size),
                     onClick = { onValueChange(if (selectedValue == option) null else option) },
                     modifier = Modifier.weight(1f)
                 )
@@ -422,12 +425,15 @@ internal fun segmentCellBorder(isSelected: Boolean): BorderStroke =
 private fun SegmentedGridCell(
     text: String,
     label: String,
+    poleSuffix: String = "",
     isSelected: Boolean,
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val bgColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     val textColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     Box(
@@ -439,11 +445,13 @@ private fun SegmentedGridCell(
             // A11Y-009: the scale name rides on the cell. It goes in contentDescription, not
             // stateDescription: TalkBack reads stateDescription *instead of* the state, which
             // would swallow the "selected" the radio already reports.
-            .semantics { contentDescription = "$label, $text" }
+            .semantics { contentDescription = "$label, $text$poleSuffix" }
             .selectable(
                 selected = isSelected,
                 role = Role.RadioButton,
                 onClick = {
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
                     haptic.perform(if (isSelected) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
                     onClick()
                 }

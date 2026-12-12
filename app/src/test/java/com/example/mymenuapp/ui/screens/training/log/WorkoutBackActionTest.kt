@@ -31,6 +31,34 @@ class WorkoutBackActionTest {
     }
 
     @Test
+    fun `delete mode dismisses before numpad or card`() {
+        assertEquals(
+            WorkoutBackAction.DISMISS_DELETE_MODE,
+            workoutBackAction(
+                numpadOpen = true,
+                cardExpanded = true,
+                settledIsToday = false,
+                isDeleteMode = true,
+                isEditingCompletedSession = true
+            )
+        )
+    }
+
+    @Test
+    fun `editing completed session exits before jumping to today`() {
+        assertEquals(
+            WorkoutBackAction.EXIT_EDIT_SESSION,
+            workoutBackAction(
+                numpadOpen = false,
+                cardExpanded = false,
+                settledIsToday = false,
+                isDeleteMode = false,
+                isEditingCompletedSession = true
+            )
+        )
+    }
+
+    @Test
     fun `today with nothing open lets Back leave the screen`() {
         assertNull(workoutBackAction(numpadOpen = false, cardExpanded = false, settledIsToday = true))
     }

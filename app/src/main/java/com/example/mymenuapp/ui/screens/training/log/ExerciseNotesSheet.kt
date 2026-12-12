@@ -16,20 +16,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -44,24 +38,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.Pin
 import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogSegmentedControl
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
 import java.time.DayOfWeek
@@ -157,7 +152,14 @@ fun ExerciseNotesSheet(
         onDismissRequest = requestDismiss,
         sheetState = notesSheetState,
         header = {
-            ExerciseNotesHeader(exerciseName)
+            IronLogSheetHeader(
+                onClose = requestDismiss,
+                icon = Lucide.NotebookPen,
+                subtitle = exerciseName,
+                closeContentDescription = "Close exercise notes"
+            ) {
+                Text("Exercise notes")
+            }
         },
         footer = {
             if (selectedTab == 0) {
@@ -210,30 +212,18 @@ fun ExerciseNotesSheet(
         }
     ) {
         Spacer(Modifier.height(8.dp))
-        PrimaryTabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = Color.Transparent
-        ) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = { Text("Current note", fontWeight = FontWeight(650)) }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                selectedContentColor = MaterialTheme.colorScheme.primary,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = {
-                    Text(
-                        text = if (historicalNotes.isNotEmpty()) "History (${historicalNotes.size})" else "History",
-                        fontWeight = FontWeight(650)
-                    )
-                }
-            )
+        val historyLabel = if (historicalNotes.isNotEmpty()) {
+            "History (${historicalNotes.size})"
+        } else {
+            "History"
         }
+        IronLogSegmentedControl(
+            items = listOf(0, 1),
+            selected = selectedTab,
+            onSelect = { selectedTab = it },
+            label = { tab -> if (tab == 0) "Current note" else historyLabel },
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(Modifier.height(16.dp))
         // Fast min-height demper højdespringet mellem fanerne.
         Box(
@@ -258,7 +248,7 @@ fun ExerciseNotesSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.PushPin,
+                                    imageVector = Lucide.Pin,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
@@ -279,7 +269,7 @@ fun ExerciseNotesSheet(
                                 }
                                 IconButton(onClick = { keepExistingPinnedCue = false }) {
                                     Icon(
-                                        imageVector = Icons.Default.Close,
+                                        imageVector = Lucide.X,
                                         contentDescription = "Remove pinned setup cue",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -304,7 +294,7 @@ fun ExerciseNotesSheet(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             IronLogSettingRow(
-                                icon = Icons.Default.PushPin,
+                                icon = Lucide.Pin,
                                 label = "Pin to exercise",
                                 subtitle = "Show as setup cue in future workouts",
                                 minHeight = SecondaryActionHeight,
@@ -322,7 +312,7 @@ fun ExerciseNotesSheet(
                                     thumbContent = if (pinToExercise) {
                                         {
                                             Icon(
-                                                imageVector = Icons.Default.Check,
+                                                imageVector = Lucide.Check,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(16.dp)
@@ -462,47 +452,5 @@ internal fun appendHistoryNote(current: String, addition: String): String {
         extra.isEmpty() -> base
         base.isBlank() -> extra
         else -> "$base\n$extra"
-    }
-}
-
-/** Uden X: footeren har Cancel, og to ens afvisninger var B8f-fundet. */
-@Composable
-private fun ExerciseNotesHeader(exerciseName: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Lucide.NotebookPen,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Exercise notes",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            )
-            Text(
-                text = exerciseName,
-                style = IronLogSheetSubtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
     }
 }

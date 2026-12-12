@@ -2,6 +2,8 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +36,8 @@ import com.example.mymenuapp.nav.FinishWorkoutBar
 import com.example.mymenuapp.nav.RestTimerBar
 import com.example.mymenuapp.nav.WorkoutLogTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
+import com.example.mymenuapp.ui.components.WindowLayoutMode
+import com.example.mymenuapp.ui.components.rememberWindowLayoutMode
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
@@ -180,61 +184,92 @@ class NumpadFitTest {
                             onEditSetsClick = {},
                             onDeleteClick = {}
                         )
-                        Box(
+                        val layoutMode = rememberWindowLayoutMode()
+                        val isLandscapeDock = layoutMode == WindowLayoutMode.LandscapeSideDock
+                        Row(
                             Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .testTag("contentArea")
                         ) {
-                            WorkoutSessionScreen(
-                                pageState = pageState,
-                                activeInputFlow = activeInput,
-                                activeFocusTarget = null,
-                                isToday = true,
-                                today = fixedDate,
-                                onCellTap = { exerciseId, setId, type, value ->
-                                    activeInput.value = ActiveInputTarget(
-                                        exerciseId = exerciseId,
-                                        setId = setId,
-                                        type = type,
-                                        currentValue = value,
-                                        weightEcho = warning
-                                    )
-                                },
-                                onEmptyAction = {},
-                                onLogSet = { _, _ -> },
-                                onUpdateSet = { _, _, _, _ -> },
-                                onSwap = {},
-                                onAddSet = {},
-                                onDeleteSet = {},
-                                onDeleteExercise = {},
-                                onSaveNotes = { _, _ -> },
-                                onSetExerciseRestSeconds = { _, _ -> },
-                                onReorder = {},
-                                onAddExercise = {},
-                                setsEditable = false,
-                                expandedStates = expandedStates,
-                                onGoToToday = {}
-                            )
-                            input?.let { active ->
-                                CustomNumpad(
-                                    // UX-007: samme config som produktionsskallen, så "Save"/"Next" og
-                                    // advarslen ikke kan divergere fra den pad brugeren ser.
-                                    config = numpadConfigFor(
-                                        input = active,
-                                        echoContext = numpadEchoContext(active, pageState.exercises),
-                                        onKeyPress = {},
-                                        onBackspace = {},
-                                        onContextAdd = {},
-                                        onContextSub = {},
-                                        onNext = {},
-                                        onDone = {},
-                                        onCancel = {}
-                                    ),
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .testTag("numpad")
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .testTag("contentArea")
+                            ) {
+                                WorkoutSessionScreen(
+                                    pageState = pageState,
+                                    activeInputFlow = activeInput,
+                                    activeFocusTarget = null,
+                                    isToday = true,
+                                    today = fixedDate,
+                                    onCellTap = { exerciseId, setId, type, value ->
+                                        activeInput.value = ActiveInputTarget(
+                                            exerciseId = exerciseId,
+                                            setId = setId,
+                                            type = type,
+                                            currentValue = value,
+                                            weightEcho = warning
+                                        )
+                                    },
+                                    onEmptyAction = {},
+                                    onLogSet = { _, _ -> },
+                                    onUpdateSet = { _, _, _, _ -> },
+                                    onSwap = {},
+                                    onAddSet = {},
+                                    onDeleteSet = {},
+                                    onDeleteExercise = {},
+                                    onSaveNotes = { _, _ -> },
+                                    onSetExerciseRestSeconds = { _, _ -> },
+                                    onReorder = {},
+                                    onAddExercise = {},
+                                    setsEditable = false,
+                                    expandedStates = expandedStates,
+                                    onGoToToday = {}
                                 )
+                                if (!isLandscapeDock) {
+                                    input?.let { active ->
+                                        CustomNumpad(
+                                            // UX-007: samme config som produktionsskallen, så "Log ✓"/"Next →" og
+                                            // advarslen ikke kan divergere fra den pad brugeren ser.
+                                            config = numpadConfigFor(
+                                                input = active,
+                                                echoContext = numpadEchoContext(active, pageState.exercises),
+                                                onKeyPress = {},
+                                                onBackspace = {},
+                                                onContextAdd = {},
+                                                onContextSub = {},
+                                                onNext = {},
+                                                onDone = {},
+                                                onCancel = {}
+                                            ),
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .testTag("numpad")
+                                        )
+                                    }
+                                }
+                            }
+                            if (isLandscapeDock) {
+                                input?.let { active ->
+                                    CustomNumpad(
+                                        config = numpadConfigFor(
+                                            input = active,
+                                            echoContext = numpadEchoContext(active, pageState.exercises),
+                                            onKeyPress = {},
+                                            onBackspace = {},
+                                            onContextAdd = {},
+                                            onContextSub = {},
+                                            onNext = {},
+                                            onDone = {},
+                                            onCancel = {}
+                                        ),
+                                        layoutMode = layoutMode,
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .testTag("numpad")
+                                    )
+                                }
                             }
                         }
                         if (barsVisible) {
@@ -395,5 +430,41 @@ class NumpadFitTest {
     fun `today shell at 2x dark`() {
         render(dark = true, openNumpad = false, barsVisible = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/shell-today-2x-dark.png")
+    }
+
+    private fun assertLandscapeSideDock() {
+        val content = compose.onNodeWithTag("contentArea").getUnclippedBoundsInRoot()
+        val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
+        val dockWidth = numpad.right - numpad.left
+        val visibleHeight = content.bottom - content.top
+
+        assertTrue(
+            "landscape side-dock width ${dockWidth.value}dp must be 304dp",
+            kotlin.math.abs(dockWidth.value - 304f) <= 1f
+        )
+        assertTrue(
+            "content right ${content.right.value}dp overlaps side-dock left ${numpad.left.value}dp",
+            content.right.value <= numpad.left.value + 0.5f
+        )
+        assertTrue(
+            "visible content height ${visibleHeight.value}dp must be >= 56dp",
+            visibleHeight.value >= 56f
+        )
+    }
+
+    @Config(sdk = [34], qualifiers = "w800dp-h360dp-440dpi")
+    @Test
+    fun `numpad landscape 304dp light`() {
+        render(dark = false, openNumpad = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/numpad-landscape-304dp-light.png")
+        assertLandscapeSideDock()
+    }
+
+    @Config(sdk = [34], qualifiers = "w800dp-h360dp-440dpi")
+    @Test
+    fun `numpad landscape 304dp dark`() {
+        render(dark = true, openNumpad = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/numpad-landscape-304dp-dark.png")
+        assertLandscapeSideDock()
     }
 }
