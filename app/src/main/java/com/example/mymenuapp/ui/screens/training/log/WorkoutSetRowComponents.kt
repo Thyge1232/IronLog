@@ -70,6 +70,7 @@ import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.theme.CardBorder
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
+import com.example.mymenuapp.ui.theme.IronLogActiveCellValue
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
@@ -713,7 +714,7 @@ internal fun activeCellFill(): Color {
 }
 
 /** Den redigerede celle og resten af dens række bærer `activeCell`; færdige og læste rækker er fladeløse.
- *  Kun det fokuserede felt får `displayMedium`. */
+ *  Kun det fokuserede felt får `IronLogActiveCellValue`. */
 @Composable
 internal fun setCellVisual(
     isEditing: Boolean,
@@ -737,7 +738,7 @@ internal fun setCellVisual(
         )
     }
     val style = when {
-        isEditing -> MaterialTheme.typography.displayMedium
+        isEditing -> IronLogActiveCellValue
         isCompleted -> IronLogCellValue
         else -> IronLogCellValue.copy(
             fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.SemiBold

@@ -85,6 +85,7 @@ import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitViewModel
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
@@ -800,7 +801,7 @@ private fun EmptyDayCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
             null
         } else {

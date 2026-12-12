@@ -69,6 +69,7 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.PeriodChips
 import com.example.mymenuapp.ui.components.ProgressSkeleton
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -376,7 +377,7 @@ internal fun ProgressCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
             null
         } else {

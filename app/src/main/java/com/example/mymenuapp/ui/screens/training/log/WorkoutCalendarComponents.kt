@@ -63,6 +63,7 @@ import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesHorizontal
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.volume.DELOAD_NOT_COUNTED
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -221,7 +222,7 @@ private fun NextUpPreviewCard(
         shape = CardShape,
         border = CardDefaultBorder,
         shadowElevation = CardShadowElevation,
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = CardContainer
     ) {
         Column(
             modifier = Modifier
@@ -472,7 +473,7 @@ fun WeekAdvanceReminder(label: String, onClick: () -> Unit, modifier: Modifier =
         shape = CardShape,
         border = CardDefaultBorder,
         shadowElevation = CardShadowElevation,
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = CardContainer
     ) {
         Row(
             modifier = Modifier

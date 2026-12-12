@@ -87,6 +87,7 @@ import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.DialogContainer
 import com.example.mymenuapp.ui.theme.DialogShape
@@ -597,7 +598,7 @@ private fun BrandSelector(
                 sheetExpanded = true
             },
             shape = PickerRowShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = CardContainer,
             modifier = modifier.fillMaxWidth()
         ) {
             Row(
@@ -777,7 +778,7 @@ private fun ExpandableSecondaryMuscles(
     }
     Surface(
         shape = GroupShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = CardDefaultBorder,
         modifier = Modifier.fillMaxWidth()
     ) {

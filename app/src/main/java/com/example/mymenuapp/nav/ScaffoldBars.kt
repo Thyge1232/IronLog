@@ -77,6 +77,7 @@ import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.IronLogTimerValue
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -351,7 +352,7 @@ private fun TimerReadout(
     Box(modifier = baseModifier, contentAlignment = Alignment.CenterStart) {
         Text(
             text = timeText,
-            style = MaterialTheme.typography.displayLarge,
+            style = IronLogTimerValue,
             color = color,
             modifier = Modifier.semantics { contentDescription = description }
         )

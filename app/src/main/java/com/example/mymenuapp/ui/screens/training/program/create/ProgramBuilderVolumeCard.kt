@@ -33,6 +33,7 @@ import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorMeta
@@ -67,7 +68,7 @@ internal fun VolumeRotationCard(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().testTag(ProgramBuilderVolumeCardTag),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
             null
         } else {

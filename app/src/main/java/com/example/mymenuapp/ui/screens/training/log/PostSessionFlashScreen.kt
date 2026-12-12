@@ -66,11 +66,13 @@ import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.ControlBorderStroke
+import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -284,7 +286,7 @@ fun PostSessionFlashScreen(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 "Workout complete",
-                style = MaterialTheme.typography.headlineLarge,
+                style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
@@ -469,7 +471,7 @@ fun PostSessionFlashScreen(
                 val nowMillis = remember { System.currentTimeMillis() }
                 if (backupNeedsAttention(lastBackupAt, nowMillis)) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = CardContainer,
                         shape = CardShape,
                         border = CardDefaultBorder,
                         shadowElevation = CardShadowElevation,
@@ -599,7 +601,7 @@ internal fun StatTile(
     footnote: String? = null
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         shape = CardShape,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
             null
@@ -624,7 +626,7 @@ internal fun StatTile(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.displayMedium,
+                    style = IronLogHeroValue,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )

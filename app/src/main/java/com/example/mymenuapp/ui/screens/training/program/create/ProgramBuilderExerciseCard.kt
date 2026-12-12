@@ -71,6 +71,7 @@ import com.example.mymenuapp.ui.components.formatRpeText
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -170,7 +171,7 @@ internal fun ExerciseSlotCard(
         onClick = { showEditSheet = true },
         modifier = modifier.fillMaxWidth(),
         shape = slotCardShape(index, count),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (isActive) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {

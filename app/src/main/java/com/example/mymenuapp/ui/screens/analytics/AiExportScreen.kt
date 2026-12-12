@@ -69,6 +69,7 @@ import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSegmentedControl
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -524,7 +525,7 @@ private fun ExportSection(
 ) {
     val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
     IndustrialSectionCard(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = CardContainer,
         border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(

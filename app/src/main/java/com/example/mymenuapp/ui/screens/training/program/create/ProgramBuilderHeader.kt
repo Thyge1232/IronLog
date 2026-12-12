@@ -153,7 +153,7 @@ private fun ProgramNameField(
     val textStyle = if (isCreate) {
         MaterialTheme.typography.headlineMedium
     } else {
-        MaterialTheme.typography.headlineLarge
+        MaterialTheme.typography.displaySmall
     }
     var isFocused by remember { mutableStateOf(false) }
     val borderColor = when {
