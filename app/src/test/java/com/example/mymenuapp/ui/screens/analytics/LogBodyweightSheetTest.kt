@@ -3,14 +3,28 @@ package com.example.mymenuapp.ui.screens.analytics
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -233,5 +247,146 @@ class LogBodyweightSheetTest {
 
         compose.onNodeWithText("Yesterday, 19 Oct").performScrollTo().performClick()
         assertEquals(-1, movedDays)
+    }
+
+    private fun assertFits12485WithoutClipping() {
+        showSheet(latestKg = 82.4)
+        val inputNode = compose.onNodeWithContentDescription("Bodyweight in kilograms")
+        inputNode.performTextReplacement("124.85")
+        compose.waitForIdle()
+
+        inputNode.assertIsDisplayed()
+        val semanticsNode = inputNode.fetchSemanticsNode()
+        assertEquals(
+            listOf("Bodyweight in kilograms"),
+            semanticsNode.config[SemanticsProperties.ContentDescription]
+        )
+        assertEquals("124.85", semanticsNode.config[SemanticsProperties.EditableText].text)
+
+        val bounds = inputNode.getUnclippedBoundsInRoot()
+        val boundsWidthDp = bounds.right - bounds.left
+        assertTrue("Input width ($boundsWidthDp) must not be capped at 160.dp", boundsWidthDp > 160.dp)
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        semanticsNode.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val layout = layouts.single()
+        assertTrue(
+            "124.85 kg must not overflow horizontally (didOverflowWidth=${layout.didOverflowWidth})",
+            !layout.didOverflowWidth
+        )
+        val renderedWidthDp = with(compose.density) {
+            (layout.getLineRight(0) - layout.getLineLeft(0)).toDp()
+        }
+        assertTrue(
+            "Input bounds ($boundsWidthDp) must fit rendered text ($renderedWidthDp) without clipping",
+            boundsWidthDp >= renderedWidthDp
+        )
+    }
+
+    @Test
+    fun `bodyweight input fits 124_85 without clipping at 1x fontScale`() {
+        assertFits12485WithoutClipping()
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `bodyweight input fits 124_85 without clipping at 2x fontScale`() {
+        assertFits12485WithoutClipping()
+    }
+
+    @Test
+    fun `tapping +0_1 stepper clears IME focus and updates 82_4 to 82_5`() {
+        showSheet(latestKg = 82.4)
+        val inputNode = compose.onNodeWithContentDescription("Bodyweight in kilograms")
+        inputNode.performClick()
+        compose.waitForIdle()
+        inputNode.assertIsFocused()
+
+        compose.onNodeWithContentDescription("Increase bodyweight by 0.1 kg").performClick()
+        compose.waitForIdle()
+
+        inputNode.assertIsNotFocused()
+        compose.onNodeWithText("82.5").assertIsDisplayed()
+    }
+
+    @Test
+    fun `mid-string typing preserves cursor position`() {
+        showSheet(latestKg = 82.4)
+        val inputNode = compose.onNodeWithContentDescription("Bodyweight in kilograms")
+        inputNode.performClick()
+        compose.waitForIdle()
+        inputNode.performSemanticsAction(SemanticsActions.SetSelection) { setSelection ->
+            setSelection(2, 2, true)
+        }
+        inputNode.performTextInput("5")
+        compose.waitForIdle()
+
+        val node = inputNode.fetchSemanticsNode()
+        assertEquals("825.4", node.config[SemanticsProperties.EditableText].text)
+        assertEquals(TextRange(3), node.config[SemanticsProperties.TextSelectionRange])
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `steppers wrap to 2x2 FlowRow at 2x fontScale with 48dp min height`() {
+        showSheet(latestKg = 82.4)
+        val minus1 = compose.onNodeWithContentDescription("Decrease bodyweight by 1.0 kg")
+        val minus01 = compose.onNodeWithContentDescription("Decrease bodyweight by 0.1 kg")
+        val plus01 = compose.onNodeWithContentDescription("Increase bodyweight by 0.1 kg")
+        val plus1 = compose.onNodeWithContentDescription("Increase bodyweight by 1.0 kg")
+
+        listOf(minus1, minus01, plus01, plus1).forEach { it.assertHeightIsAtLeast(48.dp) }
+        val row1Bottom = minus01.getUnclippedBoundsInRoot().bottom
+        val row2Top = plus01.getUnclippedBoundsInRoot().top
+        assertTrue("Steppers must wrap to 2x2 at 2x fontScale (row2Top=$row2Top, row1Bottom=$row1Bottom)", row2Top >= row1Bottom)
+    }
+
+    @Test
+    fun `trend chart exposes ProgressBarRangeInfo, stateDescription, and SetProgress scrubbing`() {
+        val history = listOf(
+            BodyweightReading(today.minusDays(2), 83.0f),
+            BodyweightReading(today.minusDays(1), 82.6f),
+            BodyweightReading(today, 82.4f)
+        )
+        compose.setContent {
+            IronLogTheme {
+                LogBodyweightSheet(
+                    date = today,
+                    today = today,
+                    existingKg = 82.4,
+                    latestKg = 82.4,
+                    history = history,
+                    onDismiss = {},
+                    onSave = {}
+                )
+            }
+        }
+
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+            .assertCountEquals(1)
+
+        val chart = compose.onNodeWithContentDescription("Bodyweight 7-day trend chart with 3 weigh-ins")
+        chart.assertIsDisplayed()
+        val initialNode = chart.fetchSemanticsNode()
+        assertEquals(
+            ProgressBarRangeInfo(current = 2f, range = 0f..2f, steps = 1),
+            initialNode.config[SemanticsProperties.ProgressBarRangeInfo]
+        )
+        val initialState = initialNode.config[SemanticsProperties.StateDescription]
+        assertTrue("Initial stateDescription must contain date and weight: $initialState", initialState.contains("20 Oct") && initialState.contains("82.4 kg"))
+
+        chart.performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
+            setProgress(0f)
+        }
+        compose.waitForIdle()
+
+        val updatedNode = chart.fetchSemanticsNode()
+        assertEquals(
+            ProgressBarRangeInfo(current = 0f, range = 0f..2f, steps = 1),
+            updatedNode.config[SemanticsProperties.ProgressBarRangeInfo]
+        )
+        val updatedState = updatedNode.config[SemanticsProperties.StateDescription]
+        assertTrue("Updated stateDescription must reflect selected point: $updatedState", updatedState.contains("18 Oct") && updatedState.contains("83.0 kg"))
+        compose.onNodeWithText("18 Oct · 83.0\u00A0kg").assertIsDisplayed()
     }
 }

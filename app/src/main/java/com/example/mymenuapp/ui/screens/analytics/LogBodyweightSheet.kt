@@ -2,20 +2,17 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -25,12 +22,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,8 +47,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -67,24 +61,47 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ChevronLeft
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Gauge
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Scale
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatSignedDecimal
 import com.example.mymenuapp.ui.theme.ControlOutline
@@ -101,6 +118,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** Startvægt, når hverken datoen eller historikken har en vejning; stepperne justerer derfra. */
@@ -111,7 +129,7 @@ private const val MAX_TREND_POINTS_IN_SHEET = 60
 private const val MAX_RECENT_WEIGH_INS = 10
 private val BODYWEIGHT_INPUT_REGEX = Regex("""\d{0,3}(\.\d{0,2})?""")
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LogBodyweightSheet(
     date: LocalDate,
@@ -131,17 +149,30 @@ fun LogBodyweightSheet(
     onUndoDelete: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    val availableWidthDp = if (windowWidthPx > 0) {
+        with(density) { windowWidthPx.toDp() }
+    } else {
+        LocalConfiguration.current.screenWidthDp.dp
+    }
     // A logged value is shown, not replaced by the neutral start; stepping away resets it.
     var weightKg by rememberSaveable(date, existingKg, latestKg, isResolving) {
         mutableDoubleStateOf(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG)
     }
-    var textInput by rememberSaveable(date, existingKg, latestKg, isResolving) {
-        mutableStateOf(if (isResolving) "" else formatComputedKg(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG))
+    var textFieldValue by rememberSaveable(
+        date, existingKg, latestKg, isResolving,
+        stateSaver = TextFieldValue.Saver
+    ) {
+        val initial = if (isResolving) "" else formatComputedKg(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG)
+        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
     }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    val parsedInput = textInput.replace(',', '.').toDoubleOrNull()
+    val parsedInput = textFieldValue.text.replace(',', '.').toDoubleOrNull()
     val isInputValid = parsedInput != null && parsedInput in MIN_BODYWEIGHT_KG..MAX_BODYWEIGHT_KG
-    val showRangeError = !isResolving && textInput.isNotBlank() && !isInputValid
+    val showRangeError = !isResolving && textFieldValue.text.isNotBlank() && !isInputValid
     val effectiveKg = parsedInput?.takeIf { it in MIN_BODYWEIGHT_KG..MAX_BODYWEIGHT_KG } ?: weightKg
     val replacesExisting = existingKg != null && abs(effectiveKg - existingKg) > 0.049
     val latestSummary = when {
@@ -161,7 +192,7 @@ fun LogBodyweightSheet(
         header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
-                icon = Lucide.Scale,
+                icon = Lucide.Gauge,
                 subtitle = latestSummary,
                 closeContentDescription = "Close bodyweight"
             ) {
@@ -224,7 +255,7 @@ fun LogBodyweightSheet(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                        imageVector = Lucide.ChevronLeft,
                         contentDescription = "Previous Day",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
@@ -260,7 +291,7 @@ fun LogBodyweightSheet(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        imageVector = Lucide.ChevronRight,
                         contentDescription = "Next Day",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
                             alpha = if (date.isBefore(today)) 1f else 0.38f
@@ -279,11 +310,11 @@ fun LogBodyweightSheet(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     CenteredBodyweightInput(
-                        textInput = textInput,
-                        onTextChange = { input ->
-                            val sanitized = input.replace(',', '.')
+                        value = textFieldValue,
+                        onValueChange = { next ->
+                            val sanitized = next.text.replace(',', '.')
                             if (sanitized.isEmpty() || sanitized.matches(BODYWEIGHT_INPUT_REGEX)) {
-                                textInput = input
+                                textFieldValue = next
                                 sanitized.toDoubleOrNull()?.let { parsed ->
                                     if (parsed in MIN_BODYWEIGHT_KG..MAX_BODYWEIGHT_KG) {
                                         weightKg = parsed
@@ -304,10 +335,13 @@ fun LogBodyweightSheet(
                         )
                     }
 
-                    Row(
+                    val wrapSteppers = density.fontScale >= 1.5f || availableWidthDp < 340.dp
+                    val steppersEnabled = !isResolving && !isSaving
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        maxItemsInEachRow = if (wrapSteppers) 2 else 4
                     ) {
                         val steppers = listOf(-1.0, -0.1, 0.1, 1.0)
                         steppers.forEach { step ->
@@ -318,32 +352,56 @@ fun LogBodyweightSheet(
                             } else {
                                 "Decrease bodyweight by $stepMagnitude kg"
                             }
-                            IronLogTertiaryButton(
-                                onClick = {
-                                    weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
-                                    if (weightKg < MIN_BODYWEIGHT_KG) weightKg = MIN_BODYWEIGHT_KG
-                                    if (weightKg > MAX_BODYWEIGHT_KG) weightKg = MAX_BODYWEIGHT_KG
-                                    textInput = formatComputedKg(weightKg)
-                                    haptic.perform(TouchRole.TICK)
-                                },
-                                enabled = !isResolving && !isSaving,
+                            val applyStep = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                val nextKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
+                                weightKg = nextKg.coerceIn(MIN_BODYWEIGHT_KG, MAX_BODYWEIGHT_KG)
+                                val formatted = formatComputedKg(weightKg)
+                                textFieldValue = TextFieldValue(formatted, TextRange(formatted.length))
+                            }
+                            RepeatablePressBox(
+                                onStep = applyStep,
+                                enabled = steppersEnabled,
+                                pressedShape = PillShape,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .semantics { contentDescription = description },
-                                height = SecondaryActionHeight,
-                                shape = PillShape,
-                                border = BorderStroke(0.dp, Color.Transparent),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                contentPadding = PaddingValues(horizontal = 4.dp)
+                                    .heightIn(min = SecondaryActionHeight)
+                                    .clip(PillShape)
+                                    .semantics(mergeDescendants = true) {
+                                        role = Role.Button
+                                        contentDescription = description
+                                        if (!steppersEnabled) disabled()
+                                        if (steppersEnabled) onClick(label = description) {
+                                            haptic.perform(TouchRole.TICK)
+                                            applyStep()
+                                            true
+                                        }
+                                    }
                             ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1
-                                )
+                                Surface(
+                                    shape = PillShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(
+                                        alpha = if (steppersEnabled) 1f else 0.38f
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = SecondaryActionHeight)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(
+                                                alpha = if (steppersEnabled) 1f else 0.38f
+                                            ),
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -486,13 +544,15 @@ fun LogBodyweightSheet(
 
 @Composable
 private fun CenteredBodyweightInput(
-    textInput: String,
-    onTextChange: (String) -> Unit,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
     isError: Boolean,
     enabled: Boolean
 ) {
-    val focusRequester = remember { FocusRequester() }
-    val interactionSource = remember { MutableInteractionSource() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
     var isFocused by remember { mutableStateOf(false) }
     val borderColor = when {
         isError -> MaterialTheme.colorScheme.error
@@ -500,53 +560,105 @@ private fun CenteredBodyweightInput(
         else -> ControlOutline
     }
     val borderWidth = if (isFocused || isError) 2.dp else 1.dp
+    val numberStyle = MaterialTheme.typography.headlineMedium
+    val unitStyle = MaterialTheme.typography.titleMedium
+    val unitColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val unitSpanStyle = remember(unitStyle, unitColor) {
+        SpanStyle(
+            color = unitColor,
+            fontSize = unitStyle.fontSize,
+            fontWeight = FontWeight(650)
+        )
+    }
+    val visualTransformation = remember(unitSpanStyle) {
+        BodyweightKgVisualTransformation(unitSpanStyle)
+    }
+    val displayText = value.text.ifEmpty { "00.0" }
+    val measuredAnnotated = remember(displayText, unitSpanStyle) {
+        buildAnnotatedString {
+            append(displayText)
+            withStyle(unitSpanStyle) { append(" kg") }
+        }
+    }
+    val measuredWidthDp = remember(measuredAnnotated, numberStyle, density, textMeasurer) {
+        val result = textMeasurer.measure(
+            text = measuredAnnotated,
+            style = numberStyle,
+            maxLines = 1,
+            softWrap = false
+        )
+        with(density) { result.size.width.toDp() }
+    }
+    val horizontalPaddingTotal = 32.dp
+    val cursorMargin = 8.dp
+    val targetMinWidth = maxOf(196.dp, measuredWidthDp + cursorMargin + horizontalPaddingTotal)
 
     Surface(
         shape = IronLogTextFieldShape,
         color = Color.Transparent,
         border = BorderStroke(borderWidth, borderColor),
         modifier = Modifier
-            .widthIn(min = 180.dp)
-            .heightIn(min = 56.dp)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled
-            ) {
-                focusRequester.requestFocus()
-            }
+            .widthIn(min = 196.dp)
+            .heightIn(min = 60.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BasicTextField(
-                value = textInput,
-                onValueChange = onTextChange,
-                enabled = enabled,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.headlineMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.End
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier
-                    .width(IntrinsicSize.Min)
-                    .widthIn(min = 24.dp)
-                    .focusRequester(focusRequester)
-                    .onFocusChanged { isFocused = it.isFocused }
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = "kg",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight(650),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = true,
+            textStyle = numberStyle.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Decimal,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                }
+            ),
+            visualTransformation = visualTransformation,
+            modifier = Modifier
+                .widthIn(min = targetMinWidth)
+                .heightIn(min = 60.dp)
+                .onFocusChanged { isFocused = it.isFocused }
+                .semantics { contentDescription = "Bodyweight in kilograms" },
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    innerTextField()
+                }
+            }
+        )
+    }
+}
+
+private data class BodyweightKgVisualTransformation(
+    private val unitSpanStyle: SpanStyle
+) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        if (text.text.isEmpty()) {
+            return TransformedText(text, OffsetMapping.Identity)
         }
+        val transformed = buildAnnotatedString {
+            append(text.text)
+            withStyle(unitSpanStyle) { append(" kg") }
+        }
+        val originalLength = text.text.length
+        val offsetMapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int =
+                offset.coerceIn(0, originalLength)
+
+            override fun transformedToOriginal(offset: Int): Int =
+                offset.coerceIn(0, originalLength)
+        }
+        return TransformedText(transformed, offsetMapping)
     }
 }
 
@@ -627,12 +739,31 @@ private fun BodyweightTrendSection(points: List<BodyweightTrendPoint>) {
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Canvas(
+                val activeIndex = selectedIndex ?: points.lastIndex
+                val chartStateDescription =
+                    "${active.date.format(DAY_MONTH)}, ${formatComputedKg(active.rawKg.toDouble())} kg " +
+                        "(7d trend ${formatComputedKg(active.trendKg.toDouble())} kg)"
+                Spacer(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .semantics {
                             contentDescription = "Bodyweight 7-day trend chart with ${points.size} weigh-ins"
+                            stateDescription = chartStateDescription
+                            progressBarRangeInfo = ProgressBarRangeInfo(
+                                current = activeIndex.toFloat(),
+                                range = 0f..points.lastIndex.toFloat(),
+                                steps = (points.size - 2).coerceAtLeast(0)
+                            )
+                            setProgress { value ->
+                                if (points.isEmpty()) return@setProgress false
+                                val targetIdx = value.roundToInt().coerceIn(0, points.lastIndex)
+                                if (selectedIndex != targetIdx) {
+                                    haptic.perform(TouchRole.TICK)
+                                    selectedIndex = targetIdx
+                                }
+                                true
+                            }
                         }
                         .pointerInput(points) {
                             val pad = with(density) { 8.dp.toPx() }
@@ -661,82 +792,100 @@ private fun BodyweightTrendSection(points: List<BodyweightTrendPoint>) {
                                 }
                             )
                         }
-                ) {
-                    val pad = 8.dp.toPx()
-                    val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
-                    val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
-                    listOf(pad, pad + usableHeight / 2f, pad + usableHeight).forEach { y ->
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(pad, y),
-                            end = Offset(size.width - pad, y),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                    }
-                    fun yFor(kg: Float): Float {
-                        val frac = ((kg - scaleLow) / span).coerceIn(0f, 1f)
-                        return pad + (1f - frac) * usableHeight
-                    }
-                    val stepX = if (points.size > 1) usableWidth / (points.size - 1) else 0f
-                    val rawOffsets = points.mapIndexed { i, pt ->
-                        val x = if (points.size > 1) pad + i * stepX else size.width / 2f
-                        Offset(x, yFor(pt.rawKg))
-                    }
-                    val trendOffsets = points.mapIndexed { i, pt ->
-                        val x = if (points.size > 1) pad + i * stepX else size.width / 2f
-                        Offset(x, yFor(pt.trendKg))
-                    }
-
-                    rawOffsets.forEach { pt ->
-                        drawCircle(
-                            color = dotColor.copy(alpha = 0.55f),
-                            radius = 3.dp.toPx(),
-                            center = pt
-                        )
-                    }
-
-                    if (trendOffsets.size >= 2) {
-                        val path = Path().apply {
-                            moveTo(trendOffsets.first().x, trendOffsets.first().y)
-                            trendOffsets.drop(1).forEach { lineTo(it.x, it.y) }
-                        }
-                        drawPath(
-                            path = path,
-                            color = lineColor,
-                            style = Stroke(
+                        .drawWithCache {
+                            val pad = 8.dp.toPx()
+                            val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
+                            val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
+                            val gridYs = floatArrayOf(pad, pad + usableHeight / 2f, pad + usableHeight)
+                            val gridStrokeWidth = 1.dp.toPx()
+                            fun yFor(kg: Float): Float {
+                                val frac = ((kg - scaleLow) / span).coerceIn(0f, 1f)
+                                return pad + (1f - frac) * usableHeight
+                            }
+                            val stepX = if (points.size > 1) usableWidth / (points.size - 1) else 0f
+                            val rawOffsets = Array(points.size) { i ->
+                                val x = if (points.size > 1) pad + i * stepX else size.width / 2f
+                                Offset(x, yFor(points[i].rawKg))
+                            }
+                            val trendOffsets = Array(points.size) { i ->
+                                val x = if (points.size > 1) pad + i * stepX else size.width / 2f
+                                Offset(x, yFor(points[i].trendKg))
+                            }
+                            val trendPath = if (trendOffsets.size >= 2) {
+                                Path().apply {
+                                    moveTo(trendOffsets[0].x, trendOffsets[0].y)
+                                    for (i in 1 until trendOffsets.size) {
+                                        lineTo(trendOffsets[i].x, trendOffsets[i].y)
+                                    }
+                                }
+                            } else null
+                            val lineBrush = SolidColor(lineColor)
+                            val trendStroke = Stroke(
                                 width = 2.5.dp.toPx(),
                                 cap = StrokeCap.Round,
                                 join = StrokeJoin.Round
                             )
-                        )
-                    }
-                    drawCircle(
-                        color = primaryColor,
-                        radius = 3.5.dp.toPx(),
-                        center = trendOffsets.last()
-                    )
+                            val dotFillColor = dotColor.copy(alpha = 0.55f)
+                            val dotRadius = 3.dp.toPx()
+                            val lastTrendPoint = trendOffsets.lastOrNull()
+                            val activeRadius = 3.5.dp.toPx()
+                            val scrubHaloRadius = 6.dp.toPx()
+                            val scrubLineColor = primaryColor.copy(alpha = 0.5f)
+                            val scrubHaloColor = primaryColor.copy(alpha = 0.25f)
 
-                    val scrubIdx = selectedIndex
-                    if (scrubIdx != null && scrubIdx in rawOffsets.indices) {
-                        val rawPt = rawOffsets[scrubIdx]
-                        drawLine(
-                            color = primaryColor.copy(alpha = 0.5f),
-                            start = Offset(rawPt.x, pad),
-                            end = Offset(rawPt.x, size.height - pad),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                        drawCircle(
-                            color = primaryColor.copy(alpha = 0.25f),
-                            radius = 6.dp.toPx(),
-                            center = rawPt
-                        )
-                        drawCircle(
-                            color = primaryColor,
-                            radius = 3.5.dp.toPx(),
-                            center = rawPt
-                        )
-                    }
-                }
+                            onDrawBehind {
+                                for (y in gridYs) {
+                                    drawLine(
+                                        color = gridColor,
+                                        start = Offset(pad, y),
+                                        end = Offset(size.width - pad, y),
+                                        strokeWidth = gridStrokeWidth
+                                    )
+                                }
+                                for (pt in rawOffsets) {
+                                    drawCircle(
+                                        color = dotFillColor,
+                                        radius = dotRadius,
+                                        center = pt
+                                    )
+                                }
+                                if (trendPath != null) {
+                                    drawPath(
+                                        path = trendPath,
+                                        brush = lineBrush,
+                                        style = trendStroke
+                                    )
+                                }
+                                if (lastTrendPoint != null) {
+                                    drawCircle(
+                                        color = primaryColor,
+                                        radius = activeRadius,
+                                        center = lastTrendPoint
+                                    )
+                                }
+                                val scrubIdx = selectedIndex
+                                if (scrubIdx != null && scrubIdx in rawOffsets.indices) {
+                                    val rawPt = rawOffsets[scrubIdx]
+                                    drawLine(
+                                        color = scrubLineColor,
+                                        start = Offset(rawPt.x, pad),
+                                        end = Offset(rawPt.x, size.height - pad),
+                                        strokeWidth = gridStrokeWidth
+                                    )
+                                    drawCircle(
+                                        color = scrubHaloColor,
+                                        radius = scrubHaloRadius,
+                                        center = rawPt
+                                    )
+                                    drawCircle(
+                                        color = primaryColor,
+                                        radius = activeRadius,
+                                        center = rawPt
+                                    )
+                                }
+                            }
+                        }
+                )
             }
 
             if (points.size >= 2) {
