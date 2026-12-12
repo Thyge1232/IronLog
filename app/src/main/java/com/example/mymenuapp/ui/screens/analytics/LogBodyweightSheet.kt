@@ -149,8 +149,6 @@ fun LogBodyweightSheet(
     onUndoDelete: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
     val density = LocalDensity.current
     val windowWidthPx = LocalWindowInfo.current.containerSize.width
     val availableWidthDp = if (windowWidthPx > 0) {
@@ -217,6 +215,8 @@ fun LogBodyweightSheet(
             )
         }
     ) {
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -353,7 +353,7 @@ fun LogBodyweightSheet(
                                 "Decrease bodyweight by $stepMagnitude kg"
                             }
                             val applyStep = {
-                                focusManager.clearFocus()
+                                focusManager.clearFocus(force = true)
                                 keyboardController?.hide()
                                 val nextKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
                                 weightKg = nextKg.coerceIn(MIN_BODYWEIGHT_KG, MAX_BODYWEIGHT_KG)
@@ -617,7 +617,7 @@ private fun CenteredBodyweightInput(
             ),
             keyboardActions = KeyboardActions(
                 onDone = {
-                    focusManager.clearFocus()
+                    focusManager.clearFocus(force = true)
                     keyboardController?.hide()
                 }
             ),

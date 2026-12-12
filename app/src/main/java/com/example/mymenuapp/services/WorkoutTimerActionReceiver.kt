@@ -26,6 +26,10 @@ class WorkoutTimerActionReceiver : BroadcastReceiver() {
         }
 
     override fun onReceive(context: Context, intent: Intent?) {
+        handleAction(context, intent)
+    }
+
+    internal fun handleAction(context: Context, intent: Intent?) {
         if (!::timerManager.isInitialized) return
         when (intent?.action) {
             ACTION_ADD_30S -> {

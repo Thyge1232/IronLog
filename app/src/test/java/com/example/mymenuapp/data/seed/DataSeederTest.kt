@@ -98,6 +98,7 @@ class DataSeederTest {
             every { programRepository.allPrograms } returns flowOf(emptyList())
             coEvery { exerciseRepository.seedExercises(any()) } coAnswers {
                 observedSeedingTrueInsideTx = seeder.isSeedingInProgress.value
+                emptyList()
             }
             coEvery { programRepository.saveFullProgram(any(), any()) } returns null
             coEvery { prefs.markDataSeeded() } coAnswers {

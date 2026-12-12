@@ -705,9 +705,12 @@ class BackupRepositoryTest {
 
     @Test
     fun `restore completes database and preferences atomically even if caller scope is cancelled mid-restore`() = runTest {
+        val sharedDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = BackupRepository(context, db, userPrefsRepository, timeSource, sharedDispatcher, timerManager = timerManager)
         val payloadJson = validPayloadJson()
         every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
         var prefsCompleted = false
+        var importResult: Result<Unit>? = null
         lateinit var importJob: Job
         coEvery { backupDao.insertSets(any()) } coAnswers {
             importJob.cancel()
@@ -717,17 +720,21 @@ class BackupRepositoryTest {
             prefsCompleted = true
         }
         val emissions = mutableListOf<Unit>()
-        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
-            repository.onDatabaseRestored.collect { emissions.add(it) }
+        val collectJob = launch(sharedDispatcher) {
+            repo.onDatabaseRestored.collect { emissions.add(it) }
         }
 
         importJob = launch {
-            repository.importBackup(mockk<Uri>())
+            importResult = repo.importBackup(mockk<Uri>())
         }
         importJob.join()
+        testScheduler.advanceUntilIdle()
         collectJob.cancel()
 
-        assertTrue("preferences import was aborted by caller cancellation", prefsCompleted)
+        assertTrue(
+            "preferences import was aborted by caller cancellation (result=$importResult, ex=${importResult?.exceptionOrNull()})",
+            prefsCompleted
+        )
         coVerify(exactly = 1) { userPrefsRepository.importSnapshot(any()) }
         assertEquals(1, emissions.size)
     }

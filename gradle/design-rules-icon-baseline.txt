@@ -5,7 +5,6 @@ ui/components/ExerciseFilterBar.kt:4
 ui/screens/analytics/AiExportScreen.kt:3
 ui/screens/analytics/AiExportSections.kt:6
 ui/screens/analytics/CustomDateRangeSheet.kt:3
-ui/screens/analytics/LogBodyweightSheet.kt:3
 ui/screens/analytics/ProgressScreen.kt:2
 ui/screens/backup/BackupScreen.kt:3
 ui/screens/settings/SettingsScreen.kt:2

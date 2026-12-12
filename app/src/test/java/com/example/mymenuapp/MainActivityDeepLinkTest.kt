@@ -123,10 +123,11 @@ class MainActivityDeepLinkTest {
 
     @Test
     fun `MainActivity onNewIntent routes notification focus, all three shortcuts, and AiCoachImportAlias text`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        val controller = Robolectric.buildActivity(MainActivity::class.java)
+        val activity = controller.get()
         activity.pendingDeepLinkHolder = PendingDeepLinkHolder()
 
-        activity.onNewIntent(
+        controller.newIntent(
             Intent(context, MainActivity::class.java).apply {
                 putExtra(MainActivity.EXTRA_FOCUS_ACTIVE_WORKOUT, true)
             }
@@ -140,7 +141,7 @@ class MainActivityDeepLinkTest {
             "log_bodyweight" to ShortcutTarget.LOG_BODYWEIGHT,
             "ai_coach" to ShortcutTarget.AI_COACH,
         ).forEach { (extraValue, expectedTarget) ->
-            activity.onNewIntent(
+            controller.newIntent(
                 Intent(Intent.ACTION_VIEW).apply {
                     putExtra(MainActivity.EXTRA_SHORTCUT_TARGET, extraValue)
                 }
@@ -150,7 +151,7 @@ class MainActivityDeepLinkTest {
             assertNull(activity.pendingDeepLink.value)
         }
 
-        activity.onNewIntent(
+        controller.newIntent(
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, """{"actions":[]}""")

@@ -24,6 +24,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.mymenuapp.MainActivity
 import com.example.mymenuapp.R
+import com.example.mymenuapp.data.repository.TimerNextSetSnapshot
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSetSummary
 import dagger.hilt.android.AndroidEntryPoint
@@ -127,6 +128,18 @@ class WorkoutTimerService : Service() {
         }
 
         createNotificationChannels(this)
+
+        serviceScope.launch {
+            if (nextSet == null && ::timerManager.isInitialized) {
+                val restored = runCatching { timerManager.readNextSetSnapshot() }.getOrNull()
+                if (restored != null && nextSet == null) {
+                    nextSet = restored.toNextSetInfo()
+                    if (timerManager.timerState.value.isRunning) {
+                        updateNotification(timerManager.timerState.value.secondsRemaining)
+                    }
+                }
+            }
+        }
 
         serviceScope.launch {
             timerManager.onTimerFinished.collect { onRestFinished() }
@@ -280,6 +293,9 @@ class WorkoutTimerService : Service() {
                 val incomingNextSet = intent.readNextSet()
                 if (incomingNextSet != null || intent.hasExtra("SECONDS")) {
                     nextSet = incomingNextSet
+                    if (::timerManager.isInitialized) {
+                        timerManager.saveNextSetSnapshot(incomingNextSet?.toSnapshot())
+                    }
                 }
                 val notification = buildNotification(
                     this,
@@ -442,6 +458,24 @@ internal data class NextSetInfo(
     val weightKg: Double,
     val reps: Int,
     val rpe: Float?,
+) {
+    fun toSnapshot(): TimerNextSetSnapshot = TimerNextSetSnapshot(
+        exerciseName = exerciseName,
+        setNumber = setNumber,
+        isBackoff = isBackoff,
+        weightKg = weightKg,
+        reps = reps,
+        rpe = rpe,
+    )
+}
+
+internal fun TimerNextSetSnapshot.toNextSetInfo(): NextSetInfo = NextSetInfo(
+    exerciseName = exerciseName,
+    setNumber = setNumber,
+    isBackoff = isBackoff,
+    weightKg = weightKg,
+    reps = reps,
+    rpe = rpe,
 )
 
 internal fun buildNotification(

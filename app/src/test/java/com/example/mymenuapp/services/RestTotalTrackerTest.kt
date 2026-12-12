@@ -24,8 +24,14 @@ class RestTotalTrackerTest {
     private fun timerManager(clock: FakeClock = FakeClock()): TimerManager {
         val prefs = mockk<UserPreferencesRepository>()
         every { prefs.getTimerDeadline() } returns flowOf(null)
+        every { prefs.getTimerTotalSeconds() } returns flowOf(null)
+        every { prefs.getTimerNextSetSnapshot() } returns flowOf(null)
         coEvery { prefs.saveTimerDeadline(any()) } just Runs
         coEvery { prefs.clearTimerDeadline() } just Runs
+        coEvery { prefs.saveTimerSession(any(), any()) } just Runs
+        coEvery { prefs.clearTimerSession() } just Runs
+        coEvery { prefs.saveTimerNextSetSnapshot(any()) } just Runs
+        coEvery { prefs.clearTimerNextSetSnapshot() } just Runs
         return TimerManager(prefs, clock, UnconfinedTestDispatcher())
     }
 

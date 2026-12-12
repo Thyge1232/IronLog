@@ -261,7 +261,8 @@ class LogBodyweightSheetTest {
             listOf("Bodyweight in kilograms"),
             semanticsNode.config[SemanticsProperties.ContentDescription]
         )
-        assertEquals("124.85", semanticsNode.config[SemanticsProperties.EditableText].text)
+        assertEquals("124.85", semanticsNode.config[SemanticsProperties.InputText].text)
+        assertEquals("124.85 kg", semanticsNode.config[SemanticsProperties.EditableText].text)
 
         val bounds = inputNode.getUnclippedBoundsInRoot()
         val boundsWidthDp = bounds.right - bounds.left
@@ -322,7 +323,8 @@ class LogBodyweightSheetTest {
         compose.waitForIdle()
 
         val node = inputNode.fetchSemanticsNode()
-        assertEquals("825.4", node.config[SemanticsProperties.EditableText].text)
+        assertEquals("825.4", node.config[SemanticsProperties.InputText].text)
+        assertEquals("825.4 kg", node.config[SemanticsProperties.EditableText].text)
         assertEquals(TextRange(3), node.config[SemanticsProperties.TextSelectionRange])
     }
 

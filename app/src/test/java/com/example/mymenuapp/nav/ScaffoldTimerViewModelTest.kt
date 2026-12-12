@@ -38,10 +38,16 @@ class ScaffoldTimerViewModelTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { prefs.getTimerDeadline() } returns flowOf(null)
+        every { prefs.getTimerTotalSeconds() } returns flowOf(null)
+        every { prefs.getTimerNextSetSnapshot() } returns flowOf(null)
         every { prefs.userPreferencesFlow } returns emptyFlow()
         every { prefs.askedNotificationPermission } returns flowOf(false)
         coEvery { prefs.saveTimerDeadline(any()) } just Runs
         coEvery { prefs.clearTimerDeadline() } just Runs
+        coEvery { prefs.saveTimerSession(any(), any()) } just Runs
+        coEvery { prefs.clearTimerSession() } just Runs
+        coEvery { prefs.saveTimerNextSetSnapshot(any()) } just Runs
+        coEvery { prefs.clearTimerNextSetSnapshot() } just Runs
         coEvery { prefs.setRestTimerSeconds(any()) } just Runs
     }
 

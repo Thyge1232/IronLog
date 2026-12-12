@@ -64,6 +64,8 @@ class WorkoutTimerServiceLifecycleTest {
         context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = mockk<UserPreferencesRepository>(relaxed = true)
         every { prefs.getTimerDeadline() } returns flowOf(null)
+        every { prefs.getTimerTotalSeconds() } returns flowOf(null)
+        every { prefs.getTimerNextSetSnapshot() } returns flowOf(null)
         every { prefs.userPreferencesFlow } returns flowOf(
             UserPreferences(
                 startDate = null,
@@ -317,7 +319,7 @@ class WorkoutTimerServiceLifecycleTest {
             serviceStarter = TimerForegroundServiceStarter { _, intent -> startedIntents += intent }
         }
 
-        receiver.onReceive(
+        receiver.handleAction(
             context,
             Intent(context, WorkoutTimerActionReceiver::class.java).apply {
                 action = WorkoutTimerActionReceiver.ACTION_ADD_30S
@@ -343,7 +345,7 @@ class WorkoutTimerServiceLifecycleTest {
             serviceStarter = TimerForegroundServiceStarter { _, intent -> startedIntents += intent }
         }
 
-        receiver.onReceive(
+        receiver.handleAction(
             context,
             Intent(context, WorkoutTimerActionReceiver::class.java).apply {
                 action = WorkoutTimerActionReceiver.ACTION_ADD_30S
@@ -366,7 +368,7 @@ class WorkoutTimerServiceLifecycleTest {
             timerManager = this@WorkoutTimerServiceLifecycleTest.timerManager
         }
 
-        receiver.onReceive(
+        receiver.handleAction(
             context,
             Intent(context, WorkoutTimerActionReceiver::class.java).apply {
                 action = WorkoutTimerActionReceiver.ACTION_SKIP

@@ -58,8 +58,8 @@ class WorkoutTimerServiceNotificationTest {
             notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         )
         assertNotNull("contentIntent must be set during active rest", notification.contentIntent)
-        assertFalse(notification.extras.containsKey(NotificationCompat.EXTRA_PROGRESS_MAX))
-        assertFalse(notification.extras.containsKey(NotificationCompat.EXTRA_PROGRESS))
+        assertEquals(0, notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS_MAX, 0))
+        assertEquals(0, notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS, 0))
         assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         assertTrue(notification.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
         assertEquals(deadline, notification.`when`)
@@ -88,7 +88,7 @@ class WorkoutTimerServiceNotificationTest {
             notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
         )
         assertNotNull(notification.contentIntent)
-        assertFalse(notification.extras.containsKey(NotificationCompat.EXTRA_PROGRESS_MAX))
+        assertEquals(0, notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS_MAX, 0))
     }
 
     @Test

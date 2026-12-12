@@ -1,0 +1,31 @@
+{
+  "wave": "Bølge 1",
+  "total_screenshots_in_repo": 358,
+  "total_modified": 18,
+  "total_new": 3,
+  "modified_files": [
+    "backup-2x-dark.png",
+    "backup-2x-light.png",
+    "backup-dark.png",
+    "backup-folder-dark.png",
+    "backup-folder-light.png",
+    "backup-large-font-dark.png",
+    "backup-large-font-light.png",
+    "backup-light.png",
+    "backup-pre-restore-dark.png",
+    "backup-pre-restore-light.png",
+    "backup-status-dark.png",
+    "backup-status-light.png",
+    "log-backup-working-dark.png",
+    "log-backup-working-light.png",
+    "progress-bodyweight-sheet-dark.png",
+    "progress-bodyweight-sheet-light.png",
+    "restore-dialog-dark.png",
+    "restore-dialog-light.png"
+  ],
+  "new_files": [
+    "backup-reconnect-dark.png",
+    "backup-reconnect-light.png",
+    "progress-bodyweight-sheet-2x-dark.png"
+  ]
+}
