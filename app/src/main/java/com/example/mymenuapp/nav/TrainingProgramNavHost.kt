@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -45,6 +46,7 @@ import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderVi
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
 import com.example.mymenuapp.ui.theme.motionEnabled
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 private const val RootTabFadeMs = 150
@@ -121,6 +123,7 @@ fun TrainingProgramNavHost(
     val latestLoggedSetCount by rememberUpdatedState(loggedSetCount)
     val latestSnackbarHostState by rememberUpdatedState(appSnackbarHostState)
     val latestSaveAiCoachDraft by rememberUpdatedState(onSaveAiCoachDraft)
+    val deepLinkSnackbarScope = rememberCoroutineScope()
 
     if (pendingDeepLinkHolder != null) {
         LaunchedEffect(pendingDeepLinkHolder, navController) {
@@ -175,19 +178,21 @@ fun TrainingProgramNavHost(
                         }
                         val host = latestSnackbarHostState
                         if (host != null) {
-                            val result = host.showSnackbar(
-                                message = "AI response saved to AI Coach",
-                                actionLabel = "Open",
-                                duration = SnackbarDuration.Long
-                            )
-                            if (result == SnackbarResult.ActionPerformed) {
-                                navigateToRootTab(navController, Screen.Analytics)
-                                navController.navigate(Screen.AiExport(programId = -1L)) {
-                                    launchSingleTop = true
-                                }
-                                runCatching {
-                                    navController.getBackStackEntry<Screen.AiExport>()
-                                        .savedStateHandle[NavResults.AI_COACH_DRAFT_TEXT] = outcome.importText
+                            deepLinkSnackbarScope.launch {
+                                val result = host.showSnackbar(
+                                    message = "AI response saved to AI Coach",
+                                    actionLabel = "Open",
+                                    duration = SnackbarDuration.Long
+                                )
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    navigateToRootTab(navController, Screen.Analytics)
+                                    navController.navigate(Screen.AiExport(programId = -1L)) {
+                                        launchSingleTop = true
+                                    }
+                                    runCatching {
+                                        navController.getBackStackEntry<Screen.AiExport>()
+                                            .savedStateHandle[NavResults.AI_COACH_DRAFT_TEXT] = outcome.importText
+                                    }
                                 }
                             }
                         }
@@ -264,17 +269,6 @@ fun TrainingProgramNavHost(
                             ?: viewModel.state.value.currentPageDate
                         savedStateHandle.remove<List<Long>>(NavResults.SELECTED_EXERCISES)
                         viewModel.addExercisesToWorkout(ids, date)
-                    }
-            }
-            LaunchedEffect(Unit) {
-                savedStateHandle.getStateFlow<Long?>(NavResults.CREATED_EXERCISE_ID, null)
-                    .collectLatest { createdId ->
-                        if (createdId == null || createdId <= 0L) return@collectLatest
-                        savedStateHandle.remove<Long>(NavResults.CREATED_EXERCISE_ID)
-                        viewModel.loadExercisesForPicker()
-                        if (createdId !in viewModel.exercisePickerStateFlow.value.selectedIds) {
-                            viewModel.toggleExercisePicker(createdId)
-                        }
                     }
             }
             LaunchedEffect(Unit) {
