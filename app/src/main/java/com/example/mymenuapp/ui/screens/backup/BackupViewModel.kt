@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
@@ -43,13 +44,18 @@ internal fun backupTooNewMessage(fileDbVersion: Int, appDbVersion: Int): String 
     appDbVersion
 )
 
+enum class BackupAction { EXPORT, FOLDER_EXPORT, RESTORE, PRE_RESTORE }
+
 data class PendingRestore(
     val uri: Uri,
     val fileName: String,
     val exportedAtLabel: String?,
     val backupWorkoutCount: Int? = null,
     val backupProgramCount: Int? = null,
-    val phoneWorkoutCount: Int? = null
+    val phoneWorkoutCount: Int? = null,
+    val backupLatestWorkoutDate: LocalDate? = null,
+    val phoneLatestWorkoutDate: LocalDate? = null,
+    val backupExportedAtMillis: Long? = null
 )
 
 @HiltViewModel
@@ -64,6 +70,7 @@ class BackupViewModel @Inject constructor(
 ) : ViewModel() {
     data class UiState(
         val isWorking: Boolean = false,
+        val activeAction: BackupAction? = null,
         val message: String? = null,
         val preRestoreCopies: List<PreRestoreCopy> = emptyList(),
         val lastBackupAt: Long? = null,
@@ -73,7 +80,8 @@ class BackupViewModel @Inject constructor(
         val backupReminderCadence: BackupReminderCadence = BackupReminderCadence.EVERY_14_DAYS,
         val autoBackupFolderUri: String? = null,
         val autoBackupFolderName: String? = null,
-        val autoBackupAfterWorkout: Boolean = false
+        val autoBackupAfterWorkout: Boolean = false,
+        val isAutoBackupPermissionMissing: Boolean = false
     )
     private val _uiState = MutableStateFlow(
         UiState(
@@ -108,16 +116,18 @@ class BackupViewModel @Inject constructor(
                         backupReminderCadence = prefs.cadence,
                         autoBackupFolderUri = prefs.folderUri,
                         autoBackupFolderName = prefs.folderName,
-                        autoBackupAfterWorkout = prefs.afterWorkout
+                        autoBackupAfterWorkout = prefs.afterWorkout,
+                        isAutoBackupPermissionMissing = if (prefs.folderUri == null) false else it.isAutoBackupPermissionMissing
                     )
                 }
+                checkFolderPermission(prefs.folderUri)
             }
         }
     }
 
     fun onBackupUri(uri: Uri?) {
         if (uri == null) return
-        runExport(successMessage = "Backup complete") {
+        runExport(actionType = BackupAction.EXPORT, successMessage = "Backup complete") {
             backupRepository.exportBackup(uri).map { writtenSizeBytes(uri) ?: 0L }
         }
     }
@@ -135,7 +145,12 @@ class BackupViewModel @Inject constructor(
                 safAutoBackupHelper.persistFolderPermission(uri).getOrThrow()
                 val displayName = safAutoBackupHelper.resolveFolderDisplayName(uri)
                 userPrefsRepository.setAutoBackupFolder(uri.toString(), displayName)
-                _uiState.update { it.copy(message = "Backup folder set: $displayName") }
+                _uiState.update {
+                    it.copy(
+                        isAutoBackupPermissionMissing = false,
+                        message = "Backup folder set: $displayName"
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -160,6 +175,7 @@ class BackupViewModel @Inject constructor(
         viewModelScope.launch {
             Uri.parse(uriString)?.let { safAutoBackupHelper.releaseFolderPermission(it) }
             userPrefsRepository.clearAutoBackupFolder()
+            _uiState.update { it.copy(isAutoBackupPermissionMissing = false) }
         }
     }
 
@@ -178,18 +194,19 @@ class BackupViewModel @Inject constructor(
     }
 
     private fun exportToAutoFolder(folderUri: Uri) {
-        runExport(successMessage = "Folder backup complete") {
+        runExport(actionType = BackupAction.FOLDER_EXPORT, successMessage = "Folder backup complete") {
             backupRepository.exportBackupToFolder(folderUri, safAutoBackupHelper)
                 .map { it.bytesWritten }
         }
     }
 
     private fun runExport(
+        actionType: BackupAction,
         successMessage: String,
         action: suspend () -> Result<Long>
     ) {
         if (_uiState.value.isWorking) return
-        _uiState.update { it.copy(isWorking = true, message = null) }
+        _uiState.update { it.copy(isWorking = true, activeAction = actionType, message = null) }
         viewModelScope.launch {
             try {
                 action()
@@ -201,6 +218,7 @@ class BackupViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 isWorking = false,
+                                activeAction = null,
                                 nowMillis = now,
                                 message = successMessage
                             )
@@ -210,10 +228,12 @@ class BackupViewModel @Inject constructor(
                         val message =
                             if (e is BackupVerificationException) BACKUP_NOT_VERIFIED
                             else "Backup failed: ${e.message}"
-                        _uiState.update { it.copy(isWorking = false, message = message) }
+                        _uiState.update {
+                            it.copy(isWorking = false, activeAction = null, message = message)
+                        }
                     }
             } catch (e: CancellationException) {
-                _uiState.update { it.copy(isWorking = false) }
+                _uiState.update { it.copy(isWorking = false, activeAction = null) }
                 throw e
             }
         }
@@ -227,13 +247,18 @@ class BackupViewModel @Inject constructor(
                 uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: uri.toString()
             }
             val preview = backupRepository.previewRestoreCounts(uri)
+            val exportedAtLabel = restoreExportedAtLabel(fileName)
+                ?: preview?.backupExportedAtMillis?.let { preRestoreTimeLabel(it) }
             val pending = PendingRestore(
                 uri = uri,
                 fileName = fileName,
-                exportedAtLabel = restoreExportedAtLabel(fileName),
+                exportedAtLabel = exportedAtLabel,
                 backupWorkoutCount = preview?.backup?.workouts,
                 backupProgramCount = preview?.backup?.programs,
-                phoneWorkoutCount = preview?.onPhone?.workouts
+                phoneWorkoutCount = preview?.onPhone?.workouts,
+                backupLatestWorkoutDate = preview?.backup?.latestWorkoutDate,
+                phoneLatestWorkoutDate = preview?.onPhone?.latestWorkoutDate,
+                backupExportedAtMillis = preview?.backupExportedAtMillis
             )
             persistPendingRestore(pending)
             _uiState.update { it.copy(pendingRestore = pending) }
@@ -256,12 +281,19 @@ class BackupViewModel @Inject constructor(
     fun onRestoreUri(uri: Uri?) {
         if (uri == null || _uiState.value.isWorking) return
         persistPendingRestore(null)
-        _uiState.update { it.copy(isWorking = true, message = null, pendingRestore = null) }
+        _uiState.update {
+            it.copy(
+                isWorking = true,
+                activeAction = BackupAction.RESTORE,
+                message = null,
+                pendingRestore = null
+            )
+        }
         viewModelScope.launch {
             try {
                 applyRestoreResult(backupRepository.importBackup(uri))
             } catch (e: CancellationException) {
-                _uiState.update { it.copy(isWorking = false) }
+                _uiState.update { it.copy(isWorking = false, activeAction = null) }
                 throw e
             }
         }
@@ -269,12 +301,14 @@ class BackupViewModel @Inject constructor(
 
     fun restorePreRestoreCopy(fileName: String) {
         if (_uiState.value.isWorking) return
-        _uiState.update { it.copy(isWorking = true, message = null) }
+        _uiState.update {
+            it.copy(isWorking = true, activeAction = BackupAction.PRE_RESTORE, message = null)
+        }
         viewModelScope.launch {
             try {
                 applyRestoreResult(backupRepository.importPreRestoreCopy(fileName))
             } catch (e: CancellationException) {
-                _uiState.update { it.copy(isWorking = false) }
+                _uiState.update { it.copy(isWorking = false, activeAction = null) }
                 throw e
             }
         }
@@ -284,14 +318,16 @@ class BackupViewModel @Inject constructor(
         result
             .onSuccess {
                 _uiState.update {
-                    it.copy(isWorking = false, message = "Restore complete — restart recommended")
+                    it.copy(isWorking = false, activeAction = null, message = "Restore complete")
                 }
             }
             .onFailure { e ->
                 val message =
                     if (e is BackupTooNewException) backupTooNewMessage(e.fileDbVersion, e.appDbVersion)
                     else "Restore failed: ${e.message}"
-                _uiState.update { it.copy(isWorking = false, message = message) }
+                _uiState.update {
+                    it.copy(isWorking = false, activeAction = null, message = message)
+                }
             }
         refreshPreRestoreCopies()
     }
@@ -306,6 +342,35 @@ class BackupViewModel @Inject constructor(
         val now = timeSource.wallClockMs()
         _uiState.update { it.copy(nowMillis = now) }
         return now
+    }
+
+    /** Re-checks persisted SAF write permission on resume, e.g. after D2D transfer to a new phone. */
+    fun refreshFolderPermission() {
+        checkFolderPermission(_uiState.value.autoBackupFolderUri)
+    }
+
+    private fun checkFolderPermission(folderUriString: String?) {
+        if (folderUriString.isNullOrBlank()) {
+            _uiState.update { it.copy(isAutoBackupPermissionMissing = false) }
+            return
+        }
+        viewModelScope.launch {
+            val hasWrite = withContext(ioDispatcher) {
+                runCatching {
+                    val parsed = Uri.parse(folderUriString) ?: return@runCatching false
+                    context.contentResolver.persistedUriPermissions.orEmpty().any {
+                        it.uri == parsed && it.isReadPermission && it.isWritePermission
+                    }
+                }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
+            }
+            _uiState.update { current ->
+                if (current.autoBackupFolderUri == folderUriString) {
+                    current.copy(isAutoBackupPermissionMissing = !hasWrite)
+                } else {
+                    current
+                }
+            }
+        }
     }
 
     // The provider can be remote; keep the binder call off Main.
@@ -348,6 +413,9 @@ class BackupViewModel @Inject constructor(
             savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_BACKUP_WORKOUTS)
             savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_BACKUP_PROGRAMS)
             savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS)
+            savedStateHandle.remove<String>(KEY_PENDING_RESTORE_BACKUP_LATEST_DATE)
+            savedStateHandle.remove<String>(KEY_PENDING_RESTORE_PHONE_LATEST_DATE)
+            savedStateHandle.remove<Long>(KEY_PENDING_RESTORE_BACKUP_EXPORTED_AT_MILLIS)
         } else {
             savedStateHandle[KEY_PENDING_RESTORE_URI] = pending.uri.toString()
             savedStateHandle[KEY_PENDING_RESTORE_NAME] = pending.fileName
@@ -367,6 +435,21 @@ class BackupViewModel @Inject constructor(
             } else {
                 savedStateHandle.remove<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS)
             }
+            if (pending.backupLatestWorkoutDate != null) {
+                savedStateHandle[KEY_PENDING_RESTORE_BACKUP_LATEST_DATE] = pending.backupLatestWorkoutDate.toString()
+            } else {
+                savedStateHandle.remove<String>(KEY_PENDING_RESTORE_BACKUP_LATEST_DATE)
+            }
+            if (pending.phoneLatestWorkoutDate != null) {
+                savedStateHandle[KEY_PENDING_RESTORE_PHONE_LATEST_DATE] = pending.phoneLatestWorkoutDate.toString()
+            } else {
+                savedStateHandle.remove<String>(KEY_PENDING_RESTORE_PHONE_LATEST_DATE)
+            }
+            if (pending.backupExportedAtMillis != null) {
+                savedStateHandle[KEY_PENDING_RESTORE_BACKUP_EXPORTED_AT_MILLIS] = pending.backupExportedAtMillis
+            } else {
+                savedStateHandle.remove<Long>(KEY_PENDING_RESTORE_BACKUP_EXPORTED_AT_MILLIS)
+            }
         }
     }
 
@@ -374,13 +457,20 @@ class BackupViewModel @Inject constructor(
         val uriStr = savedStateHandle.get<String>(KEY_PENDING_RESTORE_URI) ?: return null
         val fileName = savedStateHandle.get<String>(KEY_PENDING_RESTORE_NAME) ?: return null
         val exportedAt = savedStateHandle.get<String>(KEY_PENDING_RESTORE_EXPORTED_AT)?.ifBlank { null }
+        val backupDate = savedStateHandle.get<String>(KEY_PENDING_RESTORE_BACKUP_LATEST_DATE)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val phoneDate = savedStateHandle.get<String>(KEY_PENDING_RESTORE_PHONE_LATEST_DATE)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         return PendingRestore(
             uri = Uri.parse(uriStr),
             fileName = fileName,
             exportedAtLabel = exportedAt,
             backupWorkoutCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_BACKUP_WORKOUTS),
             backupProgramCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_BACKUP_PROGRAMS),
-            phoneWorkoutCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS)
+            phoneWorkoutCount = savedStateHandle.get<Int>(KEY_PENDING_RESTORE_PHONE_WORKOUTS),
+            backupLatestWorkoutDate = backupDate,
+            phoneLatestWorkoutDate = phoneDate,
+            backupExportedAtMillis = savedStateHandle.get<Long>(KEY_PENDING_RESTORE_BACKUP_EXPORTED_AT_MILLIS)
         )
     }
 
@@ -398,5 +488,8 @@ class BackupViewModel @Inject constructor(
         const val KEY_PENDING_RESTORE_BACKUP_WORKOUTS = "pending_restore_backup_workouts"
         const val KEY_PENDING_RESTORE_BACKUP_PROGRAMS = "pending_restore_backup_programs"
         const val KEY_PENDING_RESTORE_PHONE_WORKOUTS = "pending_restore_phone_workouts"
+        const val KEY_PENDING_RESTORE_BACKUP_LATEST_DATE = "pending_restore_backup_latest_date"
+        const val KEY_PENDING_RESTORE_PHONE_LATEST_DATE = "pending_restore_phone_latest_date"
+        const val KEY_PENDING_RESTORE_BACKUP_EXPORTED_AT_MILLIS = "pending_restore_backup_exported_at_millis"
     }
 }

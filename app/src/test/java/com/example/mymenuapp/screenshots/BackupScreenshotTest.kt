@@ -35,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import java.time.LocalDate
 import java.util.TimeZone
 
 @OptIn(ExperimentalRoborazziApi::class)
@@ -92,6 +93,8 @@ class BackupScreenshotTest {
                         backupWorkoutCount = 142,
                         backupProgramCount = 3,
                         phoneWorkoutCount = 148,
+                        backupLatestWorkoutDate = LocalDate.of(2026, 10, 20),
+                        phoneLatestWorkoutDate = LocalDate.of(2026, 10, 25),
                         onConfirm = {},
                         onDismiss = {}
                     )
@@ -153,6 +156,24 @@ class BackupScreenshotTest {
         compose.onNodeWithText("Disconnect folder").performScrollTo()
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/backup-folder-dark.png")
+    }
+
+    @Test
+    fun `backup folder reconnect warning light`() {
+        showScreen(
+            dark = false,
+            state = folderConnectedState().copy(isAutoBackupPermissionMissing = true)
+        )
+        captureScreenRoboImage("src/test/screenshots/backup-reconnect-light.png")
+    }
+
+    @Test
+    fun `backup folder reconnect warning dark`() {
+        showScreen(
+            dark = true,
+            state = folderConnectedState().copy(isAutoBackupPermissionMissing = true)
+        )
+        captureScreenRoboImage("src/test/screenshots/backup-reconnect-dark.png")
     }
 
     @Test

@@ -3,7 +3,9 @@ package com.example.mymenuapp.ui.screens.backup
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,6 +31,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -36,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import java.time.LocalDate
 import java.util.TimeZone
 
 @RunWith(AndroidJUnit4::class)
@@ -418,6 +423,161 @@ class BackupScreenTest {
             "Disconnect (${disconnectBounds.top}) skal ligge under Change (${changeBounds.bottom}) ved 2x",
             disconnectBounds.top >= changeBounds.bottom
         )
+    }
+
+    @Test
+    fun `missing auto-backup folder permission shows reconnect banner and launches picker`() {
+        val registry = TestActivityResultRegistry()
+        every { viewModel.uiState } returns MutableStateFlow(
+            BackupViewModel.UiState(
+                autoBackupFolderUri = "content://tree/ironlog",
+                autoBackupFolderName = "Drive Backups",
+                isAutoBackupPermissionMissing = true
+            )
+        )
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides TestRegistryOwner(registry)
+            ) {
+                IronLogTheme(darkTheme = false) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        BackupScreen(
+                            onBack = {},
+                            viewModel = viewModel,
+                            nowMillis = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Reconnect backup folder on this phone").assertExists()
+        compose.onNodeWithText("Reconnect folder").performClick()
+        val picked = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADrive")
+        compose.runOnIdle { registry.deliver(Intent().setData(picked)) }
+        compose.waitForIdle()
+
+        verify(exactly = 1) { viewModel.onAutoBackupFolderPicked(picked) }
+    }
+
+    @Test
+    fun `topbar back and system back are locked while isWorking is true`() {
+        var backCalls = 0
+        lateinit var backDispatcher: OnBackPressedDispatcher
+        every { viewModel.uiState } returns MutableStateFlow(
+            BackupViewModel.UiState(isWorking = true, activeAction = BackupAction.RESTORE)
+        )
+        compose.setContent {
+            backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    BackupScreen(
+                        onBack = { backCalls++ },
+                        viewModel = viewModel,
+                        nowMillis = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Backup or restore in progress").assertExists()
+        compose.onNodeWithText("Working").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+        assertEquals(0, backCalls)
+        compose.onNodeWithText("Please wait until backup/restore finishes").assertExists()
+
+        compose.runOnUiThread { backDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(0, backCalls)
+        compose.onNodeWithText("Please wait until backup/restore finishes").assertExists()
+    }
+
+    @Test
+    fun `topbar back invokes onBack when not working`() {
+        var backCalls = 0
+        every { viewModel.uiState } returns MutableStateFlow(BackupViewModel.UiState(isWorking = false))
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    BackupScreen(
+                        onBack = { backCalls++ },
+                        viewModel = viewModel,
+                        nowMillis = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, backCalls)
+    }
+
+    @Test
+    fun `restore dialog shows delta and warning banner when backup is older or smaller`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                RestoreConfirmDialog(
+                    fileName = "ironlog-backup-2026-10-20-193000.json",
+                    exportedAtLabel = "20 Oct 2026 19:30",
+                    backupWorkoutCount = 142,
+                    backupProgramCount = 3,
+                    phoneWorkoutCount = 148,
+                    backupLatestWorkoutDate = LocalDate.of(2026, 10, 20),
+                    phoneLatestWorkoutDate = LocalDate.of(2026, 10, 25),
+                    onConfirm = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Change: -6 workouts", substring = true).assertExists()
+        compose.onNodeWithText("Latest workout: 25 Oct 2026 → 20 Oct 2026", substring = true).assertExists()
+        compose.onNodeWithText("This backup is older or has fewer workouts than this phone.", substring = true)
+            .assertExists()
+    }
+
+    @Test
+    fun `restore dialog omits older warning when backup has more workouts and newer date`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                RestoreConfirmDialog(
+                    fileName = "ironlog-backup-2026-10-27-193000.json",
+                    exportedAtLabel = "27 Oct 2026 19:30",
+                    backupWorkoutCount = 152,
+                    backupProgramCount = 3,
+                    phoneWorkoutCount = 148,
+                    backupLatestWorkoutDate = LocalDate.of(2026, 10, 27),
+                    phoneLatestWorkoutDate = LocalDate.of(2026, 10, 25),
+                    onConfirm = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Change: +4 workouts", substring = true).assertExists()
+        compose.onAllNodesWithText("older or has fewer workouts", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `automatic backup card sits above restore card with cloud folder tip`() {
+        show(BackupViewModel.UiState())
+
+        val automaticBounds = compose.onNodeWithText("Automatic backup").getUnclippedBoundsInRoot()
+        val restoreBounds = compose.onNodeWithText("Restore").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Automatic backup (${automaticBounds.bottom}) must sit above Restore (${restoreBounds.top})",
+            automaticBounds.bottom <= restoreBounds.top
+        )
+        compose.onNodeWithText("Google Drive, Nextcloud, or Syncthing", substring = true).assertExists()
     }
 }
 

@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -10,21 +11,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -38,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,7 +58,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -64,25 +79,34 @@ import com.example.mymenuapp.ui.components.IronLogSegmentedControl
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.buttonLabelMinFontSize
 import com.example.mymenuapp.ui.screens.training.log.BackupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAgeDays
 import com.example.mymenuapp.ui.screens.training.log.backupStatusColor
 import com.example.mymenuapp.ui.theme.CardContainer
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
+import com.example.mymenuapp.ui.theme.DestructiveFill
+import com.example.mymenuapp.ui.theme.DialogContainer
+import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.OnDestructiveFill
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.signalPalette
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Upload
+import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -174,6 +198,7 @@ fun BackupScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val clockMillis = nowMillis ?: uiState.nowMillis
     var pendingPreRestoreCopy by rememberSaveable(stateSaver = PreRestoreCopySaver) {
         mutableStateOf<PreRestoreCopy?>(null)
@@ -189,8 +214,23 @@ fun BackupScreen(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri -> viewModel.onAutoBackupFolderPicked(uri) }
 
+    val onBlockedBack: () -> Unit = {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(
+                message = "Please wait until backup/restore finishes",
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+
+    BackHandler(enabled = uiState.isWorking) {
+        onBlockedBack()
+    }
+
     LifecycleResumeEffect(Unit) {
         viewModel.refreshNow()
+        viewModel.refreshFolderPermission()
         onPauseOrDispose { }
     }
 
@@ -209,6 +249,10 @@ fun BackupScreen(
             backupWorkoutCount = restoreToConfirm.backupWorkoutCount,
             backupProgramCount = restoreToConfirm.backupProgramCount,
             phoneWorkoutCount = restoreToConfirm.phoneWorkoutCount,
+            backupLatestWorkoutDate = restoreToConfirm.backupLatestWorkoutDate,
+            phoneLatestWorkoutDate = restoreToConfirm.phoneLatestWorkoutDate,
+            backupExportedAtMillis = restoreToConfirm.backupExportedAtMillis,
+            phoneLastBackupAtMillis = uiState.lastBackupAt,
             onConfirm = { viewModel.confirmPendingRestore() },
             onDismiss = { viewModel.dismissPendingRestore() }
         )
@@ -235,11 +279,25 @@ fun BackupScreen(
             )
         },
         topBar = {
-            CompactIndustrialTopBar(
-                title = "Backup & Restore",
-                titleStyle = MaterialTheme.typography.headlineMedium,
-                onBack = onBack
-            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                CompactIndustrialTopBar(
+                    title = "Backup & Restore",
+                    titleStyle = MaterialTheme.typography.headlineMedium,
+                    onBack = {
+                        if (uiState.isWorking) onBlockedBack() else onBack()
+                    }
+                )
+                if (uiState.isWorking) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics {
+                                liveRegion = LiveRegionMode.Polite
+                                contentDescription = "Backup or restore in progress"
+                            }
+                    )
+                }
+            }
         }
     ) { padding ->
         Column(
@@ -255,6 +313,14 @@ fun BackupScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (uiState.isAutoBackupPermissionMissing && uiState.autoBackupFolderUri != null) {
+                ReconnectFolderBanner(
+                    folderName = uiState.autoBackupFolderName,
+                    enabled = !uiState.isWorking,
+                    onReconnect = { folderLauncher.launch(null) }
+                )
+            }
+
             BackupCard(
                 icon = Lucide.Upload,
                 iconBackground = MaterialTheme.colorScheme.secondaryContainer,
@@ -283,6 +349,9 @@ fun BackupScreen(
                     shape = PillShape,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (uiState.isWorking && uiState.activeAction == BackupAction.EXPORT) {
+                        ButtonSpinner()
+                    }
                     Text(
                         text = "Back up now",
                         style = MaterialTheme.typography.titleMedium,
@@ -290,6 +359,20 @@ fun BackupScreen(
                     )
                 }
             }
+
+            BackupAutomationCard(
+                reminderCadence = uiState.backupReminderCadence,
+                folderUri = uiState.autoBackupFolderUri,
+                folderName = uiState.autoBackupFolderName,
+                autoBackupAfterWorkout = uiState.autoBackupAfterWorkout,
+                isWorking = uiState.isWorking,
+                isFolderExporting = uiState.isWorking && uiState.activeAction == BackupAction.FOLDER_EXPORT,
+                onSelectReminderCadence = viewModel::setBackupReminderCadence,
+                onChooseFolder = { folderLauncher.launch(null) },
+                onToggleAutoBackupAfterWorkout = viewModel::setAutoBackupAfterWorkout,
+                onBackUpToFolderNow = viewModel::backUpToFolderNow,
+                onDisconnectFolder = viewModel::disconnectAutoBackupFolder
+            )
 
             BackupCard(
                 icon = Icons.Default.History,
@@ -314,6 +397,9 @@ fun BackupScreen(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (uiState.isWorking && uiState.activeAction == BackupAction.RESTORE) {
+                        ButtonSpinner()
+                    }
                     Text(
                         text = "Restore from file",
                         style = MaterialTheme.typography.titleMedium,
@@ -364,27 +450,110 @@ fun BackupScreen(
                     }
                 }
             }
-
-            BackupAutomationCard(
-                reminderCadence = uiState.backupReminderCadence,
-                folderUri = uiState.autoBackupFolderUri,
-                folderName = uiState.autoBackupFolderName,
-                autoBackupAfterWorkout = uiState.autoBackupAfterWorkout,
-                isWorking = uiState.isWorking,
-                onSelectReminderCadence = viewModel::setBackupReminderCadence,
-                onChooseFolder = { folderLauncher.launch(null) },
-                onToggleAutoBackupAfterWorkout = viewModel::setAutoBackupAfterWorkout,
-                onBackUpToFolderNow = viewModel::backUpToFolderNow,
-                onDisconnectFolder = viewModel::disconnectAutoBackupFolder
-            )
-
-            if (uiState.isWorking) {
-                LoadingArea(modifier = Modifier.fillMaxWidth(), label = "Working")
-            }
         }
     }
 }
 
+@Composable
+private fun ButtonSpinner() {
+    CircularProgressIndicator(
+        modifier = Modifier.size(18.dp),
+        strokeWidth = 2.dp,
+        color = LocalContentColor.current
+    )
+    Spacer(Modifier.width(8.dp))
+}
+
+@Composable
+private fun ReconnectFolderBanner(
+    folderName: String?,
+    enabled: Boolean,
+    onReconnect: () -> Unit
+) {
+    val palette = signalPalette(SignalRole.WARNING)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = palette.tint,
+        border = palette.border?.let { BorderStroke(1.dp, it) }
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Icon(
+                    imageVector = Lucide.TriangleAlert,
+                    contentDescription = null,
+                    tint = palette.onTint,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Reconnect backup folder on this phone",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight(650),
+                        color = palette.onTint
+                    )
+                    Text(
+                        text = "Folder write access did not transfer to this phone. Re-select ${folderName?.takeIf { it.isNotBlank() } ?: "your backup folder"} to resume auto-backup.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onTint
+                    )
+                }
+            }
+            IronLogTertiaryButton(
+                text = "Reconnect folder",
+                onClick = onReconnect,
+                enabled = enabled,
+                height = SecondaryActionHeight,
+                shape = PillShape,
+                border = BorderStroke(1.dp, palette.onTint),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = palette.onTint
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+internal fun isOlderOrSmallerBackup(
+    backupWorkoutCount: Int?,
+    phoneWorkoutCount: Int?,
+    backupLatestWorkoutDate: LocalDate?,
+    phoneLatestWorkoutDate: LocalDate?,
+    backupExportedAtMillis: Long? = null,
+    phoneLastBackupAtMillis: Long? = null
+): Boolean {
+    val hasFewerWorkouts = backupWorkoutCount != null &&
+        phoneWorkoutCount != null &&
+        backupWorkoutCount < phoneWorkoutCount
+    val hasOlderWorkoutDate = backupLatestWorkoutDate != null &&
+        phoneLatestWorkoutDate != null &&
+        backupLatestWorkoutDate.isBefore(phoneLatestWorkoutDate)
+    val isOlderThanLastBackup = backupExportedAtMillis != null &&
+        phoneLastBackupAtMillis != null &&
+        backupExportedAtMillis < phoneLastBackupAtMillis
+    return hasFewerWorkouts || hasOlderWorkoutDate || isOlderThanLastBackup
+}
+
+internal fun workoutDeltaLabel(backupWorkoutCount: Int, phoneWorkoutCount: Int): String {
+    val delta = backupWorkoutCount - phoneWorkoutCount
+    return when {
+        delta > 0 -> String.format(Locale.US, "Change: +%s", countLabel(delta, "workout"))
+        delta < 0 -> String.format(Locale.US, "Change: -%s", countLabel(-delta, "workout"))
+        else -> "Change: Same workout count (0)"
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RestoreConfirmDialog(
     fileName: String,
@@ -392,38 +561,159 @@ internal fun RestoreConfirmDialog(
     backupWorkoutCount: Int? = null,
     backupProgramCount: Int? = null,
     phoneWorkoutCount: Int? = null,
+    backupLatestWorkoutDate: LocalDate? = null,
+    phoneLatestWorkoutDate: LocalDate? = null,
+    backupExportedAtMillis: Long? = null,
+    phoneLastBackupAtMillis: Long? = null,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val source = if (exportedAtLabel != null) {
         "File: $fileName\nExported $exportedAtLabel"
     } else {
         "File: $fileName"
     }
+    val deltaLine = if (backupWorkoutCount != null && phoneWorkoutCount != null) {
+        workoutDeltaLabel(backupWorkoutCount, phoneWorkoutCount)
+    } else null
+    val dateDeltaLine = if (backupLatestWorkoutDate != null || phoneLatestWorkoutDate != null) {
+        val before = phoneLatestWorkoutDate?.format(BACKUP_DATE_STAMP) ?: "—"
+        val after = backupLatestWorkoutDate?.format(BACKUP_DATE_STAMP) ?: "—"
+        "Latest workout: $before → $after"
+    } else null
     val countsSection = listOfNotNull(
         if (backupWorkoutCount != null && backupProgramCount != null) {
             "Backup: ${countLabel(backupWorkoutCount, "workout")} · ${countLabel(backupProgramCount, "program")}"
         } else null,
-        phoneWorkoutCount?.let { "On this phone: ${countLabel(it, "workout")}" }
+        phoneWorkoutCount?.let { "On this phone: ${countLabel(it, "workout")}" },
+        deltaLine,
+        dateDeltaLine
     ).joinToString("\n").takeIf { it.isNotEmpty() }
-    val body = buildString {
-        append(source)
-        if (countsSection != null) {
-            append("\n")
-            append(countsSection)
-        }
-        append("\n\n")
-        append(RESTORE_REPLACES)
-        append(" with the data in the backup file. A copy of the current data is saved first.")
-    }
-    IronLogConfirmDialog(
-        title = "Restore from file?",
-        body = body,
-        confirmLabel = "Restore",
-        icon = Lucide.TriangleAlert,
-        onConfirm = onConfirm,
-        onDismiss = onDismiss
+    val showOlderWarning = isOlderOrSmallerBackup(
+        backupWorkoutCount = backupWorkoutCount,
+        phoneWorkoutCount = phoneWorkoutCount,
+        backupLatestWorkoutDate = backupLatestWorkoutDate,
+        phoneLatestWorkoutDate = phoneLatestWorkoutDate,
+        backupExportedAtMillis = backupExportedAtMillis,
+        phoneLastBackupAtMillis = phoneLastBackupAtMillis
     )
+    val disclaimer = "$RESTORE_REPLACES with the data in the backup file. A copy of the current data is saved first."
+
+    BasicAlertDialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(min = 280.dp, max = 560.dp),
+            shape = DialogShape,
+            color = DialogContainer,
+            border = CardDefaultBorder
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(DestructiveFill.copy(alpha = 0.16f))
+                        .align(Alignment.CenterHorizontally),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Lucide.TriangleAlert,
+                        contentDescription = null,
+                        tint = DestructiveFill,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Text(
+                    text = "Restore from file?",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight(650),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = source,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (countsSection != null) {
+                        Text(
+                            text = countsSection,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (showOlderWarning) {
+                        val warningPalette = signalPalette(SignalRole.WARNING)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            color = warningPalette.tint
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    imageVector = Lucide.TriangleAlert,
+                                    contentDescription = null,
+                                    tint = warningPalette.onTint,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "This backup is older or has fewer workouts than this phone.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight(650),
+                                    color = warningPalette.onTint
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = disclaimer,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                ) {
+                    IronLogTertiaryButton(
+                        text = "Cancel",
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            onDismiss()
+                        }
+                    )
+                    IronLogPrimaryButton(
+                        text = "Restore",
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            onConfirm()
+                        },
+                        height = SecondaryActionHeight,
+                        shape = PillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DestructiveFill,
+                            contentColor = OnDestructiveFill
+                        )
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun countLabel(count: Int, singular: String): String =
@@ -593,6 +883,7 @@ private fun BackupAutomationCard(
     folderName: String?,
     autoBackupAfterWorkout: Boolean,
     isWorking: Boolean,
+    isFolderExporting: Boolean,
     onSelectReminderCadence: (BackupReminderCadence) -> Unit,
     onChooseFolder: () -> Unit,
     onToggleAutoBackupAfterWorkout: (Boolean) -> Unit,
@@ -606,8 +897,8 @@ private fun BackupAutomationCard(
         icon = Lucide.SlidersHorizontal,
         iconBackground = MaterialTheme.colorScheme.primaryContainer,
         iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
-        title = "Automation",
-        subtitle = "Reminders and local folder backup"
+        title = "Automatic backup",
+        subtitle = "Reminders and synced folder backup"
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -645,7 +936,7 @@ private fun BackupAutomationCard(
             )
             if (folderUri == null) {
                 Text(
-                    text = "Save $AUTO_BACKUP_FILE_NAME to a local or synced folder (Downloads, Syncthing, or Drive).",
+                    text = "Tip: pick a local folder synced by Google Drive, Nextcloud, or Syncthing to keep $AUTO_BACKUP_FILE_NAME off this phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -705,6 +996,7 @@ private fun BackupAutomationCard(
                     text = "Back up to folder now",
                     onClick = onBackUpToFolderNow,
                     enabled = !isWorking,
+                    isLoading = isFolderExporting,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (stackVertically) {
@@ -754,10 +1046,10 @@ private fun BackupOutlinedActionButton(
     text: String,
     onClick: () -> Unit,
     enabled: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false
 ) {
     IronLogTertiaryButton(
-        text = text,
         onClick = onClick,
         enabled = enabled,
         height = SecondaryActionHeight,
@@ -767,5 +1059,20 @@ private fun BackupOutlinedActionButton(
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
         modifier = modifier
-    )
+    ) {
+        if (isLoading) {
+            ButtonSpinner()
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = buttonLabelMinFontSize(),
+                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+            )
+        )
+    }
 }

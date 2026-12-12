@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.backup
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.UriPermission
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.lifecycle.SavedStateHandle
@@ -38,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 
 /** BK-02: `lastBackupAt` is the only claim about the safety of two years of training. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -209,7 +211,7 @@ class BackupViewModelTest {
 
         coVerify(exactly = 1) { backupRepository.importPreRestoreCopy(fileName) }
         assertEquals(
-            "Restore complete — restart recommended",
+            "Restore complete",
             viewModel.uiState.value.message
         )
         assertEquals(false, viewModel.uiState.value.isWorking)
@@ -387,5 +389,81 @@ class BackupViewModelTest {
         viewModel.runAutoBackupIfEnabled()
         coVerify(exactly = 1) { backupRepository.exportBackupToFolder(folderUri, safAutoBackupHelper) }
         coVerify(exactly = 1) { userPrefsRepository.setLastBackupAt(1_755_400_000_000L) }
+    }
+
+    @Test
+    fun `missing persistedUriPermissions for saved folder sets isAutoBackupPermissionMissing`() {
+        every { contentResolver.persistedUriPermissions } returns emptyList()
+
+        folderUriFlow.value = "content://tree/ironlog"
+
+        assertTrue(viewModel.uiState.value.isAutoBackupPermissionMissing)
+
+        val granted = mockk<UriPermission> {
+            every { uri } returns folderUri
+            every { isReadPermission } returns true
+            every { isWritePermission } returns true
+        }
+        every { contentResolver.persistedUriPermissions } returns listOf(granted)
+
+        viewModel.refreshFolderPermission()
+
+        assertFalse(viewModel.uiState.value.isAutoBackupPermissionMissing)
+    }
+
+    @Test
+    fun `read-only persistedUriPermission still flags isAutoBackupPermissionMissing`() {
+        val readOnly = mockk<UriPermission> {
+            every { uri } returns folderUri
+            every { isReadPermission } returns true
+            every { isWritePermission } returns false
+        }
+        every { contentResolver.persistedUriPermissions } returns listOf(readOnly)
+
+        folderUriFlow.value = "content://tree/ironlog"
+
+        assertTrue(viewModel.uiState.value.isAutoBackupPermissionMissing)
+    }
+
+    @Test
+    fun `picking a restore file populates latest workout dates and exportedAt fallback`() {
+        every { uri.lastPathSegment } returns "ironlog-auto-backup.json"
+        coEvery { backupRepository.previewRestoreCounts(uri) } returns RestorePreviewCounts(
+            backup = BackupCounts(
+                workouts = 10,
+                programs = 2,
+                latestWorkoutDate = LocalDate.of(2026, 10, 20)
+            ),
+            onPhone = BackupCounts(
+                workouts = 15,
+                programs = 2,
+                latestWorkoutDate = LocalDate.of(2026, 10, 25)
+            ),
+            backupExportedAtMillis = 1_755_400_000_000L
+        )
+
+        viewModel.onRestoreFilePicked(uri)
+
+        val pending = viewModel.uiState.value.pendingRestore
+        assertEquals(LocalDate.of(2026, 10, 20), pending?.backupLatestWorkoutDate)
+        assertEquals(LocalDate.of(2026, 10, 25), pending?.phoneLatestWorkoutDate)
+        assertEquals(1_755_400_000_000L, pending?.backupExportedAtMillis)
+        assertTrue(!pending?.exportedAtLabel.isNullOrBlank())
+    }
+
+    @Test
+    fun `activeAction tracks current operation and clears on finish`() {
+        val gate = CompletableDeferred<Result<Unit>>()
+        coEvery { backupRepository.importBackup(uri) } coAnswers { gate.await() }
+
+        viewModel.onRestoreUri(uri)
+
+        assertTrue(viewModel.uiState.value.isWorking)
+        assertEquals(BackupAction.RESTORE, viewModel.uiState.value.activeAction)
+
+        gate.complete(Result.success(Unit))
+
+        assertFalse(viewModel.uiState.value.isWorking)
+        assertNull(viewModel.uiState.value.activeAction)
     }
 }

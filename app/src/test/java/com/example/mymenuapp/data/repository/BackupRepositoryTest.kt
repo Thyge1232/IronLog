@@ -28,8 +28,11 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,11 +42,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.w3c.dom.Element
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.time.LocalDate
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.coroutines.cancellation.CancellationException
 
 class BackupRepositoryTest {
@@ -634,9 +639,13 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun `previewRestoreCounts reads backup and phone workout and program counts`() = runTest {
+    fun `previewRestoreCounts reads backup and phone workout, program and date counts`() = runTest {
         val uri = mockk<Uri>()
-        every { context.contentResolver.openInputStream(uri) } returns validPayloadJson().byteInputStream()
+        val payloadJson = Json.encodeToString(
+            BackupPayload.serializer(),
+            validPayload().copy(exportedAtMillis = 9_999L)
+        )
+        every { context.contentResolver.openInputStream(uri) } returns payloadJson.byteInputStream()
         coEvery { backupDao.getAllWorkouts() } returns listOf(
             PlannedWorkout(id = 1L, scheduledDate = LocalDate.of(2026, 1, 1), programId = 1L, dayId = 1L, dayType = "A"),
             PlannedWorkout(id = 2L, scheduledDate = LocalDate.of(2026, 1, 2), programId = 1L, dayId = 1L, dayType = "A")
@@ -645,7 +654,14 @@ class BackupRepositoryTest {
 
         val counts = repository.previewRestoreCounts(uri)
 
-        assertEquals(RestorePreviewCounts(backup = BackupCounts(1, 1), onPhone = BackupCounts(2, 1)), counts)
+        assertEquals(
+            RestorePreviewCounts(
+                backup = BackupCounts(1, 1, latestWorkoutDate = LocalDate.of(2026, 1, 1)),
+                onPhone = BackupCounts(2, 1, latestWorkoutDate = LocalDate.of(2026, 1, 2)),
+                backupExportedAtMillis = 9_999L
+            ),
+            counts
+        )
     }
 
     @Test
@@ -685,5 +701,125 @@ class BackupRepositoryTest {
         assertEquals(SafAutoBackupHelper.AUTO_BACKUP_FILE_NAME, result.getOrThrow().fileName)
         val decoded = Json.decodeFromString(BackupPayload.serializer(), outFile.readText(Charsets.UTF_8))
         assertEquals(APP_DB_VERSION, decoded.dbVersion)
+    }
+
+    @Test
+    fun `restore completes database and preferences atomically even if caller scope is cancelled mid-restore`() = runTest {
+        val payloadJson = validPayloadJson()
+        every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
+        var prefsCompleted = false
+        lateinit var importJob: Job
+        coEvery { backupDao.insertSets(any()) } coAnswers {
+            importJob.cancel()
+        }
+        coEvery { userPrefsRepository.importSnapshot(any()) } coAnswers {
+            yield()
+            prefsCompleted = true
+        }
+        val emissions = mutableListOf<Unit>()
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.onDatabaseRestored.collect { emissions.add(it) }
+        }
+
+        importJob = launch {
+            repository.importBackup(mockk<Uri>())
+        }
+        importJob.join()
+        collectJob.cancel()
+
+        assertTrue("preferences import was aborted by caller cancellation", prefsCompleted)
+        coVerify(exactly = 1) { userPrefsRepository.importSnapshot(any()) }
+        assertEquals(1, emissions.size)
+    }
+
+    @Test
+    fun `onDatabaseRestored emits on successful restore and stays quiet on failure`() = runTest {
+        val emissions = mutableListOf<Unit>()
+        val collectJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            repository.onDatabaseRestored.collect { emissions.add(it) }
+        }
+
+        val violations = mockk<Cursor>(relaxed = true)
+        every { violations.moveToFirst() } returns true
+        every { db.openHelper.writableDatabase.query("PRAGMA foreign_key_check") } returns violations
+        every { context.contentResolver.openInputStream(any()) } returns validPayloadJson().byteInputStream()
+        assertTrue(repository.importBackup(mockk<Uri>()).isFailure)
+        assertEquals(0, emissions.size)
+
+        every { violations.moveToFirst() } returns false
+        coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+        every { context.contentResolver.openInputStream(any()) } returns validPayloadJson().byteInputStream()
+        assertTrue(repository.importBackup(mockk<Uri>()).isSuccess)
+        assertEquals(1, emissions.size)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `checkpointWal runs passive WAL checkpoint and ignores non-cancellation failures`() = runTest {
+        val cursor = mockk<Cursor>(relaxed = true)
+        every { db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(PASSIVE)") } returns cursor
+
+        repository.checkpointWal()
+
+        coVerify(exactly = 1) { db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(PASSIVE)") }
+
+        every { db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(PASSIVE)") } throws IllegalStateException("busy")
+        repository.checkpointWal()
+    }
+
+    private fun repoFile(relativePath: String): File {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            val candidate = File(dir, relativePath)
+            if (candidate.isFile) return candidate
+            dir = dir.parentFile
+        }
+        error("Could not locate $relativePath from ${System.getProperty("user.dir")}")
+    }
+
+    private fun parseXml(relativePath: String) = DocumentBuilderFactory.newInstance()
+        .newDocumentBuilder()
+        .parse(repoFile(relativePath))
+        .documentElement
+
+    private fun Element.childRules(tagName: String): List<Pair<String, String>> {
+        val list = getElementsByTagName(tagName)
+        return (0 until list.length).map { idx ->
+            val el = list.item(idx) as Element
+            el.getAttribute("domain") to el.getAttribute("path")
+        }
+    }
+
+    @Test
+    fun `data_extraction_rules excludes all 5 domains from cloud backup and excludes db-shm from device transfer`() {
+        val root = parseXml("app/src/main/res/xml/data_extraction_rules.xml")
+        val cloudBackup = root.getElementsByTagName("cloud-backup").item(0) as Element
+        val deviceTransfer = root.getElementsByTagName("device-transfer").item(0) as Element
+
+        val expectedFiveDomains = setOf("root", "file", "database", "sharedpref", "external")
+        val cloudExcludes = cloudBackup.childRules("exclude")
+        assertEquals(0, cloudBackup.childRules("include").size)
+        assertEquals(expectedFiveDomains, cloudExcludes.filter { it.second == "." }.map { it.first }.toSet())
+
+        val d2dIncludes = deviceTransfer.childRules("include").map { it.first }.toSet()
+        val d2dExcludes = deviceTransfer.childRules("exclude")
+        assertTrue(d2dIncludes.containsAll(setOf("root", "file", "database", "sharedpref")))
+        assertTrue(d2dExcludes.contains("database" to "ironlog_database.db-shm"))
+    }
+
+    @Test
+    fun `backup_rules excludes all 5 domains and v31 bools enables allow_backup`() {
+        val backupRules = parseXml("app/src/main/res/xml/backup_rules.xml")
+        val expectedFiveDomains = setOf("root", "file", "database", "sharedpref", "external")
+        val excluded = backupRules.childRules("exclude")
+        assertEquals(expectedFiveDomains, excluded.filter { it.second == "." }.map { it.first }.toSet())
+
+        val bools = parseXml("app/src/main/res/values-v31/bools.xml")
+        val boolNodes = bools.getElementsByTagName("bool")
+        val allowBackup = (0 until boolNodes.length)
+            .map { boolNodes.item(it) as Element }
+            .firstOrNull { it.getAttribute("name") == "allow_backup" }
+        assertEquals("true", allowBackup?.textContent?.trim())
     }
 }
