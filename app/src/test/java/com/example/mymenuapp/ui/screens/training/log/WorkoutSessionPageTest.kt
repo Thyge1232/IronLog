@@ -2268,6 +2268,7 @@ class WorkoutSessionPageTest {
             val dummyIntent = mockk<Intent>(relaxed = true)
             every { anyConstructed<Intent>().setAction(any()) } returns dummyIntent
             every { anyConstructed<Intent>().putExtra(any(), any<Int>()) } returns dummyIntent
+            every { anyConstructed<Intent>().putExtra(any(), any<Long>()) } returns dummyIntent
             every { anyConstructed<Intent>().putExtra(any(), any<String>()) } returns dummyIntent
             every { anyConstructed<Intent>().putExtra(any(), any<Boolean>()) } returns dummyIntent
             every { anyConstructed<Intent>().putExtra(any(), any<Double>()) } returns dummyIntent

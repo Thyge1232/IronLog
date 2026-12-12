@@ -10,6 +10,7 @@ import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.WorkoutSetCompletionCoordinator
 import com.example.mymenuapp.services.WorkoutTimerService
+import com.example.mymenuapp.ui.widgets.NextWorkoutWidget
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
@@ -55,6 +56,7 @@ internal class WorkoutSessionToggle(
     private val loadedExerciseRestIds: Set<Long>? = null,
     private val allExerciseRestLoaded: (() -> Boolean)? = null,
     private val coordinator: WorkoutSetCompletionCoordinator? = null,
+    private val onNextSetIdsResolved: (LocalDate) -> Unit = {},
 ) {
 
     fun stopRestTimer() {
@@ -371,7 +373,11 @@ internal class WorkoutSessionToggle(
                                 setId = idMap[input.setId]!!
                             ) else input
                         }
+                        if (isCompleted && timerManager.timerState.value.isRunning) {
+                            onNextSetIdsResolved(date)
+                        }
                     }
+                    NextWorkoutWidget.requestUpdate(context)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

@@ -19,13 +19,17 @@ import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.domain.WorkoutSetCompletionCoordinator
 import com.example.mymenuapp.services.WorkoutTimerService
+import com.example.mymenuapp.ui.widgets.BodyweightTrendWidget
+import com.example.mymenuapp.ui.widgets.NextWorkoutWidget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.ImmutableList
@@ -93,6 +97,7 @@ class WorkoutSessionViewModel internal constructor(
     // Defaulted only so directly constructed tests keep compiling; Hilt injects the real handle.
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val databaseRestoredEvents: Flow<Unit>? = null,
+    private val setCompletionCoordinator: WorkoutSetCompletionCoordinator? = null,
 ) : ViewModel() {
 
     @Inject
@@ -115,6 +120,7 @@ class WorkoutSessionViewModel internal constructor(
         timeSource: TimeSource,
         savedStateHandle: SavedStateHandle,
         backupRepository: BackupRepository,
+        setCompletionCoordinator: WorkoutSetCompletionCoordinator,
     ) : this(
         loggingRepository = loggingRepository,
         userPrefsRepository = userPrefsRepository,
@@ -134,6 +140,7 @@ class WorkoutSessionViewModel internal constructor(
         timeSource = timeSource,
         savedStateHandle = savedStateHandle,
         databaseRestoredEvents = backupRepository.onDatabaseRestored,
+        setCompletionCoordinator = setCompletionCoordinator,
     )
 
     companion object {
@@ -406,9 +413,20 @@ class WorkoutSessionViewModel internal constructor(
 
     private fun startRestTimerService(seconds: Int) {
         timerManager.startTimer(seconds)
+        startOrRefreshTimerService(seconds = seconds, date = _state.value.currentPageDate)
+    }
+
+    private fun refreshRestTimerNextSet(date: LocalDate) {
+        val remaining = timerManager.timerState.value.secondsRemaining
+        if (remaining > 0 && timerManager.timerState.value.isRunning) {
+            startOrRefreshTimerService(seconds = remaining, date = date)
+        }
+    }
+
+    private fun startOrRefreshTimerService(seconds: Int, date: LocalDate) {
         val focus = _activeFocusTarget.value
         val nextSet = focus?.let { target ->
-            _state.value.pageCache[_state.value.currentPageDate]
+            _state.value.pageCache[date]
                 ?.exercises
                 ?.firstOrNull { it.exercise.id == target.exerciseId }
                 ?.let { exercise ->
@@ -434,6 +452,12 @@ class WorkoutSessionViewModel internal constructor(
                 )
                 putExtra(WorkoutTimerService.EXTRA_REPS, set.reps)
                 set.rpe?.let { putExtra(WorkoutTimerService.EXTRA_RPE, it) }
+                if (set.id > 0L) {
+                    putExtra(WorkoutTimerService.EXTRA_SET_ID, set.id)
+                }
+                putExtra(WorkoutTimerService.EXTRA_WORKOUT_EPOCH_DAY, date.toEpochDay())
+                PlateCalculator.barWeightFor(exercise.template?.equipment, exercise.template?.startingWeightKg)
+                    ?.let { putExtra(WorkoutTimerService.EXTRA_BAR_WEIGHT_KG, it) }
             }
         }
         runCatching { context.startForegroundService(intent) }
@@ -482,6 +506,8 @@ class WorkoutSessionViewModel internal constructor(
         exerciseRestSeconds = exerciseRestSeconds,
         loadedExerciseRestIds = loadedExerciseRestIds,
         allExerciseRestLoaded = allExerciseRestLoaded::get,
+        coordinator = setCompletionCoordinator,
+        onNextSetIdsResolved = ::refreshRestTimerNextSet,
     )
 
     private val exercises = WorkoutSessionExercises(
@@ -550,6 +576,13 @@ class WorkoutSessionViewModel internal constructor(
         observeExerciseRestSeconds()
         observers.start()
         restoreFinishedReportIfSaved()
+        setCompletionCoordinator?.let { coordinator ->
+            viewModelScope.launch {
+                coordinator.cacheInvalidations.collect { invalidatedDate ->
+                    invalidateCache(invalidatedDate)
+                }
+            }
+        }
     }
 
 
@@ -908,7 +941,13 @@ class WorkoutSessionViewModel internal constructor(
         stress: Int?,
         fatigueRating: Float?,
         bodyweightKg: Double? = null
-    ) = finish.finishWorkout(date, sleep, stress, fatigueRating, bodyweightKg)
+    ) {
+        finish.finishWorkout(date, sleep, stress, fatigueRating, bodyweightKg)
+        NextWorkoutWidget.requestUpdate(context)
+        if (bodyweightKg != null) {
+            BodyweightTrendWidget.requestUpdate(context)
+        }
+    }
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> =
         workout.getPreviousNotesForExercise(templateExerciseId, date)

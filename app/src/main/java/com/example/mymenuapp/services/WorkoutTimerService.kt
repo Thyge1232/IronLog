@@ -25,8 +25,10 @@ import androidx.core.app.NotificationCompat
 import com.example.mymenuapp.MainActivity
 import com.example.mymenuapp.R
 import com.example.mymenuapp.data.repository.TimerNextSetSnapshot
+import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSetSummary
+import com.example.mymenuapp.ui.components.formatWeight
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +110,9 @@ class WorkoutTimerService : Service() {
         internal const val EXTRA_WEIGHT_KG = "WEIGHT_KG"
         internal const val EXTRA_REPS = "REPS"
         internal const val EXTRA_RPE = "RPE"
+        internal const val EXTRA_SET_ID = "SET_ID"
+        internal const val EXTRA_WORKOUT_EPOCH_DAY = "WORKOUT_EPOCH_DAY"
+        internal const val EXTRA_BAR_WEIGHT_KG = "BAR_WEIGHT_KG"
 
         fun dismissFinishedNotification(context: Context) {
             context.getSystemService(NotificationManager::class.java)?.cancel(DONE_NOTIFICATION_ID)
@@ -300,6 +305,7 @@ class WorkoutTimerService : Service() {
                 val notification = buildNotification(
                     this,
                     seconds = seconds,
+                    totalSeconds = if (::timerManager.isInitialized) timerManager.timerState.value.totalSeconds else 0,
                     nextSet = nextSet,
                     restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
                     pendingIntents = notificationPendingIntents,
@@ -332,6 +338,7 @@ class WorkoutTimerService : Service() {
         val notification = buildNotification(
             this,
             seconds = seconds,
+            totalSeconds = if (::timerManager.isInitialized) timerManager.timerState.value.totalSeconds else 0,
             nextSet = nextSet,
             restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
             pendingIntents = notificationPendingIntents,
@@ -458,6 +465,9 @@ internal data class NextSetInfo(
     val weightKg: Double,
     val reps: Int,
     val rpe: Float?,
+    val setId: Long = 0L,
+    val workoutEpochDay: Long? = null,
+    val barWeightKg: Double? = null,
 ) {
     fun toSnapshot(): TimerNextSetSnapshot = TimerNextSetSnapshot(
         exerciseName = exerciseName,
@@ -481,7 +491,7 @@ internal fun TimerNextSetSnapshot.toNextSetInfo(): NextSetInfo = NextSetInfo(
 internal fun buildNotification(
     context: Context,
     seconds: Int,
-    @Suppress("UNUSED_PARAMETER") totalSeconds: Int = 0,
+    totalSeconds: Int = 0,
     nextSet: NextSetInfo?,
     restEndsAtWallClockMs: Long? = null,
     pendingIntents: NotificationPendingIntents = NotificationPendingIntents.create(context),
@@ -520,6 +530,28 @@ internal fun buildNotification(
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
         }
+        val plateLine = if (nextSet != null && nextSet.weightKg > 0.0) {
+            formatPlateBreakdownLine(nextSet.weightKg, nextSet.barWeightKg)
+        } else {
+            null
+        }
+        if (plateLine != null && contentText != null) {
+            builder.setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText("$contentText\n$plateLine")
+            )
+        }
+        if (nextSet != null && nextSet.setId > 0L && nextSet.workoutEpochDay != null) {
+            builder.addAction(
+                R.drawable.ic_notif_timer,
+                formatLogSetActionLabel(nextSet),
+                createLogSetPendingIntent(
+                    context = context,
+                    setId = nextSet.setId,
+                    workoutEpochDay = nextSet.workoutEpochDay,
+                )
+            )
+        }
     } else {
         builder.setAutoCancel(true)
             .setTimeoutAfter(WorkoutTimerService.DONE_TIMEOUT_MS)
@@ -535,7 +567,80 @@ internal fun buildNotification(
     if (isResting) {
         builder.addAction(R.drawable.ic_notif_skip, "Skip rest", pendingIntents.skip)
     }
-    return builder.build()
+    return applyAndroid16LiveUpdateIfSupported(
+        context = context,
+        notification = builder.build(),
+        seconds = seconds,
+        totalSeconds = totalSeconds,
+    )
+}
+
+internal fun createLogSetPendingIntent(
+    context: Context,
+    setId: Long,
+    workoutEpochDay: Long,
+): PendingIntent = PendingIntent.getBroadcast(
+    context,
+    4,
+    Intent(context, WorkoutTimerActionReceiver::class.java).apply {
+        action = WorkoutTimerActionReceiver.ACTION_LOG_SET
+        putExtra(WorkoutTimerActionReceiver.EXTRA_SET_ID, setId)
+        putExtra(WorkoutTimerActionReceiver.EXTRA_WORKOUT_EPOCH_DAY, workoutEpochDay)
+    },
+    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+)
+
+internal fun formatLogSetActionLabel(nextSet: NextSetInfo): String = when {
+    nextSet.weightKg > 0.0 && nextSet.reps > 0 ->
+        "✓ Log ${formatWeight(nextSet.weightKg)}×${nextSet.reps}"
+    nextSet.reps > 0 -> "✓ Log Set ${nextSet.setNumber} (${nextSet.reps})"
+    else -> "✓ Log Set ${nextSet.setNumber}"
+}
+
+internal fun formatPlateBreakdownLine(weightKg: Double, barWeightKg: Double?): String? {
+    if (!weightKg.isFinite() || weightKg <= 0.0) return null
+    val baseBar = barWeightKg?.takeIf { it.isFinite() && it > 0.0 } ?: return null
+    val breakdown = PlateCalculator.calculate(totalKg = weightKg, baseWeightKg = baseBar)
+    if (breakdown.perSideKg.isEmpty()) return null
+    val plates = breakdown.perSideKg.joinToString(" + ") { formatWeight(it) }
+    val remainder = if (breakdown.remainderPerSideKg > 0.0) {
+        " + ${formatWeight(breakdown.remainderPerSideKg)} kg rem"
+    } else {
+        ""
+    }
+    return "Per side: $plates kg$remainder (bar ${formatWeight(baseBar)} kg)"
+}
+
+/** Upgrades active rest notifications to Android 16 ProgressStyle / promoted ongoing via reflection. */
+internal fun applyAndroid16LiveUpdateIfSupported(
+    context: Context,
+    notification: Notification,
+    seconds: Int,
+    totalSeconds: Int,
+    sdkInt: Int = Build.VERSION.SDK_INT,
+): Notification {
+    if (sdkInt < 36 || seconds <= 0) return notification
+    return runCatching {
+        val platformBuilder = Notification.Builder.recoverBuilder(context, notification)
+        platformBuilder.javaClass
+            .getMethod("setRequestPromotedOngoing", Boolean::class.javaPrimitiveType)
+            .invoke(platformBuilder, true)
+        val effectiveTotal = totalSeconds.coerceAtLeast(seconds).coerceAtLeast(1)
+        val elapsed = (effectiveTotal - seconds).coerceIn(0, effectiveTotal)
+        val styleClass = Class.forName("android.app.Notification\$ProgressStyle")
+        val styleInstance = styleClass.getConstructor().newInstance()
+        styleClass.getMethod("setStyledByProgress", Boolean::class.javaPrimitiveType)
+            .invoke(styleInstance, true)
+        styleClass.getMethod("setProgress", Int::class.javaPrimitiveType)
+            .invoke(styleInstance, elapsed)
+        val segmentClass = Class.forName("android.app.Notification\$ProgressStyle\$Segment")
+        val segment = segmentClass.getConstructor(Int::class.javaPrimitiveType)
+            .newInstance(effectiveTotal)
+        styleClass.getMethod("addProgressSegment", segmentClass)
+            .invoke(styleInstance, segment)
+        platformBuilder.setStyle(styleInstance as Notification.Style)
+        platformBuilder.build()
+    }.getOrElse { notification }
 }
 
 private fun formatNextSetLine(prefix: String, nextSet: NextSetInfo): String? {
@@ -583,6 +688,17 @@ internal fun Intent.readNextSet(): NextSetInfo? {
         reps = getIntExtra(WorkoutTimerService.EXTRA_REPS, 0),
         rpe = if (hasExtra(WorkoutTimerService.EXTRA_RPE)) {
             getFloatExtra(WorkoutTimerService.EXTRA_RPE, 0f)
+        } else {
+            null
+        },
+        setId = getLongExtra(WorkoutTimerService.EXTRA_SET_ID, 0L),
+        workoutEpochDay = if (hasExtra(WorkoutTimerService.EXTRA_WORKOUT_EPOCH_DAY)) {
+            getLongExtra(WorkoutTimerService.EXTRA_WORKOUT_EPOCH_DAY, 0L)
+        } else {
+            null
+        },
+        barWeightKg = if (hasExtra(WorkoutTimerService.EXTRA_BAR_WEIGHT_KG)) {
+            getDoubleExtra(WorkoutTimerService.EXTRA_BAR_WEIGHT_KG, 0.0).takeIf { it > 0.0 }
         } else {
             null
         },

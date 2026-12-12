@@ -58,6 +58,28 @@
         <receiver
             android:name=".services.WorkoutTimerActionReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".ui.widgets.NextWorkoutWidget"
+            android:exported="true"
+            android:label="Next Workout">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_next_workout_info" />
+        </receiver>
+        <receiver
+            android:name=".ui.widgets.BodyweightTrendWidget"
+            android:exported="true"
+            android:label="Bodyweight Trend">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bodyweight_trend_info" />
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

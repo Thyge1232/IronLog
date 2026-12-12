@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
@@ -32,7 +34,8 @@ data class ExerciseCompletionInput(
     val equipment: EquipmentType? = null,
     val sets: List<SetInput>,
     val suggestedWeight: Double? = null,
-    val progressionStrategy: ProgressionStrategy? = null
+    val progressionStrategy: ProgressionStrategy? = null,
+    val barWeightKg: Double? = null
 )
 
 /** Next uncompleted set after the logged set, carrying rest-notification metadata. */
@@ -42,7 +45,8 @@ data class NextIncompleteSet(
     val exerciseName: String?,
     val set: SetInput,
     val isBackoffExercise: Boolean,
-    val effectiveWeightKg: Double
+    val effectiveWeightKg: Double,
+    val barWeightKg: Double? = null
 )
 
 /** Pure result of planning a set completion (or zero-weight rejection) across a session. */
@@ -76,6 +80,7 @@ sealed class SetCompletionOutcome {
         val removedBackoffIds: List<Long>
     ) : SetCompletionOutcome()
 
+    data class AlreadyCompleted(val date: LocalDate, val set: SetInput) : SetCompletionOutcome()
     data class RejectedZeroWeight(val date: LocalDate, val setId: Long) : SetCompletionOutcome()
     data class NotFound(val date: LocalDate, val setId: Long) : SetCompletionOutcome()
 }
@@ -92,6 +97,8 @@ class WorkoutSetCompletionCoordinator @Inject constructor(
     private val timeSource: TimeSource,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
+    private val completionMutex = Mutex()
+
     private val _cacheInvalidations = MutableSharedFlow<LocalDate>(
         extraBufferCapacity = 16,
         onBufferOverflow = BufferOverflow.DROP_OLDEST
@@ -128,141 +135,161 @@ class WorkoutSetCompletionCoordinator @Inject constructor(
         overrideRpe: Float? = null,
     ): SetCompletionOutcome = withContext(ioDispatcher) {
         if (setId <= 0L) return@withContext SetCompletionOutcome.NotFound(date, setId)
-        val now = timeSource.wallClockMs()
-        val workout = workoutDao.getWorkoutByDate(date)
-            ?: return@withContext SetCompletionOutcome.NotFound(date, setId)
-        val exercisesWithSets = workoutDao.getExercisesWithSetsDirect(workout.id)
-        val targetRel = exercisesWithSets.firstOrNull { rel -> rel.sets.any { it.id == setId } }
-            ?: return@withContext SetCompletionOutcome.NotFound(date, setId)
-        val targetSet = targetRel.sets.first { it.id == setId }
-
-        val program = if (workout.programId > 0L) {
-            programDao.getProgramById(workout.programId)
-        } else {
-            programDao.getActiveProgram()
-        }
-        val exerciseIds = exercisesWithSets.map { it.exercise.exerciseId }.distinct().toSet()
-        val templatesById = if (exerciseIds.isEmpty()) {
-            emptyMap()
-        } else {
-            exerciseRepository.getExercisesByIds(exerciseIds).associateBy { it.id }
-        }
-
-        val targetRawStrategy = ProgressionStrategyParser.parseOrNull(targetRel.exercise.progressionStrategyJson)
-        val effectiveInputWeight = overrideWeight ?: targetSet.weight
-        val targetSuggestedWeight = if (overrideWeight == null && (!effectiveInputWeight.isFinite() || effectiveInputWeight <= 0.0)) {
-            val history = loggingRepository.getExercisesHistory(listOf(targetRel.exercise.exerciseId), date)[targetRel.exercise.exerciseId].orEmpty()
-            val historicalBest = loggingRepository.getPersonalRecordsForExercises(listOf(targetRel.exercise.exerciseId), workout.id)[targetRel.exercise.exerciseId] ?: 0.0
-            calculateLoadSuggestion(targetRel.exercise, history, historicalBest, targetRawStrategy)
-        } else {
-            null
-        }
-
-        val inputs = exercisesWithSets.map { rel ->
-            val parsedStrategy = ProgressionStrategyParser.parseOrNull(rel.exercise.progressionStrategyJson)
-            val preset = ProgressionPreset.fromStored(rel.exercise.progressionPreset)
-            val activeStrategy = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
-                adjustStrategyForProgram(it, program, preset)
-            } ?: parsedStrategy
-            val template = templatesById[rel.exercise.exerciseId]
-            val sortedSets = rel.sets.sortedBy { it.setNumber }.map { s ->
-                if (s.id == setId) {
-                    s.copy(
-                        weight = overrideWeight ?: s.weight,
-                        reps = overrideReps ?: s.reps,
-                        rpe = overrideRpe ?: s.rpe
-                    )
-                } else s
+        completionMutex.withLock {
+            val now = timeSource.wallClockMs()
+            val workout = workoutDao.getWorkoutByDate(date)
+                ?: return@withLock SetCompletionOutcome.NotFound(date, setId)
+            val exercisesWithSets = workoutDao.getExercisesWithSetsDirect(workout.id)
+            val targetRel = exercisesWithSets.firstOrNull { rel -> rel.sets.any { it.id == setId } }
+                ?: return@withLock SetCompletionOutcome.NotFound(date, setId)
+            val targetSet = targetRel.sets.first { it.id == setId }
+            if (targetSet.isCompleted) {
+                return@withLock SetCompletionOutcome.AlreadyCompleted(date, targetSet)
             }
-            ExerciseCompletionInput(
-                plannedExerciseId = rel.exercise.id,
-                templateExerciseId = rel.exercise.exerciseId,
-                exerciseName = template?.name,
-                equipment = template?.equipment,
-                sets = sortedSets,
-                suggestedWeight = if (rel.exercise.id == targetRel.exercise.id && overrideWeight == null) {
-                    targetSuggestedWeight
-                } else null,
-                progressionStrategy = activeStrategy
+
+            val program = if (workout.programId > 0L) {
+                programDao.getProgramById(workout.programId)
+            } else {
+                programDao.getActiveProgram()
+            }
+            val exerciseIds = exercisesWithSets.map { it.exercise.exerciseId }.distinct().toSet()
+            val templatesById = if (exerciseIds.isEmpty()) {
+                emptyMap()
+            } else {
+                exerciseRepository.getExercisesByIds(exerciseIds).associateBy { it.id }
+            }
+
+            val targetRawStrategy = ProgressionStrategyParser.parseOrNull(targetRel.exercise.progressionStrategyJson)
+            val effectiveInputWeight = overrideWeight ?: targetSet.weight
+            val targetSuggestedWeight = if (overrideWeight == null && (!effectiveInputWeight.isFinite() || effectiveInputWeight <= 0.0)) {
+                val history = loggingRepository.getExercisesHistory(listOf(targetRel.exercise.exerciseId), date)[targetRel.exercise.exerciseId].orEmpty()
+                val historicalBest = loggingRepository.getPersonalRecordsForExercises(listOf(targetRel.exercise.exerciseId), workout.id)[targetRel.exercise.exerciseId] ?: 0.0
+                calculateLoadSuggestion(targetRel.exercise, history, historicalBest, targetRawStrategy)
+            } else {
+                null
+            }
+
+            val inputs = exercisesWithSets.map { rel ->
+                val parsedStrategy = ProgressionStrategyParser.parseOrNull(rel.exercise.progressionStrategyJson)
+                val preset = ProgressionPreset.fromStored(rel.exercise.progressionPreset)
+                val activeStrategy = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
+                    adjustStrategyForProgram(it, program, preset)
+                } ?: parsedStrategy
+                val template = templatesById[rel.exercise.exerciseId]
+                val sortedSets = rel.sets.sortedBy { it.setNumber }.map { s ->
+                    if (s.id == setId) {
+                        s.copy(
+                            weight = overrideWeight ?: s.weight,
+                            reps = overrideReps ?: s.reps,
+                            rpe = overrideRpe ?: s.rpe
+                        )
+                    } else s
+                }
+                ExerciseCompletionInput(
+                    plannedExerciseId = rel.exercise.id,
+                    templateExerciseId = rel.exercise.exerciseId,
+                    exerciseName = template?.name,
+                    equipment = template?.equipment,
+                    sets = sortedSets,
+                    suggestedWeight = if (rel.exercise.id == targetRel.exercise.id && overrideWeight == null) {
+                        targetSuggestedWeight
+                    } else null,
+                    progressionStrategy = activeStrategy,
+                    barWeightKg = PlateCalculator.barWeightFor(template?.equipment, template?.startingWeightKg)
+                )
+            }
+
+            val plan = planSetCompletion(inputs, setId = setId, now = now)
+            if (plan.rejectedZeroWeight) {
+                return@withLock SetCompletionOutcome.RejectedZeroWeight(date, setId)
+            }
+            val completedSet = plan.completedSet
+                ?: return@withLock SetCompletionOutcome.NotFound(date, setId)
+
+            var persistedBackoffs: List<SetInput> = emptyList()
+            val realIdsToRemove = plan.backoffsToRemove.filter { it > 0L }
+            db.withTransaction {
+                realIdsToRemove.forEach { oldId ->
+                    workoutDao.deleteSetAndRenumber(oldId, now)
+                }
+                if (plan.backoffsToPersist.isNotEmpty()) {
+                    val rowsToInsert = plan.backoffsToPersist.map {
+                        it.copy(id = 0L, createdAt = now, updatedAt = now)
+                    }
+                    val insertedIds = workoutDao.insertSets(rowsToInsert)
+                    persistedBackoffs = rowsToInsert.mapIndexed { idx, row ->
+                        row.copy(id = insertedIds.getOrNull(idx) ?: 0L)
+                    }
+                }
+                workoutDao.updateSetMetrics(
+                    id = setId,
+                    weight = completedSet.weight,
+                    reps = completedSet.reps,
+                    rpe = completedSet.rpe,
+                    volume = completedSet.volume,
+                    estimated1RM = completedSet.estimated1RM,
+                    now = now
+                )
+                workoutDao.updateCompleted(id = setId, completed = true, now = now)
+            }
+
+            val resolvedNextIncomplete = plan.nextIncompleteSet?.let { next ->
+                val matched = persistedBackoffs.firstOrNull {
+                    it.plannedExerciseId == next.plannedExerciseId && it.setNumber == next.set.setNumber
+                }
+                val remapped = if (matched != null) next.copy(set = matched) else next
+                if (remapped.effectiveWeightKg <= 0.0 && remapped.plannedExerciseId != targetRel.exercise.id) {
+                    val nextRel = exercisesWithSets.firstOrNull { it.exercise.id == remapped.plannedExerciseId }
+                    if (nextRel != null) {
+                        val nextStrategy = ProgressionStrategyParser.parseOrNull(nextRel.exercise.progressionStrategyJson)
+                        val history = loggingRepository.getExercisesHistory(listOf(nextRel.exercise.exerciseId), date)[nextRel.exercise.exerciseId].orEmpty()
+                        val best = loggingRepository.getPersonalRecordsForExercises(listOf(nextRel.exercise.exerciseId), workout.id)[nextRel.exercise.exerciseId] ?: 0.0
+                        val nextSuggested = calculateLoadSuggestion(nextRel.exercise, history, best, nextStrategy)
+                        if (nextSuggested != null && nextSuggested > 0.0) {
+                            remapped.copy(effectiveWeightKg = nextSuggested)
+                        } else remapped
+                    } else remapped
+                } else {
+                    remapped
+                }
+            }
+
+            val existingStart = userPrefsRepository.getSessionStart().first()
+            val sessionStartTime = when {
+                existingStart != null && isStoredSessionStartValid(
+                    storedTime = existingStart.first,
+                    storedDate = existingStart.second,
+                    targetDate = date,
+                    now = now
+                ) -> existingStart.first
+                plan.isFirstComplete -> {
+                    userPrefsRepository.saveSessionStart(now, date)
+                    now
+                }
+                else -> 0L
+            }
+
+            val restTimerSeconds = if (plan.shouldStartRestTimer) {
+                resolveRestTimerSeconds(targetRel.exercise.exerciseId)
+            } else {
+                0
+            }
+
+            notifyCacheInvalidated(date)
+
+            SetCompletionOutcome.Completed(
+                date = date,
+                completedSet = completedSet,
+                isFirstComplete = plan.isFirstComplete,
+                sessionStartTime = sessionStartTime,
+                allSetsLogged = plan.allSetsLogged,
+                shouldStartRestTimer = plan.shouldStartRestTimer,
+                restTimerSeconds = restTimerSeconds,
+                nextIncompleteSet = resolvedNextIncomplete,
+                persistedBackoffs = persistedBackoffs,
+                removedBackoffIds = realIdsToRemove
             )
         }
-
-        val plan = planSetCompletion(inputs, setId = setId, now = now)
-        if (plan.rejectedZeroWeight) {
-            return@withContext SetCompletionOutcome.RejectedZeroWeight(date, setId)
-        }
-        val completedSet = plan.completedSet
-            ?: return@withContext SetCompletionOutcome.NotFound(date, setId)
-
-        var persistedBackoffs: List<SetInput> = emptyList()
-        val realIdsToRemove = plan.backoffsToRemove.filter { it > 0L }
-        db.withTransaction {
-            realIdsToRemove.forEach { oldId ->
-                workoutDao.deleteSetAndRenumber(oldId, now)
-            }
-            if (plan.backoffsToPersist.isNotEmpty()) {
-                val rowsToInsert = plan.backoffsToPersist.map {
-                    it.copy(id = 0L, createdAt = now, updatedAt = now)
-                }
-                val insertedIds = workoutDao.insertSets(rowsToInsert)
-                persistedBackoffs = rowsToInsert.mapIndexed { idx, row ->
-                    row.copy(id = insertedIds.getOrNull(idx) ?: 0L)
-                }
-            }
-            workoutDao.updateSetMetrics(
-                id = setId,
-                weight = completedSet.weight,
-                reps = completedSet.reps,
-                rpe = completedSet.rpe,
-                volume = completedSet.volume,
-                estimated1RM = completedSet.estimated1RM,
-                now = now
-            )
-            workoutDao.updateCompleted(id = setId, completed = true, now = now)
-        }
-
-        val resolvedNextIncomplete = plan.nextIncompleteSet?.let { next ->
-            val matched = persistedBackoffs.firstOrNull {
-                it.plannedExerciseId == next.plannedExerciseId && it.setNumber == next.set.setNumber
-            }
-            if (matched != null) next.copy(set = matched) else next
-        }
-
-        val existingStart = userPrefsRepository.getSessionStart().first()
-        val sessionStartTime = when {
-            existingStart != null && isStoredSessionStartValid(
-                storedTime = existingStart.first,
-                storedDate = existingStart.second,
-                targetDate = date,
-                now = now
-            ) -> existingStart.first
-            plan.isFirstComplete -> {
-                userPrefsRepository.saveSessionStart(now, date)
-                now
-            }
-            else -> 0L
-        }
-
-        val restTimerSeconds = if (plan.shouldStartRestTimer) {
-            resolveRestTimerSeconds(targetRel.exercise.exerciseId)
-        } else {
-            0
-        }
-
-        _cacheInvalidations.tryEmit(date)
-
-        SetCompletionOutcome.Completed(
-            date = date,
-            completedSet = completedSet,
-            isFirstComplete = plan.isFirstComplete,
-            sessionStartTime = sessionStartTime,
-            allSetsLogged = plan.allSetsLogged,
-            shouldStartRestTimer = plan.shouldStartRestTimer,
-            restTimerSeconds = restTimerSeconds,
-            nextIncompleteSet = resolvedNextIncomplete,
-            persistedBackoffs = persistedBackoffs,
-            removedBackoffIds = realIdsToRemove
-        )
     }
 
     companion object {
@@ -407,7 +434,8 @@ class WorkoutSetCompletionCoordinator @Inject constructor(
             exerciseName = ex.exerciseName,
             set = set,
             isBackoffExercise = ProgressionEngine.producesBackoffs(ex.progressionStrategy),
-            effectiveWeightKg = resolveLoggedWeight(set.weight, ex.suggestedWeight)
+            effectiveWeightKg = resolveLoggedWeight(set.weight, ex.suggestedWeight),
+            barWeightKg = ex.barWeightKg
         )
 
         /** Purely plans completing [setId] across [exercises], including back-off regeneration and zero-weight check. */
