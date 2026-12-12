@@ -16,6 +16,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HoldReason
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ResetSlotAdjustment
 import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.domain.WeekConfig
 import kotlinx.collections.immutable.ImmutableList
@@ -130,7 +131,9 @@ data class WeekAdvanceUndoPayload(
     val previousWeekInBlock: Int,
     val previousCurrentWeek: Int,
     val newBlockType: BlockType,
-    val newWeekInBlock: Int
+    val newWeekInBlock: Int,
+    val straightSetsDropPct: Int = 0,
+    val resetSlotAdjustments: List<ResetSlotAdjustment> = emptyList()
 )
 
 @Immutable

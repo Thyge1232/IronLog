@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.log
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HoldReason
+import com.example.mymenuapp.domain.ResetSlotAdjustment
 import com.example.mymenuapp.domain.SessionVerdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +24,21 @@ class PostSessionCopyTest {
             newWeekInBlock = 2
         )
         assertEquals("Now ${payload.newBlockType.displayName} week 2", weekAdvancedMessage(payload))
+    }
+
+    @Test
+    fun `week skip snackbar names post-peak straight sets drop when weights were lowered`() {
+        val payload = WeekAdvanceUndoPayload(
+            programId = 1L,
+            previousBlockType = BlockType.PEAK,
+            previousWeekInBlock = 2,
+            previousCurrentWeek = 9,
+            newBlockType = BlockType.DELOAD,
+            newWeekInBlock = 1,
+            straightSetsDropPct = 10,
+            resetSlotAdjustments = listOf(ResetSlotAdjustment(slotId = 5L, oldWeight = 100.0, newWeight = 90.0))
+        )
+        assertEquals("Deload Week 1 · Straight sets −10%", weekAdvancedMessage(payload))
     }
 
     @Test

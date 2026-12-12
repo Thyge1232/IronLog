@@ -574,7 +574,11 @@ internal val SurveyAnswersSaver = listSaver<SurveyAnswers, Any?>(
 )
 
 internal fun weekAdvancedMessage(payload: WeekAdvanceUndoPayload): String =
-    "Now ${payload.newBlockType.displayName} week ${payload.newWeekInBlock}"
+    if (payload.resetSlotAdjustments.isNotEmpty() && payload.straightSetsDropPct > 0) {
+        "${payload.newBlockType.displayName} Week ${payload.newWeekInBlock} · Straight sets −${payload.straightSetsDropPct}%"
+    } else {
+        "Now ${payload.newBlockType.displayName} week ${payload.newWeekInBlock}"
+    }
 
 internal fun formatTonnage(v: Double): String = formatCount(v.roundToInt())
 

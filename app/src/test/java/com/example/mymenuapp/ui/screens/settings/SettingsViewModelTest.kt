@@ -62,7 +62,8 @@ class SettingsViewModelTest {
                 isTimerVibrateEnabled = false,
                 keepScreenAwakeDuringWorkout = true,
                 plate25KgEnabled = true,
-                plate125KgEnabled = false
+                plate125KgEnabled = false,
+                postPeakStraightSetsDropPct = 15
             ),
             backupAt = 1_700_000_000_000L,
             askedNotificationPermission = true
@@ -78,6 +79,7 @@ class SettingsViewModelTest {
         assertEquals(true, vm.uiState.value.keepScreenAwakeDuringWorkout)
         assertEquals(true, vm.uiState.value.plate25KgEnabled)
         assertEquals(false, vm.uiState.value.plate125KgEnabled)
+        assertEquals(15, vm.uiState.value.postPeakStraightSetsDropPct)
         assertEquals(ThemeMode.DARK, vm.uiState.value.themeMode)
         assertEquals(1_700_000_000_000L, vm.uiState.value.lastBackupAt)
         assertEquals(true, vm.uiState.value.askedNotificationPermission)
@@ -150,6 +152,16 @@ class SettingsViewModelTest {
 
         coVerify { repo.setPlate25KgEnabled(true) }
         coVerify { repo.setPlate125KgEnabled(false) }
+    }
+
+    @Test
+    fun `setPostPeakStraightSetsDropPct delegates to the repository`() = runTest(testDispatcher) {
+        val repo = repository(prefs(), null)
+        val vm = SettingsViewModel(repo, testDispatcher)
+
+        vm.setPostPeakStraightSetsDropPct(5)
+
+        coVerify { repo.setPostPeakStraightSetsDropPct(5) }
     }
 
     @Test

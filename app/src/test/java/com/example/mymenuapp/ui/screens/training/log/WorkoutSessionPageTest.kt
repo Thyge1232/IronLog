@@ -22,6 +22,7 @@ import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ResetSlotAdjustment
 import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
@@ -2340,7 +2341,7 @@ class WorkoutSessionPageTest {
     fun `a failed week advance is reported to the lifter`() {
         givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
         coEvery {
-            programRepository.advanceProgramToWeek(any(), any(), any(), any())
+            programRepository.advanceProgramToWeekWithReset(any(), any(), any(), any(), any(), any())
         } throws IllegalStateException("db")
         val errors = mutableListOf<String>()
         collectors.launch { viewModel.dbSyncError.collect { errors.add(it) } }
@@ -2364,7 +2365,9 @@ class WorkoutSessionPageTest {
 
         assertEquals(BlockType.PEAK, events.single().newBlockType)
         coVerify {
-            programRepository.advanceProgramToWeek(any(), BlockType.INTENSIFICATION, 3, 5)
+            programRepository.advanceProgramToWeekWithReset(
+                any(), BlockType.INTENSIFICATION, 3, 5, any(), any()
+            )
         }
     }
 
@@ -2435,8 +2438,8 @@ class WorkoutSessionPageTest {
         settle()
 
         coVerify {
-            programRepository.advanceProgramToWeek(
-                capture(updated), BlockType.ACCUMULATION, 3, 6
+            programRepository.advanceProgramToWeekWithReset(
+                capture(updated), BlockType.ACCUMULATION, 3, 6, any(), any()
             )
         }
         assertEquals(7L, updated.single().id)
@@ -2451,9 +2454,53 @@ class WorkoutSessionPageTest {
         settle()
 
         coVerify {
-            programRepository.advanceProgramToWeek(capture(updated), BlockType.PEAK, 1, 6)
+            programRepository.advanceProgramToWeekWithReset(
+                capture(updated), BlockType.PEAK, 1, 6, any(), any()
+            )
         }
         assertEquals(7L, updated.single().id)
+    }
+
+    @Test
+    fun `advancing out of Peak reads dropPct, emits adjustments, and undo restores straight-set weights`() {
+        every { userPrefsRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(
+                startDate = null,
+                nextWorkoutIndex = 0,
+                hasSeenAiDisclaimer = false,
+                postPeakStraightSetsDropPct = 15
+            )
+        )
+        givenActiveProgram(block = BlockType.PEAK, weekInBlock = 2, currentWeek = 9)
+        val adjustments = listOf(ResetSlotAdjustment(slotId = 42L, oldWeight = 100.0, newWeight = 85.0))
+        coEvery {
+            programRepository.advanceProgramToWeekWithReset(
+                any(), BlockType.DELOAD, 1, 10, dropPct = 15, restoreSlotWeights = emptyList()
+            )
+        } returns adjustments
+        val events = mutableListOf<WeekAdvanceUndoPayload>()
+        collectors.launch { viewModel.weekAdvancedEvent.collect { events.add(it) } }
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        val payload = events.single()
+        assertEquals(15, payload.straightSetsDropPct)
+        assertEquals(adjustments, payload.resetSlotAdjustments)
+
+        viewModel.undoAdvanceWeek(payload)
+        settle()
+
+        coVerify {
+            programRepository.advanceProgramToWeekWithReset(
+                any(),
+                BlockType.PEAK,
+                2,
+                9,
+                dropPct = 0,
+                restoreSlotWeights = adjustments
+            )
+        }
     }
 
     @Test

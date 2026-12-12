@@ -32,6 +32,7 @@ import io.mockk.every
 import io.mockk.mockk
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -2780,5 +2781,117 @@ class ProgramBuilderViewModelTest {
         assertEquals(listOf("Barbell Back Squat"), days[0].exercises.map { it.exerciseName })
         assertTrue(days[1].exercises.isEmpty())
         assertTrue(days[2].exercises.isEmpty())
+    }
+
+    private fun setupMultiPresetProgramInPeak(dropPct: Int): ProgramBuilderViewModel {
+        every { userPrefsRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(
+                startDate = null,
+                nextWorkoutIndex = 0,
+                hasSeenAiDisclaimer = false,
+                postPeakStraightSetsDropPct = dropPct
+            )
+        )
+        val vm = ProgramBuilderViewModel(
+            json, programRepository, exerciseRepository, trainingProgramRepository,
+            loggingRepository, targetRepository, userPrefsRepository, testDispatcher, timeSource
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 1L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST), preferredIncrementKg = 2.5f),
+            Exercise(id = 2L, name = "Lateral Raise", primaryMuscles = listOf(MuscleGroup.SHOULDERS), preferredIncrementKg = 2.5f),
+            Exercise(id = 3L, name = "Leg Press", primaryMuscles = listOf(MuscleGroup.QUADS), preferredIncrementKg = 2.5f),
+            Exercise(id = 4L, name = "Squat", primaryMuscles = listOf(MuscleGroup.QUADS), preferredIncrementKg = 2.5f),
+            Exercise(id = 5L, name = "Row", primaryMuscles = listOf(MuscleGroup.BACK), preferredIncrementKg = 2.5f),
+            Exercise(id = 6L, name = "Curl", primaryMuscles = listOf(MuscleGroup.BICEPS), preferredIncrementKg = 2.5f),
+            Exercise(id = 7L, name = "RDL", primaryMuscles = listOf(MuscleGroup.HAMSTRINGS), preferredIncrementKg = 2.5f),
+            Exercise(id = 8L, name = "Face Pull", primaryMuscles = listOf(MuscleGroup.SHOULDERS), preferredIncrementKg = 2.5f)
+        )
+        vm.updatePeriodization(BlockType.PEAK, "RPE-based", weekInBlock = 2)
+        vm.addDay()
+        val dayId = vm.uiState.value.days.first().id
+        vm.onExercisesBatchSelected(dayId, listOf(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L))
+        val slots = vm.uiState.value.days.first().exercises
+        vm.applyPreset(dayId, slots[0].id, ProgressionPreset.STRAIGHT_SETS)
+        vm.applyPreset(dayId, slots[1].id, ProgressionPreset.STRAIGHT_SETS) // stays empty weight
+        vm.applyPreset(dayId, slots[2].id, ProgressionPreset.HIT_STANDARD)
+        vm.applyPreset(dayId, slots[3].id, ProgressionPreset.DOUBLE_PROGRESSION)
+        vm.applyPreset(dayId, slots[4].id, ProgressionPreset.BLOCK_DEFAULT)
+        vm.applyPreset(dayId, slots[5].id, ProgressionPreset.NONE)
+        vm.applyPreset(dayId, slots[6].id, ProgressionPreset.CUSTOM)
+        vm.applyPreset(dayId, slots[7].id, ProgressionPreset.STRAIGHT_SETS) // "0" weight
+
+        vm.updateExerciseSlot(dayId, slots[0].id) { it.copy(weight = "102.5") }
+        vm.updateExerciseSlot(dayId, slots[2].id) { it.copy(weight = "200") }
+        vm.updateExerciseSlot(dayId, slots[3].id) { it.copy(weight = "140") }
+        vm.updateExerciseSlot(dayId, slots[4].id) { it.copy(weight = "100") }
+        vm.updateExerciseSlot(dayId, slots[5].id) { it.copy(weight = "40") }
+        vm.updateExerciseSlot(dayId, slots[6].id) { it.copy(weight = "160") }
+        vm.updateExerciseSlot(dayId, slots[7].id) { it.copy(weight = "0") }
+        return vm
+    }
+
+    @Test
+    fun `post-peak straight sets drop applies once on Peak to Deload, never doubles on Deload to Accumulation, and restores on undo`() =
+        runTest(testDispatcher) {
+            val vm = setupMultiPresetProgramInPeak(dropPct = 10)
+            val events = mutableListOf<BuilderSnackbar>()
+            backgroundScope.launch { vm.snackbarEvent.collect { events.add(it) } }
+
+            vm.advancePeriodization() // Peak W2 -> Deload W1
+
+            val slotsInDeload = vm.uiState.value.days.first().exercises
+            assertEquals(BlockType.DELOAD, vm.uiState.value.blockType)
+            assertEquals("90", slotsInDeload[0].weight)   // 102.5 * 0.9 = 92.25 -> floored to 90
+            assertEquals("", slotsInDeload[1].weight)     // null/empty untouched
+            assertEquals("200", slotsInDeload[2].weight)  // HIT_STANDARD untouched
+            assertEquals("140", slotsInDeload[3].weight)  // DOUBLE_PROGRESSION untouched
+            assertEquals("100", slotsInDeload[4].weight)  // BLOCK_DEFAULT untouched
+            assertEquals("40", slotsInDeload[5].weight)   // NONE untouched
+            assertEquals("160", slotsInDeload[6].weight)  // CUSTOM untouched
+            assertEquals("0", slotsInDeload[7].weight)    // <= 0.0 untouched
+            assertTrue(events.last().message.contains("Straight sets −10%"))
+
+            // Deload W1 -> Accumulation W1 must NOT drop a second time.
+            vm.advancePeriodization()
+            val slotsInAcc = vm.uiState.value.days.first().exercises
+            assertEquals(BlockType.ACCUMULATION, vm.uiState.value.blockType)
+            assertEquals("90", slotsInAcc[0].weight)
+
+            // Two undos: Accumulation -> Deload -> Peak restores 102.5.
+            vm.undo()
+            vm.undo()
+            assertEquals(BlockType.PEAK, vm.uiState.value.blockType)
+            assertEquals("102.5", vm.uiState.value.days.first().exercises[0].weight)
+        }
+
+    @Test
+    fun `skipped deload Peak to Accumulation drops straight sets once and formats with US decimal under da-DK locale`() =
+        runTest(testDispatcher) {
+            val prevLocale = Locale.getDefault()
+            Locale.setDefault(Locale.forLanguageTag("da-DK"))
+            try {
+                val vm = setupMultiPresetProgramInPeak(dropPct = 15)
+                val dayId = vm.uiState.value.days.first().id
+                val straightId = vm.uiState.value.days.first().exercises[0].id
+                vm.updateExerciseSlot(dayId, straightId) { it.copy(weight = "80") }
+
+                vm.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
+
+                val newWeight = vm.uiState.value.days.first().exercises[0].weight
+                assertEquals("67.5", newWeight)
+                assertFalse(newWeight.contains(','))
+            } finally {
+                Locale.setDefault(prevLocale)
+            }
+        }
+
+    @Test
+    fun `post-peak straight sets drop Off leaves weights untouched`() = runTest(testDispatcher) {
+        val vm = setupMultiPresetProgramInPeak(dropPct = 0)
+
+        vm.advancePeriodization()
+
+        assertEquals(BlockType.DELOAD, vm.uiState.value.blockType)
+        assertEquals("102.5", vm.uiState.value.days.first().exercises[0].weight)
     }
 }

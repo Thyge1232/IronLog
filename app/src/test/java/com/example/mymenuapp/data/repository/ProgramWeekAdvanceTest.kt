@@ -416,6 +416,82 @@ class ProgramWeekAdvanceTest {
             assertEquals(7.0f, completedOldSet.rpe!!, 0.001f)
         }
 
+    @Test
+    fun `advanceProgramToWeekWithReset drops only STRAIGHT_SETS once after Peak and restores weights on undo`() =
+        runTest {
+            programDao.advanceProgramToWeek(
+                id = programId,
+                blockType = BlockType.PEAK.name,
+                weekInBlock = 2,
+                currentWeek = 9
+            )
+            programDao.updateSlotWeightDirect(benchSlotId, 120.0) // BLOCK_DEFAULT
+            programDao.updateSlotWeightDirect(squatSlotId, 102.5) // STRAIGHT_SETS
+            val hitSlotId = programDao.insertSlot(
+                ExerciseSlot(
+                    workoutDayId = dayId,
+                    exerciseId = 3L,
+                    orderIndex = 2,
+                    targetSets = 2,
+                    targetReps = 8,
+                    targetWeight = 80.0,
+                    progressionPreset = ProgressionPreset.HIT_STANDARD.name
+                )
+            )
+            val emptyStraightSlotId = programDao.insertSlot(
+                ExerciseSlot(
+                    workoutDayId = dayId,
+                    exerciseId = 4L,
+                    orderIndex = 3,
+                    targetSets = 3,
+                    targetReps = 12,
+                    targetWeight = null,
+                    progressionPreset = ProgressionPreset.STRAIGHT_SETS.name
+                )
+            )
+
+            // Peak -> Deload drops STRAIGHT_SETS from 102.5 -> 90.0 (10% floored to 2.5 kg).
+            val adjustments = repository.advanceProgramToWeekWithReset(
+                program = requireNotNull(programDao.getProgramById(programId)),
+                blockType = BlockType.DELOAD,
+                weekInBlock = 1,
+                currentWeek = 10,
+                dropPct = 10
+            )
+            assertEquals(1, adjustments.size)
+            assertEquals(squatSlotId, adjustments.single().slotId)
+            assertEquals(102.5, adjustments.single().oldWeight, 1e-9)
+            assertEquals(90.0, adjustments.single().newWeight, 1e-9)
+
+            val slotsAfterDeload = programDao.getSlotsForDaySync(dayId).associateBy { it.id }
+            assertEquals(120.0, slotsAfterDeload.getValue(benchSlotId).targetWeight!!, 1e-9)
+            assertEquals(90.0, slotsAfterDeload.getValue(squatSlotId).targetWeight!!, 1e-9)
+            assertEquals(80.0, slotsAfterDeload.getValue(hitSlotId).targetWeight!!, 1e-9)
+            assertNull(slotsAfterDeload.getValue(emptyStraightSlotId).targetWeight)
+
+            // Deload -> Accumulation must NOT drop again.
+            val secondAdjustments = repository.advanceProgramToWeekWithReset(
+                program = requireNotNull(programDao.getProgramById(programId)),
+                blockType = BlockType.ACCUMULATION,
+                weekInBlock = 1,
+                currentWeek = 11,
+                dropPct = 10
+            )
+            assertTrue(secondAdjustments.isEmpty())
+            assertEquals(90.0, programDao.getSlotsForDaySync(dayId).single { it.id == squatSlotId }.targetWeight!!, 1e-9)
+
+            // Undo from Deload restores Peak and 102.5 kg atomically.
+            repository.advanceProgramToWeekWithReset(
+                program = requireNotNull(programDao.getProgramById(programId)),
+                blockType = BlockType.PEAK,
+                weekInBlock = 2,
+                currentWeek = 9,
+                restoreSlotWeights = adjustments
+            )
+            assertEquals(BlockType.PEAK.name, programDao.getProgramById(programId)!!.blockType)
+            assertEquals(102.5, programDao.getSlotsForDaySync(dayId).single { it.id == squatSlotId }.targetWeight!!, 1e-9)
+        }
+
     private fun parse(raw: String?): ProgressionStrategy.RpeAuto =
         json.decodeFromString<ProgressionStrategy>(requireNotNull(raw))
             as ProgressionStrategy.RpeAuto

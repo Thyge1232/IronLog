@@ -26,6 +26,7 @@ data class SettingsUiState(
     val keepScreenAwakeDuringWorkout: Boolean = false,
     val plate25KgEnabled: Boolean = false,
     val plate125KgEnabled: Boolean = true,
+    val postPeakStraightSetsDropPct: Int = 10,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Epoch millis when the last JSON backup succeeded, or null if never (B2). */
     val lastBackupAt: Long? = null,
@@ -61,6 +62,7 @@ class SettingsViewModel @Inject constructor(
             keepScreenAwakeDuringWorkout = prefs.keepScreenAwakeDuringWorkout,
             plate25KgEnabled = prefs.plate25KgEnabled,
             plate125KgEnabled = prefs.plate125KgEnabled,
+            postPeakStraightSetsDropPct = prefs.postPeakStraightSetsDropPct,
             themeMode = prefs.themeMode,
             lastBackupAt = lastBackup,
             areTimerNotificationsEnabled = notificationsEnabled,
@@ -102,6 +104,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setPlate125KgEnabled(enabled: Boolean) = viewModelScope.launch {
         withContext(ioDispatcher) { userPrefsRepository.setPlate125KgEnabled(enabled) }
+    }
+
+    fun setPostPeakStraightSetsDropPct(pct: Int) = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setPostPeakStraightSetsDropPct(pct) }
     }
 
     fun updateTimerNotificationsEnabled(enabled: Boolean) {
