@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.settings
 
+import com.example.mymenuapp.data.health.HealthConnectAvailability
+import com.example.mymenuapp.data.health.HealthConnectSyncManager
 import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
@@ -178,5 +180,26 @@ class SettingsViewModelTest {
 
             vm.markNotificationPermissionAsked()
             coVerify { repo.setAskedNotificationPermission(true) }
+        }
+
+    @Test
+    fun `uiState reflects HealthConnectSyncManager availability and refresh updates it`() =
+        runTest(testDispatcher) {
+            val repo = repository(prefs(), null)
+            val hcManager = mockk<HealthConnectSyncManager>()
+            every { hcManager.checkAvailability() } returnsMany listOf(
+                HealthConnectAvailability.UNAVAILABLE,
+                HealthConnectAvailability.AVAILABLE_FRAMEWORK
+            )
+            val vm = SettingsViewModel(repo, testDispatcher, healthConnectSyncManager = hcManager)
+            backgroundScope.launch { vm.uiState.collect {} }
+            advanceUntilIdle()
+
+            assertEquals(HealthConnectAvailability.UNAVAILABLE, vm.uiState.value.healthConnectAvailability)
+
+            vm.refreshHealthConnectAvailability()
+            advanceUntilIdle()
+
+            assertEquals(HealthConnectAvailability.AVAILABLE_FRAMEWORK, vm.uiState.value.healthConnectAvailability)
         }
 }

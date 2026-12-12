@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,13 +60,16 @@ import com.composables.icons.lucide.BellOff
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Shield
 import com.example.mymenuapp.BuildConfig
+import com.example.mymenuapp.data.health.HealthConnectAvailability
 import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.nav.NavigationRailMinWidthBreakpoint
 import com.example.mymenuapp.nav.SingleColumnMaxWidth
 import com.example.mymenuapp.nav.adaptiveMaxWidth
 import com.example.mymenuapp.nav.rememberWindowWidthDp
 import com.example.mymenuapp.services.WorkoutTimerService
+import com.example.mymenuapp.ui.components.IronLogInfoDialog
 import com.example.mymenuapp.ui.components.IronLogRestDurationMenu
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogSegmentedControl
@@ -104,6 +108,8 @@ fun SettingsScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
+    var showHealthConnectDialog by rememberSaveable { mutableStateOf(false) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { _ ->
@@ -113,6 +119,7 @@ fun SettingsScreen(
 
     LifecycleResumeEffect(Unit) {
         viewModel.updateTimerNotificationsEnabled(areTimerNotificationsEnabled(context))
+        viewModel.refreshHealthConnectAvailability()
         onPauseOrDispose { }
     }
 
@@ -320,6 +327,39 @@ fun SettingsScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+                    HorizontalDivider(color = CardHairline)
+                    IronLogSettingRow(
+                        label = "Health Connect",
+                        subtitle = healthConnectSubtitle(state.healthConnectAvailability),
+                        titleStyle = MaterialTheme.typography.titleMedium,
+                        subtitleStyle = MaterialTheme.typography.bodyMedium,
+                        minHeight = 64.dp,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            if (state.healthConnectAvailability == HealthConnectAvailability.UNAVAILABLE) {
+                                showHealthConnectDialog = true
+                            } else {
+                                val intent = viewModel.buildHealthConnectPermissionsIntent()
+                                    ?.takeIf { it.action != null }
+                                    ?.apply {
+                                        if (context.findActivity() == null) {
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                    }
+                                if (intent == null || runCatching { context.startActivity(intent) }.isFailure) {
+                                    showHealthConnectDialog = true
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Lucide.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 
@@ -358,6 +398,21 @@ fun SettingsScreen(
             )
         }
     }
+
+    if (showHealthConnectDialog) {
+        IronLogInfoDialog(
+            title = "Health Connect",
+            body = "Health Connect is not available on this device. IronLog keeps all workout and bodyweight data 100% offline on your device.",
+            icon = Lucide.Shield,
+            onDismiss = { showHealthConnectDialog = false }
+        )
+    }
+}
+
+internal fun healthConnectSubtitle(availability: HealthConnectAvailability): String = when (availability) {
+    HealthConnectAvailability.AVAILABLE_FRAMEWORK,
+    HealthConnectAvailability.AVAILABLE_APK -> "On-device sync · 100% offline"
+    HealthConnectAvailability.UNAVAILABLE -> "Unavailable on this device · 100% offline"
 }
 
 internal fun settingsVersionLabel(appVersion: String): String = "IronLog $appVersion"
@@ -398,6 +453,21 @@ internal fun notificationSettingsIntent(context: Context): Intent {
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         }
     }
+
+    if (showHealthConnectDialog) {
+        IronLogInfoDialog(
+            title = "Health Connect",
+            body = "Health Connect is not available on this device. IronLog keeps all workout and bodyweight data 100% offline on your device.",
+            icon = Lucide.Shield,
+            onDismiss = { showHealthConnectDialog = false }
+        )
+    }
+}
+
+internal fun healthConnectSubtitle(availability: HealthConnectAvailability): String = when (availability) {
+    HealthConnectAvailability.AVAILABLE_FRAMEWORK,
+    HealthConnectAvailability.AVAILABLE_APK -> "On-device sync · 100% offline"
+    HealthConnectAvailability.UNAVAILABLE -> "Unavailable on this device · 100% offline"
 }
 
 private fun turnOnTimerNotifications(

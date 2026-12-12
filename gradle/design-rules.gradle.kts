@@ -10,8 +10,15 @@ data class DesignRule(
     /** Paths (relative, forward slashes) under which the rule does NOT apply. */
     val exemptPaths: List<String>,
     /** Ratchet file under gradle/ (`path:lines` per file); only counts above a file's ceiling fail. */
-    val baseline: String? = null
+    val baseline: String? = null,
+    /** Optional multi-line confirmation predicate; when set, a hit only fails if it returns true. */
+    val confirmsViolation: ((lines: List<String>, idx: Int) -> Boolean)? = null
 )
+
+private val localeCallPattern = Regex(
+    """\.(?:lowercase|uppercase)\s*\(|\bString\.format\s*\(|"(?:[^"\\]|\\.)*"\s*\.format\s*\("""
+)
+private val localeArgPrefix = Regex("""^\s*(?:java\.util\.)?Locale\.""")
 
 val designRules = listOf(
     DesignRule(
@@ -83,6 +90,25 @@ val designRules = listOf(
             "to Lucide icons.",
         pattern = Regex("""androidx\.compose\.material\.icons"""),
         exemptPaths = emptyList()
+    ),
+    DesignRule(
+        id = "LOCALE-explicit",
+        why = "Implicit default-locale formatting or casing breaks on non-US devices (e.g. " +
+            "comma decimals in da-DK). Pass Locale.US or Locale.ENGLISH explicitly.",
+        pattern = localeCallPattern,
+        exemptPaths = listOf("test/screenshots/"),
+        confirmsViolation = { lines, idx ->
+            val trimmed = lines[idx].trim()
+            if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) {
+                false
+            } else {
+                val window = lines.subList(idx, minOf(lines.size, idx + 3)).joinToString(" ")
+                localeCallPattern.findAll(lines[idx]).any { match ->
+                    val afterParen = window.substring(match.range.last + 1)
+                    !localeArgPrefix.containsMatchIn(afterParen)
+                }
+            }
+        }
     )
 )
 
@@ -214,6 +240,7 @@ tasks.register("designRules") {
 
                 lines.forEachIndexed { idx, line ->
                     if (!rule.pattern.containsMatchIn(line)) return@forEachIndexed
+                    if (rule.confirmsViolation?.invoke(lines, idx) == false) return@forEachIndexed
 
                     // Suppression may sit on the line itself or anywhere in the contiguous
                     // comment block directly above it — the block form is what gets used.

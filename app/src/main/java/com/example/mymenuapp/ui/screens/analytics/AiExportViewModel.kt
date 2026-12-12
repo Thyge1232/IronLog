@@ -1,36 +1,17 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
 import android.util.Log
-import com.example.mymenuapp.BuildConfig
-import com.example.mymenuapp.nav.NavResults
-import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mymenuapp.data.local.AppDatabase
-import com.example.mymenuapp.data.local.ProgramDao
-import com.example.mymenuapp.data.local.WorkoutDao
-import com.example.mymenuapp.data.models.displayName
-import com.example.mymenuapp.data.repository.AnalyticsRepository
-import com.example.mymenuapp.data.repository.ExerciseRepository
-import com.example.mymenuapp.data.repository.LoggingRepository
-import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
-import com.example.mymenuapp.data.repository.TrainingProgramRepository
-import com.example.mymenuapp.data.repository.UserPreferencesRepository
-import com.example.mymenuapp.domain.TimeSource
-import com.example.mymenuapp.domain.ai.AiReportEngine
+import com.example.mymenuapp.data.repository.AiExportRepository
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.nav.NavResults
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -46,34 +27,24 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
-import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
 
 @HiltViewModel
 class AiExportViewModel @Inject constructor(
-    private val analyticsRepository: AnalyticsRepository,
-    private val exerciseRepository: ExerciseRepository,
-    private val userPrefsRepository: UserPreferencesRepository,
-    private val promptEngine: AiReportEngine,
-    private val trainingProgramRepository: TrainingProgramRepository,
-    private val loggingRepository: LoggingRepository,
-    private val targetRepository: MuscleGroupTargetRepository,
-    private val programDao: ProgramDao,
-    private val workoutDao: WorkoutDao,
-    private val db: AppDatabase,
+    private val repository: AiExportRepository,
     private val savedStateHandle: SavedStateHandle,
-    @ApplicationContext private val context: Context,
-    @Named("io_dispatcher") internal val ioDispatcher: CoroutineDispatcher,
-    @Named("default_dispatcher") internal val defaultDispatcher: CoroutineDispatcher,
-    private val timeSource: TimeSource,
-    @Named("ironlog_json") private val json: Json = defaultIronLogJson,
 ) : ViewModel() {
+
+    internal val ioDispatcher: CoroutineDispatcher
+        get() = repository.ioDispatcher
+    internal val defaultDispatcher: CoroutineDispatcher
+        get() = repository.defaultDispatcher
+    internal val patchHandler: AiExportPatchHandler
+        get() = repository.patchHandler
 
     internal val _uiState = MutableStateFlow(AiExportUiState(today = today()))
     val uiState: StateFlow<AiExportUiState> = _uiState.asStateFlow()
@@ -90,36 +61,9 @@ class AiExportViewModel @Inject constructor(
     internal val _events = Channel<ExportEvent>(Channel.BUFFERED)
     val events: Flow<ExportEvent> = _events.receiveAsFlow()
 
-    internal val patchHandler = AiExportPatchHandler(
-        programDao = programDao,
-        workoutDao = workoutDao,
-        db = db,
-        trainingProgramRepository = trainingProgramRepository,
-        exerciseRepository = exerciseRepository,
-        loggingRepository = loggingRepository,
-        userPrefsRepository = userPrefsRepository,
-        timeSource = timeSource,
-        ioDispatcher = ioDispatcher,
-        defaultDispatcher = defaultDispatcher,
-        json = json,
-    )
-
-    private val dataLoader = AiExportDataLoader(
-        analyticsRepository = analyticsRepository,
-        exerciseRepository = exerciseRepository,
-        userPrefsRepository = userPrefsRepository,
-        trainingProgramRepository = trainingProgramRepository,
-        loggingRepository = loggingRepository,
-        targetRepository = targetRepository,
-        ioDispatcher = ioDispatcher,
-        defaultDispatcher = defaultDispatcher,
-        json = json,
-    )
-
-
     init {
         viewModelScope.launch {
-            val prefs = userPrefsRepository.userPreferencesFlow.first()
+            val prefs = repository.userPreferencesFlow().first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
         }
         viewModelScope.launch { restoreStoredImportUndo() }
@@ -151,7 +95,7 @@ class AiExportViewModel @Inject constructor(
                 hasPendingImportDraft = incomingDraft != null
             )
         }
-        viewModelScope.launch(ioDispatcher) { cleanupExpiredExportFiles() }
+        viewModelScope.launch(ioDispatcher) { repository.cleanupExpiredExportFiles() }
         loadData(initialRange, prefillFromKeyLifts = true)
 
         viewModelScope.launch {
@@ -187,6 +131,7 @@ class AiExportViewModel @Inject constructor(
             scheduleGeneration()
         }
     }
+
     // ----------------------------------------------------------------------
     // PRIVACY GUARD
     // ----------------------------------------------------------------------
@@ -211,12 +156,13 @@ class AiExportViewModel @Inject constructor(
         savedStateHandle["exercise_search_query"] = query
         _uiState.update { it.copy(exerciseSearchQuery = query) }
     }
+
     fun onExerciseToggled(id: Long, selected: Boolean) {
         presetExerciseIds = null
         val currentIds = _uiState.value.config.strengthTrendExerciseIds.toMutableSet()
         if (selected) currentIds.add(id) else currentIds.remove(id)
         updateConfig { it.copy(strengthTrendExerciseIds = currentIds) }
-        viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(currentIds) }
+        viewModelScope.launch { repository.saveAiSelectedExercises(currentIds) }
         if (!selected) {
             val name = _uiState.value.availableExercises.firstOrNull { it.id == id }?.name
                 ?: _uiState.value.orphanExerciseNames[id]
@@ -238,7 +184,7 @@ class AiExportViewModel @Inject constructor(
 
         val merged = _uiState.value.config.strengthTrendExerciseIds + activeIds
         updateConfig { it.copy(strengthTrendExerciseIds = merged) }
-        viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(merged) }
+        viewModelScope.launch { repository.saveAiSelectedExercises(merged) }
     }
 
     // Clear All is the biggest change, so it carries the same undo as a single removal.
@@ -247,7 +193,7 @@ class AiExportViewModel @Inject constructor(
         val previous = _uiState.value.config.strengthTrendExerciseIds
         if (previous.isEmpty()) return
         updateConfig { it.copy(strengthTrendExerciseIds = emptySet()) }
-        viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(emptySet()) }
+        viewModelScope.launch { repository.saveAiSelectedExercises(emptySet()) }
         _events.trySend(
             ExportEvent.ShowUndoAll("Cleared ${previous.size} exercises", previous)
         )
@@ -256,49 +202,31 @@ class AiExportViewModel @Inject constructor(
     fun restoreExercises(ids: Set<Long>) {
         presetExerciseIds = null
         updateConfig { it.copy(strengthTrendExerciseIds = ids) }
-        viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(ids) }
+        viewModelScope.launch { repository.saveAiSelectedExercises(ids) }
     }
 
     // Cache copy of the prompt, so the transport can be inspected without the clipboard.
     // Nothing is written before consent: the file is the lifter's history in plain text.
     private suspend fun writePromptToCache(prompt: String) {
-        if (!BuildConfig.DEBUG || prompt.isBlank() || !_uiState.value.hasAcceptedPrivacy) return
-        runCatching {
-            withContext(ioDispatcher) {
-                File(context.cacheDir, "ironlog_prompt_latest.txt").writeText(prompt)
-            }
-        }.onFailure { Log.e("AiExport", "Could not write prompt copy", it) }
+        if (!_uiState.value.hasAcceptedPrivacy) return
+        repository.writePromptToCache(prompt)
     }
 
     public override fun onCleared() {
         super.onCleared()
-        val cacheDir = context.cacheDir
-        CoroutineScope(SupervisorJob() + ioDispatcher).launch {
-            runCatching {
-                File(cacheDir, "ironlog_prompt_latest.txt").delete()
-            }
-        }
+        repository.deletePromptCacheAsync()
     }
 
     internal fun saveImportDraftText(text: String) {
         savedStateHandle["imported_raw_text"] = text
     }
 
-    internal fun cleanupExpiredExportFiles(nowMs: Long = timeSource.wallClockMs()) {
-        val cutoffMs = nowMs - EXPORT_CACHE_TTL_MS
-        listOf("exports", "shares").forEach { folder ->
-            val dir = File(context.cacheDir, folder)
-            if (!dir.exists() || !dir.isDirectory) return@forEach
-            dir.listFiles()?.forEach { file ->
-                if (file.isFile && file.lastModified() < cutoffMs) {
-                    runCatching { file.delete() }
-                }
-            }
-        }
+    internal fun cleanupExpiredExportFiles(nowMs: Long = repository.timeSource.wallClockMs()) {
+        repository.cleanupExpiredExportFiles(nowMs)
     }
 
     companion object {
-        internal const val EXPORT_CACHE_TTL_MS = 24L * 60 * 60 * 1000L
+        internal const val EXPORT_CACHE_TTL_MS = AiExportRepository.EXPORT_CACHE_TTL_MS
         internal const val SHARE_PROMPT_INLINE_MAX_BYTES = 120 * 1024
     }
 
@@ -328,7 +256,7 @@ class AiExportViewModel @Inject constructor(
         lastLoadedRange = range
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         try {
-            val data = dataLoader.load(
+            val data = repository.loadExportData(
                 range = range,
                 currentDateProvider = ::today,
                 presetExerciseIds = { presetExerciseIds },
@@ -336,7 +264,7 @@ class AiExportViewModel @Inject constructor(
             latestExtendedTrendData = data.extendedTrendData
             // Only the first load: a list the user clears later stays empty (#86a).
             val trendIds = if (prefillFromKeyLifts && data.savedIds.isEmpty()) {
-                userPrefsRepository.getPinnedKeyLiftIds().first().orEmpty()
+                repository.getPinnedKeyLiftIds().first().orEmpty()
             } else data.savedIds
             _uiState.update { it.copy(
                 workouts = data.workouts,
@@ -366,62 +294,6 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(ioDispatcher) {
-        // A completed workout with no planned exercise or no logged set arrives as a LEFT JOIN row
-        // with null ids; skip both so phantom/empty rows are never written to CSV.
-        val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
-            .filter { it.exerciseId != null && it.setId != null }
-        val allBaseIds = allRows.mapNotNull { it.baseExerciseId }.toSet()
-        val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
-            .associate { it.id to it.displayName() }
-
-        val exMaxBySessionExercise: Map<Pair<Long, Long>, Double> = allRows
-            .filter { it.setCompleted == true }
-            .mapNotNull { row ->
-                val baseId = row.baseExerciseId ?: row.exerciseId ?: return@mapNotNull null
-                (row.workoutId to baseId) to (row.weight ?: 0.0)
-            }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, weights) -> weights.max() }
-
-        val adherenceByWorkout: Map<Long, Int?> = allRows
-            .groupBy { it.workoutId }
-            .mapValues { (_, rows) ->
-                // Same warm-up rule as the prompt's adherence figure; back-offs are scored
-                // against the back-off RPE, so this map must match `rpeAdherence`.
-                val samples = rows
-                    .filter { row ->
-                        val baseId = row.baseExerciseId ?: row.exerciseId
-                        row.setId != null && promptEngine.isLoggedSet(
-                            isCompleted = row.setCompleted == true,
-                            weight = row.weight ?: 0.0,
-                            exMax = baseId?.let { exMaxBySessionExercise[row.workoutId to it] } ?: 0.0
-                        )
-                    }
-                    .map { row ->
-                        row.rpe to promptEngine.resolveSetTargetRpe(
-                            row.progressionStrategyJson,
-                            row.targetRpe,
-                            row.setNumber ?: 1
-                        )
-                    }
-                promptEngine.computeRpeAdherence(samples)?.percent
-            }
-
-        cleanupExpiredExportFiles()
-        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val csvFile = File(exportDir, "ironlog_export_latest.csv")
-        csvFile.bufferedWriter().use { writer ->
-            // No trailing `note` column: no screen could write set_inputs.note, so it was always empty.
-            writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock\n")
-
-            allRows.forEach { row ->
-                buildCsvLine(row, nameMap, adherenceByWorkout)?.let { writer.write(it) }
-            }
-        }
-        csvFile
-    }
-
     private fun scheduleGeneration() {
         generateJob?.cancel()
         generateJob = viewModelScope.launch(defaultDispatcher) {
@@ -446,7 +318,7 @@ class AiExportViewModel @Inject constructor(
     private fun buildPrompt(): Pair<String, Int> {
         val state = _uiState.value
         if (state.workouts.isEmpty()) return "" to 0
-        return promptEngine.generatePrompt(
+        return repository.generatePrompt(
             workouts = state.workouts,
             config = state.config,
             activeProgram = state.activeProgramContext,
@@ -463,7 +335,7 @@ class AiExportViewModel @Inject constructor(
         refreshForExport(rebuildPrompt = true)
         val prompt = _uiState.value.generatedPrompt
         if (prompt.isBlank()) return@guardPrivacy
-        copyPromptToClipboard(context, prompt)
+        repository.copyPromptToClipboard(prompt)
         _events.trySend(ExportEvent.ShowInfo("Prompt copied to clipboard"))
     }
 
@@ -476,34 +348,7 @@ class AiExportViewModel @Inject constructor(
             _events.trySend(ExportEvent.SharePrompt(prompt))
             return@guardPrivacy
         }
-        try {
-            val promptFile = withContext(ioDispatcher) {
-                cleanupExpiredExportFiles()
-                val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
-                File(exportDir, "ironlog_prompt_share.txt").apply { writeBytes(bytes) }
-            }
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                promptFile
-            )
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newUri(context.contentResolver, "IronLog AI Prompt", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            val chooserIntent = Intent.createChooser(shareIntent, "Share prompt").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            runCatching {
-                context.startActivity(chooserIntent)
-            }.onFailure {
-                _uiState.update { it.copy(errorMessage = "No app available to share prompt.") }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        repository.shareLargePrompt(bytes).onFailure { e ->
             _uiState.update { it.copy(errorMessage = e.message) }
         }
     }
@@ -514,34 +359,15 @@ class AiExportViewModel @Inject constructor(
         _events.trySend(ExportEvent.CopyAndOpenChatGpt(prompt))
     }
 
-
     fun onShareCsvClicked() = guardPrivacy(AiExportPendingAction.CSV) {
         refreshForExport(rebuildPrompt = false)
         _uiState.update { it.copy(isLoading = true) }
         try {
             val config = _uiState.value.config
             val range = config.dateRange ?: getDefaultDateRange()
-            val csvFile = generateCsvToFile(range.first, range.second)
-            val uri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                csvFile
-            )
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/csv"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newUri(context.contentResolver, "Workout log CSV", uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            repository.shareCsv(range.first, range.second).onFailure { e ->
+                _uiState.update { it.copy(errorMessage = e.message) }
             }
-            val chooserIntent = Intent.createChooser(shareIntent, "Export CSV").apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            runCatching {
-                context.startActivity(chooserIntent)
-            }.onFailure { e ->
-                _uiState.update { it.copy(errorMessage = "No app available to export CSV file.") }
-            }
-
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -556,7 +382,7 @@ class AiExportViewModel @Inject constructor(
     // ----------------------------------------------------------------------
 
     private fun today(): LocalDate =
-        Instant.ofEpochMilli(timeSource.wallClockMs())
+        Instant.ofEpochMilli(repository.timeSource.wallClockMs())
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
 
@@ -638,7 +464,6 @@ class AiExportViewModel @Inject constructor(
         updateConfig { it.copy(dateRange = start to end) }
     }
 
-
     fun toggleMetric(metric: MetricType) {
         updateConfig { config ->
             val newMetrics = if (metric in config.includedMetrics) {
@@ -659,7 +484,7 @@ class AiExportViewModel @Inject constructor(
         val pending = pendingPrivacyAction
         pendingPrivacyAction = null
         viewModelScope.launch {
-            userPrefsRepository.setHasSeenAiDisclaimer(true)
+            repository.setHasSeenAiDisclaimer(true)
             // A prompt generated before consent was never cached; the copy follows the consent.
             writePromptToCache(_uiState.value.generatedPrompt)
             pending?.invoke()
