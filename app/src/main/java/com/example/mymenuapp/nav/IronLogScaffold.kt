@@ -2,6 +2,9 @@ package com.example.mymenuapp.nav
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
@@ -24,6 +27,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,12 +42,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -49,16 +60,18 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.toRoute
+import com.composables.icons.lucide.Bell
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
+import com.example.mymenuapp.ui.components.LocalAppSnackbarHostState
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
-import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
@@ -76,7 +89,18 @@ import java.util.Locale
 private val DELETE_DIALOG_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val EMPTY_SCAFFOLD_STATE_FLOW = flowOf(ScaffoldUiState())
 private val EMPTY_LIVE_STATUS_FLOW = flowOf<LiveSessionStatus?>(null)
-private val FALSE_FLOW = flowOf(false)
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+internal fun shouldPromptNotificationRationale(
+    sdkInt: Int,
+    hasPermission: Boolean,
+    shouldShowRationale: Boolean
+): Boolean = sdkInt >= Build.VERSION_CODES.TIRAMISU && !hasPermission && shouldShowRationale
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,8 +126,12 @@ fun IronLogScaffold(navController: NavHostController) {
 
     val scaffoldTimerViewModel: ScaffoldTimerViewModel = hiltViewModel()
     val timerManager = scaffoldTimerViewModel.timerManager
+    val undoActionDispatcher = scaffoldTimerViewModel.undoActionDispatcher
     val onTimerAdd30 = remember(timerManager) { { timerManager.addTime(30) } }
     val onTimerSkip = remember(scaffoldTimerViewModel) { { scaffoldTimerViewModel.skipTimer() } }
+    val onTimerQuickAdjust = remember(scaffoldTimerViewModel) {
+        { deltaSeconds: Int -> scaffoldTimerViewModel.adjustTimer(deltaSeconds) }
+    }
     val onTimerPreset = remember(logViewModel, scaffoldTimerViewModel) {
         { seconds: Int ->
             if (logViewModel != null) logViewModel.startRestTimer(seconds)
@@ -115,6 +143,28 @@ fun IronLogScaffold(navController: NavHostController) {
     }
 
     val haptic = LocalHapticFeedback.current
+    val appSnackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(undoActionDispatcher, appSnackbarHostState) {
+        undoActionDispatcher.requests.collect { req ->
+            var performed = false
+            try {
+                val result = appSnackbarHostState.showSnackbar(
+                    message = req.message,
+                    actionLabel = req.actionLabel,
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    performed = true
+                    undoActionDispatcher.performUndo(req.actionId)
+                }
+            } finally {
+                if (!performed) {
+                    undoActionDispatcher.dismiss(req.actionId)
+                }
+            }
+        }
+    }
 
     val scaffoldStateFlow = remember(logViewModel) {
         logViewModel?.scaffoldUiState ?: EMPTY_SCAFFOLD_STATE_FLOW
@@ -141,20 +191,7 @@ fun IronLogScaffold(navController: NavHostController) {
         }?.distinctUntilChanged() ?: EMPTY_LIVE_STATUS_FLOW
     }
     val liveSessionStatus by liveStatusFlow.collectAsStateWithLifecycle(initialValue = null)
-    val isOnBuilderGraph = currentDestination?.hierarchy?.any {
-        it.hasRoute(Screen.ProgramOverview::class)
-    } == true
-    val builderEntry = remember(navBackStackEntry, isOnBuilderGraph) {
-        if (!isOnBuilderGraph) null
-        else runCatching { navController.getBackStackEntry<Screen.ProgramOverview>() }.getOrNull()
-    }
-    val builderViewModel: ProgramBuilderViewModel? =
-        builderEntry?.let { hiltViewModel<ProgramBuilderViewModel>(it) }
-    val builderNavHiddenFlow = remember(builderViewModel) {
-        builderViewModel?.uiState?.map { it.expandedDayId != null }?.distinctUntilChanged()
-            ?: FALSE_FLOW
-    }
-    val builderNavHidden by builderNavHiddenFlow.collectAsStateWithLifecycle(initialValue = false)
+
     val isOnEditExercise = currentDestination?.hierarchy?.any {
         it.hasRoute(Screen.EditExercise::class)
     } == true
@@ -167,34 +204,87 @@ fun IronLogScaffold(navController: NavHostController) {
     } == true && runCatching {
         navBackStackEntry?.toRoute<Screen.ExerciseLibrary>()?.isSelectionMode
     }.getOrNull() == true
+
+    val density = LocalDensity.current
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    val configuration = LocalConfiguration.current
+    val windowHeightDp = with(density) { windowHeightPx.toDp() }
+        .takeIf { it > 0.dp }
+        ?: configuration.screenHeightDp.dp
+    val effectiveViewportHeight = effectiveViewportHeightDp(windowHeightDp, density.fontScale)
+
     val showBottomBar = bottomNavVisible(
         isOnStandaloneScreen = isOnStandaloneScreen,
         isOnEditExercise = isOnEditExercise,
-        isOnBuilderGraph = isOnBuilderGraph,
-        builderNavHidden = builderNavHidden,
         isExerciseCardExpanded = scaffoldState.isExerciseCardExpanded,
         isExerciseSelection = isExerciseSelection,
-        isSessionFinished = scaffoldState.isSessionFinished
+        isSessionFinished = scaffoldState.isSessionFinished,
+        isNumpadOpen = scaffoldState.isNumpadOpen,
+        effectiveViewportHeight = effectiveViewportHeight
     )
 
-    // Android 13+ hides the rest-timer notification until the user grants it; ask at first run.
     val permissionContext = LocalContext.current
+    LifecycleResumeEffect(timerManager, scaffoldTimerViewModel) {
+        if (timerManager.timerState.value.isRunning) {
+            scaffoldTimerViewModel.ensureForegroundServiceRunning()
+        }
+        onPauseOrDispose { }
+    }
+
+    // Android 13+ skjuler hvile-notifikationen indtil tilladelsen gives; vis rationale ved behov og gem først i callback.
+    var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { }
-    val askedForNotificationPermission by scaffoldTimerViewModel.askedNotificationPermission
-        .collectAsStateWithLifecycle(initialValue = false)
-    LaunchedEffect(timerManager, askedForNotificationPermission) {
-        if (askedForNotificationPermission) return@LaunchedEffect
-        timerManager.timerState.first { it.isRunning }
+    ) {
         scaffoldTimerViewModel.setAskedNotificationPermission(true)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                permissionContext, Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
+    }
+    val askedForNotificationPermission by scaffoldTimerViewModel.askedNotificationPermission
+        .collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(timerManager, askedForNotificationPermission) {
+        if (askedForNotificationPermission != false) return@LaunchedEffect
+        timerManager.timerState.first { it.isRunning }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            scaffoldTimerViewModel.setAskedNotificationPermission(true)
+            return@LaunchedEffect
+        }
+        val hasPermission = ContextCompat.checkSelfPermission(
+            permissionContext,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasPermission) {
+            scaffoldTimerViewModel.setAskedNotificationPermission(true)
+            return@LaunchedEffect
+        }
+        val shouldShowRationale = permissionContext.findActivity()?.let { activity ->
+            ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        } == true
+        if (shouldPromptNotificationRationale(Build.VERSION.SDK_INT, hasPermission, shouldShowRationale)) {
+            showNotificationRationale = true
+        } else {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    if (showNotificationRationale) {
+        IronLogConfirmDialog(
+            title = "Rest timer notifications",
+            body = "Allow notifications so countdown and next-set alerts appear on your lock screen while you rest.",
+            confirmLabel = "Allow",
+            dismissLabel = "Not now",
+            destructive = false,
+            icon = Lucide.Bell,
+            onConfirm = {
+                showNotificationRationale = false
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            },
+            onDismiss = {
+                showNotificationRationale = false
+                scaffoldTimerViewModel.setAskedNotificationPermission(true)
+            }
+        )
     }
 
     var showEditConfirm by rememberSaveable { mutableStateOf(false) }
@@ -248,7 +338,10 @@ fun IronLogScaffold(navController: NavHostController) {
             onDismiss = { pendingDeleteEpochDay = null }
         )
     }
+
     val hazeState = remember { HazeState() }
+    val onLog = isOnWorkoutGraph
+    val useHaze = shouldUseBottomNavHaze(showBottomBar = showBottomBar, onLog = onLog)
 
     val selectedTab = when {
         currentDestination?.hierarchy?.any {
@@ -266,117 +359,136 @@ fun IronLogScaffold(navController: NavHostController) {
         else -> null
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
-                val isTimerRunning by remember(timerManager) {
-                    timerManager.timerState.map { it.isRunning }.distinctUntilChanged()
-                }.collectAsStateWithLifecycle(initialValue = timerManager.timerState.value.isRunning)
-                val isTimerPillVisible = scaffoldState.isNumpadOpen && isTimerRunning
-                val canFinish = scaffoldState.loggedSetCount > 0
-                val header = logTopBarHeader(
-                    isToday = scaffoldState.currentPageIsToday,
-                    periodization = scaffoldState.activeProgramPeriodization,
-                    date = scaffoldState.currentPageDate,
-                    dayType = scaffoldState.currentPageDayType,
-                    isEditingCompletedSession = scaffoldState.isEditingCompletedSession
-                )
+    CompositionLocalProvider(LocalAppSnackbarHostState provides appSnackbarHostState) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            snackbarHost = { IronLogSnackbarHost(hostState = appSnackbarHostState) },
+            topBar = {
+                if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
+                    val isTimerRunning by remember(timerManager) {
+                        timerManager.timerState.map { it.isRunning }.distinctUntilChanged()
+                    }.collectAsStateWithLifecycle(initialValue = timerManager.timerState.value.isRunning)
+                    val isTimerPillVisible = scaffoldState.isNumpadOpen && isTimerRunning
+                    val canFinish = scaffoldState.loggedSetCount > 0
+                    val header = logTopBarHeader(
+                        isToday = scaffoldState.currentPageIsToday,
+                        periodization = scaffoldState.activeProgramPeriodization,
+                        date = scaffoldState.currentPageDate,
+                        dayType = scaffoldState.currentPageDayType,
+                        isEditingCompletedSession = scaffoldState.isEditingCompletedSession
+                    )
 
-                WorkoutLogTopBar(
-                    title = header.title,
-                    subtitle = header.subtitle,
-                    state = scaffoldState,
-                    canFinish = canFinish,
-                    isTimerPillVisible = isTimerPillVisible,
-                    liveSessionStatus = liveSessionStatus.takeIf {
-                        scaffoldState.hasActiveWorkout && !scaffoldState.isSessionFinished
-                    },
-                    timerPill = {
-                        TopBarTimerPill(
-                            timerManager = timerManager,
-                            isNumpadOpen = scaffoldState.isNumpadOpen
-                        )
-                    },
-                    onSettingsClick = { navController.navigate(Screen.Settings) },
-                    onFinishClick = onFinishClick,
-                    onEditTargetsClick = { logViewModel.openTargetEditor() },
-                    onEditSetsClick = {
-                        if (scaffoldState.isEditingCompletedSession) {
-                            logViewModel.setEditCompletedSession(false)
-                        } else {
-                            showEditConfirm = true
-                        }
-                    },
-                    onDeleteClick = {
-                        pendingDeleteEpochDay = (
-                            scaffoldState.currentPageDate ?: logViewModel.uiMetaFlow.value.currentPageDate
-                        ).toEpochDay()
-                    }
-                )
-            }
-        },
-
-        bottomBar = {
-            Column {
-                WorkoutBottomChrome(
-                    logViewModel = logViewModel,
-                    scaffoldTimerViewModel = scaffoldTimerViewModel,
-                    timerManager = timerManager,
-                    scaffoldState = scaffoldState,
-                    showBottomBar = showBottomBar,
-                    onTimerAdd30 = onTimerAdd30,
-                    onTimerSkip = onTimerSkip,
-                    onTimerPreset = onTimerPreset,
-                    onFinishClick = onFinishClick
-                )
-                AnimatedVisibility(visible = showBottomBar) {
-                    BottomNavBar(
-                        selectedTab = selectedTab,
-                        onTabClick = { destination ->
-                            haptic.perform(TouchRole.TICK)
-                            if (destination == selectedTab) {
-                                navController.popBackStack(destination.route, inclusive = false)
-                            } else {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
+                    WorkoutLogTopBar(
+                        title = header.title,
+                        subtitle = header.subtitle,
+                        state = scaffoldState,
+                        canFinish = canFinish,
+                        isTimerPillVisible = isTimerPillVisible,
+                        liveSessionStatus = liveSessionStatus.takeIf {
+                            scaffoldState.hasActiveWorkout && !scaffoldState.isSessionFinished
+                        },
+                        timerPill = {
+                            TopBarTimerPill(
+                                timerManager = timerManager,
+                                isNumpadOpen = scaffoldState.isNumpadOpen,
+                                onClick = {
+                                    val date = scaffoldState.currentPageDate
+                                        ?: logViewModel.uiMetaFlow.value.currentPageDate
+                                    logViewModel.commitActiveInput(date)
                                 }
+                            )
+                        },
+                        onSettingsClick = { navController.navigate(Screen.Settings) },
+                        onFinishClick = onFinishClick,
+                        onEditTargetsClick = { logViewModel.openTargetEditor() },
+                        onEditSetsClick = {
+                            if (scaffoldState.isEditingCompletedSession) {
+                                logViewModel.setEditCompletedSession(false)
+                            } else {
+                                showEditConfirm = true
                             }
                         },
-                        hazeState = hazeState
+                        onDeleteClick = {
+                            pendingDeleteEpochDay = (
+                                scaffoldState.currentPageDate ?: logViewModel.uiMetaFlow.value.currentPageDate
+                            ).toEpochDay()
+                        }
                     )
                 }
+            },
+
+            bottomBar = {
+                Column {
+                    WorkoutBottomChrome(
+                        logViewModel = logViewModel,
+                        scaffoldTimerViewModel = scaffoldTimerViewModel,
+                        timerManager = timerManager,
+                        scaffoldState = scaffoldState,
+                        showBottomBar = showBottomBar,
+                        onTimerAdd30 = onTimerAdd30,
+                        onTimerSkip = onTimerSkip,
+                        onTimerPreset = onTimerPreset,
+                        onTimerQuickAdjust = onTimerQuickAdjust,
+                        onFinishClick = onFinishClick
+                    )
+                    AnimatedVisibility(visible = showBottomBar) {
+                        BottomNavBar(
+                            selectedTab = selectedTab,
+                            onTabClick = { destination ->
+                                haptic.perform(TouchRole.TICK)
+                                if (destination == selectedTab) {
+                                    navController.popBackStack(destination.route, inclusive = false)
+                                } else {
+                                    navController.navigate(destination.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                            hazeState = hazeState.takeIf { useHaze }
+                        )
+                    }
+                }
             }
-        }
-    ) { innerPadding ->
-        // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; øvrige skærme tegner under baren.
-        val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
-        val navPadding = if (onLog) innerPadding else PaddingValues(top = innerPadding.calculateTopPadding())
-        // Owner #35: the bottom bar can be animated away; the system inset still applies.
-        val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val navInsetFloor = if (onLog) {
-            (navigationBarInset - innerPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
-        } else 0.dp
-        CompositionLocalProvider(
-            LocalBottomBarPadding provides bottomBarContentPadding(
-                onLog = onLog,
-                showBottomBar = showBottomBar,
-                scaffoldBottomPadding = innerPadding.calculateBottomPadding(),
-                navigationBarInset = navigationBarInset
-            )
-        ) {
-            TrainingProgramNavHost(
-                navController = navController,
-                modifier = Modifier
-                    .hazeSource(hazeState)
-                    .padding(navPadding)
-                    .consumeWindowInsets(navPadding)
-                    .padding(bottom = navInsetFloor)
-            )
+        ) { innerPadding ->
+            // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; PostSessionFlashScreen og øvrige håndterer selv.
+            val padBottomInScaffold = onLog && !scaffoldState.isSessionFinished
+            val navPadding = if (padBottomInScaffold) {
+                innerPadding
+            } else {
+                PaddingValues(top = innerPadding.calculateTopPadding())
+            }
+            // Owner #35: the bottom bar can be animated away; the system inset still applies.
+            val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val navInsetFloor = if (padBottomInScaffold) {
+                (navigationBarInset - innerPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
+            } else 0.dp
+            CompositionLocalProvider(
+                LocalBottomBarPadding provides bottomBarContentPadding(
+                    onLog = onLog,
+                    showBottomBar = showBottomBar,
+                    scaffoldBottomPadding = innerPadding.calculateBottomPadding(),
+                    navigationBarInset = navigationBarInset
+                )
+            ) {
+                TrainingProgramNavHost(
+                    navController = navController,
+                    pendingDeepLinkHolder = scaffoldTimerViewModel.pendingDeepLinkHolder,
+                    hasActiveWorkout = scaffoldState.hasActiveWorkout,
+                    loggedSetCount = scaffoldState.loggedSetCount,
+                    appSnackbarHostState = appSnackbarHostState,
+                    onSaveAiCoachDraft = scaffoldTimerViewModel::saveAiCoachDraft,
+                    onConsumeAiCoachDraft = scaffoldTimerViewModel::consumeAiCoachDraft,
+                    modifier = Modifier
+                        .then(if (useHaze) Modifier.hazeSource(hazeState) else Modifier)
+                        .padding(navPadding)
+                        .consumeWindowInsets(navPadding)
+                        .padding(bottom = navInsetFloor)
+                )
+            }
         }
     }
 }
@@ -392,6 +504,7 @@ private fun WorkoutBottomChrome(
     onTimerAdd30: () -> Unit,
     onTimerSkip: () -> Unit,
     onTimerPreset: (Int) -> Unit,
+    onTimerQuickAdjust: (Int) -> Unit,
     onFinishClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -446,8 +559,12 @@ private fun WorkoutBottomChrome(
         }
     }
 
-    val finishBarVisible = logViewModel != null &&
-        finishBarVisible(scaffoldState.hasActiveWorkout, scaffoldState.loggedSetCount, scaffoldState.isNumpadOpen)
+    val finishVisible = logViewModel != null &&
+        finishBarVisible(
+            hasActiveWorkout = scaffoldState.hasActiveWorkout,
+            everySetLogged = scaffoldState.everySetLogged,
+            numpadOpen = scaffoldState.isNumpadOpen
+        )
     val restMode = restBarMode(
         isRunning = timerState.isRunning,
         doneSecondsAgo = restDoneSecondsAgo,
@@ -457,7 +574,7 @@ private fun WorkoutBottomChrome(
     )
     val bottomSlot = workoutBottomSlotContent(
         restMode = restMode,
-        finishVisible = finishBarVisible && !scaffoldState.isSessionFinished
+        finishVisible = finishVisible && !scaffoldState.isSessionFinished
     )
 
     WorkoutBottomSlot(
@@ -478,7 +595,8 @@ private fun WorkoutBottomChrome(
                 remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
                 applyNavigationPadding = !showBottomBar,
                 totalSeconds = timerState.totalSeconds,
-                doneSecondsAgo = (restMode as? RestBarMode.Finished)?.secondsAgo
+                doneSecondsAgo = (restMode as? RestBarMode.Finished)?.secondsAgo,
+                onQuickAdjust = onTimerQuickAdjust
             )
         },
         finishBar = {
@@ -492,9 +610,12 @@ private fun WorkoutBottomChrome(
     )
 }
 
-/** #92e: afslut-baren vises først efter første logget sæt og skjules, mens numpaden er åben. */
-internal fun finishBarVisible(hasActiveWorkout: Boolean, loggedSetCount: Int, numpadOpen: Boolean): Boolean =
-    hasActiveWorkout && loggedSetCount > 0 && !numpadOpen
+/** #145.2 / AP-12: afslut-baren vises først, når alle sæt er logget, og skjules ved åben numpad. */
+internal fun finishBarVisible(
+    hasActiveWorkout: Boolean,
+    everySetLogged: Boolean,
+    numpadOpen: Boolean
+): Boolean = hasActiveWorkout && everySetLogged && !numpadOpen
 
 /** UX-011: rapporten ejer hele skærmen; skallen tegner hverken top- eller bundbar. */
 internal fun appChromeVisible(isSessionFinished: Boolean): Boolean = !isSessionFinished

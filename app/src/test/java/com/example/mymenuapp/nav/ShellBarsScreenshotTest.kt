@@ -39,7 +39,6 @@ import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.IronLogTheme
-import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -78,9 +77,14 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
-    fun `bottom nav stays off settings backup and ai export`() {
+    fun `bottom nav stays off settings backup ai export and program overview`() {
         assertEquals(
-            listOf(Screen.Settings::class, Screen.Backup::class, Screen.AiExport::class),
+            listOf(
+                Screen.Settings::class,
+                Screen.Backup::class,
+                Screen.AiExport::class,
+                Screen.ProgramOverview::class
+            ),
             bottomNavHiddenScreens
         )
         assertFalse(
@@ -95,20 +99,48 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
-    fun `bottom nav keeps the builder and expanded card rules`() {
+    fun `bottom nav keeps the builder and height-adaptive expanded card rules`() {
         assertFalse(bottomNavVisible(false, true, false, false, false))
-        assertTrue(bottomNavVisible(false, false, true, false, false))
+        assertFalse(bottomNavVisible(false, false, true, false, false))
         assertFalse(bottomNavVisible(false, false, true, true, false))
-        assertFalse(bottomNavVisible(false, false, false, false, true))
+        // 873dp >= 620dp & numpad closed -> keeps bottom nav even when card is expanded
+        assertTrue(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = false,
+                effectiveViewportHeight = 873.dp
+            )
+        )
+        // numpad open or compact viewport < 620dp -> hides bottom nav when card is expanded
+        assertFalse(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = true,
+                effectiveViewportHeight = 873.dp
+            )
+        )
+        assertFalse(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = false,
+                effectiveViewportHeight = 436.dp
+            )
+        )
         assertTrue(bottomNavVisible(false, false, false, false, false))
     }
 
     @Test
-    fun `finish bar waits for the first logged set and hides while the numpad is open`() {
-        assertFalse(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 0, numpadOpen = false))
-        assertTrue(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 1, numpadOpen = false))
-        assertFalse(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 1, numpadOpen = true))
-        assertFalse(finishBarVisible(hasActiveWorkout = false, loggedSetCount = 3, numpadOpen = false))
+    fun `finish bar waits until every set is logged and hides while the numpad is open`() {
+        assertFalse(finishBarVisible(hasActiveWorkout = true, everySetLogged = false, numpadOpen = false))
+        assertTrue(finishBarVisible(hasActiveWorkout = true, everySetLogged = true, numpadOpen = false))
+        assertFalse(finishBarVisible(hasActiveWorkout = true, everySetLogged = true, numpadOpen = true))
+        assertFalse(finishBarVisible(hasActiveWorkout = false, everySetLogged = true, numpadOpen = false))
     }
 
     @Test
@@ -340,13 +372,11 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
-    fun `bottom nav destinations use distinct selected and unselected icons`() {
-        bottomNavItems.forEach { destination ->
-            assertTrue(
-                "${destination.label} skal have forskelligt valgt og uvalgt ikon",
-                destination.selectedIcon != destination.unselectedIcon
-            )
-        }
+    fun `bottom nav destinations use distinct Lucide icons`() {
+        assertEquals(
+            bottomNavItems.size,
+            bottomNavItems.map { it.icon }.distinct().size
+        )
     }
 
     @Test
@@ -408,6 +438,16 @@ class ShellBarsScreenshotTest {
         RootTopBarSample()
     }
 
+    @Test
+    fun `today active shell with bottom nav light`() = capture("shell-today-active-nav-light", dark = false) {
+        TodayActiveNavSample()
+    }
+
+    @Test
+    fun `today active shell with bottom nav dark`() = capture("shell-today-active-nav-dark", dark = true) {
+        TodayActiveNavSample()
+    }
+
     private fun capture(name: String, dark: Boolean, content: @Composable () -> Unit) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -426,6 +466,19 @@ class ShellBarsScreenshotTest {
             Spacer(Modifier.weight(1f))
             BottomNavBar(
                 selectedTab = selectedTab,
+                onTabClick = {},
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+
+    @Composable
+    private fun TodayActiveNavSample() {
+        Column(modifier = Modifier.fillMaxSize()) {
+            RootTopBarSample()
+            Spacer(Modifier.weight(1f))
+            BottomNavBar(
+                selectedTab = BottomNavDestination.Log,
                 onTabClick = {},
                 modifier = Modifier.fillMaxWidth()
             )

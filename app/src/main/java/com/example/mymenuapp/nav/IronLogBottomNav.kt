@@ -1,7 +1,7 @@
 package com.example.mymenuapp.nav
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -15,7 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -35,29 +37,43 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.reflect.KClass
 
+internal val ExpandedCardBottomNavMinHeight = 620.dp
+
 /** Routes that own the whole screen: the bottom bar is not drawn; the system inset still applies. */
 internal val bottomNavHiddenScreens: List<KClass<*>> = listOf(
     Screen.Settings::class,
     Screen.Backup::class,
-    Screen.AiExport::class
+    Screen.AiExport::class,
+    Screen.ProgramOverview::class
 )
+
+internal fun effectiveViewportHeightDp(windowHeightDp: Dp, fontScale: Float): Dp =
+    windowHeightDp / fontScale.coerceAtLeast(1f)
+
+internal fun shouldUseBottomNavHaze(
+    showBottomBar: Boolean,
+    onLog: Boolean,
+    sdkInt: Int = Build.VERSION.SDK_INT
+): Boolean = showBottomBar && !onLog && sdkInt >= Build.VERSION_CODES.S
 
 internal fun bottomNavVisible(
     isOnStandaloneScreen: Boolean,
     isOnEditExercise: Boolean,
-    isOnBuilderGraph: Boolean,
-    builderNavHidden: Boolean,
+    isOnBuilderGraph: Boolean = false,
+    builderNavHidden: Boolean = false,
     isExerciseCardExpanded: Boolean,
     isExerciseSelection: Boolean = false,
-    isSessionFinished: Boolean = false
+    isSessionFinished: Boolean = false,
+    isNumpadOpen: Boolean = false,
+    effectiveViewportHeight: Dp = ExpandedCardBottomNavMinHeight
 ): Boolean = when {
     // UX-005: øvelsesvalget i builderen er et fokusflow (DESIGN.md regel 10).
     isOnStandaloneScreen || isOnEditExercise || isExerciseSelection -> false
-    // UX-011: post-session-rapporten ejer hele skærmen.
-    isSessionFinished -> false
-    isOnBuilderGraph -> !builderNavHidden
-    // Owner #35: an expanded exercise card gives the space to the log grid.
-    else -> !isExerciseCardExpanded
+    // UX-011 / AP-28: post-session-rapport og ProgramOverview ejer hele skærmen.
+    isSessionFinished || isOnBuilderGraph -> false
+    // AP-12 / #145.3: højde-adaptiv bundnav ved udfoldet øvelseskort; skjules ved numpad eller lav/skaleret højde.
+    isExerciseCardExpanded -> !isNumpadOpen && effectiveViewportHeight >= ExpandedCardBottomNavMinHeight
+    else -> true
 }
 
 // A hidden AnimatedVisibility bar leaves a 0-height slot, so innerPadding drops to 0;
@@ -81,111 +97,114 @@ internal fun BottomNavBar(
     modifier: Modifier = Modifier,
     hazeState: HazeState? = null
 ) {
-    BoxWithConstraints(modifier = modifier) {
-        val labelStyle = MaterialTheme.typography.labelSmall
-        val labelMeasurer = rememberTextMeasurer()
-        val labelMinFontSize = NavLabelMinFontSize
-        val density = LocalDensity.current
-        val labelBudgetPx = with(density) {
-            ((maxWidth - NavLabelSlotBudget) / bottomNavItems.size).toPx()
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val labelMeasurer = rememberTextMeasurer()
+    val labelMinFontSize = NavLabelMinFontSize
+    val density = LocalDensity.current
+    val containerWidthPx = LocalWindowInfo.current.containerSize.width
+    val configuration = LocalConfiguration.current
+    val containerWidthDp = with(density) { containerWidthPx.toDp() }
+        .takeIf { it > 0.dp }
+        ?: configuration.screenWidthDp.dp
+    val labelBudgetPx = with(density) {
+        ((containerWidthDp - NavLabelSlotBudget) / bottomNavItems.size).toPx()
+    }
+    val labelFontSize = remember(labelStyle, labelMinFontSize, labelBudgetPx, density.fontScale) {
+        sharedNavLabelFontSize(
+            labels = bottomNavItems.map { it.label },
+            maxFontSize = labelStyle.fontSize,
+            minFontSize = labelMinFontSize,
+            budgetPx = labelBudgetPx,
+            measureWidthPx = { text, fontSize ->
+                labelMeasurer.measure(
+                    text = AnnotatedString(text),
+                    style = labelStyle.copy(
+                        fontSize = fontSize,
+                        fontWeight = FontWeight(650),
+                        fontFeatureSettings = "tnum"
+                    ),
+                    maxLines = 1,
+                    softWrap = false
+                ).size.width.toFloat()
+            }
+        )
+    }
+    val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    val hairlineColor = CardHairline
+    val navSurface = CardContainer
+    val selectedIconColor = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else navigationBlue
+    val selectedTextColor = if (isDark) MaterialTheme.colorScheme.primary else navigationBlue
+    val indicatorColor = if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+    val navModifier = modifier
+        .then(
+            if (hazeState != null) {
+                Modifier.hazeEffect(
+                    state = hazeState,
+                    style = HazeMaterials.ultraThick(navSurface)
+                )
+            } else {
+                Modifier
+            }
+        )
+        .drawWithCache {
+            val stroke = 1.dp.toPx()
+            val y = stroke / 2f
+            val start = Offset(0f, y)
+            val end = Offset(size.width, y)
+            onDrawWithContent {
+                drawContent()
+                drawLine(
+                    color = hairlineColor,
+                    start = start,
+                    end = end,
+                    strokeWidth = stroke
+                )
+            }
         }
-        val labelFontSize = remember(labelStyle, labelMinFontSize, labelBudgetPx, density.fontScale) {
-            sharedNavLabelFontSize(
-                labels = bottomNavItems.map { it.label },
-                maxFontSize = labelStyle.fontSize,
-                minFontSize = labelMinFontSize,
-                budgetPx = labelBudgetPx,
-                measureWidthPx = { text, fontSize ->
-                    labelMeasurer.measure(
-                        text = AnnotatedString(text),
+    NavigationBar(
+        modifier = navModifier,
+        containerColor = if (hazeState != null) {
+            navSurface.copy(alpha = BottomNavHazeOverlayAlpha)
+        } else {
+            navSurface.copy(alpha = BottomNavOpaqueAlpha)
+        },
+        tonalElevation = 0.dp
+    ) {
+        bottomNavItems.forEach { destination ->
+            val isSelected = destination == selectedTab
+            NavigationBarItem(
+                selected = isSelected,
+                onClick = { onTabClick(destination) },
+                icon = {
+                    Icon(
+                        imageVector = destination.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = destination.label,
+                        // design-rules:allow GRID-4dp — R8:UI-007 2dp label inset prevents 1.3x edge clipping
+                        modifier = Modifier.padding(horizontal = 2.dp),
                         style = labelStyle.copy(
-                            fontSize = fontSize,
-                            fontWeight = FontWeight(650),
+                            fontSize = labelFontSize,
+                            fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,
                             fontFeatureSettings = "tnum"
                         ),
                         maxLines = 1,
-                        softWrap = false
-                    ).size.width.toFloat()
-                }
-            )
-        }
-        val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
-        val hairlineColor = CardHairline
-        val navSurface = CardContainer
-        val selectedIconColor = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else navigationBlue
-        val selectedTextColor = if (isDark) MaterialTheme.colorScheme.primary else navigationBlue
-        val indicatorColor = if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
-        val navModifier = Modifier
-            .then(
-                if (hazeState != null) {
-                    Modifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.ultraThick(navSurface)
+                        softWrap = false,
+                        overflow = TextOverflow.Visible
                     )
-                } else {
-                    Modifier
-                }
-            )
-            .drawWithCache {
-                val stroke = 1.dp.toPx()
-                val y = stroke / 2f
-                val start = Offset(0f, y)
-                val end = Offset(size.width, y)
-                onDrawWithContent {
-                    drawContent()
-                    drawLine(
-                        color = hairlineColor,
-                        start = start,
-                        end = end,
-                        strokeWidth = stroke
-                    )
-                }
-            }
-        NavigationBar(
-            modifier = navModifier,
-            containerColor = if (hazeState != null) {
-                navSurface.copy(alpha = BottomNavHazeOverlayAlpha)
-            } else {
-                navSurface.copy(alpha = BottomNavOpaqueAlpha)
-            },
-            tonalElevation = 0.dp
-        ) {
-            bottomNavItems.forEach { destination ->
-                val isSelected = destination == selectedTab
-                NavigationBarItem(
-                    selected = isSelected,
-                    onClick = { onTabClick(destination) },
-                    icon = {
-                        Icon(
-                            imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = destination.label,
-                            // design-rules:allow GRID-4dp — R8:UI-007 2dp label inset prevents 1.3x edge clipping
-                            modifier = Modifier.padding(horizontal = 2.dp),
-                            style = labelStyle.copy(
-                                fontSize = labelFontSize,
-                                fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Visible
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = selectedIconColor,
-                        selectedTextColor = selectedTextColor,
-                        indicatorColor = indicatorColor,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = selectedIconColor,
+                    selectedTextColor = selectedTextColor,
+                    indicatorColor = indicatorColor,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
+            )
         }
     }
 }
@@ -209,9 +228,9 @@ internal fun sharedNavLabelFontSize(
     return minFontSize
 }
 
-private const val BottomNavOpaqueAlpha = 0.96f
-private const val BottomNavHazeOverlayAlpha = 0.85f
+internal const val BottomNavOpaqueAlpha = 0.98f
+internal const val BottomNavHazeOverlayAlpha = 0.94f
 
-/** Bredde uden for labels: M3-barens kant og 8 dp mellem fem faner plus 2 dp luft på hver side af hver label (≈ 68 dp). */
+/** Bredde uden for labels: M3-barens kant og 8 dp mellem faner plus 2 dp luft på hver side af hver label. */
 private val NavLabelSlotBudget = 72.dp
 private const val LabelFontStepSp = 0.5f

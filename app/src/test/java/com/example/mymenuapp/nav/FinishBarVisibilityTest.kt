@@ -4,26 +4,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Baren findes først efter første logget sæt og skjules, mens numpaden dækker bunden (#92e). */
+/** AP-12 / Ejer #145.2: baren vises først når ALLE sæt er logget, og skjules mens numpaden er åben. */
 class FinishBarVisibilityTest {
 
     @Test
-    fun `bar is hidden before the first logged set`() {
-        assertFalse(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 0, numpadOpen = false))
+    fun `bar is hidden before every set is logged`() {
+        assertFalse(finishBarVisible(hasActiveWorkout = true, everySetLogged = false, numpadOpen = false))
     }
 
     @Test
     fun `bar is hidden while the numpad covers the bottom`() {
-        assertFalse(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 1, numpadOpen = true))
+        assertFalse(finishBarVisible(hasActiveWorkout = true, everySetLogged = true, numpadOpen = true))
     }
 
     @Test
-    fun `bar appears after the first logged set`() {
-        assertTrue(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 1, numpadOpen = false))
+    fun `bar appears only once every set is logged`() {
+        assertTrue(finishBarVisible(hasActiveWorkout = true, everySetLogged = true, numpadOpen = false))
     }
 
     @Test
     fun `bar stays hidden without an active workout`() {
-        assertFalse(finishBarVisible(hasActiveWorkout = false, loggedSetCount = 3, numpadOpen = false))
+        assertFalse(finishBarVisible(hasActiveWorkout = false, everySetLogged = true, numpadOpen = false))
     }
 }
