@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.IronLog" parent="android:Theme.Material.NoActionBar" />
+
+    <style name="Theme.IronLog.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#121418</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.IronLog</item>
+    </style>
+</resources>

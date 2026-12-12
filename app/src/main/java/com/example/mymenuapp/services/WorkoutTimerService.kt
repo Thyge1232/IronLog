@@ -25,16 +25,23 @@ import androidx.core.app.NotificationCompat
 import com.example.mymenuapp.MainActivity
 import com.example.mymenuapp.R
 import com.example.mymenuapp.ui.components.formatRpe
-import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.formatSetSummary
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private data class TimerNotificationKey(
+    val isRunning: Boolean,
+    val deadline: Long,
+)
 
 @AndroidEntryPoint
 class WorkoutTimerService : Service() {
@@ -52,7 +59,7 @@ class WorkoutTimerService : Service() {
     private var isVibrateEnabled = true
     private var vibratorOverride: Vibrator? = null
 
-    // Extras for the upcoming set arrive only with ACTION_START.
+    // Extras for the upcoming set arrive with ACTION_START; preserved across +30s restarts.
     private var nextSet: NextSetInfo? = null
     private var activeForegroundId: Int? = null
     private val notificationPendingIntents by lazy { NotificationPendingIntents.create(this) }
@@ -61,15 +68,17 @@ class WorkoutTimerService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus = false
     private var duckJob: Job? = null
+    private var beepJob: Job? = null
 
     private val finishedNotification by lazy {
         FinishedRestNotification(
             scope = serviceScope,
             lingerMs = FINISH_LINGER_MS,
             isRunning = { timerManager.timerState.value.isRunning },
+            awaitBeforeTeardown = { beepJob?.join() },
             tearDown = {
                 activeForegroundId = null
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopForeground(STOP_FOREGROUND_DETACH)
                 stopSelf()
             },
         )
@@ -78,9 +87,12 @@ class WorkoutTimerService : Service() {
     companion object {
         private const val TAG = "WorkoutTimerService"
         private const val NOTIFICATION_ID = 142
-        private const val DONE_NOTIFICATION_ID = 143
+        internal const val DONE_NOTIFICATION_ID = 143
+        internal const val ACTION_START = "ACTION_START"
         internal const val CHANNEL_ID = "workout_timer_channel"
-        internal const val DONE_CHANNEL_ID = "workout_timer_done_channel"
+        internal const val DONE_CHANNEL_ID_V2 = "workout_timer_done_v2"
+        internal const val LEGACY_DONE_CHANNEL_ID = "workout_timer_done_channel"
+        internal const val DONE_TIMEOUT_MS = 180_000L
         private const val MUTE_DURATION_MS = 2500L
         internal const val FINISH_LINGER_MS = 3_000L
         private const val BEEP_VOLUME = 100
@@ -95,6 +107,10 @@ class WorkoutTimerService : Service() {
         internal const val EXTRA_WEIGHT_KG = "WEIGHT_KG"
         internal const val EXTRA_REPS = "REPS"
         internal const val EXTRA_RPE = "RPE"
+
+        fun dismissFinishedNotification(context: Context) {
+            context.getSystemService(NotificationManager::class.java)?.cancel(DONE_NOTIFICATION_ID)
+        }
     }
 
     override fun onCreate() {
@@ -118,30 +134,34 @@ class WorkoutTimerService : Service() {
 
         serviceScope.launch {
             var wasRunning = false
-            timerManager.timerState.collect { state ->
-                if (state.isRunning) {
-                    if (!wasRunning) abandonAudioFocus()
-                    wasRunning = true
-                    finishedNotification.onRestarted()
-                    updateNotification(state.secondsRemaining)
-                } else if (wasRunning) {
-                    wasRunning = false
-                    // A rest started in between owns the service now; onDestroy would stop it.
-                    if (!timerManager.timerState.value.isRunning) {
-                        if (timerManager.hasExpired()) {
-                            // "Rest over" stays readable for 3s; +30s inside the window cancels the teardown.
-                            updateNotification(0)
-                            finishedNotification.onFinished()
-                        } else {
-                            // Skipped or stopped early: no "Rest over" and no 3s window to keep alive.
-                            abandonAudioFocus()
-                            activeForegroundId = null
-                            stopForeground(STOP_FOREGROUND_REMOVE)
-                            stopSelf()
+            timerManager.timerState
+                .map { state -> state to TimerNotificationKey(state.isRunning, timerManager.deadline) }
+                .distinctUntilChangedBy { (_, key) -> key }
+                .collect { (state, _) ->
+                    if (state.isRunning) {
+                        if (!wasRunning) abandonAudioFocus()
+                        wasRunning = true
+                        finishedNotification.onRestarted()
+                        updateNotification(state.secondsRemaining)
+                    } else if (wasRunning) {
+                        wasRunning = false
+                        // A rest started in between owns the service now; teardown would stop it.
+                        if (!timerManager.timerState.value.isRunning) {
+                            if (timerManager.hasExpired()) {
+                                updateNotification(0)
+                                finishedNotification.onFinished()
+                            } else {
+                                // Skipped or stopped early: remove notification immediately.
+                                abandonAudioFocus()
+                                activeForegroundId = null
+                                stopForeground(STOP_FOREGROUND_REMOVE)
+                                getSystemService(NotificationManager::class.java)
+                                    ?.cancel(DONE_NOTIFICATION_ID)
+                                stopSelf()
+                            }
                         }
                     }
                 }
-            }
         }
     }
 
@@ -192,7 +212,8 @@ class WorkoutTimerService : Service() {
     // ToneGenerator bygges og frigives per bip: en delt instans ville reservere en audio-session
     // hvert par minutter, og konstruktøren kaster, hvis lydhardwaren er optaget.
     private fun playBeep() {
-        serviceScope.launch(Dispatchers.IO) {
+        beepJob?.cancel()
+        beepJob = serviceScope.launch(Dispatchers.IO) {
             val tone = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME) }
                 .onFailure { Log.w(TAG, "Beep failed", it) }
                 .getOrNull() ?: return@launch
@@ -249,18 +270,20 @@ class WorkoutTimerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            "ACTION_START" -> {
-                val seconds = intent.getIntExtra("SECONDS", 120)
-                nextSet = intent.readNextSet()
-                val totalSeconds = if (::timerManager.isInitialized && timerManager.timerState.value.totalSeconds > 0) {
-                    timerManager.timerState.value.totalSeconds
+            ACTION_START -> {
+                val fallbackSeconds = if (::timerManager.isInitialized && timerManager.timerState.value.secondsRemaining > 0) {
+                    timerManager.timerState.value.secondsRemaining
                 } else {
-                    seconds
+                    ADD_30_SECONDS
+                }
+                val seconds = intent.getIntExtra("SECONDS", fallbackSeconds)
+                val incomingNextSet = intent.readNextSet()
+                if (incomingNextSet != null || intent.hasExtra("SECONDS")) {
+                    nextSet = incomingNextSet
                 }
                 val notification = buildNotification(
                     this,
                     seconds = seconds,
-                    totalSeconds = totalSeconds,
                     nextSet = nextSet,
                     restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
                     pendingIntents = notificationPendingIntents,
@@ -273,15 +296,16 @@ class WorkoutTimerService : Service() {
                     return START_NOT_STICKY
                 }
             }
-            "ACTION_ADD_30S" -> {
+            WorkoutTimerActionReceiver.ACTION_ADD_30S -> {
                 abandonAudioFocus()
                 if (::timerManager.isInitialized) timerManager.addTime(ADD_30_SECONDS)
             }
-            "ACTION_SKIP" -> {
+            WorkoutTimerActionReceiver.ACTION_SKIP -> {
                 abandonAudioFocus()
                 if (::timerManager.isInitialized) timerManager.stopTimer()
                 activeForegroundId = null
                 stopForeground(STOP_FOREGROUND_REMOVE)
+                getSystemService(NotificationManager::class.java)?.cancel(DONE_NOTIFICATION_ID)
                 stopSelf()
             }
         }
@@ -289,15 +313,9 @@ class WorkoutTimerService : Service() {
     }
 
     private fun updateNotification(seconds: Int) {
-        val totalSeconds = if (::timerManager.isInitialized) {
-            timerManager.timerState.value.totalSeconds
-        } else {
-            0
-        }
         val notification = buildNotification(
             this,
             seconds = seconds,
-            totalSeconds = totalSeconds,
             nextSet = nextSet,
             restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
             pendingIntents = notificationPendingIntents,
@@ -311,13 +329,15 @@ class WorkoutTimerService : Service() {
         }
     }
 
-    // Wall-clock end of the rest for the chronometer: the elapsed-realtime deadline carried over
-    // to wall clock here, in one place; falls back to the whole seconds if no live deadline exists.
-    private fun restEndsAtWallClockMs(seconds: Int): Long? {
-        if (seconds <= 0) return null
+    // Wall-clock timestamp for the chronometer: countdown end when running, expiry time at 0.
+    private fun restEndsAtWallClockMs(seconds: Int): Long {
         val nowWall = if (::timeSource.isInitialized) timeSource.wallClockMs() else System.currentTimeMillis()
         val nowElapsed = if (::timeSource.isInitialized) timeSource.elapsedRealtimeMs() else SystemClock.elapsedRealtime()
-        val leftMs = if (::timerManager.isInitialized) timerManager.deadline - nowElapsed else 0L
+        val deadline = if (::timerManager.isInitialized) timerManager.deadline else 0L
+        if (seconds <= 0) {
+            return if (deadline != 0L) nowWall + (deadline - nowElapsed) else nowWall
+        }
+        val leftMs = deadline - nowElapsed
         return nowWall + if (leftMs > 0L) leftMs else seconds * 1000L
     }
 
@@ -360,9 +380,9 @@ class WorkoutTimerService : Service() {
             0
         }
 
+    // Never call stopForeground(STOP_FOREGROUND_REMOVE) here: detached ID 143 must outlive stopSelf().
     override fun onDestroy() {
         activeForegroundId = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
         serviceScope.cancel()
         abandonAudioFocus()
         super.onDestroy()
@@ -405,7 +425,10 @@ internal data class NotificationPendingIntents(
             openSet = PendingIntent.getActivity(
                 context,
                 3,
-                Intent(context, MainActivity::class.java),
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra(MainActivity.EXTRA_FOCUS_ACTIVE_WORKOUT, true)
+                },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             ),
         )
@@ -424,22 +447,33 @@ internal data class NextSetInfo(
 internal fun buildNotification(
     context: Context,
     seconds: Int,
-    totalSeconds: Int,
+    @Suppress("UNUSED_PARAMETER") totalSeconds: Int = 0,
     nextSet: NextSetInfo?,
     restEndsAtWallClockMs: Long? = null,
     pendingIntents: NotificationPendingIntents = NotificationPendingIntents.create(context),
 ): Notification {
     val isResting = seconds > 0
-    val go = if (isResting) null else nextSet?.let(::goText)
-    // The chronometer shows the time, so the text is only the label.
-    val contentText = go ?: if (isResting) "Rest" else null
+    val exerciseName = nextSet?.exerciseName?.trim()?.takeIf { it.isNotEmpty() }
+    val title = when {
+        isResting && exerciseName != null -> "Resting · $exerciseName"
+        isResting -> "Resting"
+        exerciseName != null -> "Rest over — $exerciseName"
+        else -> "Rest over"
+    }
+    val contentText = if (isResting) {
+        nextSet?.let { formatNextSetLine("Up next", it) } ?: "Rest"
+    } else {
+        nextSet?.let { formatNextSetLine("Go", it) }
+    }
+
     val builder = NotificationCompat.Builder(
         context,
-        if (isResting) WorkoutTimerService.CHANNEL_ID else WorkoutTimerService.DONE_CHANNEL_ID
+        if (isResting) WorkoutTimerService.CHANNEL_ID else WorkoutTimerService.DONE_CHANNEL_ID_V2
     )
-        .setContentTitle(if (isResting) "IronLog" else "Rest over")
+        .setContentTitle(title)
         .setContentText(contentText)
-        .setSmallIcon(R.drawable.ic_rest_timer)
+        .setSmallIcon(R.drawable.ic_notif_timer)
+        .setContentIntent(pendingIntents.openSet)
         .setOnlyAlertOnce(true)
         .setOngoing(isResting)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -452,36 +486,37 @@ internal fun buildNotification(
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
         }
-    }
-
-    if (!isResting) {
-        builder.setContentIntent(pendingIntents.openSet)
-        builder.addAction(android.R.drawable.ic_menu_edit, "Open set", pendingIntents.openSet)
-    }
-    builder.addAction(android.R.drawable.ic_input_add, "+30s", pendingIntents.add)
-    if (isResting) {
-        if (totalSeconds > 0) {
-            builder.setProgress(totalSeconds, (totalSeconds - seconds).coerceIn(0, totalSeconds), false)
+    } else {
+        builder.setAutoCancel(true)
+            .setTimeoutAfter(WorkoutTimerService.DONE_TIMEOUT_MS)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(false)
+        if (restEndsAtWallClockMs != null) {
+            builder.setWhen(restEndsAtWallClockMs)
         }
-        builder.addAction(android.R.drawable.ic_media_next, "Skip rest", pendingIntents.skip)
+        builder.addAction(R.drawable.ic_notif_timer, "Open set", pendingIntents.openSet)
+    }
+    builder.addAction(R.drawable.ic_notif_plus_30, "+30s", pendingIntents.add)
+    if (isResting) {
+        builder.addAction(R.drawable.ic_notif_skip, "Skip rest", pendingIntents.skip)
     }
     return builder.build()
 }
 
-private fun goText(nextSet: NextSetInfo): String? {
-    val name = nextSet.exerciseName.trim()
-    if (name.isEmpty()) return null
-    val setLabel = when {
-        !nextSet.isBackoff -> "set ${nextSet.setNumber}"
-        nextSet.setNumber <= 1 -> "top set ${nextSet.setNumber}"
-        else -> "back-off ${nextSet.setNumber}"
-    }
+private fun formatNextSetLine(prefix: String, nextSet: NextSetInfo): String? {
+    if (nextSet.exerciseName.trim().isEmpty()) return null
+    val summary = formatSetSummary(
+        weight = nextSet.weightKg.takeIf { it > 0.0 },
+        reps = nextSet.reps.toString(),
+    )
     val rpe = nextSet.rpe?.let { " @ ${formatRpe(it)}" }.orEmpty()
-    return "Go: $name · $setLabel · ${formatWeight(nextSet.weightKg)} × ${nextSet.reps}$rpe"
+    return "$prefix: Set ${nextSet.setNumber} · $summary$rpe"
 }
 
 internal fun createNotificationChannels(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java)
+    manager.deleteNotificationChannel(WorkoutTimerService.LEGACY_DONE_CHANNEL_ID)
     manager.createNotificationChannel(
         NotificationChannel(
             WorkoutTimerService.CHANNEL_ID,
@@ -491,10 +526,14 @@ internal fun createNotificationChannels(context: Context) {
     )
     manager.createNotificationChannel(
         NotificationChannel(
-            WorkoutTimerService.DONE_CHANNEL_ID,
+            WorkoutTimerService.DONE_CHANNEL_ID_V2,
             "Rest over",
             NotificationManager.IMPORTANCE_HIGH
-        ).apply { description = "Alerts when the rest timer finishes" }
+        ).apply {
+            description = "Alerts when the rest timer finishes"
+            setSound(null, null)
+            enableVibration(false)
+        }
     )
 }
 

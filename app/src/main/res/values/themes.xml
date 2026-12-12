@@ -2,4 +2,17 @@
 <resources>
 
     <style name="Theme.IronLog" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.IronLog.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#F4F6F9</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.IronLog</item>
+    </style>
+
+    <string name="shortcut_today_short">Today</string>
+    <string name="shortcut_today_long">Today\'s Workout</string>
+    <string name="shortcut_bodyweight_short">Bodyweight</string>
+    <string name="shortcut_bodyweight_long">Log Bodyweight</string>
+    <string name="shortcut_ai_coach_short">AI Coach</string>
+    <string name="shortcut_ai_coach_long">AI Coach</string>
 </resources>
