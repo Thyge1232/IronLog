@@ -35,10 +35,15 @@ class SettingsViewModelTest {
         hasSeenAiDisclaimer = false
     )
 
-    private fun repository(prefs: UserPreferences, backupAt: Long?): UserPreferencesRepository {
+    private fun repository(
+        prefs: UserPreferences,
+        backupAt: Long?,
+        askedNotificationPermission: Boolean = false
+    ): UserPreferencesRepository {
         val repo = mockk<UserPreferencesRepository>(relaxed = true)
         every { repo.userPreferencesFlow } returns flowOf(prefs)
         every { repo.lastBackupAt } returns flowOf(backupAt)
+        every { repo.askedNotificationPermission } returns flowOf(askedNotificationPermission)
         return repo
     }
 
@@ -55,9 +60,12 @@ class SettingsViewModelTest {
                 themeMode = ThemeMode.DARK,
                 lastBackupAt = 1_700_000_000_000L,
                 isTimerVibrateEnabled = false,
-                keepScreenAwakeDuringWorkout = true
+                keepScreenAwakeDuringWorkout = true,
+                plate25KgEnabled = true,
+                plate125KgEnabled = false
             ),
-            backupAt = 1_700_000_000_000L
+            backupAt = 1_700_000_000_000L,
+            askedNotificationPermission = true
         )
         val vm = SettingsViewModel(repo, testDispatcher)
         backgroundScope.launch { vm.uiState.collect {} }
@@ -68,8 +76,11 @@ class SettingsViewModelTest {
         assertEquals(true, vm.uiState.value.isTimerBeepEnabled)
         assertEquals(false, vm.uiState.value.isTimerVibrateEnabled)
         assertEquals(true, vm.uiState.value.keepScreenAwakeDuringWorkout)
+        assertEquals(true, vm.uiState.value.plate25KgEnabled)
+        assertEquals(false, vm.uiState.value.plate125KgEnabled)
         assertEquals(ThemeMode.DARK, vm.uiState.value.themeMode)
         assertEquals(1_700_000_000_000L, vm.uiState.value.lastBackupAt)
+        assertEquals(true, vm.uiState.value.askedNotificationPermission)
     }
 
     @Test
@@ -128,4 +139,32 @@ class SettingsViewModelTest {
         vm.setKeepScreenAwakeDuringWorkout(true)
         coVerify { repo.setKeepScreenAwakeDuringWorkout(true) }
     }
+
+    @Test
+    fun `plate toggles delegate to the repository`() = runTest(testDispatcher) {
+        val repo = repository(prefs(), null)
+        val vm = SettingsViewModel(repo, testDispatcher)
+
+        vm.setPlate25KgEnabled(true)
+        vm.setPlate125KgEnabled(false)
+
+        coVerify { repo.setPlate25KgEnabled(true) }
+        coVerify { repo.setPlate125KgEnabled(false) }
+    }
+
+    @Test
+    fun `updateTimerNotificationsEnabled updates uiState and markNotificationPermissionAsked persists`() =
+        runTest(testDispatcher) {
+            val repo = repository(prefs(), null)
+            val vm = SettingsViewModel(repo, testDispatcher)
+            backgroundScope.launch { vm.uiState.collect {} }
+            advanceUntilIdle()
+
+            assertEquals(true, vm.uiState.value.areTimerNotificationsEnabled)
+            vm.updateTimerNotificationsEnabled(false)
+            assertEquals(false, vm.uiState.value.areTimerNotificationsEnabled)
+
+            vm.markNotificationPermissionAsked()
+            coVerify { repo.setAskedNotificationPermission(true) }
+        }
 }

@@ -451,6 +451,7 @@ internal class AiExportPatchHandler(
 }
 
 fun AiExportViewModel.onImportTextChanged(text: String) {
+    saveImportDraftText(text)
     _uiState.update { it.copy(importedRawText = text) }
 }
 
@@ -502,6 +503,7 @@ fun AiExportViewModel.applySelectedActions() {
             val undo = patchHandler.applyActions(actionsToApply)
             lastImportUndo = undo
             patchHandler.saveImportUndo(undo)
+            saveImportDraftText("")
             _uiState.update {
                 it.copy(
                     importConfirmation = importConfirmationText(actionsToApply.size),

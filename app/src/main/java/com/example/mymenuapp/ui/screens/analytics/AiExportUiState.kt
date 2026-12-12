@@ -17,6 +17,7 @@ import kotlinx.serialization.Serializable
 sealed class ExportEvent {
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
     data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
+    data class SharePrompt(val prompt: String) : ExportEvent()
     data class ShowInfo(val message: String) : ExportEvent()
     data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent()
 
@@ -55,7 +56,8 @@ data class AiExportUiState(
     val isAnalyzing: Boolean = false,
     val isImporting: Boolean = false,
     /** Confirmation for the last applied AI import while its undo is still stored; null otherwise. */
-    val importConfirmation: String? = null
+    val importConfirmation: String? = null,
+    val hasPendingImportDraft: Boolean = false
 )
 
 @Serializable

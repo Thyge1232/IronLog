@@ -1,15 +1,18 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -25,21 +28,29 @@ class AiExportOpenInMenuTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val today = LocalDate.of(2026, 3, 4)
+
     private fun setExportSurface(
+        dateRange: Pair<LocalDate, LocalDate>? = today.minusWeeks(4) to today,
+        onSharePrompt: () -> Unit = {},
         onChatGpt: () -> Unit = {},
         onGemini: () -> Unit = {},
+        onCopyPrompt: () -> Unit = {},
         onExportCsv: () -> Unit = {}
     ) {
         compose.setContent {
             IronLogTheme {
                 AiExportScreenContent(
                     uiState = AiExportUiState(
-                        today = LocalDate.of(2026, 3, 4),
+                        today = today,
+                        config = ExportConfig(dateRange = dateRange),
                         generatedPrompt = "Bench Press 100 kg x 5"
                     ),
                     initialTab = 0,
+                    onSharePrompt = onSharePrompt,
                     onChatGpt = onChatGpt,
                     onGemini = onGemini,
+                    onCopyPrompt = onCopyPrompt,
                     onExportCsv = onExportCsv
                 )
             }
@@ -47,65 +58,61 @@ class AiExportOpenInMenuTest {
     }
 
     @Test
-    fun `surface has copy prompt and open in while brands live in the menu`() {
+    fun `export footer exposes Share prompt primary CTA and ChatGPT Gemini Copy quick chips`() {
+        var shareClicks = 0
         var chatGptClicks = 0
         var geminiClicks = 0
+        var copyClicks = 0
         setExportSurface(
+            onSharePrompt = { shareClicks++ },
             onChatGpt = { chatGptClicks++ },
-            onGemini = { geminiClicks++ }
+            onGemini = { geminiClicks++ },
+            onCopyPrompt = { copyClicks++ }
         )
 
-        compose.onNodeWithText("Copy prompt").assertIsDisplayed()
-        compose.onNodeWithText("Open in…").assertIsDisplayed()
-        compose.onAllNodesWithText("ChatGPT").assertCountEquals(0)
-        compose.onAllNodesWithText("Gemini").assertCountEquals(0)
+        compose.onNodeWithText("Share prompt…").assertIsDisplayed().performClick()
+        assertEquals(1, shareClicks)
 
-        compose.onNodeWithText("Open in…").performClick()
-        compose.onNodeWithText("ChatGPT").assertIsDisplayed().performClick()
+        compose.onNodeWithText("ChatGPT").assertIsDisplayed().assertHasClickAction().performClick()
         assertEquals(1, chatGptClicks)
-        compose.onAllNodesWithText("ChatGPT").assertCountEquals(0)
 
-        compose.onNodeWithText("Open in…").performClick()
-        compose.onNodeWithText("Gemini").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Gemini").assertIsDisplayed().assertHasClickAction().performClick()
         assertEquals(1, geminiClicks)
-        compose.onAllNodesWithText("Gemini").assertCountEquals(0)
+
+        compose.onNodeWithText("Copy").assertIsDisplayed().assertHasClickAction().performClick()
+        assertEquals(1, copyClicks)
     }
 
     @Test
-    fun `no brand button is placed directly on the export surface`() {
+    fun `quick export chips sit on one row at uniform height`() {
         setExportSurface()
 
-        compose.onAllNodesWithText("ChatGPT").assertCountEquals(0)
-        compose.onAllNodesWithText("Gemini").assertCountEquals(0)
+        val chatGpt = compose.onNodeWithText("ChatGPT").getUnclippedBoundsInRoot()
+        val gemini = compose.onNodeWithText("Gemini").getUnclippedBoundsInRoot()
+        val copy = compose.onNodeWithText("Copy").getUnclippedBoundsInRoot()
 
-        compose.onNodeWithText("Open in…").performClick()
-        compose.onNodeWithText("ChatGPT").assertHasClickAction()
-        compose.onNodeWithText("Gemini").assertHasClickAction()
+        assertEquals(chatGpt.top.value.toDouble(), gemini.top.value.toDouble(), 0.5)
+        assertEquals(chatGpt.top.value.toDouble(), copy.top.value.toDouble(), 0.5)
+        assertEquals(chatGpt.height.value.toDouble(), copy.height.value.toDouble(), 0.5)
     }
 
     @Test
-    fun `the two footer actions sit on one row at one height`() {
-        setExportSurface()
-
-        val copy = compose.onNodeWithText("Copy prompt").getUnclippedBoundsInRoot()
-        val openIn = compose.onNodeWithText("Open in…").getUnclippedBoundsInRoot()
-
-        // DS-019: the 188 dp footer became one 56 dp row; a 48 dp pill beside it read as a mistake.
-        assertEquals(copy.top.value.toDouble(), openIn.top.value.toDouble(), 0.5)
-        assertEquals(copy.height.value.toDouble(), openIn.height.value.toDouble(), 0.5)
-    }
-
-    @Test
-    fun `the csv export sits in the menu, so the footer keeps two actions`() {
+    fun `raw data export csv lives at the bottom of the export list`() {
         var csvClicks = 0
         setExportSurface(onExportCsv = { csvClicks++ })
 
-        compose.onAllNodesWithText("Export CSV").assertCountEquals(0)
-
-        compose.onNodeWithText("Open in…").performClick()
-        compose.onNodeWithText("Export CSV").assertIsDisplayed().performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Raw data export"))
+        compose.onNodeWithText("Raw data export").assertIsDisplayed()
+        compose.onNodeWithText("Export workout log (.csv)").assertIsDisplayed().performClick()
 
         assertEquals(1, csvClicks)
+    }
+
+    @Test
+    fun `PeriodChips highlights Custom when a custom date range is active`() {
+        setExportSurface(dateRange = today.minusDays(10) to today.minusDays(1))
+
+        compose.onNodeWithText("Custom").assertIsSelected()
     }
 
     @Test
@@ -115,6 +122,6 @@ class AiExportOpenInMenuTest {
         compose.onNodeWithText("Export").assertIsDisplayed()
         compose.onNodeWithText("Import").assertIsDisplayed().performClick()
 
-        compose.onNodeWithText("Paste & Analyze").assertIsDisplayed()
+        compose.onNodeWithText("Paste & analyze").assertIsDisplayed()
     }
 }

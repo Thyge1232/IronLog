@@ -1,9 +1,11 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.example.mymenuapp.BuildConfig
+import com.example.mymenuapp.nav.NavResults
 import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -128,6 +130,13 @@ class AiExportViewModel @Inject constructor(
         savedStateHandle["to_epoch_day"] = initialRange.second.toEpochDay()
         val restoredSearch = savedStateHandle.get<String>("exercise_search_query").orEmpty()
         val restoredPickerVisible = savedStateHandle.get<Boolean>("is_exercise_picker_visible") ?: false
+        val incomingDraft = savedStateHandle.get<String>(NavResults.AI_COACH_DRAFT_TEXT)
+            ?.takeIf { it.isNotBlank() }
+        if (incomingDraft != null) {
+            savedStateHandle["imported_raw_text"] = incomingDraft
+            savedStateHandle.remove<String>(NavResults.AI_COACH_DRAFT_TEXT)
+        }
+        val restoredImportText = savedStateHandle.get<String>("imported_raw_text").orEmpty()
         val initialProgramId = savedStateHandle.get<Long>("selected_program_id")
             ?: savedStateHandle.get<Long>("programId")?.takeIf { it != -1L }
         if (initialProgramId != null) {
@@ -137,9 +146,12 @@ class AiExportViewModel @Inject constructor(
             it.copy(
                 config = it.config.copy(dateRange = initialRange),
                 exerciseSearchQuery = restoredSearch,
-                isExercisePickerVisible = restoredPickerVisible
+                isExercisePickerVisible = restoredPickerVisible,
+                importedRawText = restoredImportText,
+                hasPendingImportDraft = incomingDraft != null
             )
         }
+        viewModelScope.launch(ioDispatcher) { cleanupExpiredExportFiles() }
         loadData(initialRange, prefillFromKeyLifts = true)
 
         viewModelScope.launch {
@@ -264,9 +276,30 @@ class AiExportViewModel @Inject constructor(
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             runCatching {
                 File(cacheDir, "ironlog_prompt_latest.txt").delete()
-                File(cacheDir, "exports").deleteRecursively()
             }
         }
+    }
+
+    internal fun saveImportDraftText(text: String) {
+        savedStateHandle["imported_raw_text"] = text
+    }
+
+    internal fun cleanupExpiredExportFiles(nowMs: Long = timeSource.wallClockMs()) {
+        val cutoffMs = nowMs - EXPORT_CACHE_TTL_MS
+        listOf("exports", "shares").forEach { folder ->
+            val dir = File(context.cacheDir, folder)
+            if (!dir.exists() || !dir.isDirectory) return@forEach
+            dir.listFiles()?.forEach { file ->
+                if (file.isFile && file.lastModified() < cutoffMs) {
+                    runCatching { file.delete() }
+                }
+            }
+        }
+    }
+
+    companion object {
+        internal const val EXPORT_CACHE_TTL_MS = 24L * 60 * 60 * 1000L
+        internal const val SHARE_PROMPT_INLINE_MAX_BYTES = 120 * 1024
     }
 
     internal fun loadData(
@@ -375,6 +408,7 @@ class AiExportViewModel @Inject constructor(
                 promptEngine.computeRpeAdherence(samples)?.percent
             }
 
+        cleanupExpiredExportFiles()
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val csvFile = File(exportDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
@@ -433,6 +467,47 @@ class AiExportViewModel @Inject constructor(
         _events.trySend(ExportEvent.ShowInfo("Prompt copied to clipboard"))
     }
 
+    fun onSharePromptClicked() = guardPrivacy(AiExportPendingAction.PROMPT) {
+        refreshForExport(rebuildPrompt = true)
+        val prompt = _uiState.value.generatedPrompt
+        if (prompt.isBlank()) return@guardPrivacy
+        val bytes = withContext(defaultDispatcher) { prompt.toByteArray(Charsets.UTF_8) }
+        if (bytes.size < SHARE_PROMPT_INLINE_MAX_BYTES) {
+            _events.trySend(ExportEvent.SharePrompt(prompt))
+            return@guardPrivacy
+        }
+        try {
+            val promptFile = withContext(ioDispatcher) {
+                cleanupExpiredExportFiles()
+                val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+                File(exportDir, "ironlog_prompt_share.txt").apply { writeBytes(bytes) }
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                promptFile
+            )
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newUri(context.contentResolver, "IronLog AI Prompt", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val chooserIntent = Intent.createChooser(shareIntent, "Share prompt").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(chooserIntent)
+            }.onFailure {
+                _uiState.update { it.copy(errorMessage = "No app available to share prompt.") }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _uiState.update { it.copy(errorMessage = e.message) }
+        }
+    }
+
     fun onOpenInChatGptClicked() = guardPrivacy {
         refreshForExport(rebuildPrompt = true)
         val prompt = _uiState.value.generatedPrompt
@@ -455,6 +530,7 @@ class AiExportViewModel @Inject constructor(
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/csv"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newUri(context.contentResolver, "Workout log CSV", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             val chooserIntent = Intent.createChooser(shareIntent, "Export CSV").apply {
@@ -466,6 +542,8 @@ class AiExportViewModel @Inject constructor(
                 _uiState.update { it.copy(errorMessage = "No app available to export CSV file.") }
             }
 
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _uiState.update { it.copy(errorMessage = e.message, isLoading = false) }
         } finally {

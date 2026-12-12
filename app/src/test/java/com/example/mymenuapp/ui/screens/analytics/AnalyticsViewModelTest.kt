@@ -1,21 +1,29 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.lifecycle.SavedStateHandle
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -54,6 +62,7 @@ class AnalyticsViewModelTest {
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
     private val userPreferencesRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val muscleGroupTargetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
     private val today = LocalDate.of(2026, 3, 2)
     private var clockDate = today
     private val timeSource = object : TimeSource {
@@ -68,6 +77,9 @@ class AnalyticsViewModelTest {
         // collect (regel 10). Hver Flow init'en samler på, stubbes her med tomme data.
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(emptySet<Long>())
+        every { userPreferencesRepository.userPreferencesFlow } returns flowOf(UserPreferences())
+        every { muscleGroupTargetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getRpeSamples(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getSessionsPerDay(any(), any()) } returns flowOf(emptyMap<LocalDate, Int>())
         every { analyticsRepository.getSession1RMProgression(any(), any()) } returns flowOf(emptyList())
@@ -82,15 +94,17 @@ class AnalyticsViewModelTest {
         coEvery { analyticsRepository.getLatestWeighIn(any()) } returns null
     }
 
-    private fun createVm() = AnalyticsViewModel(
+    private fun createVm(savedStateHandle: SavedStateHandle = SavedStateHandle()) = AnalyticsViewModel(
         analyticsRepository = analyticsRepository,
         loggingRepository = loggingRepository,
         exerciseRepository = exerciseRepository,
         trainingProgramRepository = trainingProgramRepository,
         userPreferencesRepository = userPreferencesRepository,
+        muscleGroupTargetRepository = muscleGroupTargetRepository,
         timeSource = timeSource,
         ioDispatcher = dispatcher,
-        defaultDispatcher = dispatcher
+        defaultDispatcher = dispatcher,
+        savedStateHandle = savedStateHandle
     )
 
     @Test
@@ -1118,5 +1132,134 @@ class AnalyticsViewModelTest {
         coVerify(exactly = 1) { analyticsRepository.logBodyweight(entryDate, 81.5) }
         assertNull(vm.uiState.value.bodyweightSheet?.lastDeleted)
         assertEquals(2, vm.uiState.value.bodyweightSheet?.history?.size)
+    }
+
+    @Test
+    fun `SavedStateHandle persists and restores period, lens, and custom range across process death`() {
+        val handle = SavedStateHandle()
+        val vm = createVm(handle)
+        val customFrom = today.minusDays(20)
+        val customTo = today.minusDays(2)
+
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        vm.onEvent(AnalyticsEvent.SelectLens(ProgressLens.VOLUME))
+        vm.onEvent(AnalyticsEvent.SelectCustomRange(customFrom, customTo))
+        dispatcher.scheduler.runCurrent()
+
+        val restored = createVm(handle)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(ChartPeriod.LAST_4_WEEKS, restored.uiState.value.selectedPeriod)
+        assertEquals(ProgressLens.VOLUME, restored.uiState.value.selectedLens)
+        assertEquals(customFrom to customTo, restored.uiState.value.customRange)
+
+        restored.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_6_MONTHS))
+        dispatcher.scheduler.runCurrent()
+        assertNull(restored.uiState.value.customRange)
+        assertEquals(ChartPeriod.LAST_6_MONTHS, restored.uiState.value.selectedPeriod)
+    }
+
+    @Test
+    fun `Volume lens computes integer sets per week from primary-only getMuscleVolume and effective targets`() {
+        val program = ProgramTemplate(
+            id = 1L,
+            name = "Strength",
+            isActive = true,
+            isDraft = false,
+            blockType = BlockType.ACCUMULATION.name,
+            weekInBlock = 1
+        )
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { muscleGroupTargetRepository.getAllTargetsFlow() } returns flowOf(
+            mapOf(MuscleGroup.CHEST to 10)
+        )
+        every { userPreferencesRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(hiddenMuscleGroups = setOf(MuscleGroup.CALVES))
+        )
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(
+            listOf(
+                MuscleVolumeStats(MuscleGroup.CHEST, hardSets = 132, totalSets = 140, volume = 12000.0),
+                MuscleVolumeStats(MuscleGroup.BACK, hardSets = 120, totalSets = 130, volume = 11000.0)
+            )
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val rows = vm.uiState.value.muscleVolumeRows
+        assertTrue(rows.none { it.muscleGroup == MuscleGroup.CALVES })
+        val chest = rows.first { it.muscleGroup == MuscleGroup.CHEST }
+        // 132 hard sets / 12 weeks = 11/wk; baseline 10 * 1.10 Accumulation w1 = 11 -> IN_BAND.
+        assertEquals(11, chest.loggedSetsPerWeek)
+        assertEquals(11, chest.targetWeeklySets)
+        assertEquals(132, chest.totalHardSets)
+        assertEquals(VolumeRowStatus.IN_BAND, chest.status)
+    }
+
+    @Test
+    fun `Recovery lens aggregates check-in fields and stays empty when zero surveys logged`() {
+        val emptyVm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertTrue(emptyVm.uiState.value.recoverySummary.checkIns.isEmpty())
+        assertNull(emptyVm.uiState.value.recoverySummary.avgSleep)
+
+        every { loggingRepository.getAllCompletedWorkouts() } returns flowOf(
+            listOf(
+                PlannedWorkout(
+                    id = 1L,
+                    scheduledDate = today.minusDays(5),
+                    programId = 1L,
+                    dayId = 1L,
+                    dayType = "Upper",
+                    isCompleted = true,
+                    sleepQuality = 4,
+                    lifeStress = 2,
+                    sessionFatigueRating = 8.0f
+                ),
+                PlannedWorkout(
+                    id = 2L,
+                    scheduledDate = today.minusDays(2),
+                    programId = 1L,
+                    dayId = 2L,
+                    dayType = "Lower",
+                    isCompleted = true,
+                    sleepQuality = 3,
+                    lifeStress = 4,
+                    sessionFatigueRating = 7.0f
+                )
+            )
+        )
+        val populatedVm = createVm()
+        dispatcher.scheduler.runCurrent()
+        val summary = populatedVm.uiState.value.recoverySummary
+        assertEquals(2, summary.checkIns.size)
+        assertEquals(3.5f, summary.avgSleep!!, 0.01f)
+        assertEquals(3.0f, summary.avgStress!!, 0.01f)
+        assertEquals(7.5f, summary.avgSessionFatigue!!, 0.01f)
+    }
+
+    @Test
+    fun `Overview stats compute avgRpe and streakWeeks`() {
+        every { analyticsRepository.getRpeSamples(any(), any()) } returns flowOf(
+            listOf(
+                RpeSample(today.minusDays(3), 8.0f),
+                RpeSample(today.minusDays(1), 9.0f),
+                RpeSample(today, null)
+            )
+        )
+        every { analyticsRepository.getSessionsPerDay(any(), any()) } returns flowOf(
+            mapOf(
+                today to 1,
+                today.minusWeeks(1) to 1,
+                today.minusWeeks(2) to 1
+            )
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(3, vm.uiState.value.hardSets)
+        assertEquals(8.5f, vm.uiState.value.avgRpe!!, 0.01f)
+        assertEquals(3, vm.uiState.value.streakWeeks)
     }
 }

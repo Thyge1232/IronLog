@@ -1,11 +1,10 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -22,17 +23,20 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -42,16 +46,23 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
@@ -94,7 +105,8 @@ internal fun ExerciseDetailSheet(
     /** Rækkens ×BW pr. dato; uden den ville arket dele med én vejning og love et andet delta (LOGIC-020). */
     relativeSeries: List<Float>? = null,
     onEditExercise: (() -> Unit)? = null,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onNavigateToWorkoutDate: (LocalDate) -> Unit = {}
 ) {
     var selectedMetric by rememberSaveable(detail.exerciseId) { mutableStateOf(ExerciseMetric.E1RM) }
     var showAllSessions by rememberSaveable(detail.exerciseId) { mutableStateOf(false) }
@@ -219,7 +231,11 @@ internal fun ExerciseDetailSheet(
                 SessionHistorySection(
                     sessions = detail.sessions,
                     showAll = showAllSessions,
-                    onShowAll = { showAllSessions = true }
+                    onShowAll = { showAllSessions = true },
+                    onSessionClick = { date ->
+                        onDismiss()
+                        onNavigateToWorkoutDate(date)
+                    }
                 )
             }
         }
@@ -299,13 +315,16 @@ private fun InteractiveExerciseChart(
     val values = remember(points) { points.map { it.value } }
     val trend = remember(values) { E1rmTrendCalculator.of(values.map { it.toDouble() }) }
     val isFlat = trend?.direction == E1rmTrendCalculator.Direction.FLAT
-    val isGain = trend?.direction == E1rmTrendCalculator.Direction.PROGRESS
+    val isGain = remember(values, isRelativeStrength) { sparklineIsGain(values, isRelativeStrength) }
     val gainColor = MaterialTheme.colorScheme.tertiary
     val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
     val primaryColor = MaterialTheme.colorScheme.primary
     val trendColor = if (isGain) gainColor else neutralColor
-    val hasPointsAboveBaseline = values.size >= 2 && values.any { it > values.first() }
-    val upperColor = if (isFlat || !hasPointsAboveBaseline) neutralColor else gainColor
+    val hasRoundedPeakAboveBaseline = values.size >= 2 && values.any { point ->
+        val diff = point - values.first()
+        if (isRelativeStrength) Math.round(diff * 100f) > 0 else Math.round(diff) > 0
+    }
+    val upperColor = if (!isGain && !hasRoundedPeakAboveBaseline) neutralColor else gainColor
     val outlineColor = MaterialTheme.colorScheme.outline
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.14f)
     val density = LocalDensity.current
@@ -361,7 +380,7 @@ private fun InteractiveExerciseChart(
                     text = deltaText,
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight(650),
-                    color = if (deltaSignalRole(plotDelta, isFlat) == SignalRole.SUCCESS) {
+                    color = if (deltaSignalRole(plotDelta, isFlat, isRelativeStrength = isRelativeStrength) == SignalRole.SUCCESS) {
                         MaterialTheme.colorScheme.onTertiaryContainer
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -400,12 +419,34 @@ private fun InteractiveExerciseChart(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            BoxWithConstraints(
+            var chartWidthPx by remember { mutableIntStateOf(0) }
+            val a11yIndex = (selectedIndex ?: points.lastIndex).coerceIn(0, points.lastIndex)
+            val a11yPoint = points[a11yIndex]
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .onSizeChanged { chartWidthPx = it.width }
                     .semantics {
                         contentDescription = "${metric.label} chart with ${points.size} sessions"
+                        stateDescription = buildString {
+                            a11yPoint.date?.let { append("${it.format(SCRUB_DATE_FORMAT)}: ") }
+                            append(a11yPoint.tooltipText)
+                        }
+                        if (points.size > 1) {
+                            progressBarRangeInfo = ProgressBarRangeInfo(
+                                current = a11yIndex.toFloat(),
+                                range = 0f..points.lastIndex.toFloat(),
+                                steps = (points.size - 2).coerceAtLeast(0)
+                            )
+                            setProgress { target ->
+                                val nextIdx = target.roundToInt().coerceIn(0, points.lastIndex)
+                                if (selectedIndex != nextIdx) {
+                                    selectedIndex = nextIdx
+                                }
+                                true
+                            }
+                        }
                     }
                     .pointerInput(points) {
                         val pad = with(density) { 8.dp.toPx() }
@@ -435,100 +476,112 @@ private fun InteractiveExerciseChart(
                         )
                     }
             ) {
-                val widthPx = constraints.maxWidth.toFloat()
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val pad = 8.dp.toPx()
-                    val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
-                    val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
-                    val gridHeights = listOf(pad, pad + usableHeight / 2f, pad + usableHeight)
-                    gridHeights.forEach { y ->
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(pad, y),
-                            end = Offset(size.width - pad, y),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                    }
-
-                    val stepX = if (fractions.size > 1) usableWidth / (fractions.size - 1) else 0f
-                    val chartOffsets = fractions.mapIndexed { index, fraction ->
-                        val x = if (fractions.size > 1) pad + index * stepX else size.width / 2f
-                        Offset(x, pad + (1f - fraction) * usableHeight)
-                    }
-                    val dotRadius = 3.dp.toPx()
-
-                    if (chartOffsets.size >= 2) {
-                        val baselineY = chartOffsets.first().y
-                        val fillPath = Path().apply {
-                            moveTo(chartOffsets.first().x, chartOffsets.first().y)
-                            chartOffsets.drop(1).forEach { lineTo(it.x, it.y) }
-                            lineTo(chartOffsets.last().x, baselineY)
-                            lineTo(chartOffsets.first().x, baselineY)
-                            close()
-                        }
-                        val linePath = Path().apply {
-                            moveTo(chartOffsets.first().x, chartOffsets.first().y)
-                            chartOffsets.drop(1).forEach { lineTo(it.x, it.y) }
-                        }
-                        val stroke = Stroke(
-                            width = 2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
-                        val bottomY = pad + usableHeight
-                        val lossBrush = if (bottomY > baselineY) {
-                            Brush.verticalGradient(
-                                colors = listOf(neutralColor.copy(alpha = 0f), neutralColor.copy(alpha = 0.28f)),
-                                startY = baselineY,
-                                endY = bottomY
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .drawWithCache {
+                            val pad = 8.dp.toPx()
+                            val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
+                            val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
+                            val gridStrokeWidth = 1.dp.toPx()
+                            val gridHeights = listOf(pad, pad + usableHeight / 2f, pad + usableHeight)
+                            val stepX = if (fractions.size > 1) usableWidth / (fractions.size - 1) else 0f
+                            val chartOffsets = fractions.mapIndexed { index, fraction ->
+                                val x = if (fractions.size > 1) pad + index * stepX else size.width / 2f
+                                Offset(x, pad + (1f - fraction) * usableHeight)
+                            }
+                            val dotRadius = 3.dp.toPx()
+                            val baselineY = chartOffsets.firstOrNull()?.y ?: pad
+                            val fillPath = if (chartOffsets.size >= 2) {
+                                Path().apply {
+                                    moveTo(chartOffsets.first().x, chartOffsets.first().y)
+                                    chartOffsets.drop(1).forEach { lineTo(it.x, it.y) }
+                                    lineTo(chartOffsets.last().x, baselineY)
+                                    lineTo(chartOffsets.first().x, baselineY)
+                                    close()
+                                }
+                            } else null
+                            val linePath = if (chartOffsets.size >= 2) {
+                                Path().apply {
+                                    moveTo(chartOffsets.first().x, chartOffsets.first().y)
+                                    chartOffsets.drop(1).forEach { lineTo(it.x, it.y) }
+                                }
+                            } else null
+                            val stroke = Stroke(
+                                width = 2.dp.toPx(),
+                                cap = StrokeCap.Round,
+                                join = StrokeJoin.Round
                             )
-                        } else null
-                        val upperBrush = if (baselineY > pad) {
-                            Brush.verticalGradient(
-                                colors = listOf(upperColor.copy(alpha = 0.28f), upperColor.copy(alpha = 0f)),
-                                startY = pad,
-                                endY = baselineY
-                            )
-                        } else null
+                            val bottomY = pad + usableHeight
+                            val lossBrush = if (chartOffsets.size >= 2 && bottomY > baselineY) {
+                                Brush.verticalGradient(
+                                    colors = listOf(neutralColor.copy(alpha = 0f), neutralColor.copy(alpha = 0.28f)),
+                                    startY = baselineY,
+                                    endY = bottomY
+                                )
+                            } else null
+                            val upperBrush = if (chartOffsets.size >= 2 && baselineY > pad) {
+                                Brush.verticalGradient(
+                                    colors = listOf(upperColor.copy(alpha = 0.28f), upperColor.copy(alpha = 0f)),
+                                    startY = pad,
+                                    endY = baselineY
+                                )
+                            } else null
+                            val scrubLineColor = primaryColor.copy(alpha = 0.55f)
+                            val scrubHaloColor = primaryColor.copy(alpha = 0.25f)
+                            val scrubHaloRadius = 7.dp.toPx()
+                            val scrubDotRadius = 4.dp.toPx()
+                            val pointDotInactiveColor = neutralColor.copy(alpha = 0.7f)
 
-                        drawLine(
-                            color = outlineColor,
-                            start = Offset(pad, baselineY),
-                            end = Offset(size.width - pad, baselineY),
-                            strokeWidth = 1.dp.toPx(),
-                            pathEffect = dashEffect
-                        )
-                        clipRect(top = baselineY, bottom = size.height) {
-                            if (lossBrush != null) drawPath(path = fillPath, brush = lossBrush)
-                            drawPath(path = linePath, color = neutralColor, style = stroke)
+                            onDrawBehind {
+                                gridHeights.forEach { y ->
+                                    drawLine(
+                                        color = gridColor,
+                                        start = Offset(pad, y),
+                                        end = Offset(size.width - pad, y),
+                                        strokeWidth = gridStrokeWidth
+                                    )
+                                }
+                                if (fillPath != null && linePath != null) {
+                                    drawLine(
+                                        color = outlineColor,
+                                        start = Offset(pad, baselineY),
+                                        end = Offset(size.width - pad, baselineY),
+                                        strokeWidth = gridStrokeWidth,
+                                        pathEffect = dashEffect
+                                    )
+                                    clipRect(top = baselineY, bottom = size.height) {
+                                        if (lossBrush != null) drawPath(path = fillPath, brush = lossBrush)
+                                        drawPath(path = linePath, color = neutralColor, style = stroke)
+                                    }
+                                    clipRect(top = 0f, bottom = baselineY) {
+                                        if (upperBrush != null) drawPath(path = fillPath, brush = upperBrush)
+                                        drawPath(path = linePath, color = upperColor, style = stroke)
+                                    }
+                                }
+                                chartOffsets.forEachIndexed { idx, point ->
+                                    val color = if (idx == chartOffsets.lastIndex) trendColor else pointDotInactiveColor
+                                    drawCircle(color = color, radius = dotRadius, center = point)
+                                }
+                                val scrubIdx = selectedIndex
+                                if (scrubIdx != null && scrubIdx in chartOffsets.indices) {
+                                    val pt = chartOffsets[scrubIdx]
+                                    drawLine(
+                                        color = scrubLineColor,
+                                        start = Offset(pt.x, pad),
+                                        end = Offset(pt.x, size.height - pad),
+                                        strokeWidth = gridStrokeWidth
+                                    )
+                                    drawCircle(color = scrubHaloColor, radius = scrubHaloRadius, center = pt)
+                                    drawCircle(color = primaryColor, radius = scrubDotRadius, center = pt)
+                                }
+                            }
                         }
-                        clipRect(top = 0f, bottom = baselineY) {
-                            if (upperBrush != null) drawPath(path = fillPath, brush = upperBrush)
-                            drawPath(path = linePath, color = upperColor, style = stroke)
-                        }
-                    }
-
-                    chartOffsets.forEachIndexed { idx, point ->
-                        val color = if (idx == chartOffsets.lastIndex) trendColor else neutralColor.copy(alpha = 0.7f)
-                        drawCircle(color = color, radius = dotRadius, center = point)
-                    }
-
-                    val scrubIdx = selectedIndex
-                    if (scrubIdx != null && scrubIdx in chartOffsets.indices) {
-                        val pt = chartOffsets[scrubIdx]
-                        drawLine(
-                            color = primaryColor.copy(alpha = 0.55f),
-                            start = Offset(pt.x, pad),
-                            end = Offset(pt.x, size.height - pad),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                        drawCircle(color = primaryColor.copy(alpha = 0.25f), radius = 7.dp.toPx(), center = pt)
-                        drawCircle(color = primaryColor, radius = 4.dp.toPx(), center = pt)
-                    }
-                }
+                )
 
                 val scrubIdx = selectedIndex
-                if (scrubIdx != null && scrubIdx in points.indices) {
+                if (scrubIdx != null && scrubIdx in points.indices && chartWidthPx > 0) {
+                    val widthPx = chartWidthPx.toFloat()
                     val pt = points[scrubIdx]
                     val fractionX = if (points.size > 1) scrubIdx.toFloat() / (points.size - 1) else 0.5f
                     val tooltipWidthPx = with(density) { 128.dp.toPx() }
@@ -650,7 +703,8 @@ private fun RepPrOverviewSection(repPrs: List<RepPrEntry>) {
 private fun SessionHistorySection(
     sessions: List<ExerciseSessionHistory>,
     showAll: Boolean,
-    onShowAll: () -> Unit
+    onShowAll: () -> Unit,
+    onSessionClick: (LocalDate) -> Unit
 ) {
     val visible = if (showAll) sessions else sessions.take(INITIAL_VISIBLE_SESSIONS)
     IronLogSheetSection(title = "Session history") {
@@ -661,40 +715,60 @@ private fun SessionHistorySection(
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Open workout on ${session.date.format(DETAIL_DATE_FORMAT)}",
+                        onClick = { onSessionClick(session.date) }
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = session.date.format(DETAIL_DATE_FORMAT),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight(650),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
-                    )
-                    val setLabel = if (session.sets.size == 1) "1 set" else "${session.sets.size} sets"
-                    Text(
-                        text = "$setLabel · ${formatCount(session.totalVolumeKg.roundToInt())}\u00A0kg",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-                val summary = session.sets.joinToString(" · ") { set ->
-                    buildString {
-                        append("${formatWeight(set.weightKg)}×${set.reps}")
-                        set.rpe?.let { append(" @${formatRpe(it)}") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = session.date.format(DETAIL_DATE_FORMAT),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight(650),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        val setLabel = if (session.sets.size == 1) "1 set" else "${session.sets.size} sets"
+                        Text(
+                            text = "$setLabel · ${formatCount(session.totalVolumeKg.roundToInt())}\u00A0kg",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
                     }
+                    val summary = session.sets.joinToString(" · ") { set ->
+                        buildString {
+                            append("${formatWeight(set.weightKg)}×${set.reps}")
+                            set.rpe?.let { append(" @${formatRpe(it)}") }
+                        }
+                    }
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Icon(
+                    imageVector = Lucide.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }

@@ -22,16 +22,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.TrendingDown
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -64,30 +60,42 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.ClipboardPaste
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.TrendingDown
+import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.PeriodChips
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.PeriodChips
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.CardContainer
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorMeta
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.findActivity
+import com.example.mymenuapp.ui.theme.groupedVerticalCardShape
 import com.example.mymenuapp.ui.theme.perform
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -149,7 +157,7 @@ internal fun TrendExerciseSection(
                 contentPadding = PaddingValues(horizontal = 8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Add,
+                    imageVector = Lucide.Plus,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -294,7 +302,8 @@ internal fun metricHelp(metric: MetricType): String = when (metric) {
     MetricType.Notes -> "Exercise notes logged during sessions"
 }
 
-private const val CustomPeriodLabel = "Custom range"
+private const val CustomPeriodChipLabel = "Custom"
+private const val CustomPeriodLabel = "Edit custom range"
 
 internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
     listOf(
@@ -336,33 +345,36 @@ internal fun PeriodPresetsRow(
         currentRange?.let { (from, to) -> periodSummary(from, to, sessionCount) }
     }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val presetLabels = remember(presets) { presets.map { it.first } }
-        val selectedLabel = if (isCustom) "" else presets.firstOrNull { it.second == currentRange }?.first.orEmpty()
+        val segmentLabels = remember(presets) { presets.map { it.first } + CustomPeriodChipLabel }
+        val selectedLabel = if (isCustom) {
+            CustomPeriodChipLabel
+        } else {
+            presets.firstOrNull { it.second == currentRange }?.first.orEmpty()
+        }
         PeriodChips(
-            items = presetLabels,
+            items = segmentLabels,
             selected = selectedLabel,
             onSelect = { label ->
-                presets.firstOrNull { it.first == label }?.second?.let { onSelect(it.first, it.second) }
+                if (label == CustomPeriodChipLabel) {
+                    onCustomClick()
+                } else {
+                    presets.firstOrNull { it.first == label }?.second?.let { onSelect(it.first, it.second) }
+                }
             },
             label = { it }
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start
-        ) {
-            IronLogFilterChip(
-                selected = isCustom,
+        if (isCustom) {
+            TextButton(
                 onClick = onCustomClick,
-                minHeight = SecondaryActionHeight,
-                showSelectedCheck = false,
-                label = {
-                    Text(
-                        text = CustomPeriodLabel,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            )
+                modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                contentPadding = PaddingValues(horizontal = 8.dp)
+            ) {
+                Text(
+                    text = CustomPeriodLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = TextBlue
+                )
+            }
         }
         if (summary != null) {
             Text(
@@ -387,6 +399,17 @@ internal fun copyPromptToClipboard(context: Context, text: String) {
     clipboard.setPrimaryClip(clip)
 }
 
+internal fun sharePromptText(context: Context, prompt: String) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, prompt)
+    }
+    val chooser = Intent.createChooser(sendIntent, "Share prompt").apply {
+        if (context.findActivity() == null) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(chooser) }
+}
+
 internal fun openExternalApp(context: Context, packageName: String, fallbackUrl: String) {
     val launch = context.packageManager.getLaunchIntentForPackage(packageName)
     if (launch != null) {
@@ -399,146 +422,239 @@ internal fun openExternalApp(context: Context, packageName: String, fallbackUrl:
     }
 }
 
-@Composable
-internal fun AiImportSection(
+internal fun LazyListScope.aiImportItems(
     uiState: AiExportUiState,
+    hasClipboardContent: Boolean,
     onImportTextChanged: (String) -> Unit,
     onParseClick: () -> Unit,
     onToggleAction: (String) -> Unit,
     onUndoImport: () -> Unit = {},
-    onDismissImportConfirmation: () -> Unit = {}
+    onDismissImportConfirmation: () -> Unit = {},
+    onFollowUpPromptCopied: () -> Unit = {}
+) {
+    val confirmation = uiState.importConfirmation
+    if (confirmation != null) {
+        item(key = "import_confirmation", contentType = "import_confirmation") {
+            ImportConfirmationLine(
+                message = confirmation,
+                onUndo = onUndoImport,
+                onDismiss = onDismissImportConfirmation
+            )
+        }
+    }
+
+    item(key = "import_input", contentType = "import_input") {
+        ImportInputCard(
+            uiState = uiState,
+            hasClipboardContent = hasClipboardContent,
+            onImportTextChanged = onImportTextChanged,
+            onParseClick = onParseClick,
+            onFollowUpPromptCopied = onFollowUpPromptCopied
+        )
+    }
+
+    val patch = uiState.parsedPatch
+    if (patch != null) {
+        item(key = "patch_summary", contentType = "patch_summary") {
+            PatchSummaryCard(patch = patch)
+        }
+        itemsIndexed(
+            items = patch.actions,
+            key = { _, action -> action.id },
+            contentType = { _, _ -> "patch_action" }
+        ) { index, action ->
+            val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+            val isSelected = action.id in uiState.selectedActionIds
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = groupedVerticalCardShape(index, patch.actions.size),
+                color = CardContainer,
+                border = if (dark) null else BorderStroke(1.dp, CardHairline)
+            ) {
+                AiActionItemCard(
+                    action = action,
+                    isSelected = isSelected,
+                    onToggle = { onToggleAction(action.id) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportInputCard(
+    uiState: AiExportUiState,
+    hasClipboardContent: Boolean,
+    onImportTextChanged: (String) -> Unit,
+    onParseClick: () -> Unit,
+    onFollowUpPromptCopied: () -> Unit
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    // Parserens fælles indgang: uden "actions" findes der intet patch at analysere.
     val canAnalyze = uiState.importedRawText.contains("\"actions\"")
     val isBusy = uiState.isAnalyzing || uiState.isImporting
     var expandInputCard by rememberSaveable(uiState.parsedPatch) { mutableStateOf(false) }
     val showCollapsedStatus = uiState.parsedPatch != null && !expandInputCard
     var showFormat by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        uiState.importConfirmation?.let { message ->
-            ImportConfirmationLine(
-                message = message,
-                onUndo = onUndoImport,
-                onDismiss = onDismissImportConfirmation
-            )
-        }
+    val parsedPatch = uiState.parsedPatch
+    if (showCollapsedStatus && parsedPatch != null) {
+        ParsedImportStatusLine(
+            actionCount = parsedPatch.actions.size,
+            onReplace = { expandInputCard = true }
+        )
+    } else {
+        IndustrialSectionCard(title = "Paste AI Response") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                IronLogTextField(
+                    value = uiState.importedRawText,
+                    onValueChange = onImportTextChanged,
+                    placeholder = { Text("Paste AI response...") },
+                    singleLine = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 120.dp, max = 220.dp)
+                )
 
-        val parsedPatch = uiState.parsedPatch
-        if (showCollapsedStatus && parsedPatch != null) {
-            ParsedImportStatusLine(
-                actionCount = parsedPatch.actions.size,
-                onReplace = { expandInputCard = true }
-            )
-        } else {
-            IndustrialSectionCard(title = "Paste AI Response") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IronLogTextField(
-                        value = uiState.importedRawText,
-                        onValueChange = onImportTextChanged,
-                        placeholder = { Text("Paste AI response...") },
-                        singleLine = false,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 120.dp, max = 220.dp)
+                if (uiState.importedRawText.isNotBlank() && !canAnalyze) {
+                    MissingActionsGuidanceCard(
+                        onCopyFollowUp = {
+                            haptic.perform(TouchRole.COMMIT)
+                            copyPromptToClipboard(context, FollowUpJsonPrompt)
+                            onFollowUpPromptCopied()
+                        }
                     )
-
-                    if (!canAnalyze) {
+                } else if (!canAnalyze) {
+                    Text(
+                        text = if (hasClipboardContent) {
+                            "Clipboard ready — tap Paste & analyze to extract program changes"
+                        } else {
+                            "Paste the AI's full reply — we automatically extract the program changes"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    TextButton(
+                        onClick = { showFormat = !showFormat },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
                         Text(
-                            text = "Paste the AI's full reply — we automatically extract the program changes",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = if (showFormat) "Hide format" else "Show format",
+                            style = MaterialTheme.typography.labelMedium
                         )
-                        TextButton(
-                            onClick = { showFormat = !showFormat },
-                            modifier = Modifier.heightIn(min = SecondaryActionHeight),
-                            contentPadding = PaddingValues(horizontal = 8.dp)
+                    }
+                    if (showFormat) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = if (showFormat) "Hide format" else "Show format",
-                                style = MaterialTheme.typography.labelMedium
+                                text = ImportExample,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(8.dp)
                             )
                         }
-                        if (showFormat) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = MaterialTheme.shapes.small,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = ImportExample,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(8.dp)
-                                )
-                            }
-                        }
                     }
+                }
 
-                    ImportActionButtons(
-                        canAnalyze = canAnalyze,
-                        isBusy = isBusy,
-                        onPasteAndAnalyze = {
-                            haptic.perform(TouchRole.COMMIT)
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip = clipboard.primaryClip
-                                ?.takeIf { it.itemCount > 0 }
-                                ?.getItemAt(0)
-                                ?.text
-                                ?.toString()
-                            if (!clip.isNullOrBlank()) {
-                                onImportTextChanged(clip)
-                                expandInputCard = false
-                                onParseClick()
-                            }
-                        },
-                        onAnalyze = {
-                            haptic.perform(TouchRole.COMMIT)
+                ImportActionButtons(
+                    isInputEmpty = uiState.importedRawText.isBlank(),
+                    canAnalyze = canAnalyze,
+                    hasClipboardContent = hasClipboardContent,
+                    isBusy = isBusy,
+                    onPasteAndAnalyze = {
+                        haptic.perform(TouchRole.COMMIT)
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = clipboard.primaryClip
+                            ?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)
+                            ?.text
+                            ?.toString()
+                        if (!clip.isNullOrBlank()) {
+                            onImportTextChanged(clip)
                             expandInputCard = false
                             onParseClick()
                         }
-                    )
-                }
+                    },
+                    onAnalyze = {
+                        haptic.perform(TouchRole.COMMIT)
+                        expandInputCard = false
+                        onParseClick()
+                    }
+                )
             }
         }
+    }
+}
 
-        uiState.parsedPatch?.let { patch ->
-            IndustrialSectionCard(title = "Recommended Adjustments") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = patch.summary,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight(650),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
+@Composable
+private fun MissingActionsGuidanceCard(onCopyFollowUp: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = ActionShape,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "No \"actions\" list found in this reply",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Ask your AI assistant to include the JSON block with an \"actions\" array.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            IronLogTertiaryButton(
+                onClick = onCopyFollowUp,
+                height = SecondaryActionHeight,
+                shape = PillShape,
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) {
+                Icon(
+                    imageVector = Lucide.Copy,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Copy follow-up prompt",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    }
+}
 
-                    HorizontalDivider(color = ControlBorder)
+@Composable
+private fun PatchSummaryCard(patch: com.example.mymenuapp.domain.ai.ValidatedAiPatch) {
+    IndustrialSectionCard(title = "Recommended Adjustments") {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = patch.summary,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface
+            )
 
-                    patch.unresolvableErrors.forEach { UnresolvedActionCard(it) }
+            HorizontalDivider(color = ControlBorder)
 
-                    if (patch.actions.isEmpty()) {
-                        Text(
-                            text = "No adjustments found.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        patch.actions.forEach { action ->
-                            val isSelected = action.id in uiState.selectedActionIds
-                            AiActionItemCard(
-                                action = action,
-                                isSelected = isSelected,
-                                onToggle = { onToggleAction(action.id) }
-                            )
-                        }
-                    }
-                }
+            patch.unresolvableErrors.forEach { UnresolvedActionCard(it) }
+
+            if (patch.actions.isEmpty()) {
+                Text(
+                    text = "No adjustments found.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
@@ -588,42 +704,76 @@ private fun ParsedImportStatusLine(
 
 @Composable
 private fun ImportActionButtons(
+    isInputEmpty: Boolean,
     canAnalyze: Boolean,
+    hasClipboardContent: Boolean,
     isBusy: Boolean,
     onPasteAndAnalyze: () -> Unit,
     onAnalyze: () -> Unit
 ) {
     val stack = LocalDensity.current.fontScale >= 1.5f
     val buttonPadding = PaddingValues(horizontal = 12.dp)
+    val pasteIsPrimary = isInputEmpty || !canAnalyze
     val pasteButton: @Composable (Modifier) -> Unit = { m ->
-        IronLogTertiaryButton(
-            onClick = onPasteAndAnalyze,
-            enabled = !isBusy,
-            contentPadding = buttonPadding,
-            modifier = m
-        ) {
-            Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Paste & Analyze",
-                maxLines = 1,
-                softWrap = false,
-                style = MaterialTheme.typography.labelLarge,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = IronLogAutoSizeFloorMeta,
-                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+        val pasteContent: @Composable () -> Unit = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(Lucide.ClipboardPaste, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Paste & analyze",
+                    maxLines = 1,
+                    softWrap = false,
+                    style = MaterialTheme.typography.labelLarge,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = IronLogAutoSizeFloorMeta,
+                        maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                    )
                 )
+            }
+        }
+        if (pasteIsPrimary) {
+            IronLogPrimaryButton(
+                onClick = onPasteAndAnalyze,
+                enabled = !isBusy,
+                height = SecondaryActionHeight,
+                shape = PillShape,
+                contentPadding = buttonPadding,
+                modifier = m,
+                content = { pasteContent() }
+            )
+        } else {
+            IronLogTertiaryButton(
+                onClick = onPasteAndAnalyze,
+                enabled = !isBusy,
+                contentPadding = buttonPadding,
+                modifier = m,
+                content = { pasteContent() }
             )
         }
     }
     val analyzeButton: @Composable (Modifier) -> Unit = { m ->
-        IronLogSecondaryButton(
-            text = "Analyze",
-            onClick = onAnalyze,
-            enabled = canAnalyze && !isBusy,
-            contentPadding = buttonPadding,
-            modifier = m
-        )
+        if (canAnalyze && !isInputEmpty) {
+            IronLogPrimaryButton(
+                text = "Analyze",
+                onClick = onAnalyze,
+                enabled = !isBusy,
+                height = SecondaryActionHeight,
+                shape = PillShape,
+                contentPadding = buttonPadding,
+                modifier = m
+            )
+        } else {
+            IronLogSecondaryButton(
+                text = "Analyze",
+                onClick = onAnalyze,
+                enabled = canAnalyze && !isBusy,
+                contentPadding = buttonPadding,
+                modifier = m
+            )
+        }
     }
     if (stack) {
         Column(
@@ -644,7 +794,10 @@ private fun ImportActionButtons(
     }
 }
 
-/** Synlig status mens importen koerer; knap-labelen bliver staaende (se [AiImportSection]). */
+private const val FollowUpJsonPrompt =
+    "Return the program adjustments strictly as a JSON object with a top-level \"summary\" string and an \"actions\" array matching the IronLog schema."
+
+/** Synlig status mens importen koerer; knap-labelen bliver staaende (se [aiImportItems]). */
 internal const val ImportingStatusLabel = "Applying adjustments…"
 
 private const val ImportExample =
@@ -727,7 +880,7 @@ private fun AiActionItemCard(
                     is ValidatedAiAction.AdjustTarget -> {
                         val dir = targetDirection(action)
                         ActionCardHeader(
-                            icon = if (dir == DiffDirection.DOWN) Icons.Default.TrendingDown else Icons.Default.TrendingUp,
+                            icon = if (dir == DiffDirection.DOWN) Lucide.TrendingDown else Lucide.TrendingUp,
                             tint = if (dir == DiffDirection.DOWN) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                             title = actionTitle(action)
                         )
@@ -748,7 +901,7 @@ private fun AiActionItemCard(
                     is ValidatedAiAction.AdjustSets -> {
                         val isReduction = action.newSets < action.currentSets
                         ActionCardHeader(
-                            icon = if (isReduction) Icons.Default.TrendingDown else Icons.Default.TrendingUp,
+                            icon = if (isReduction) Lucide.TrendingDown else Lucide.TrendingUp,
                             tint = if (isReduction) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                             title = actionTitle(action)
                         )
@@ -770,7 +923,7 @@ private fun AiActionItemCard(
 
                     is ValidatedAiAction.SwapExercise -> {
                         ActionCardHeader(
-                            icon = Icons.Default.SwapHoriz,
+                            icon = Lucide.ArrowLeftRight,
                             tint = MaterialTheme.colorScheme.primary,
                             title = actionTitle(action)
                         )

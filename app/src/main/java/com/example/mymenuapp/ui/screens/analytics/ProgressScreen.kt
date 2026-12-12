@@ -24,17 +24,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,10 +56,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.CalendarRange
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.TrendingUp
+import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSegmentedControl
@@ -74,6 +76,7 @@ import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -88,6 +91,7 @@ fun ProgressScreen(
         { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
     onNavigateToLog: () -> Unit = {},
+    onNavigateToWorkoutDate: (LocalDate) -> Unit = {},
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,9 +103,14 @@ fun ProgressScreen(
     ProgressContent(
         uiState = uiState,
         onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+        onSelectLens = { viewModel.onEvent(AnalyticsEvent.SelectLens(it)) },
+        onSelectCustomRange = { start, end ->
+            viewModel.onEvent(AnalyticsEvent.SelectCustomRange(start, end))
+        },
         onNavigateToAiExport = onNavigateToAiExport,
         onOpenSettings = onOpenSettings,
         onNavigateToLog = onNavigateToLog,
+        onNavigateToWorkoutDate = onNavigateToWorkoutDate,
         onKeyLiftPickerVisibilityChange = viewModel::toggleKeyLiftPicker,
         onToggleKeyLiftPinned = viewModel::toggleKeyLiftPinned,
         onOpenBodyweightSheet = viewModel::openBodyweightSheet,
@@ -127,6 +136,9 @@ internal fun ProgressContent(
     onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit,
     onOpenSettings: () -> Unit = {},
     onNavigateToLog: () -> Unit = {},
+    onNavigateToWorkoutDate: (LocalDate) -> Unit = {},
+    onSelectLens: (ProgressLens) -> Unit = {},
+    onSelectCustomRange: (LocalDate, LocalDate) -> Unit = { _, _ -> },
     onKeyLiftPickerVisibilityChange: (Boolean) -> Unit = {},
     onToggleKeyLiftPinned: (Long, Boolean) -> Unit = { _, _ -> },
     onOpenBodyweightSheet: () -> Unit = {},
@@ -143,6 +155,7 @@ internal fun ProgressContent(
     onConsumeBodyweightConfirmation: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    var showCustomRangeSheet by remember { mutableStateOf(false) }
     val confirmation = uiState.bodyweightConfirmation
     LaunchedEffect(confirmation) {
         if (confirmation != null) {
@@ -151,9 +164,12 @@ internal fun ProgressContent(
         }
     }
     val showCoachCta = hasWorkoutsInPeriod(uiState)
-    val hasProgressData = showCoachCta || uiState.relativeStrength.weighInY.isNotEmpty()
+    val hasProgressData = showCoachCta ||
+        uiState.relativeStrength.weighInY.isNotEmpty() ||
+        uiState.recoverySummary.checkIns.isNotEmpty() ||
+        uiState.selectedLens != ProgressLens.OVERVIEW
     // Captions name the chip's calendar span, so 6M/1Y never read as 26/52 weeks (K4-01).
-    val periodSpan = chartPeriodSpanLabel(uiState.selectedPeriod)
+    val periodSpan = windowSpanLabel(uiState.selectedPeriod, uiState.customRange)
     var showSkeleton by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.isLoading, hasProgressData) {
         if (uiState.isLoading && !hasProgressData) {
@@ -214,18 +230,18 @@ internal fun ProgressContent(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                PeriodChips(
-                    items = ChartPeriod.entries,
-                    selected = uiState.selectedPeriod,
-                    onSelect = onSelectPeriod,
-                    label = { it.label },
+                PeriodFilterRow(
+                    selectedPeriod = uiState.selectedPeriod,
+                    customRange = uiState.customRange,
+                    onSelectPeriod = onSelectPeriod,
+                    onOpenCustomRange = { showCustomRangeSheet = true },
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 )
                 if (uiState.loadFailed) {
                     EmptyStateCompact(
                         title = "Could not load progress",
                         subtitle = "Your training is still saved. Try again.",
-                        icon = Icons.Default.ErrorOutline,
+                        icon = Lucide.TriangleAlert,
                         actionLabel = "Retry",
                         onAction = onRetry,
                         role = SignalRole.DANGER,
@@ -270,55 +286,99 @@ internal fun ProgressContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "period_chips") {
-                    PeriodChips(
-                        items = ChartPeriod.entries,
-                        selected = uiState.selectedPeriod,
-                        onSelect = onSelectPeriod,
-                        label = { it.label }
+                    PeriodFilterRow(
+                        selectedPeriod = uiState.selectedPeriod,
+                        customRange = uiState.customRange,
+                        onSelectPeriod = onSelectPeriod,
+                        onOpenCustomRange = { showCustomRangeSheet = true }
                     )
                 }
-                item(key = "key_lifts") {
-                    KeyLiftsCard(
-                        rows = uiState.keyLifts,
-                        span = periodSpan,
-                        isRelativeStrength = uiState.isRelativeStrength,
-                        bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
-                        onToggleRelativeStrength = onToggleRelativeStrength,
-                        onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) },
-                        onOpenDetail = onOpenExerciseDetail,
-                        onOpenBodyweightSheet = onOpenBodyweightSheet,
-                        onUnlockRelativeStrength = {
-                            onOpenBodyweightSheetWithHint("Log a weigh-in to unlock ×BW relative strength")
+                item(key = "lens_selector") {
+                    IronLogSegmentedControl(
+                        items = ProgressLens.entries,
+                        selected = uiState.selectedLens,
+                        onSelect = onSelectLens,
+                        label = { it.label },
+                        equalWidth = true,
+                        minHeight = PrimaryActionHeight
+                    )
+                }
+                when (uiState.selectedLens) {
+                    ProgressLens.OVERVIEW -> {
+                        item(key = "whole_body_stats") {
+                            WholeBodyStats(
+                                frequency = uiState.frequency,
+                                relativeStrength = uiState.relativeStrength,
+                                hardSets = uiState.hardSets,
+                                span = periodSpan,
+                                onOpenBodyweightSheet = onOpenBodyweightSheet,
+                                avgRpe = uiState.avgRpe,
+                                streakWeeks = uiState.streakWeeks
+                            )
                         }
-                    )
-                }
-                item(key = "records") {
-                    PersonalRecordsCard(
-                        prs = uiState.recentPrs,
-                        span = periodSpan,
-                        onOpenDetail = onOpenExerciseDetail
-                    )
-                }
-                item(key = "whole_body_stats") {
-                    WholeBodyStats(
-                        frequency = uiState.frequency,
-                        relativeStrength = uiState.relativeStrength,
-                        hardSets = uiState.hardSets,
-                        span = periodSpan,
-                        onOpenBodyweightSheet = onOpenBodyweightSheet
-                    )
-                }
-                if (showCoachCta) {
-                    item(key = "coach_cta") {
-                        val keyLiftExerciseIds = remember(uiState.keyLifts) {
-                            uiState.keyLifts.map { it.exerciseId }
+                        item(key = "key_lifts") {
+                            KeyLiftsCard(
+                                rows = uiState.keyLifts,
+                                span = periodSpan,
+                                isRelativeStrength = uiState.isRelativeStrength,
+                                bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
+                                onToggleRelativeStrength = onToggleRelativeStrength,
+                                onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) },
+                                onOpenDetail = onOpenExerciseDetail,
+                                onOpenBodyweightSheet = onOpenBodyweightSheet,
+                                onUnlockRelativeStrength = {
+                                    onOpenBodyweightSheetWithHint("Log a weigh-in to unlock ×BW relative strength")
+                                }
+                            )
                         }
-                        CoachCta(
-                            period = uiState.selectedPeriod,
-                            today = uiState.today,
-                            exerciseIds = keyLiftExerciseIds,
-                            onNavigateToAiExport = onNavigateToAiExport
-                        )
+                        item(key = "records") {
+                            PersonalRecordsCard(
+                                prs = uiState.recentPrs,
+                                span = periodSpan,
+                                onOpenDetail = onOpenExerciseDetail
+                            )
+                        }
+                        item(key = "volume_status") {
+                            VolumeOverviewBanner(
+                                rows = uiState.muscleVolumeRows,
+                                onOpenVolumeLens = { onSelectLens(ProgressLens.VOLUME) }
+                            )
+                        }
+                        if (showCoachCta) {
+                            item(key = "coach_cta") {
+                                val keyLiftExerciseIds = remember(uiState.keyLifts) {
+                                    uiState.keyLifts.map { it.exerciseId }
+                                }
+                                CoachCta(
+                                    period = uiState.selectedPeriod,
+                                    today = uiState.today,
+                                    exerciseIds = keyLiftExerciseIds,
+                                    onNavigateToAiExport = onNavigateToAiExport,
+                                    customRange = uiState.customRange
+                                )
+                            }
+                        }
+                    }
+
+                    ProgressLens.VOLUME -> {
+                        item(key = "volume_lens") {
+                            VolumeLensSection(
+                                rows = uiState.muscleVolumeRows,
+                                span = periodSpan
+                            )
+                        }
+                    }
+
+                    ProgressLens.BODY_RECOVERY -> {
+                        item(key = "recovery_lens") {
+                            BodyAndRecoveryLensSection(
+                                relativeStrength = uiState.relativeStrength,
+                                bodyweightTrend = uiState.bodyweightTrend,
+                                recoverySummary = uiState.recoverySummary,
+                                span = periodSpan,
+                                onOpenBodyweightSheet = onOpenBodyweightSheet
+                            )
+                        }
                     }
                 }
             }
@@ -331,6 +391,18 @@ internal fun ProgressContent(
                 onDismiss = { onKeyLiftPickerVisibilityChange(false) }
             )
         }
+        if (showCustomRangeSheet) {
+            CustomDateRangeSheet(
+                initialRange = uiState.customRange ?: chartPeriodRange(uiState.selectedPeriod, uiState.today),
+                isPresetRange = uiState.customRange == null,
+                today = uiState.today,
+                onConfirm = { start, end ->
+                    onSelectCustomRange(start, end)
+                    showCustomRangeSheet = false
+                },
+                onDismiss = { showCustomRangeSheet = false }
+            )
+        }
         uiState.exerciseDetail?.let { detail ->
             ExerciseDetailSheet(
                 detail = detail,
@@ -338,7 +410,11 @@ internal fun ProgressContent(
                 isRelativeStrength = uiState.isRelativeStrength,
                 bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
                 relativeSeries = detail.relativeSeries,
-                onDismiss = onDismissExerciseDetail
+                onDismiss = onDismissExerciseDetail,
+                onNavigateToWorkoutDate = { date ->
+                    onDismissExerciseDetail()
+                    onNavigateToWorkoutDate(date)
+                }
             )
         }
         uiState.bodyweightSheet?.let { sheet ->
@@ -357,6 +433,50 @@ internal fun ProgressContent(
                 unlockHint = sheet.unlockHint,
                 onDeleteEntry = onDeleteBodyweightEntry,
                 onUndoDelete = onUndoDeleteBodyweight
+            )
+        }
+    }
+}
+
+@Composable
+private fun PeriodFilterRow(
+    selectedPeriod: ChartPeriod,
+    customRange: Pair<LocalDate, LocalDate>?,
+    onSelectPeriod: (ChartPeriod) -> Unit,
+    onOpenCustomRange: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PeriodChips<ChartPeriod?>(
+            items = ChartPeriod.entries,
+            selected = if (customRange != null) null else selectedPeriod,
+            onSelect = { it?.let(onSelectPeriod) },
+            label = { it?.label.orEmpty() },
+            modifier = Modifier.weight(1f)
+        )
+        IconButton(
+            onClick = onOpenCustomRange,
+            colors = IconButtonDefaults.iconButtonColors(
+                containerColor = if (customRange != null) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                contentColor = if (customRange != null) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            ),
+            modifier = Modifier.size(48.dp)
+        ) {
+            Icon(
+                imageVector = Lucide.CalendarRange,
+                contentDescription = "Custom date range"
             )
         }
     }
@@ -549,7 +669,7 @@ private fun KeyLiftUnitToggle(
             }
         },
         label = { if (it) "×BW" else "kg" },
-        modifier = Modifier.width(116.dp),
+        modifier = Modifier.widthIn(min = 116.dp),
         equalWidth = true,
         minHeight = 56.dp
     )
@@ -619,7 +739,7 @@ private fun KeyLiftRowItem(
                             text = formatTrendDeltaXbw(delta, relTrend.isFlat),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
-                            color = if (deltaSignalRole(delta, relTrend.isFlat) == SignalRole.SUCCESS) {
+                            color = if (deltaSignalRole(delta, relTrend.isFlat, isRelativeStrength = true) == SignalRole.SUCCESS) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -680,7 +800,7 @@ private fun KeyLiftRowItem(
                             text = formatTrendDeltaKg(delta, trend.isFlat),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight(650),
-                            color = if (deltaSignalRole(delta, trend.isFlat) == SignalRole.SUCCESS) {
+                            color = if (deltaSignalRole(delta, trend.isFlat, isRelativeStrength = false) == SignalRole.SUCCESS) {
                                 MaterialTheme.colorScheme.onTertiaryContainer
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant

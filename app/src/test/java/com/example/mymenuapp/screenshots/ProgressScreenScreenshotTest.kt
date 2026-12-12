@@ -22,11 +22,14 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.BodyweightSheetState
+import com.example.mymenuapp.ui.screens.analytics.BodyweightTrendPoint
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
@@ -38,8 +41,12 @@ import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftPickerSheet
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftRow
 import com.example.mymenuapp.ui.screens.analytics.LogBodyweightSheet
+import com.example.mymenuapp.ui.screens.analytics.MuscleVolumeProgressRow
 import com.example.mymenuapp.ui.screens.analytics.PrRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
+import com.example.mymenuapp.ui.screens.analytics.ProgressLens
+import com.example.mymenuapp.ui.screens.analytics.RecoveryCheckInEntry
+import com.example.mymenuapp.ui.screens.analytics.RecoveryTrendSummary
 import com.example.mymenuapp.ui.screens.analytics.deltaSignalRole
 import com.example.mymenuapp.ui.screens.analytics.sparklineFractions
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -153,6 +160,28 @@ class ProgressScreenScreenshotTest {
             weighInX = listOf(0f, 84f),
             weighInY = listOf(83.2f, 82.4f),
             latestWeighInKg = 82.4f
+        ),
+        avgRpe = 8.2f,
+        streakWeeks = 6,
+        muscleVolumeRows = listOf(
+            MuscleVolumeProgressRow(MuscleGroup.BACK, loggedSetsPerWeek = 10, targetWeeklySets = 10, totalHardSets = 120, status = VolumeRowStatus.IN_BAND),
+            MuscleVolumeProgressRow(MuscleGroup.CHEST, loggedSetsPerWeek = 12, targetWeeklySets = 8, totalHardSets = 144, status = VolumeRowStatus.OVER),
+            MuscleVolumeProgressRow(MuscleGroup.QUADS, loggedSetsPerWeek = 5, targetWeeklySets = 8, totalHardSets = 60, status = VolumeRowStatus.UNDER)
+        ),
+        bodyweightTrend = listOf(
+            BodyweightTrendPoint(today.minusDays(21), rawKg = 83.2f, trendKg = 83.2f),
+            BodyweightTrendPoint(today.minusDays(14), rawKg = 82.9f, trendKg = 83.0f),
+            BodyweightTrendPoint(today.minusDays(7), rawKg = 82.6f, trendKg = 82.8f),
+            BodyweightTrendPoint(today, rawKg = 82.4f, trendKg = 82.5f)
+        ),
+        recoverySummary = RecoveryTrendSummary(
+            checkIns = listOf(
+                RecoveryCheckInEntry(today.minusDays(4), sleepQuality = 4, lifeStress = 2, sessionFatigueRating = 7.5f),
+                RecoveryCheckInEntry(today.minusDays(2), sleepQuality = 5, lifeStress = 3, sessionFatigueRating = 8.5f)
+            ),
+            avgSleep = 4.5f,
+            avgStress = 2.5f,
+            avgSessionFatigue = 8.0f
         )
     )
 
@@ -1040,5 +1069,73 @@ class ProgressScreenScreenshotTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Best this period"))
         compose.onNodeWithText("best set · all time").assertExists()
         compose.onNodeWithText("last all time", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress volume lens light`() = capture(
+        name = "progress-volume-lens-light",
+        dark = false,
+        state = uiState.copy(selectedLens = ProgressLens.VOLUME)
+    )
+
+    @Test
+    fun `progress volume lens dark`() = capture(
+        name = "progress-volume-lens-dark",
+        dark = true,
+        state = uiState.copy(selectedLens = ProgressLens.VOLUME)
+    )
+
+    @Test
+    fun `progress recovery lens light`() = capture(
+        name = "progress-recovery-lens-light",
+        dark = false,
+        state = uiState.copy(selectedLens = ProgressLens.BODY_RECOVERY)
+    )
+
+    @Test
+    fun `progress recovery lens dark`() = capture(
+        name = "progress-recovery-lens-dark",
+        dark = true,
+        state = uiState.copy(selectedLens = ProgressLens.BODY_RECOVERY)
+    )
+
+    @Test
+    fun `recovery lens hides check-in card when zero surveys logged`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Content(
+                    uiState.copy(
+                        selectedLens = ProgressLens.BODY_RECOVERY,
+                        recoverySummary = RecoveryTrendSummary()
+                    )
+                )
+            }
+        }
+        compose.onAllNodesWithText("Bodyweight").fetchSemanticsNodes().let {
+            assertTrue(it.isNotEmpty())
+        }
+        compose.onAllNodesWithText("Recovery check-ins").assertCountEquals(0)
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `key lift unit toggle labels keep equal rendered font size at 2x`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        val kgLayouts = mutableListOf<TextLayoutResult>()
+        val xbwLayouts = mutableListOf<TextLayoutResult>()
+        compose.onAllNodesWithText("kg")[0]
+            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(kgLayouts)
+        compose.onAllNodesWithText("×BW")[0]
+            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(xbwLayouts)
+
+        assertEquals(
+            "kg and ×BW segments must share measured font size at 2x",
+            kgLayouts.first().layoutInput.style.fontSize,
+            xbwLayouts.first().layoutInput.style.fontSize
+        )
     }
 }

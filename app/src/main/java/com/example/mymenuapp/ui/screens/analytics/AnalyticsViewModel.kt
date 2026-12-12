@@ -1,15 +1,20 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.ActualRepPrCalculator
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
@@ -22,6 +27,8 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
+import com.example.mymenuapp.domain.volume.VolumeTolerance
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,6 +74,34 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
     LAST_YEAR(52, "1Y"),
     ALL(0, "All")
 }
+
+enum class ProgressLens(val label: String) {
+    OVERVIEW("Overview"),
+    VOLUME("Volume"),
+    BODY_RECOVERY("Body & Recovery")
+}
+
+data class MuscleVolumeProgressRow(
+    val muscleGroup: MuscleGroup,
+    val loggedSetsPerWeek: Int,
+    val targetWeeklySets: Int,
+    val totalHardSets: Int,
+    val status: VolumeRowStatus
+)
+
+data class RecoveryCheckInEntry(
+    val date: LocalDate,
+    val sleepQuality: Int?,
+    val lifeStress: Int?,
+    val sessionFatigueRating: Float?
+)
+
+data class RecoveryTrendSummary(
+    val checkIns: List<RecoveryCheckInEntry> = emptyList(),
+    val avgSleep: Float? = null,
+    val avgStress: Float? = null,
+    val avgSessionFatigue: Float? = null
+)
 
 internal val ALL_HISTORY_START_DATE: LocalDate = LocalDate.of(2000, 1, 1)
 
@@ -135,7 +170,14 @@ data class AnalyticsUiState(
     val bodyweightConfirmation: String? = null,
     // PR-07. Whole result, not extracted counts: a count beside its series is rule 12's trap.
     val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend(),
-    val isRelativeStrength: Boolean = false
+    val isRelativeStrength: Boolean = false,
+    val selectedLens: ProgressLens = ProgressLens.OVERVIEW,
+    val customRange: Pair<LocalDate, LocalDate>? = null,
+    val avgRpe: Float? = null,
+    val streakWeeks: Int = 0,
+    val muscleVolumeRows: List<MuscleVolumeProgressRow> = emptyList(),
+    val bodyweightTrend: List<BodyweightTrendPoint> = emptyList(),
+    val recoverySummary: RecoveryTrendSummary = RecoveryTrendSummary()
 )
 
 // Name resolved here so PrCalculator stays a pure function over ids.
@@ -167,6 +209,8 @@ data class ExerciseOption(
 
 sealed class AnalyticsEvent {
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
+    data class SelectLens(val lens: ProgressLens) : AnalyticsEvent()
+    data class SelectCustomRange(val start: LocalDate, val end: LocalDate) : AnalyticsEvent()
 }
 
 
@@ -177,13 +221,37 @@ class AnalyticsViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val muscleGroupTargetRepository: MuscleGroupTargetRepository,
     private val timeSource: TimeSource,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
 
-    private val _uiState = MutableStateFlow(AnalyticsUiState(today = today(), isLoading = true))
+    private val initialPeriod: ChartPeriod = savedStateHandle.get<String>(KEY_SELECTED_PERIOD)
+        ?.let { runCatching { ChartPeriod.valueOf(it) }.getOrNull() }
+        ?: ChartPeriod.LAST_12_WEEKS
+    private val initialLens: ProgressLens = savedStateHandle.get<String>(KEY_SELECTED_LENS)
+        ?.let { runCatching { ProgressLens.valueOf(it) }.getOrNull() }
+        ?: ProgressLens.OVERVIEW
+    private val initialCustomRange: Pair<LocalDate, LocalDate>? = run {
+        val fromEpoch = savedStateHandle.get<Long>(KEY_CUSTOM_FROM_EPOCH)
+        val toEpoch = savedStateHandle.get<Long>(KEY_CUSTOM_TO_EPOCH)
+        if (fromEpoch != null && toEpoch != null && fromEpoch <= toEpoch) {
+            LocalDate.ofEpochDay(fromEpoch) to LocalDate.ofEpochDay(toEpoch)
+        } else null
+    }
+
+    private val _uiState = MutableStateFlow(
+        AnalyticsUiState(
+            today = today(),
+            isLoading = true,
+            selectedPeriod = initialPeriod,
+            selectedLens = initialLens,
+            customRange = initialCustomRange
+        )
+    )
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
     // Every chart derives its x from this; months and years use the export's calendar span (K4-01).
@@ -198,8 +266,15 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
+    private fun effectiveWindow(
+        period: ChartPeriod,
+        customRange: Pair<LocalDate, LocalDate>?,
+        today: LocalDate
+    ): Pair<LocalDate, LocalDate> = customRange ?: (windowStart(period, today) to today)
 
-    private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_12_WEEKS)
+
+    private val _selectedPeriod = MutableStateFlow(initialPeriod)
+    private val _customRange = MutableStateFlow(initialCustomRange)
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
 
     // All-history sets and their PRs, computed once; period narrowing happens in PrCalculator.periodBests.
@@ -227,6 +302,8 @@ class AnalyticsViewModel @Inject constructor(
         setupRpeAdherenceFlow()
         setupFrequencyFlow()
         setupKeyLiftPrFlow()
+        setupMuscleVolumeFlow()
+        setupRecoveryCheckInsFlow()
     }
 
     private fun setupPinnedKeyLiftSaveCollector() {
@@ -247,71 +324,199 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    // Lightweight weigh-in trend for the KPI tile and xBW toggle without querying 1RM progression.
+    // Lightweight weigh-in trend for the KPI tile, xBW toggle, and Body & Recovery lens.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupBodyweightTrendFlow() {
-        combine(_selectedPeriod, _today) { period, today ->
-            period to today
-        }.distinctUntilChanged().flatMapLatest { (period, today) ->
-            val startDate = windowStart(period, today)
+        combine(_selectedPeriod, _customRange, _today) { period, customRange, today ->
+            Triple(period, customRange, today)
+        }.distinctUntilChanged().flatMapLatest { (period, customRange, today) ->
+            val (startDate, endDate) = effectiveWindow(period, customRange, today)
+            val periodWeeks = if (customRange != null) {
+                fetchWeeksForWindow(startDate, endDate)
+            } else {
+                period.weeks
+            }
             analyticsRepository.getBodyweightInRange(
                 startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                today
+                endDate
             ).map { weighIns ->
-                RelativeStrengthCalculator.compute(
+                val trend = RelativeStrengthCalculator.compute(
                     points = emptyList(),
                     weighIns = weighIns,
                     startDate = startDate,
-                    periodWeeks = period.weeks,
-                    today = today
+                    periodWeeks = periodWeeks,
+                    today = endDate
                 )
+                val inWindow = weighIns
+                    .filter { !it.date.isBefore(startDate) && !it.date.isAfter(endDate) && it.kg > 0f }
+                    .sortedBy { it.date }
+                trend to buildBodyweightTrendPoints(inWindow)
             }.flowOn(defaultDispatcher)
-        }.onEach { trend ->
-            _uiState.update { it.copy(relativeStrength = trend) }
+        }.onEach { (trend, points) ->
+            _uiState.update { it.copy(relativeStrength = trend, bodyweightTrend = points) }
         }.launchIn(viewModelScope)
     }
 
-    // Whole-body, period-scoped hard sets: missing RPE resolves to 8.0 (HardSetConstants).
+    // Whole-body, period-scoped hard sets & avg RPE: missing RPE resolves to 8.0 for hard sets.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupRpeAdherenceFlow() {
-        combine(_selectedPeriod, _today) { period, today -> period to today }
-            .flatMapLatest { (period, today) ->
-                val start = windowStart(period, today)
-                analyticsRepository.getRpeSamples(start, today)
-                    .map { samples ->
-                        samples.count {
-                            !it.date.isBefore(start) && HardSetConstants.isHardSet(it.actualRpe)
-                        }
-                    }
-            }.flowOn(defaultDispatcher).onEach { hardSets ->
-                _uiState.update { it.copy(hardSets = hardSets) }
-                clearLoadingWhenStatsEmitted()
-            }.launchIn(viewModelScope)
+        combine(_selectedPeriod, _customRange, _today) { period, customRange, today ->
+            Triple(period, customRange, today)
+        }.distinctUntilChanged().flatMapLatest { (period, customRange, today) ->
+            val (start, end) = effectiveWindow(period, customRange, today)
+            analyticsRepository.getRpeSamples(start, end)
+                .map { samples ->
+                    val inWindow = samples.filter { !it.date.isBefore(start) && !it.date.isAfter(end) }
+                    val hardSets = inWindow.count { HardSetConstants.isHardSet(it.actualRpe) }
+                    val rated = inWindow.mapNotNull { it.actualRpe }
+                    val avgRpe = if (rated.isEmpty()) null else rated.average().toFloat()
+                    hardSets to avgRpe
+                }
+        }.flowOn(defaultDispatcher).onEach { (hardSets, avgRpe) ->
+            _uiState.update { it.copy(hardSets = hardSets, avgRpe = avgRpe) }
+            clearLoadingWhenStatsEmitted()
+        }.launchIn(viewModelScope)
     }
 
-    // Ends at today: days that have not happened are not rest days.
+    // Ends at today (or custom end): days that have not happened are not rest days.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFrequencyFlow() {
-        combine(_selectedPeriod, _today) { period, today -> period to today }
-            .flatMapLatest { (period, today) ->
-                val start = windowStart(period, today)
-                analyticsRepository.getSessionsPerDay(start, today)
-                    .map { byDay ->
-                        val effectiveStart = if (period == ChartPeriod.ALL) {
-                            byDay.keys.minOrNull()?.let { minOf(it, today) } ?: today
-                        } else {
-                            start
-                        }
-                        TrainingFrequencyCalculator.compute(
-                            sessionsByDay = byDay,
-                            start = effectiveStart,
-                            today = today
+        combine(_selectedPeriod, _customRange, _today) { period, customRange, today ->
+            Triple(period, customRange, today)
+        }.distinctUntilChanged().flatMapLatest { (period, customRange, today) ->
+            val (start, end) = effectiveWindow(period, customRange, today)
+            analyticsRepository.getSessionsPerDay(start, end)
+                .map { byDay ->
+                    val effectiveStart = if (customRange == null && period == ChartPeriod.ALL) {
+                        byDay.keys.minOrNull()?.let { minOf(it, end) } ?: end
+                    } else {
+                        start
+                    }
+                    val frequency = TrainingFrequencyCalculator.compute(
+                        sessionsByDay = byDay,
+                        start = effectiveStart,
+                        today = end
+                    )
+                    frequency to computeWeekStreak(byDay.keys, end)
+                }
+        }.flowOn(defaultDispatcher).onEach { (frequency, streakWeeks) ->
+            _uiState.update { it.copy(frequency = frequency, streakWeeks = streakWeeks) }
+            clearLoadingWhenStatsEmitted()
+        }.launchIn(viewModelScope)
+    }
+
+    private fun computeWeekStreak(trainingDates: Set<LocalDate>, endDate: LocalDate): Int {
+        if (trainingDates.isEmpty()) return 0
+        val activeWeeks = trainingDates
+            .filter { !it.isAfter(endDate) }
+            .map { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+            .toSet()
+        var cursor = endDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        if (cursor !in activeWeeks) {
+            cursor = cursor.minusWeeks(1)
+        }
+        var streak = 0
+        while (cursor in activeWeeks) {
+            streak++
+            cursor = cursor.minusWeeks(1)
+        }
+        return streak
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupMuscleVolumeFlow() {
+        combine(
+            combine(_selectedPeriod, _customRange, _today) { period, customRange, today ->
+                Triple(period, customRange, today)
+            }.distinctUntilChanged(),
+            userPreferencesRepository.userPreferencesFlow,
+            muscleGroupTargetRepository.getAllTargetsFlow(),
+            trainingProgramRepository.getActiveProgramFlow()
+        ) { window, prefs, targets, program ->
+            VolumeQueryKey(window.first, window.second, window.third, prefs.hiddenMuscleGroups, targets, program)
+        }.flatMapLatest { (period, customRange, today, hiddenMuscles, targets, program) ->
+            val (start, end) = effectiveWindow(period, customRange, today)
+            val multiplier = program?.let { p ->
+                runCatching { BlockType.valueOf(p.blockType).weekConfig(p.weekInBlock).volumeMultiplier }
+                    .getOrNull()
+            }
+            val rotationDays = program?.restDaysPerRotation ?: -1
+            analyticsRepository.getMuscleVolume(start, end).map { stats ->
+                val weeks = when {
+                    customRange != null ->
+                        maxOf(1.0, (ChronoUnit.DAYS.between(start, end) + 1) / 7.0)
+                    period == ChartPeriod.ALL -> {
+                        val firstDay = analyticsRepository.getSessionsPerDay(start, end).first().keys.minOrNull()
+                        val effectiveStart = firstDay?.let { minOf(it, end) } ?: end
+                        maxOf(1.0, (ChronoUnit.DAYS.between(effectiveStart, end) + 1) / 7.0)
+                    }
+                    else -> period.weeks.toDouble()
+                }
+                val statsByMuscle = stats.associateBy { it.muscleGroup }
+                MuscleGroup.entries
+                    .filter { it !in hiddenMuscles }
+                    .map { muscle ->
+                        val hardSets = statsByMuscle[muscle]?.hardSets ?: 0
+                        val loggedPerWeek = kotlin.math.round(hardSets / weeks).toInt()
+                        val target = computeEffectiveTarget(
+                            muscle = muscle,
+                            baseline = targets[muscle],
+                            volumeMultiplier = multiplier,
+                            rotationDays = rotationDays
+                        )
+                        MuscleVolumeProgressRow(
+                            muscleGroup = muscle,
+                            loggedSetsPerWeek = loggedPerWeek,
+                            targetWeeklySets = target,
+                            totalHardSets = hardSets,
+                            status = VolumeTolerance.statusFor(loggedPerWeek, target)
                         )
                     }
-            }.flowOn(defaultDispatcher).onEach { frequency ->
-                _uiState.update { it.copy(frequency = frequency) }
-                clearLoadingWhenStatsEmitted()
-            }.launchIn(viewModelScope)
+            }.catch { e ->
+                Log.e("Analytics", "Failed to load muscle volume", e)
+            }
+        }.flowOn(ioDispatcher).onEach { rows ->
+            _uiState.update { it.copy(muscleVolumeRows = rows) }
+        }.launchIn(viewModelScope)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupRecoveryCheckInsFlow() {
+        combine(
+            combine(_selectedPeriod, _customRange, _today) { period, customRange, today ->
+                Triple(period, customRange, today)
+            }.distinctUntilChanged(),
+            loggingRepository.getAllCompletedWorkouts()
+        ) { (period, customRange, today), workouts ->
+            val (start, end) = effectiveWindow(period, customRange, today)
+            val entries = workouts
+                .asSequence()
+                .filter { !it.scheduledDate.isBefore(start) && !it.scheduledDate.isAfter(end) }
+                .filter {
+                    it.sleepQuality != null || it.lifeStress != null || it.sessionFatigueRating != null
+                }
+                .sortedBy { it.scheduledDate }
+                .map { w ->
+                    RecoveryCheckInEntry(
+                        date = w.scheduledDate,
+                        sleepQuality = w.sleepQuality,
+                        lifeStress = w.lifeStress,
+                        sessionFatigueRating = w.sessionFatigueRating
+                    )
+                }
+                .toList()
+            val sleepValues = entries.mapNotNull { it.sleepQuality }
+            val stressValues = entries.mapNotNull { it.lifeStress }
+            val fatigueValues = entries.mapNotNull { it.sessionFatigueRating }
+            RecoveryTrendSummary(
+                checkIns = entries,
+                avgSleep = if (sleepValues.isEmpty()) null else sleepValues.average().toFloat(),
+                avgStress = if (stressValues.isEmpty()) null else stressValues.average().toFloat(),
+                avgSessionFatigue = if (fatigueValues.isEmpty()) null else fatigueValues.average().toFloat()
+            )
+        }.flowOn(defaultDispatcher).onEach { summary ->
+            _uiState.update { it.copy(recoverySummary = summary) }
+        }.launchIn(viewModelScope)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -319,12 +524,11 @@ class AnalyticsViewModel @Inject constructor(
         combine(
             userPreferencesRepository.getPinnedKeyLiftIds(),
             trainingProgramRepository.getActiveProgramFlow(),
-            _selectedPeriod,
-            _today,
+            combine(_selectedPeriod, _customRange, _today) { p, c, t -> Triple(p, c, t) },
             _keyLiftRefresh
-        ) { pinnedIds, program, period, today, _ ->
-            KeyLiftQueryKey(pinnedIds, program, period, today)
-        }.flatMapLatest { (pinnedIds, program, period, today) ->
+        ) { pinnedIds, program, window, _ ->
+            KeyLiftQueryKey(pinnedIds, program, window.first, window.second, window.third)
+        }.flatMapLatest { (pinnedIds, program, period, customRange, today) ->
             flow {
                 // null = aldrig konfigureret (brug programmet); emptySet = brugeren har fravalgt alle.
                 val targetIds = when {
@@ -340,8 +544,8 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
                 // Bedste faktiske løft i perioden, ikke all-time (docs/redesign/owner_decisions.md #14).
-                val since = windowStart(period, today)
-                val periodSets = rawSets.filter { !it.date.isBefore(since) }
+                val (since, until) = effectiveWindow(period, customRange, today)
+                val periodSets = rawSets.filter { !it.date.isBefore(since) && !it.date.isAfter(until) }
                 val prs = ActualRepPrCalculator.calculateAll(periodSets)
                 val prMap = prs.associateBy { it.exerciseId }
                 // Same 1-12 rep gate as ActualRepPrCalculator; 15 reps once read as a 163.7 kg e1RM.
@@ -355,7 +559,7 @@ class AnalyticsViewModel @Inject constructor(
                 }
                 analyticsRepository.getBodyweightInRange(
                     since.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                    today
+                    until
                 ).collect { weighIns ->
                     val sortedWeighIns = weighIns.filter { it.kg > 0f }.sortedBy { it.date }
                     val rows = targetIds.mapNotNull { id ->
@@ -421,7 +625,17 @@ class AnalyticsViewModel @Inject constructor(
         val pinnedIds: Set<Long>?,
         val program: com.example.mymenuapp.data.models.ProgramTemplate?,
         val period: ChartPeriod,
+        val customRange: Pair<LocalDate, LocalDate>?,
         val today: LocalDate
+    )
+
+    private data class VolumeQueryKey(
+        val period: ChartPeriod,
+        val customRange: Pair<LocalDate, LocalDate>?,
+        val today: LocalDate,
+        val hiddenMuscles: Set<MuscleGroup>,
+        val targets: Map<MuscleGroup, Int>,
+        val program: com.example.mymenuapp.data.models.ProgramTemplate?
     )
 
     private data class KeyLiftSnapshot(
@@ -538,10 +752,16 @@ class AnalyticsViewModel @Inject constructor(
 
     // Waits on _allExercises so a PR never renders with an unresolved name.
     private fun setupPrFlow() {
-        combine(_prHistory, _selectedPeriod, _allExercises, _today) { history, period, exercises, today ->
+        combine(_prHistory, _selectedPeriod, _customRange, _allExercises, _today) { history, period, customRange, exercises, today ->
             if (exercises.isEmpty()) return@combine emptyList()
+            val (since, until) = effectiveWindow(period, customRange, today)
+            val scopedSets = if (customRange != null) {
+                history.sets.filter { !it.date.isAfter(until) }
+            } else {
+                history.sets
+            }
             val names = exercises.associate { it.id to it.name }
-            PrCalculator.periodBests(history.sets, since = windowStart(period, today), limit = PR_CARD_LIMIT)
+            PrCalculator.periodBests(scopedSets, since = since, limit = PR_CARD_LIMIT)
                 .mapNotNull { pr ->
                     // An exercise deleted from the library takes its records with it rather than
                     // showing a bare id.
@@ -562,17 +782,18 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     private fun setupExerciseFilterFlow() {
-        combine(_allExercises, _selectedPeriod, _today) { all, period, today ->
-            Triple(all, period, today)
+        combine(_allExercises, _selectedPeriod, _customRange, _today) { all, period, customRange, today ->
+            Triple(all, period, customRange to today)
         }
             // Drop the empty seed emission: nothing to choose from, so nothing to publish.
             .filter { (all, _, _) -> all.isNotEmpty() }
             .debounce(300L)
-            .flatMapLatest { (all, period, end) ->
-                val start = chartPeriodRange(period, end).first
+            .flatMapLatest { (all, period, rangeAndEnd) ->
+                val (customRange, end) = rangeAndEnd
+                val (start, windowEnd) = effectiveWindow(period, customRange, end)
                 flow {
                     val frequencies = withContext(ioDispatcher) {
-                        analyticsRepository.getExercisesUsedInPeriod(start, end)
+                        analyticsRepository.getExercisesUsedInPeriod(start, windowEnd)
                     }
                     val freqMap = frequencies.toMap()
                     val enriched = all.map { it.copy(sessionCount = freqMap[it.id] ?: 0) }
@@ -592,17 +813,42 @@ class AnalyticsViewModel @Inject constructor(
     fun onEvent(event: AnalyticsEvent) {
         when (event) {
             is AnalyticsEvent.SelectPeriod -> {
-                if (event.period == _selectedPeriod.value) return
+                if (event.period == _selectedPeriod.value && _customRange.value == null) return
+                savedStateHandle[KEY_SELECTED_PERIOD] = event.period.name
+                savedStateHandle.remove<Long>(KEY_CUSTOM_FROM_EPOCH)
+                savedStateHandle.remove<Long>(KEY_CUSTOM_TO_EPOCH)
                 // Null the period stats first: a stale value would let the first new flow end the spinner.
                 _uiState.update {
                     it.copy(
                         selectedPeriod = event.period,
+                        customRange = null,
                         isLoading = true,
                         hardSets = null,
                         frequency = null
                     )
                 }
+                _customRange.value = null
                 _selectedPeriod.value = event.period
+            }
+            is AnalyticsEvent.SelectLens -> {
+                if (event.lens == _uiState.value.selectedLens) return
+                savedStateHandle[KEY_SELECTED_LENS] = event.lens.name
+                _uiState.update { it.copy(selectedLens = event.lens) }
+            }
+            is AnalyticsEvent.SelectCustomRange -> {
+                val range = event.start to event.end
+                if (_customRange.value == range) return
+                savedStateHandle[KEY_CUSTOM_FROM_EPOCH] = event.start.toEpochDay()
+                savedStateHandle[KEY_CUSTOM_TO_EPOCH] = event.end.toEpochDay()
+                _uiState.update {
+                    it.copy(
+                        customRange = range,
+                        isLoading = true,
+                        hardSets = null,
+                        frequency = null
+                    )
+                }
+                _customRange.value = range
             }
         }
     }
@@ -811,14 +1057,14 @@ class AnalyticsViewModel @Inject constructor(
                     val days = trainingProgramRepository.getDaysWithSlotsForProgram(it.id).first()
                     nextRotationSlot(days, loggingRepository.getNextScheduledDayId(), exerciseId)
                 }
-                val since = windowStart(_selectedPeriod.value)
+                val (since, until) = effectiveWindow(_selectedPeriod.value, _customRange.value, today())
                 // Per-date weigh-ins, so a lift outside Key lifts gets the row's own xBW resolution (#119).
                 val weighIns = analyticsRepository.getBodyweightInRange(
                     since.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                    today()
+                    until
                 ).first().filter { it.kg > 0f }.sortedBy { it.date }
                 buildExerciseDetail(
-                    exerciseId, exerciseName, sets, since, slot, weighIns
+                    exerciseId, exerciseName, sets.filter { !it.date.isAfter(until) }, since, slot, weighIns
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -867,5 +1113,9 @@ class AnalyticsViewModel @Inject constructor(
     private companion object {
         // Past about eight rows the list stops being readable at arm's length.
         const val PR_CARD_LIMIT = 8
+        const val KEY_SELECTED_PERIOD = "progress_selected_period"
+        const val KEY_SELECTED_LENS = "progress_selected_lens"
+        const val KEY_CUSTOM_FROM_EPOCH = "progress_custom_from_epoch"
+        const val KEY_CUSTOM_TO_EPOCH = "progress_custom_to_epoch"
     }
 }
