@@ -2,8 +2,15 @@ package com.example.mymenuapp.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,21 +102,23 @@ class ThemeTokensTest {
         )
     }
 
-    /** DS-013: typografien har ét body-S-trin; 12 sp-kopierne af samme stil må ikke vende tilbage. */
+    /** AP-22: strengt monoton skala med tre body-trin og slettede 12sp-duplikater (DS-013). */
     @Test
-    fun `body-S er et trin og de to 12sp-kopier er slettet`() {
+    fun `body-trinene foelger monoton skala og de to 12sp-kopier er slettet`() {
+        var largeSize = 0f
         var mediumSize = 0f
         var smallSize = 0f
         compose.setContent {
             IronLogTheme {
+                largeSize = MaterialTheme.typography.bodyLarge.fontSize.value
                 mediumSize = MaterialTheme.typography.bodyMedium.fontSize.value
                 smallSize = MaterialTheme.typography.bodySmall.fontSize.value
             }
         }
         compose.waitForIdle()
-        assertEquals(13f, mediumSize, 0.01f)
-        assertEquals(mediumSize, smallSize, 0.01f)
-        assertEquals(13.sp.value, smallSize, 0.01f)
+        assertEquals(15f, largeSize, 0.01f)
+        assertEquals(14f, mediumSize, 0.01f)
+        assertEquals(12f, smallSize, 0.01f)
 
         val theme = source("app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt")
         assertFalse("IronLogRowStatusStyle er tilbage", theme.contains("IronLogRowStatusStyle"))
@@ -117,24 +126,134 @@ class ThemeTokensTest {
     }
 
     @Test
-    fun `light mode bruger koelig graa canvas, hvide kort, 0dp skygge og rammeloest neutral-badge`() {
+    fun `typografiskala er strengt monoton og ciffertokens er frikoblet`() {
+        var typo: Typography? = null
+        var timerStyle: TextStyle? = null
+        var activeCellStyle: TextStyle? = null
+        var numpadStyle: TextStyle? = null
+        var heroStyle: TextStyle? = null
+        compose.setContent {
+            IronLogTheme {
+                typo = MaterialTheme.typography
+                timerStyle = IronLogTimerValue
+                activeCellStyle = IronLogActiveCellValue
+                numpadStyle = IronLogNumpadDigit
+                heroStyle = IronLogHeroValue
+            }
+        }
+        compose.waitForIdle()
+        val t = requireNotNull(typo)
+        val displayTitle = listOf(
+            t.displayLarge, t.displayMedium, t.displaySmall,
+            t.headlineLarge, t.headlineMedium, t.headlineSmall,
+            t.titleLarge, t.titleMedium, t.titleSmall
+        )
+        displayTitle.zipWithNext().forEach { (higher, lower) ->
+            assertTrue(
+                "Skal være monoton: ${higher.fontSize} > ${lower.fontSize}",
+                higher.fontSize.value > lower.fontSize.value
+            )
+        }
+        assertEquals(36f, t.displayLarge.fontSize.value, 0.01f)
+        assertEquals(FontWeight(800), t.displayLarge.fontWeight)
+        assertEquals(32f, t.displayMedium.fontSize.value, 0.01f)
+        assertEquals(FontWeight(650), t.displayMedium.fontWeight)
+        assertEquals(28f, t.displaySmall.fontSize.value, 0.01f)
+        assertEquals(24f, t.headlineLarge.fontSize.value, 0.01f)
+        assertEquals(22f, t.headlineMedium.fontSize.value, 0.01f)
+        assertEquals(20f, t.headlineSmall.fontSize.value, 0.01f)
+        assertEquals(18f, t.titleLarge.fontSize.value, 0.01f)
+        assertEquals(FontWeight(500), t.titleLarge.fontWeight)
+        assertEquals(16f, t.titleMedium.fontSize.value, 0.01f)
+        assertEquals(FontWeight(650), t.titleMedium.fontWeight)
+        assertEquals(14f, t.titleSmall.fontSize.value, 0.01f)
+        assertTrue(t.bodyLarge.fontSize.value > t.bodyMedium.fontSize.value)
+        assertTrue(t.bodyMedium.fontSize.value > t.bodySmall.fontSize.value)
+        assertTrue(t.labelLarge.fontSize.value > t.labelMedium.fontSize.value)
+        assertEquals(t.labelMedium.fontSize.value, t.labelSmall.fontSize.value, 0.01f)
+
+        val timer = requireNotNull(timerStyle)
+        assertEquals(36.sp, timer.fontSize)
+        assertEquals(FontWeight(800), timer.fontWeight)
+        assertEquals("tnum", timer.fontFeatureSettings)
+
+        listOf(activeCellStyle, numpadStyle, heroStyle).forEach { token ->
+            val s = requireNotNull(token)
+            assertEquals(24.sp, s.fontSize)
+            assertEquals(FontWeight(800), s.fontWeight)
+            assertEquals("tnum", s.fontFeatureSettings)
+            assertTrue(s.fontSize != t.displayMedium.fontSize)
+        }
+    }
+
+    @Test
+    fun `light mode bruger koelig graa rampe, hvid CardContainer, 0dp skygge og rammeloest neutral-badge`() {
         var shadow: androidx.compose.ui.unit.Dp? = null
         var neutralBorder: Color? = Color.Black
+        var lightCardContainer: Color? = null
+        var darkCardContainer: Color? = null
         var s: ColorScheme? = null
+        var darkS: ColorScheme? = null
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 s = MaterialTheme.colorScheme
                 shadow = CardShadowElevation
                 neutralBorder = signalPalette(SignalRole.NEUTRAL).border
+                lightCardContainer = CardContainer
+            }
+            IronLogTheme(darkTheme = true) {
+                darkS = MaterialTheme.colorScheme
+                darkCardContainer = CardContainer
             }
         }
         compose.waitForIdle()
         val light = requireNotNull(s)
+        val dark = requireNotNull(darkS)
         assertEquals(Color(0xFFF4F6F9), light.background)
         assertEquals(Color(0xFFF4F6F9), light.surface)
-        assertEquals(Color(0xFFFFFFFF), light.surfaceContainer)
+        assertEquals(Color(0xFFFFFFFF), light.surfaceContainerLowest)
+        assertEquals(Color(0xFFF7F9FC), light.surfaceContainerLow)
+        assertEquals(Color(0xFFEEF2F6), light.surfaceContainer)
+        assertEquals(Color(0xFFE5EAF0), light.surfaceContainerHigh)
+        assertEquals(Color(0xFFDCE2EA), light.surfaceContainerHighest)
+        assertEquals(light.surfaceContainerLowest, lightCardContainer)
+        assertEquals(dark.surfaceContainer, darkCardContainer)
         assertEquals(0.dp, shadow)
         assertEquals(null, neutralBorder)
+    }
+
+    @Test
+    fun `warning signalPalette bruger WarningContainerLight i lyst tema og bevarer kontrast`() {
+        var lightWarning: SignalPalette? = null
+        var darkWarning: SignalPalette? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { lightWarning = signalPalette(SignalRole.WARNING) }
+            IronLogTheme(darkTheme = true) { darkWarning = signalPalette(SignalRole.WARNING) }
+        }
+        compose.waitForIdle()
+        val light = requireNotNull(lightWarning)
+        val dark = requireNotNull(darkWarning)
+        assertEquals(WarningContainerLight, light.tint)
+        assertTrue(contrast(light.base, light.tint) >= 4.5)
+        assertTrue(contrast(light.onTint, light.tint) >= 4.5)
+        assertEquals(WarningDark.copy(alpha = 0.12f), dark.tint)
+    }
+
+    @Test
+    fun `autosize meta floor er 12dp og Theme bruger ikke legacy statusBarColor`() {
+        var metaFloor: TextUnit? = null
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f)) {
+                IronLogTheme { metaFloor = IronLogAutoSizeFloorMeta }
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(12.sp, metaFloor)
+
+        val theme = source("app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt")
+        assertFalse(theme.contains("statusBarColor"))
+        assertFalse(theme.contains("SideEffect"))
     }
 
     @Test

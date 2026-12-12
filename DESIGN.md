@@ -71,10 +71,10 @@ colors:
   light-surface-dim: "#D9DEE5"
   light-surface-bright: "#FFFFFF"
   light-surface-container-lowest: "#FFFFFF"
-  light-surface-container-low: "#F0F3F7"
-  light-surface-container: "#FFFFFF"
-  light-surface-container-high: "#E8ECF2"
-  light-surface-container-highest: "#DFE4EC"
+  light-surface-container-low: "#F7F9FC"
+  light-surface-container: "#EEF2F6"
+  light-surface-container-high: "#E5EAF0"
+  light-surface-container-highest: "#DCE2EA"
   light-scrim: "#000000"
   light-warning: "#8A5A00"
   light-on-warning: "#FFFFFF"
@@ -109,6 +109,13 @@ typography:
     lineHeight: "36sp"
     fontVariation: "wdth 115, GRAD -25 (dark only)"
     fontFeature: "tnum"
+  headline-l:
+    fontFamily: "Roboto Flex"
+    fontSize: "24sp"
+    fontWeight: 650
+    lineHeight: "32sp"
+    fontVariation: "wdth 115, GRAD -25 (dark only)"
+    fontFeature: "tnum"
   title-l:
     fontFamily: "Roboto Flex"
     fontSize: "22sp"
@@ -130,11 +137,18 @@ typography:
     lineHeight: "24sp"
     fontVariation: "wdth 100, GRAD -25 (dark only)"
     fontFeature: "tnum"
-  body-l:
+  title-m:
     fontFamily: "Roboto Flex"
     fontSize: "16sp"
-    fontWeight: 500
+    fontWeight: 650
     lineHeight: "24sp"
+    fontVariation: "wdth 100, GRAD -25 (dark only)"
+    fontFeature: "tnum"
+  body-l:
+    fontFamily: "Roboto Flex"
+    fontSize: "15sp"
+    fontWeight: 500
+    lineHeight: "22sp"
     fontVariation: "wdth 100, GRAD -25 (dark only)"
     fontFeature: "tnum"
   label-l:
@@ -144,11 +158,18 @@ typography:
     lineHeight: "20sp"
     fontVariation: "wdth 100, GRAD -25 (dark only)"
     fontFeature: "tnum"
+  body-m:
+    fontFamily: "Roboto Flex"
+    fontSize: "14sp"
+    fontWeight: 500
+    lineHeight: "20sp"
+    fontVariation: "wdth 100, GRAD -25 (dark only)"
+    fontFeature: "tnum"
   body-s:
     fontFamily: "Roboto Flex"
-    fontSize: "13sp"
+    fontSize: "12sp"
     fontWeight: 500
-    lineHeight: "18sp"
+    lineHeight: "16sp"
     fontVariation: "wdth 100, GRAD -25 (dark only)"
     fontFeature: "tnum"
   label:
@@ -200,7 +221,7 @@ components:
     rounded: "{rounded.sm}"
     height: "56dp"
   card-industrial:
-    backgroundColor: "{colors.light-surface-container}"
+    backgroundColor: "{colors.light-surface-container-lowest}"
     textColor: "{colors.light-on-surface}"
     rounded: "{rounded.lg}"
     padding: "{spacing.md}"
@@ -227,8 +248,8 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 - **Destruktiv flade (#76):** `DestructiveFill` = `#C62828` lyst / `#EF5350` mørkt; `OnDestructiveFill` = `#FFFFFF` lyst / `#1C2026` mørkt. Mørkt måler 4,08:1 mod `surfaceContainerHigh` og 4,69:1 tekst.
 - **Sekundærflade i mørkt (UI-004):** mørk `primaryContainer` = `#1A3F63`, målt **1,51:1** mod `surfaceContainer` (og 1,70:1 mod `surface`), så fladen læses som knap og ikke som en tekstlabel; `TextBlue` på den måler 7,70:1.
 
-- **Flader (#144.1):** baggrund = `surface` (lyst: kølig grå `#F4F6F9`, mørkt: `#121418`); kort = `surfaceContainer` (lyst: rent hvidt `#FFFFFF` + subtil 1dp `outlineVariant`-kant `#D8DDE6`, mørkt: `#1C2026`); sæt-celler = `surfaceContainerHighest`; timer-bar og ark-sektioner = `surfaceContainerHigh`; `surfaceVariant` = `surfaceContainerHigh` (#128.3); `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `contentColorFor(surfaceContainer)` ellers giver `onSurfaceVariant`.
-**Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt`). `SignalRole.NEUTRAL` har `border = null` (ren tonal adskillelse, #144.1).
+- **Flader (#144.1 / AP-04):** baggrund = `surface` (lyst: kølig grå `#F4F6F9`, mørkt: `#121418`); kort = `CardContainer` (lyst: `surfaceContainerLowest` rent hvidt `#FFFFFF` + subtil 1dp `outlineVariant`-kant `#D8DDE6`, mørkt: `surfaceContainer` `#1C2026`); lister/flader i lyst tema bruger `surfaceContainerLow` (`#F7F9FC`), `surfaceContainer` (`#EEF2F6`), `surfaceContainerHigh` (`#E5EAF0`), `surfaceContainerHighest` (`#DCE2EA`); `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `contentColorFor(surfaceContainer)` ellers giver `onSurfaceVariant`.
+**Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt`). `SignalRole.WARNING` bruger `WarningContainerLight` (`#FFE08A`, 4,60:1) som lys `tint`; `SignalRole.NEUTRAL` har `border = null` (ren tonal adskillelse, #144.1).
 
 - **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til subtil 1dp kortkant i lyst tema og mørke skeletons (#74).
 - **Blokke:** `primaryContainer` (Accumulation), `warningContainer` (Intensification), `errorContainer` (Peak), `tertiaryContainer` (Deload).
@@ -239,30 +260,33 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 ## Typography
 Én variabel font: `app/src/main/res/font/roboto_flex.ttf` (Roboto Flex). Vægtene er **kun 500, 650 og 800**; bredden (`wdth`) følger typeskalaen, og `GRAD` er **−25 i mørkt tema** — typografien bygges pr. tema i `IronLogTheme`, fordi `TextStyle` ikke har nogen `wdth`/`GRAD`-akse. Hver bredde er én `FontFamily` med netop de tre vægte, så `FontWeight.Bold`/`Black` hos en kalder matcher 800 og `SemiBold` 650 — aldrig syntetisk fed. Alle rækker har `fontFeatureSettings = "tnum"`.
 
-| Række | M3-slot | Størrelse / linjehøjde | Vægt | wdth |
+| Række | M3-slot / token | Størrelse / linjehøjde | Vægt | wdth |
 |---|---|---|---|---|
-| timer | `displayLarge` | 36 / 40 | 800 | 130 |
-| aktiv celle | `displayMedium` | 24 / 28 | 800 | 118 |
-| headline | `displaySmall` | 32 / 40 | 650 | 120 |
-| headline-S | `headlineLarge` | 28 / 36 | 650 | 115 |
-| title-L | `headlineMedium` | 22 / 28 | 650 | 100 |
-| title | `headlineSmall` | 20 / 26 | 650 | 100 |
-| celle | `titleLarge` | 18 / 24 | 500 (650 ved fremhævning) | 100 |
-| body-L | `titleMedium`, `bodyLarge` | 16 / 24 | 500 | 100 |
-| label-L | `titleSmall`, `labelLarge` | 14 / 20 | 650 | 100 |
-| body-S | `bodyMedium`, `bodySmall` | 13 / 18 | 500 | 100 |
-| label | `labelMedium` | 12 / 16 | 650 | 100 |
+| timer | `displayLarge` / `IronLogTimerValue` | 36 / 40 | 800 | 130 |
+| aktiv celle / numpad / hero | `IronLogActiveCellValue`, `IronLogNumpadDigit`, `IronLogHeroValue` | 24 / 28 | 800 | 118 |
+| display-M | `displayMedium` | 32 / 40 | 650 | 120 |
+| display-S | `displaySmall` | 28 / 36 | 650 | 115 |
+| headline-L | `headlineLarge` | 24 / 32 | 650 | 115 |
+| headline-M | `headlineMedium` | 22 / 28 | 650 | 100 |
+| headline-S | `headlineSmall` | 20 / 26 | 650 | 100 |
+| celle / title-L | `titleLarge` (`IronLogCellValue`) | 18 / 24 | 500 (650 ved fremhævning) | 100 |
+| title-M | `titleMedium` | 16 / 24 | 650 | 100 |
+| title-S / label-L | `titleSmall`, `labelLarge` | 14 / 20 | 650 | 100 |
+| body-L | `bodyLarge` | 15 / 22 | 500 | 100 |
+| body-M | `bodyMedium` (`IronLogSheetSubtitle`) | 14 / 20 | 500 | 100 |
+| body-S | `bodySmall` | 12 / 16 | 500 | 100 |
+| label | `labelMedium` (`IronLogDataLabel`) | 12 / 16 | 650 | 100 |
 | overline | `labelSmall` | 12 / 16 (+0,04em) | 650 | 100 |
 
-Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`. Der findes **ét** body-S-trin (13/18/500): rækkers status og undertekst bruger `bodySmall` direkte, og 12 sp-kopier af samme stil er slettet (DS-013). TextAutoSize-gulve: `IronLogAutoSizeFloorTitle` (12dp), `IronLogAutoSizeFloorMeta` (11dp), `IronLogAutoSizeFloorCaption` (10dp), `IronLogAutoSizeFloorValue` (14dp) og `NavLabelMinFontSize` (8dp) bruger alle `ironLogScaleIndependentFloor(floorDp, max)` til at skalere gulvet ved tilgængeligheds-fontskalering (`R7:DS-004`) og følger ikke den statiske typografiskala.
+Navngivne tokens i `Theme.kt`: frikoblede ciffertokens `IronLogTimerValue` (36/40, 800), `IronLogActiveCellValue`, `IronLogNumpadDigit` og `IronLogHeroValue` (alle 24/28, 800, direkte `TextStyle`), samt slot-aliaser `IronLogCellValue` (`titleLarge`), `IronLogDataLabel` (`labelMedium`) og `IronLogSheetSubtitle` (`bodyMedium`). Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`. Skalaen er strengt monoton (`displayLarge` 36 → `titleSmall` 14; `bodyLarge` 15 → `bodySmall` 12). TextAutoSize-gulve: `IronLogAutoSizeFloorTitle` (12dp), `IronLogAutoSizeFloorMeta` (12dp), `IronLogAutoSizeFloorCaption` (10dp), `IronLogAutoSizeFloorValue` (14dp) og `NavLabelMinFontSize` (8dp) bruger alle `ironLogScaleIndependentFloor(floorDp, max)` til at skalere gulvet ved tilgængeligheds-fontskalering (`R7:DS-004`) og følger ikke den statiske typografiskala.
 
 ### Rollefordeling (bindende)
 | Rolle | Token | M3-slot | Må bruges til | Må ikke bruges til |
 |---|---|---|---|---|
-| Sætværdi | `IronLogHeroValue` (åbent input) / `IronLogCellValue` (færdigt sæt) | `displayMedium` 24/28, 800 / `titleLarge` 18/24, 500 | Det loggede tal i sættets kerne — 24/800 kun mens feltet redigeres; færdige sæt dæmpes til 18/500 i `onSurfaceVariant` (#20, `WorkoutSetRowComponents.kt`) | Plan-/target-tal, labels, knaptekst |
+| Sætværdi | `IronLogActiveCellValue` / `IronLogHeroValue` (åbent input) / `IronLogCellValue` (færdigt sæt) | 24/28, 800 / `titleLarge` 18/24, 500 | Det loggede tal i sættets kerne — 24/800 kun mens feltet redigeres; færdige sæt dæmpes til 18/500 i `onSurfaceVariant` (#20, `WorkoutSetRowComponents.kt`) | Plan-/target-tal, labels, knaptekst |
 | Target | `IronLogCellValue` | `titleLarge` 18/24, 500 (650 ved fremhævning) | Foreskrevet vægt×reps og andre plan-tal i celler | Kerneværdi, knaptekst |
 | Label | `IronLogDataLabel` + `overline` til kolonnehoveder | `labelMedium` / `labelSmall` 12/16, 650 | Felt-, kolonne- og sektionslabels | Sætværdier, metadata |
-| Metadata | `IronLogSheetSubtitle` / `bodySmall` | `bodyMedium` / `bodySmall` 13/18, 500 | Sekundær metadata i `onSurfaceVariant`: tidligere vægt, tid, tællere | Tal der konkurrerer med sætværdien |
+| Metadata | `IronLogSheetSubtitle` / `bodySmall` | `bodyMedium` 14/20 / `bodySmall` 12/16, 500 | Sekundær metadata i `onSurfaceVariant`: tidligere vægt, tid, tællere | Tal der konkurrerer med sætværdien |
 
 - **Vægtregel:** 800 er kun sætværdi og timer; 650 er titler og labels; 500 er target, body og metadata. En tekst har præcis én rolle — vægt alene må ikke gøre metadata til en sætværdi.
 - **`IronLogCellValue`-forbrugere:** `WorkoutSetRowComponents.kt`; tokenet slettes ikke.
@@ -289,6 +313,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
   | Overlay | `SheetShape`/`DialogShape`/`TimerBarShape` | 28 | — | ark, dialoger og hviletimer |
   | Pill | `PillShape` | 999 | — | alle knapper, stepperknapper, periode-/dagvælger og enkeltvalgschips |
 
+- **Grupperede kort/elementer (`AP-05`):** `groupedVerticalCardShape(index, count, outer = CardCornerRadius, inner = ChipCornerRadius)` og `groupedHorizontalItemShape(index, count, ...)` giver `outer` (16dp) på ydre kanter og `inner` (8dp) mellem naboer (ved `count <= 1` alle `outer`).
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
 - **Valgform (DS-004):** enkeltvalg = `PillShape`; flervalg = `InputShape` 8 med flueben. Formen bærer antallet, så en pill aldrig viser flueben.
 - **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på et færdigt sæt, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`); steppernes knapper er `48.dp` (`IndustrialStepper.kt`), mens det visuelle indre felt holdes kompakt (`ChipMinHeight = 40.dp`).

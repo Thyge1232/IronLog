@@ -17,13 +17,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -35,7 +32,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import com.example.mymenuapp.R
 
 // Roboto Flex: ét variabelt snit; TextStyle har ingen wdth-akse, så hver bredde er sin egen family
@@ -117,10 +113,10 @@ private val LightColorScheme = lightColorScheme(
     surfaceDim = Color(0xFFD9DEE5),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF0F3F7),
-    surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFE8ECF2),
-    surfaceContainerHighest = Color(0xFFDFE4EC),
+    surfaceContainerLow = Color(0xFFF7F9FC),
+    surfaceContainer = Color(0xFFEEF2F6),
+    surfaceContainerHigh = Color(0xFFE5EAF0),
+    surfaceContainerHighest = Color(0xFFDCE2EA),
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -163,26 +159,74 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF30363F),
 )
 
+private val TextFamilyLight = robotoFlex(100, 0)
+private val TextFamilyDark = robotoFlex(100, -25)
+private val HeadlineFamilyLight = robotoFlex(120, 0)
+private val HeadlineFamilyDark = robotoFlex(120, -25)
+private val HeadlineTightFamilyLight = robotoFlex(115, 0)
+private val HeadlineTightFamilyDark = robotoFlex(115, -25)
+private val ActiveCellFamilyLight = robotoFlex(118, 0)
+private val ActiveCellFamilyDark = robotoFlex(118, -25)
+private val TimerFamilyLight = robotoFlex(130, 0)
+private val TimerFamilyDark = robotoFlex(130, -25)
+
+private fun digitStyle(family: FontFamily, size: TextUnit, lineHeight: TextUnit) = TextStyle(
+    fontFamily = family,
+    fontWeight = FontWeight(800),
+    fontSize = size,
+    lineHeight = lineHeight,
+    fontFeatureSettings = "tnum"
+)
+
+private val TimerValueLight = digitStyle(TimerFamilyLight, 36.sp, 40.sp)
+private val TimerValueDark = digitStyle(TimerFamilyDark, 36.sp, 40.sp)
+private val ActiveCellValueLight = digitStyle(ActiveCellFamilyLight, 24.sp, 28.sp)
+private val ActiveCellValueDark = digitStyle(ActiveCellFamilyDark, 24.sp, 28.sp)
+
+val IronLogTimerValue: TextStyle
+    @Composable get() = if (isDark) TimerValueDark else TimerValueLight
+
+val IronLogActiveCellValue: TextStyle
+    @Composable get() = if (isDark) ActiveCellValueDark else ActiveCellValueLight
+
+val IronLogNumpadDigit: TextStyle
+    @Composable get() = if (isDark) ActiveCellValueDark else ActiveCellValueLight
+
+val IronLogHeroValue: TextStyle
+    @Composable get() = if (isDark) ActiveCellValueDark else ActiveCellValueLight
+
 private fun ironLogTypography(grade: Int): Typography {
-    val text = robotoFlex(100, grade)
+    val text = if (grade < 0) TextFamilyDark else TextFamilyLight
     val label = text
-    val headline = robotoFlex(120, grade)
-    val headlineTight = robotoFlex(115, grade)
-    val activeCellFamily = robotoFlex(118, grade)
-    val timer = robotoFlex(130, grade)
-    // Slots der deler én visuel rolle deler også én TextStyle (R3:DS-001b1).
+    val headline = if (grade < 0) HeadlineFamilyDark else HeadlineFamilyLight
+    val headlineTight = if (grade < 0) HeadlineTightFamilyDark else HeadlineTightFamilyLight
+    val timer = if (grade < 0) TimerFamilyDark else TimerFamilyLight
+    val titleMediumStyle = TextStyle(
+        fontFamily = label,
+        fontWeight = FontWeight(650),
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        fontFeatureSettings = "tnum"
+    )
     val bodyLargeStyle = TextStyle(
         fontFamily = text,
         fontWeight = FontWeight(500),
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        fontFeatureSettings = "tnum"
+    )
+    val bodyMediumStyle = TextStyle(
+        fontFamily = text,
+        fontWeight = FontWeight(500),
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         fontFeatureSettings = "tnum"
     )
     val bodySmallStyle = TextStyle(
         fontFamily = text,
         fontWeight = FontWeight(500),
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         fontFeatureSettings = "tnum"
     )
     val labelLargeStyle = TextStyle(
@@ -208,24 +252,24 @@ private fun ironLogTypography(grade: Int): Typography {
             fontFeatureSettings = "tnum"
         ),
         displayMedium = TextStyle(
-            fontFamily = activeCellFamily,
-            fontWeight = FontWeight(800),
-            fontSize = 24.sp,
-            lineHeight = 28.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        displaySmall = TextStyle(
             fontFamily = headline,
             fontWeight = FontWeight(650),
             fontSize = 32.sp,
             lineHeight = 40.sp,
             fontFeatureSettings = "tnum"
         ),
-        headlineLarge = TextStyle(
+        displaySmall = TextStyle(
             fontFamily = headlineTight,
             fontWeight = FontWeight(650),
             fontSize = 28.sp,
             lineHeight = 36.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = headlineTight,
+            fontWeight = FontWeight(650),
+            fontSize = 24.sp,
+            lineHeight = 32.sp,
             fontFeatureSettings = "tnum"
         ),
         headlineMedium = TextStyle(
@@ -249,19 +293,16 @@ private fun ironLogTypography(grade: Int): Typography {
             lineHeight = 24.sp,
             fontFeatureSettings = "tnum"
         ),
-        titleMedium = bodyLargeStyle,
+        titleMedium = titleMediumStyle,
         titleSmall = labelLargeStyle,
         bodyLarge = bodyLargeStyle,
-        bodyMedium = bodySmallStyle,
+        bodyMedium = bodyMediumStyle,
         bodySmall = bodySmallStyle,
         labelLarge = labelLargeStyle,
         labelMedium = labelMediumStyle,
         labelSmall = labelMediumStyle.copy(letterSpacing = 0.04.em)
     )
 }
-
-val IronLogHeroValue: TextStyle
-    @Composable get() = MaterialTheme.typography.displayMedium
 
 val IronLogCellValue: TextStyle
     @Composable get() = MaterialTheme.typography.titleLarge
@@ -276,7 +317,7 @@ val IronLogSheetSubtitle: TextStyle
 val IronLogAutoSizeFloorTitle: TextUnit
     @Composable get() = ironLogScaleIndependentFloor(floorDp = 12f, max = 24.sp)
 val IronLogAutoSizeFloorMeta: TextUnit
-    @Composable get() = ironLogScaleIndependentFloor(floorDp = 11f, max = 22.sp)
+    @Composable get() = ironLogScaleIndependentFloor(floorDp = 12f, max = 22.sp)
 val IronLogAutoSizeFloorCaption: TextUnit
     @Composable get() = ironLogScaleIndependentFloor(floorDp = 10f, max = 20.sp)
 val IronLogAutoSizeFloorValue: TextUnit
@@ -316,6 +357,33 @@ val SheetGutter = 20.dp
 // Kortflise og vælger-række arver gruppe- og handlingstrinnet; 20 og 6 udgår (DS-003).
 val CardShape = GroupShape
 val PickerRowShape = ActionShape
+
+fun groupedVerticalCardShape(
+    index: Int,
+    count: Int,
+    outer: Dp = CardCornerRadius,
+    inner: Dp = ChipCornerRadius
+): RoundedCornerShape {
+    if (count <= 1) return RoundedCornerShape(outer)
+    val top = if (index == 0) outer else inner
+    val bottom = if (index == count - 1) outer else inner
+    return RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
+}
+
+fun groupedHorizontalItemShape(
+    index: Int,
+    count: Int,
+    outer: Dp = CardCornerRadius,
+    inner: Dp = ChipCornerRadius
+): RoundedCornerShape {
+    if (count <= 1) return RoundedCornerShape(outer)
+    val start = if (index == 0) outer else inner
+    val end = if (index == count - 1) outer else inner
+    return RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end)
+}
+
+val CardContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
 
 val SheetContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -483,7 +551,12 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
         SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalGreenOnTint, null)
     }
     SignalRole.WARNING -> warning.let {
-        SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalAmberOnTint, null)
+        SignalPalette(
+            base = it,
+            tint = if (isDark) it.copy(alpha = SIGNAL_TINT_ALPHA) else WarningContainerLight,
+            onTint = SignalAmberOnTint,
+            border = null
+        )
     }
     SignalRole.DANGER -> MaterialTheme.colorScheme.error.let {
         SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalRedOnTint, null)
@@ -524,16 +597,6 @@ fun IronLogTheme(
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val typography = remember(darkTheme) { ironLogTypography(if (darkTheme) -25 else 0) }
     val motionEnabled = LocalMotionEnabled.current ?: rememberMotionEnabled()
-
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = view.context.findActivity()?.window ?: return@SideEffect
-            window.statusBarColor = colorScheme.surface.toArgb()
-            WindowCompat.getInsetsController(window, view)
-                .isAppearanceLightStatusBars = !darkTheme
-        }
-    }
 
     CompositionLocalProvider(
         LocalIsDarkTheme provides darkTheme,
