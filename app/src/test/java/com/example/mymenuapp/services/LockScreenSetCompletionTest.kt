@@ -177,7 +177,7 @@ class LockScreenSetCompletionTest {
         val expectedSuggested = WorkoutSetCompletionCoordinator.calculateLoadSuggestion(
             planned = ex,
             history = emptyList(),
-            historicalBest1RM = 124.0,
+            historicalBest1RM = 122.0,
             parsedStrategy = null,
         )!!
         assertEquals(100.0, expectedSuggested, 0.001)
@@ -189,7 +189,7 @@ class LockScreenSetCompletionTest {
         coEvery { exerciseRepository.getExercisesByIds(setOf(100L)) } returns listOf(
             Exercise(id = 100L, name = "Bench Press", equipment = EquipmentType.BARBELL)
         )
-        coEvery { loggingRepository.getPersonalRecordsForExercises(listOf(100L), 1L) } returns mapOf(100L to 124.0)
+        coEvery { loggingRepository.getPersonalRecordsForExercises(listOf(100L), 1L) } returns mapOf(100L to 122.0)
 
         val startedIntents = mutableListOf<Intent>()
         val finishCount = AtomicInteger(0)

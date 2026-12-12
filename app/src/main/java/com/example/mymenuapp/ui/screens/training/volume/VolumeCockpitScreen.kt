@@ -164,17 +164,38 @@ fun VolumeCockpitScreen(
         }
     }
 
+    val header: @Composable () -> Unit = {
+        IronLogScreenHeader(
+            title = "Volume cockpit",
+            titleStyle = MaterialTheme.typography.headlineMedium,
+            onBack = if (embedded) null else onBack,
+            actions = {
+                if (!embedded && canUndo) {
+                    IconButton(
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            editorHost?.undo()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Lucide.Undo2,
+                            contentDescription = "Undo",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        )
+    }
+
     if (embedded) {
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            IronLogScreenHeader(
-                title = "Volume cockpit",
-                titleStyle = MaterialTheme.typography.headlineMedium,
-                onBack = null
-            )
+            header()
             VolumeCockpitPane(
                 state = state,
                 selectedWeek = selectedWeek,
@@ -200,30 +221,7 @@ fun VolumeCockpitScreen(
                 modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
             )
         },
-        topBar = {
-            IronLogScreenHeader(
-                title = "Volume cockpit",
-                titleStyle = MaterialTheme.typography.headlineMedium,
-                onBack = onBack,
-                actions = {
-                    if (canUndo) {
-                        IconButton(
-                            onClick = {
-                                haptic.perform(TouchRole.COMMIT)
-                                editorHost?.undo()
-                            },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Lucide.Undo2,
-                                contentDescription = "Undo",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            )
-        }
+        topBar = header
     ) { pad ->
         VolumeCockpitPane(
             state = state,

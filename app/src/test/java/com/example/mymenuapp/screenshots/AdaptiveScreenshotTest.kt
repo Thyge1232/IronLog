@@ -9,6 +9,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -169,7 +171,7 @@ class AdaptiveScreenshotTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("Back Squat", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("Back Squat", substring = true).onFirst().assertIsDisplayed()
         compose.onNodeWithText("Volume cockpit").assertIsDisplayed()
         compose.onRoot().captureRoboImage("src/test/screenshots/foldable-840dp-dark.png")
     }

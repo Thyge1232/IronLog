@@ -30,6 +30,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -154,7 +155,7 @@ class AdaptiveLayoutTest {
     @Test
     fun `navigation rail renders at 600dp and above and bottom bar renders below 600dp`() {
         var widthDp by mutableIntStateOf(380)
-        var selected by androidx.compose.runtime.mutableStateOf(BottomNavDestination.Log)
+        var selected by androidx.compose.runtime.mutableStateOf<BottomNavDestination>(BottomNavDestination.Log)
 
         compose.setContent {
             IronLogTheme(darkTheme = true) {
@@ -297,7 +298,7 @@ class AdaptiveLayoutTest {
         compose.onNodeWithText("Foldable Split", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Day 1").assertIsDisplayed()
         compose.onNodeWithText("Day 2").assertIsDisplayed()
-        compose.onNodeWithText("Back Squat", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("Back Squat", substring = true).onFirst().assertIsDisplayed()
         compose.onNodeWithText("Volume cockpit").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)
 
