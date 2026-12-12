@@ -77,7 +77,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun Swatch(label: String, color: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        // design-rules:allow GRID-4dp — 2dp golden swatch row vertical rhythm
         modifier = Modifier.padding(vertical = 2.dp)
     ) {
         Box(Modifier.size(28.dp).background(color, SwatchShape))
@@ -131,7 +130,6 @@ private fun SignalRoles() {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                // design-rules:allow GRID-4dp — 3dp golden signal-role row rhythm
                 modifier = Modifier.padding(vertical = 3.dp)
             ) {
                 Box(Modifier.size(24.dp).background(p.base, SwatchShape))

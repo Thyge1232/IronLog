@@ -166,7 +166,6 @@ fun VolumeCockpitScreen(
         snackbarHost = {
             IronLogSnackbarHost(
                 hostState = hostState,
-                // design-rules:allow GRID-4dp — 80dp clears bottom bar/FAB on 4dp grid
                 modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
             )
         },

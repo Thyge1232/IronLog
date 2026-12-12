@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures

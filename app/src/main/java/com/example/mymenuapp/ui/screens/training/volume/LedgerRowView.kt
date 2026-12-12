@@ -414,7 +414,6 @@ fun LedgerRowView(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
-                        // design-rules:allow GRID-4dp — 2dp optical baseline alignment for 'sets' unit
                         modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
@@ -486,7 +485,6 @@ fun LedgerRowView(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                // design-rules:allow GRID-4dp — 2dp tight supplier title-to-meta spacing
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "${s.dayName} · ${s.countedSets}\u00A0${if (s.countedSets == 1) "set" else "sets"}",

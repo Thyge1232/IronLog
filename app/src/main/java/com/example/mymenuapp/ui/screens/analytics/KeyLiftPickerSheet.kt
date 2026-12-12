@@ -105,7 +105,6 @@ internal fun KeyLiftPickerSheet(
                             canScrollUp = { listState.canScrollBackward },
                             canScrollDown = { listState.canScrollForward }
                         ),
-                    // design-rules:allow GRID-4dp — 6dp compact picker list gap
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(filtered, key = { it.id }) { ex ->

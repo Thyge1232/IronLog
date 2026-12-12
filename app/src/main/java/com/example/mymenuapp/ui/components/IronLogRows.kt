@@ -142,7 +142,6 @@ internal fun IronLogRow(
             leading?.invoke(this)
             Column(
                 modifier = Modifier.weight(1f),
-                // design-rules:allow GRID-4dp — 2dp tight row title/subtitle vertical rhythm
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 content()
@@ -218,7 +217,6 @@ internal fun IronLogGroupHeader(
                 if (content != null) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        // design-rules:allow GRID-4dp — 2dp tight group header title/subtitle spacing
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         content()
@@ -407,7 +405,6 @@ internal fun RowCountBadge(count: Int) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight(650),
             color = MaterialTheme.colorScheme.onPrimaryContainer,
-            // design-rules:allow GRID-4dp — 2dp compact count-badge vertical padding
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
