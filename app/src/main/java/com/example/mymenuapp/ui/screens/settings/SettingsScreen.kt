@@ -276,7 +276,7 @@ fun SettingsScreen(
                             text = "Reduces straight-set weights after a Peak block (skipped deloads drop once)",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp)
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                         IronLogSegmentedControl(
                             items = POST_PEAK_DROP_PCT_OPTIONS,
