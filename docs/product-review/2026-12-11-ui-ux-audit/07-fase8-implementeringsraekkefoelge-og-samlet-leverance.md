@@ -1,8 +1,8 @@
 # FASE 8 – Implementeringsrækkefølge, Ejer-Interview & Samlet Leverance
 
-**Dato:** 2026-12-12  
-**Kodebase-reference:** `main` @ `6855ab1c` (`com.example.ironlog` / namespace `com.example.mymenuapp`, Room v45, 355 Roborazzi-goldens)  
-**Formål:** Samlet indeks (**A–G**) over hele UI/UX-auditten, strengt fil-disjunkt bølge-eksekveringsplan (**Bølge 0 – Bølge 4**) for parallel `/swarm`-implementering samt afgjort **Ejer-Interview-Liste** (`#145`, alle 9 punkter lukket 2026-12-12: 8 godkendt, `AP-39` erstattet af post-Peak `STRAIGHT_SETS` vægt-drop, 0 `RD-R2`-undtagelser).
+**Dato:** 2026-12-12 · **Status:** `[LUKKET 2026-12-12 — alle Bølge 0a–4E landet på main @ 01981918 + #146 @ f9348365; 3329 tests / 305 suiter / 378 goldens / 0 fejl]`  
+**Kodebase-reference:** Startet fra `main` @ `6855ab1c` (355 goldens) → afsluttet på `main` @ `f9348365` (`com.example.ironlog`, Room v45, **378 Roborazzi-goldens**, 9 `designRules`)  
+**Formål:** Samlet indeks (**A–G**) over hele UI/UX-auditten, fil-disjunkt bølge-eksekveringsplan (**Bølge 0 – Bølge 4**) gennemført via `/swarm` samt afgjort **Ejer-Interview-Liste** (`#145`–`#146`, alle 9 punkter lukket 2026-12-12, `AP-39` erstattet af post-Peak `STRAIGHT_SETS` vægt-drop, 0 `RD-R2`-undtagelser).
 
 ---
 

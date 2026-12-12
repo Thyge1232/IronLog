@@ -52,7 +52,8 @@ Version 2 (Orkestratoren 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprø
 | Ugekonfiguration (multiplier, base-RPE, back-off %, back-offs): ACC 1:1,10/7,0/85%/2 · 2:1,25/7,5/85%/2 · 3:1,40/7,5/85%/3 · 4:1,50/8,0/85%/3; INT 1:1,20/8,0/85%/2 · 2:1,05/8,5/85%/1 · 3:0,90/9,0/0/0; PEAK 1:0,55/8,5/0/0 · 2:0,40/9,0/0/0; DELOAD 0,50/6,5/0/0 | `domain/BlockType.kt:25-73` | `BlockTypeTest` (sum 9,85 over 10 uger låst) |
 | Blokken styrer KUN slots med preset `BLOCK_DEFAULT`: sætter `targetRpe`, `backoffSetCount`, `backoffPercentage` fra ugen; `CUSTOM` og navngivne presets røres ikke | `ui/screens/training/log/WorkoutPageBuilders.kt:140-152` | `WorkoutPageBuildersTest` |
 | Alle eksplicitte presets = hovedløft; sætantal skaleres ikke af multiplier | `domain/ProgressionEngine.kt:136-144` | `ProgressionEngineTest:445-467` |
-| Ugeskift er manuelt: "Advance to Week" ved sidste pas i ugen, med bekræftelse; ruller blok ved sidste uge; skriver `blockType`, `weekInBlock`, `currentWeek` på programmet (Room) | `WorkoutSessionViewModel.kt:1570-1589`, `domain/BlockType.kt:94-99` | `BlockTypeTest:88` (`nextBlock`), `WorkoutSessionPageTest:955,970` (`advanceToNextWeek`) |
+| Ugeskift er manuelt: "Advance to Week" ved sidste pas i ugen, med bekræftelse; ruller blok ved sidste uge; skriver `blockType`, `weekInBlock`, `currentWeek` på programmet (Room) | `WorkoutSessionWorkout.kt:416`, `domain/BlockType.kt:94-99` | `BlockTypeTest:88` (`nextBlock`), `WorkoutSessionPageTest:955,970` (`advanceToNextWeek`) |
+| Post-Peak `STRAIGHT_SETS` vægt-drop (#145.9, uden for RD-R2): når blok skifter ud af `PEAK` (`PEAK → DELOAD` eller `PEAK → ACCUMULATION`, men aldrig `DELOAD → ACCUMULATION`), dropper kun `STRAIGHT_SETS`-slots (`weight > 0.0`, `floorToIncrement`) én gang med valgt procent (`Off / 5% / 10% / 15%`, default `10 %`) og fuld `Undo` | `domain/PostPeakStraightSetReset.kt`, `data/repository/ProgramRepository.kt` (`advanceProgramToWeekWithReset`) | `PostPeakStraightSetResetTest` |
 | `expectsLowerVolume`: alle blokke undtagen Accumulation (styrer tekst på opsummering) | `domain/BlockType.kt:90-91` | `BlockTypeTest:93` |
 
 ## 6. Volumen pr. muskel (Cockpit, Log-bar)
@@ -83,8 +84,8 @@ Version 2 (Orkestratoren 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprø
 | Regel | fil:linje |
 |---|---|
 | Room v45, 8 tabeller: workouts, planned_exercises, sets, exercises, programs, days, slots, muscle_targets; periodiseringstilstand ligger på programmet | `data/local/AppDatabase.kt:50-65` |
-| Backup indeholder alle 8 tabeller + `PreferencesSnapshot` (6 felter); mangler 6 DataStore-nøgler → Fase 0 spor F | `data/backup/BackupPayload.kt`, `data/repository/UserPreferencesRepository.kt:77-117` |
-| Gendannelse tømmer og genindsætter alle tabeller i én transaktion uden kopi først (SYS-07) → Fase 0 spor F | `data/repository/BackupRepository.kt:114-129` |
+| Backup indeholder alle 8 tabeller (orphan-rækker udelades ved eksport, #88) + `PreferencesSnapshot`; `wal_checkpoint` før eksport | `data/repository/BackupRepository.kt`, `data/repository/UserPreferencesRepository.kt` |
+| Gendannelse gemmer pre-restore-snapshot, kører under `withContext(NonCancellable)` i én `db.withTransaction` med `PRAGMA defer_foreign_keys = ON` + `foreign_key_check` | `data/repository/BackupRepository.kt` |
 
 Testantal i kernefilerne: `ProgressionEngineTest` 31, `BlockTypeTest` 11, `ProgressionPresetResolutionTest` 6, `LoggingRepositoryTest` 26, `RotationCalculatorTest` 16, `RotationFactorTest` 6, `AnalyticsCalculatorTest` 30 (grep `@Test`, 2026-10-22). Tidligere nævnt "ca. 387" var alle `@Test` i filer, der refererer til motoren, ikke kernefilerne.
 
@@ -96,7 +97,7 @@ Testantal i kernefilerne: `ProgressionEngineTest` 31, `BlockTypeTest` 11, `Progr
 | §1 back-offs positionsbestemt (sæt 1 = top, derefter B-rækker ved 85 %, RPE top −2, min. 7) | Today, Log afsluttet, Builder ("1 top + 2 B") | dækket (mockdata rettet) |
 | §2 PROGRESS / HOLD / REGRESS, fejl-tæller | Post-session "Next time" | dækket; 2. fejl (−1 spring) ikke vist |
 | §3 startvægt (Kg-cellen vinder) | Builder viser kg; redigering = `ExerciseSlotEditSheet` | **ark ikke tegnet** |
-| §3 næste programdag (én kilde, uden hviledage) | Log fremtidig, tom fremtid | dækket; "Start now" er ny adfærd `[ÅBEN]` (owner_decisions #22) |
+| §3 næste programdag (én kilde, uden hviledage) | Log fremtidig, tom fremtid | dækket; "Start now" [LUKKET 2026-10-25 — owner_decisions #22] |
 | §4 auto-sync | Post-session "written to the program" | dækket |
 | §5 blokke 4/3/2/1 uger, ugekonfiguration | Ark Periodization, Cockpit, Builder, Today-chip | dækket (Intensification er 3 uger, rettet) |
 | §5 manuel ugefremrykning med bekræftelse | Post-session, ark Periodization, dialoger Advance (uge) og Advance (blok) | dækket |

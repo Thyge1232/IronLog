@@ -1,8 +1,8 @@
-# UI-rettelser 2026-11-03 (#132)
+# UI-rettelser 2026-11-03 (#132 — `[LUKKET 2026-12-09 — ejer godkendt]`)
 
-Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket på logskærmen er rodet, (3) unødvendig prosa i hele appen. Tekstvalgene er `[AUTO-BESLUTTET — kræver ejer-review]`. Fejlbeskeder, bekræftelsesdialoger ved sletning/erstatning og forklaringer låst af #6/75/76 (`DELOAD_NOT_COUNTED`), #124/A2 (`PLANNED_SETS_NOTE`) og cockpittets formelpanel røres ikke.
+Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket på logskærmen er rodet, (3) unødvendig prosa i hele appen. Tekstvalgene er `[LUKKET 2026-12-09 — ejer godkendt, owner_decisions.md #132]`. Fejlbeskeder, bekræftelsesdialoger ved sletning/erstatning og forklaringer låst af #6/75/76 (`DELOAD_NOT_COUNTED`), #124/A2 (`PLANNED_SETS_NOTE`) og cockpittets formelpanel røres ikke.
 
-## A1 — flueben og kopier-ark (`[ÅBEN]`)
+## A1 — flueben og kopier-ark (`[LUKKET 2026-12-09]`)
 
 | ID | Før | Nu |
 |---|---|---|
@@ -13,7 +13,7 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 | K-4 | Kopi-ikon i hver række | Fjernet; hele rækken er trykfladen |
 | K-5 | Tom: "Finish a session first, then it can be copied here." | Kun titlen "No completed workouts" |
 
-## A2 — prosa på logskærmen og efter træning (`[ÅBEN]`)
+## A2 — prosa på logskærmen og efter træning (`[LUKKET 2026-12-09]`)
 
 | ID | Før | Nu |
 |---|---|---|
@@ -28,7 +28,7 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 | P-9 | "Program marker only advances for today." | "Program does not advance" |
 | P-10 | Survey-undertekst "Optional recovery and exertion metrics." | Ingen undertekst |
 
-## B — Progress, AI-eksport, indstillinger (`[ÅBEN]`)
+## B — Progress, AI-eksport, indstillinger (`[LUKKET 2026-12-09]`)
 
 | ID | Før | Nu |
 |---|---|---|
@@ -44,7 +44,7 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 | P-20 | "The selected exercises are removed from the export. You can select them again at any time." | Kun første sætning |
 | P-21 | Indstillinger "Builds a prompt from your training data to paste into an AI chat" | "Prompt for an AI chat" |
 
-## C — Builder, cockpit, øvelseseditor (`[ÅBEN]`)
+## C — Builder, cockpit, øvelseseditor (`[LUKKET 2026-12-09]`)
 
 | ID | Før | Nu |
 |---|---|---|
@@ -60,14 +60,14 @@ Ejer 2026-11-03: (1) datostribens flueben ser mærkeligt ud, (2) kopier-arket p�
 | P-31 | "Showing a of b muscles · c hidden from the volume bar" | "c muscles hidden" |
 | P-32 | "You have unsaved changes. Are you sure you want to leave?" | "Unsaved changes are lost." |
 
-## D — udstyr og mærke (ejer 2026-11-03, `[ÅBEN]`)
+## D — udstyr og mærke (ejer 2026-11-03, `[LUKKET 2026-12-09]`)
 
 | ID | Før | Nu |
 |---|---|---|
 | E-1 | Program Builder-kortet: "Machine · Hammer Strength" | "Hammer Strength"; samme regel som logskærmen (MB-01): mærket erstatter "Machine", andet udstyr beholder begge ("Cable · Life Fitness") |
 | E-2 | Nøgleløft-vælgeren på Progress: "BARBELL · HAMMER_STRENGTH" | Fuldt udstyrnavn og pænt mærke efter samme regel ("Barbell", "Hammer Strength") |
 
-## E — fund fra golden-review (ejer "fix det" 2026-11-03, `[ÅBEN]`)
+## E — fund fra golden-review (ejer "fix det" 2026-11-03, `[LUKKET 2026-12-09]`)
 
 | ID | Før | Nu |
 |---|---|---|

@@ -190,7 +190,7 @@ Skills: <valgt> · fravalgt: <navn (grund)>
 ## 12. Commit-besked
 
 ```text
-<type>(<område>): <hvad, ≤ 72 tegn> — <målt resultat, fx 2940/278 0 fejl>
+<type>(<område>): <hvad, ≤ 72 tegn> — <målt resultat, fx 3329/305 0 fejl>
 ```
 `type` ∈ `feat | fix | test | refactor | docs | chore`. Ren flyt-commit: `refactor(<område>): flyt <X> til <fil> (ingen adfærdsændring)`.
 

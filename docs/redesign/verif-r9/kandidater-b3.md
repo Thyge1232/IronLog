@@ -33,7 +33,7 @@ Samlet 2026-11-02 fra builder- og reviewer-afleveringer (opencode, `C:/IronLog/w
 - LOGIC-014 | ikke bygget | — | KANDIDAT: LOGIC-014 kræver `WorkoutSessionViewModel.kt` (kaldsvej) + genberegning ud af frossen `finishWorkout` (`WorkoutSessionFinish.kt:208+`)
 
 ## rev-builder
-- KANDIDAT: `ProgressionEngine.kt` er RD-R2-frosset (`owner_decisions.md:10`), og ingen post registrerer RD-R2-undtagelse for LOGIC-017 (plan.md:61 ejer filen; #118 er præcedens) — kræver Orkestratorens `[AUTO-BESLUTTET]`-post før fletning.
+- KANDIDAT [LUKKET 2026-11-02 — registreret i `owner_decisions.md` #127]: `ProgressionEngine.kt` er RD-R2-frosset (`owner_decisions.md:10`), og ingen post registrerer RD-R2-undtagelse for LOGIC-017 (plan.md:61 ejer filen; #118 er præcedens).
 - KANDIDAT: `ProgramBuilderPresets.kt:196-199` — `topCounts`-grenen er nu altid sand for back-off-strategier og har ingen test (adfærd ændret for legacy 6,5).
 - KANDIDAT: `ProgramBuilderCockpitFeedbackTest.kt:167` bruger stadig fixture-teksten "Deleted: Bænkpres" (kun visningstest, ingen påstand om VM-teksten).
 

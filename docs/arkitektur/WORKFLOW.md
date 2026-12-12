@@ -16,7 +16,7 @@ Læses af Koordinatoren; skills og `AGENTS.md` henviser hertil.
 
 ## Stier
 
-Kode: `app/src/main/java/com/example/mymenuapp/` (`data/local/`, `data/repository/`, `domain/`, `services/`, `ui/screens/`, `ui/components/`, `ui/theme/`, `di/`; package `com.example.mymenuapp`, applicationId `com.example.ironlog` på `main`, #134). Goldens: `app/src/test/screenshots/` (347 PNG). Scripts: `tools/` (køres med Git Bash på Windows).
+Kode: `app/src/main/java/com/example/mymenuapp/` (`data/local/`, `data/repository/`, `data/backup/`, `data/health/`, `domain/`, `nav/`, `services/`, `ui/screens/`, `ui/components/`, `ui/common/`, `ui/theme/`, `ui/widgets/`, `di/`; package `com.example.mymenuapp`, applicationId `com.example.ironlog` på `main`, #134). Goldens: `app/src/test/screenshots/` (378 PNG; se `docs/baseline.md` §3). Scripts: `tools/` (køres med Git Bash på Windows).
 
 ## Workflow
 
@@ -26,4 +26,4 @@ Kode: `app/src/main/java/com/example/mymenuapp/` (`data/local/`, `data/repositor
 4. **Review:** Frisk reviewer i ny session (`review-gren`), dom pr. `SKABELONER.md` §8; verificerer diff, kontrakter og RD-R2.
 5. **Land:** `laeg-agentarbejde-ind` — flet alle reviewede grene på `main` (`--no-ff`), ryd worktrees (`git worktree remove` + `git worktree prune` + `git branch -d`).
 6. **Port:** `levering-og-efterproevning` — ét samlet Gradle-kald (`testDebugUnitTest assembleDebug verifyDesign printTestCount --continue`), triage lag for lag; røde goldens via `golden-godkendelse`; `baseline.md` og hovedbøger i samme commit.
-7. **Afslut:** `overlevering` kun når brugeren kalder `/overlevering`.
+7. **Afslut:** `overlevering` kun ved `/overlevering` eller eksplicit opdatering.

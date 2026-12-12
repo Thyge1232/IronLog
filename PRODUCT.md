@@ -18,15 +18,15 @@ Unlike generic fitness apps that force cloud lock-in, slow web views, and superf
 ## Operating Context
 - **Physical environment:** Gym floor, between heavy sets, noisy/chalky conditions, single-hand phone operation.
 - **Workflows:** 
-  - Fast set logging via custom numeric keypad with automatic auto-advance and back-gesture safety.
-  - Active rest timer countdowns with background recovery.
-  - Mesocycle planning and volume landmark tracking (hard sets per muscle group per rotation).
-  - Post-session fatigue/RPE surveys and historical strength analytics.
-  - AI Coach: clipboard/prompt-eksport og valideret JSON-patch-import (0 netværkskald).
+  - Fast set logging via custom numeric keypad (adaptive portrait/landscape side-dock), plate calculator, warm-up ramp, automatic auto-advance, and back-gesture safety.
+  - Active rest timer countdowns with background recovery, API 36 `ProgressStyle` live updates, and one-tap lockscreen set completion (`✓ Log Set`).
+  - Mesocycle planning, inline slot editing, automatic post-Peak Straight Sets weight drop, and volume landmark tracking (hard sets per muscle group per rotation).
+  - Three-lens strength analytics (*Overview · Volume · Body & Recovery*), post-session fatigue/RPE surveys, and local PR share cards.
+  - AI Coach: clipboard/prompt-eksport og valideret JSON-patch-import inkl. Android Sharesheet-modtagelse (0 netværkskald).
 
 ## Capabilities and Constraints
-- **Platform & Architecture:** Native Android (Jetpack Compose, Room SQLite, Hilt). Se [PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md).
-- **Offline-first & Data Sovereignty:** Alt data bor i lokal SQLite; 0 netværkskald. SAF JSON backup & restore med pre-restore snapshot.
+- **Platform & Architecture:** Native Android (Jetpack Compose Material 3, Adaptive `NavigationRail` `≥ 600dp` & 2-pane layouts `≥ 720dp`, offline AppWidgets, Room SQLite, Hilt). Se [PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md).
+- **Offline-first & Data Sovereignty:** Alt data bor i lokal SQLite; 0 netværkskald (`android.permission.INTERNET` fraværende). SAF JSON backup & restore med pre-restore snapshot, D2D-overførsel (cloud-backup blokeret) og valgfri lokal Health Connect-synkronisering.
 - **Design System & Typography:** C1 Fundament, M3-roller, variabel Roboto Flex (`tnum`, `GRAD -25` i mørkt tema) og navngivne tokens. Se [DESIGN.md](DESIGN.md).
 
 ## Brand Commitments
