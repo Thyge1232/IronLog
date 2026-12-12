@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.FilterAltOff
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,14 +45,20 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.findNavController
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.FilterX
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseFilterBar
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
@@ -232,6 +235,35 @@ fun ExerciseLibraryScreen(
         if (currentSavedName == null && !currentHasPendingSaved()) viewModel.cancelPendingCreate()
     }
 
+    var showDiscardSelectionDialog by rememberSaveable { mutableStateOf(false) }
+    val handleSelectionBack = {
+        if (selectedIds.isNotEmpty()) {
+            showDiscardSelectionDialog = true
+        } else if (isBatchAddMode) {
+            onBack()
+        } else {
+            viewModel.toggleSelectionMode(false)
+        }
+    }
+    BackHandler(enabled = selectionMode, onBack = handleSelectionBack)
+
+    if (showDiscardSelectionDialog && selectedIds.isNotEmpty()) {
+        IronLogConfirmDialog(
+            title = "Discard ${selectedIds.size} selected?",
+            body = if (selectedIds.size == 1) "1 selected exercise won't be added."
+            else "${selectedIds.size} selected exercises won't be added.",
+            confirmLabel = "Discard",
+            dismissLabel = "Keep selecting",
+            icon = Lucide.TriangleAlert,
+            onConfirm = {
+                showDiscardSelectionDialog = false
+                viewModel.toggleSelectionMode(false)
+                if (isBatchAddMode) onBack()
+            },
+            onDismiss = { showDiscardSelectionDialog = false }
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
@@ -247,66 +279,32 @@ fun ExerciseLibraryScreen(
             )
         },
         topBar = {
-            Column {
-                if (selectionMode) {
-                    CompactIndustrialTopBar(
-                        title = "${selectedIds.size} selected",
-                        onBack = {
-                            if (isBatchAddMode) onBack()
-                            else viewModel.toggleSelectionMode(false)
-                        }
-                    )
-                } else {
-                    IronLogRootHeader(
-                        title = "Exercises",
-                        onBack = onBack.takeIf { isBatchAddMode },
-                        onOpenSettings = onOpenSettings,
-                        actions = {
-                            if (!showsEmptyCreateCta && !uiState.loadFailed && !isBatchAddMode) {
-                                IconButton(
-                                    onClick = onCreateExercise,
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Lucide.Plus,
-                                        contentDescription = "Create exercise",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
+            if (selectionMode) {
+                CompactIndustrialTopBar(
+                    title = "${selectedIds.size} selected",
+                    onBack = handleSelectionBack
+                )
+            } else {
+                IronLogRootHeader(
+                    title = "Exercises",
+                    onBack = onBack.takeIf { isBatchAddMode },
+                    onOpenSettings = onOpenSettings,
+                    actions = {
+                        if (!showsEmptyCreateCta && !uiState.loadFailed && !isBatchAddMode) {
+                            IconButton(
+                                onClick = onCreateExercise,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Lucide.Plus,
+                                    contentDescription = "Create exercise",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                         }
-                    )
-                }
-
-                // First-run: uden øvelser er der intet at søge i eller filtrere (§3-B8c).
-                if (!showsEmptyCreateCta) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 8.dp)
-                    ) {
-                        IronLogSheetSearchField(
-                            value = searchQuery,
-                            onValueChange = viewModel::onSearchQueryChanged,
-                            placeholder = "Search exercises",
-                            height = PrimaryActionHeight
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        ExerciseFilterBar(
-                            selectedMuscle = uiState.filterMuscle,
-                            onSelectMuscle = viewModel::setMuscleFilter,
-                            selectedEquipment = uiState.filterEquipmentType,
-                            onSelectEquipment = viewModel::setEquipmentTypeFilter,
-                            favoritesOnly = uiState.filterFavoritesOnly,
-                            onToggleFavoritesOnly = { viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly) },
-                            recentOnly = uiState.filterRecentOnly,
-                            onToggleRecentOnly = { viewModel.setRecentOnlyFilter(!uiState.filterRecentOnly) },
-                            fadeColor = MaterialTheme.colorScheme.background,
-                            modifier = Modifier.testTag(ExerciseLibraryChipRowTag)
-                        )
                     }
-                }
+                )
             }
         },
         bottomBar = {
@@ -357,57 +355,20 @@ fun ExerciseLibraryScreen(
                 EmptyStateCompact(
                     title = "Could not load exercises",
                     subtitle = "Your library is still saved. Try again.",
-                    icon = Icons.Default.ErrorOutline,
+                    icon = Lucide.CircleAlert,
                     role = SignalRole.DANGER,
                     actionLabel = "Try again",
                     onAction = { viewModel.loadExercises() },
                     modifier = Modifier.align(Alignment.Center)
                 )
-            } else if (uiState.groupedExercises.isEmpty()) {
-                if (favoritesUnstarted) {
-                    EmptyStateCompact(
-                        title = "No favorites yet",
-                        subtitle = "Open any exercise's ⋮ menu and choose Add favorite.",
-                        icon = Icons.Default.StarBorder,
-                        actionLabel = "Show all exercises",
-                        onAction = { viewModel.setFavoritesOnlyFilter(false) },
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                } else if (hasFilters) {
-                    val summary = activeFilterSummary(
-                        query = searchQuery,
-                        muscle = uiState.filterMuscle,
-                        equipment = uiState.filterEquipmentType,
-                        favoritesOnly = uiState.filterFavoritesOnly,
-                        recentOnly = uiState.filterRecentOnly
-                    )
-                    // FAB'en er den ene oprettelsesvej; en ekstra knap her gav to indgange til samme handling (UX-042).
-                    EmptyStateCompact(
-                        title = "No matching exercises",
-                        subtitle = summary?.let { "Filtered by $it" },
-                        icon = Icons.Default.FilterAltOff,
-                        actionLabel = "Clear filters",
-                        onAction = {
-                            viewModel.setMuscleFilter(null)
-                            viewModel.setEquipmentTypeFilter(null)
-                            viewModel.setFavoritesOnlyFilter(false)
-                            viewModel.setRecentOnlyFilter(false)
-                            viewModel.onSearchQueryChanged("")
-                        },
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding)
-                    )
-                } else {
-                    EmptyStateCompact(
-                        title = "No exercises yet",
-                        icon = Icons.Default.FitnessCenter,
-                        actionLabel = "Create exercise",
-                        onAction = onCreateExercise,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
+            } else if (showsEmptyCreateCta) {
+                EmptyStateCompact(
+                    title = "No exercises yet",
+                    icon = Lucide.Dumbbell,
+                    actionLabel = "Create exercise",
+                    onAction = onCreateExercise,
+                    modifier = Modifier.align(Alignment.Center)
+                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -418,15 +379,94 @@ fun ExerciseLibraryScreen(
                         bottom = 24.dp + if (selectionMode) 0.dp else LocalBottomBarPadding.current
                     )
                 ) {
-                    exerciseLibraryGroups(
-                        uiState = uiState,
-                        selectedIds = selectedIds,
-                        selectionMode = selectionMode,
-                        isBatchAddMode = isBatchAddMode,
-                        viewModel = viewModel,
-                        onOpenDetail = viewModel::openExerciseDetail,
-                        onEditExerciseClick = onEditExerciseClick
-                    )
+                    item(key = "filter_bar", contentType = "filter_bar") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                        ) {
+                            IronLogSheetSearchField(
+                                value = searchQuery,
+                                onValueChange = viewModel::onSearchQueryChanged,
+                                placeholder = "Search exercises",
+                                height = PrimaryActionHeight
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            ExerciseFilterBar(
+                                selectedMuscle = uiState.filterMuscle,
+                                onSelectMuscle = viewModel::setMuscleFilter,
+                                selectedEquipment = uiState.filterEquipmentType,
+                                onSelectEquipment = viewModel::setEquipmentTypeFilter,
+                                favoritesOnly = uiState.filterFavoritesOnly,
+                                onToggleFavoritesOnly = { viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly) },
+                                recentOnly = uiState.filterRecentOnly,
+                                onToggleRecentOnly = { viewModel.setRecentOnlyFilter(!uiState.filterRecentOnly) },
+                                fadeColor = MaterialTheme.colorScheme.background,
+                                modifier = Modifier.testTag(ExerciseLibraryChipRowTag)
+                            )
+                        }
+                    }
+
+                    if (favoritesUnstarted) {
+                        item(key = "favorites_empty", contentType = "empty_state") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillParentMaxHeight(0.75f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EmptyStateCompact(
+                                    title = "No favorites yet",
+                                    subtitle = "Open any exercise's ⋮ menu and choose Add favorite.",
+                                    icon = Lucide.Star,
+                                    actionLabel = "Show all exercises",
+                                    onAction = { viewModel.setFavoritesOnlyFilter(false) }
+                                )
+                            }
+                        }
+                    } else if (uiState.groupedExercises.isEmpty() && hasFilters) {
+                        val summary = activeFilterSummary(
+                            query = searchQuery,
+                            muscle = uiState.filterMuscle,
+                            equipment = uiState.filterEquipmentType,
+                            favoritesOnly = uiState.filterFavoritesOnly,
+                            recentOnly = uiState.filterRecentOnly
+                        )
+                        item(key = "no_matching_exercises", contentType = "empty_state") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillParentMaxHeight(0.75f)
+                                    .padding(horizontal = ScreenPadding),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EmptyStateCompact(
+                                    title = "No matching exercises",
+                                    subtitle = summary?.let { "Filtered by $it" },
+                                    icon = Lucide.FilterX,
+                                    actionLabel = "Clear filters",
+                                    onAction = {
+                                        viewModel.setMuscleFilter(null)
+                                        viewModel.setEquipmentTypeFilter(null)
+                                        viewModel.setFavoritesOnlyFilter(false)
+                                        viewModel.setRecentOnlyFilter(false)
+                                        viewModel.onSearchQueryChanged("")
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    } else {
+                        exerciseLibraryGroups(
+                            uiState = uiState,
+                            selectedIds = selectedIds,
+                            selectionMode = selectionMode,
+                            isBatchAddMode = isBatchAddMode,
+                            viewModel = viewModel,
+                            onOpenDetail = viewModel::openExerciseDetail,
+                            onEditExerciseClick = onEditExerciseClick
+                        )
+                    }
                 }
             }
         }
@@ -463,6 +503,7 @@ fun ExerciseLibraryScreen(
                 viewModel.deleteExercise(exerciseId)
             },
             onAddBrand = { brandName -> viewModel.addBrandToGroup(group, brandName) },
+            initialAddingBrand = uiState.brandPickerStartAdding,
             onDismiss = { viewModel.closeBrandPicker() }
         )
     }

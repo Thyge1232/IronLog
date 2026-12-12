@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import android.app.Application
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.Role
@@ -189,10 +191,10 @@ class ExerciseLibrarySemanticsTest {
             SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
         ).assertCountEquals(2)
         compose.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasText("All muscles")
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasText("Muscle")
         ).assertExists()
         compose.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasText("All equipment")
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList) and hasText("Equipment")
         ).assertExists()
     }
 
@@ -579,7 +581,7 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
-        compose.onNodeWithText("All equipment").performClick()
+        compose.onNodeWithText("Equipment").performClick()
 
         listOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Band")
             .forEach { label -> compose.onNodeWithText(label).assertIsDisplayed() }
@@ -640,7 +642,7 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
-        val favBounds = compose.onNodeWithText("Bench Press").getUnclippedBoundsInRoot()
+        val favBounds = compose.onNodeWithText("Bench Press", substring = true).getUnclippedBoundsInRoot()
         val normalBounds = compose.onNodeWithText("Chest Fly").getUnclippedBoundsInRoot()
         assertEquals(favBounds.left, normalBounds.left)
     }
@@ -689,5 +691,171 @@ class ExerciseLibrarySemanticsTest {
         compose.onAllNodes(hasText("Triceps"))[0].assertIsNotSelected()
         compose.onAllNodes(hasText("Triceps"))[1].assertIsSelected()
         compose.onAllNodes(hasText("Biceps") and isNotSelected()).assertCountEquals(2)
+    }
+
+    @Test
+    fun `MACHINE exercise with 1 variant shows Add brand variant and opens brand picker`() {
+        val singleMachine = meta(10L, "Chest Press", muscle = MuscleGroup.CHEST, equipment = EquipmentType.MACHINE, brand = "Matrix")
+        val viewModel = renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(singleMachine))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasContentDescription("More options for Chest Press"))[0].performClick()
+        compose.onAllNodes(hasText("Add brand variant")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Add brand variant"))[0].performClick()
+
+        verify(exactly = 1) { viewModel.openBrandPickerForSingle(singleMachine) }
+    }
+
+    @Test
+    fun `CABLE exercise with 1 variant shows Add brand variant`() {
+        val singleCable = meta(11L, "Cable Fly", muscle = MuscleGroup.CHEST, equipment = EquipmentType.CABLE, brand = "Life Fitness")
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(singleCable))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasContentDescription("More options for Cable Fly"))[0].performClick()
+        compose.onAllNodes(hasText("Add brand variant")).assertCountEquals(1)
+    }
+
+    @Test
+    fun `BARBELL exercise with 1 variant does not show Add brand variant`() {
+        val singleBarbell = meta(12L, "Bench Press", muscle = MuscleGroup.CHEST, equipment = EquipmentType.BARBELL)
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(singleBarbell))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasContentDescription("More options for Bench Press"))[0].performClick()
+        compose.onAllNodes(hasText("Add brand variant")).assertCountEquals(0)
+    }
+
+    @Test
+    fun `selectionMode BackHandler with selected items shows Discard N selected dialog`() {
+        val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+        every { viewModel.selectedIds } returns MutableStateFlow(setOf(1L, 2L))
+        every { viewModel.selectionMode } returns MutableStateFlow(true)
+        every { viewModel.searchQuery } returns MutableStateFlow("")
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow(null)
+        every { viewModel.exerciseDetail } returns MutableStateFlow(null)
+        every { viewModel.errorMessage } returns MutableStateFlow(null)
+
+        lateinit var backDispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            IronLogTheme {
+                backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseLibraryScreen(
+                        onBack = {},
+                        onBatchAdd = {},
+                        onAddExerciseClick = {},
+                        onEditExerciseClick = {},
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.runOnIdle { backDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText("Discard 2 selected?")).assertCountEquals(1)
+        verify(exactly = 0) { viewModel.toggleSelectionMode(false) }
+
+        compose.onAllNodes(hasText("Discard"))[0].performClick()
+        compose.waitForIdle()
+
+        verify(exactly = 1) { viewModel.toggleSelectionMode(false) }
+    }
+
+    @Test
+    fun `selectionMode BackHandler with zero selected exits selectionMode without dialog`() {
+        val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+        every { viewModel.selectedIds } returns MutableStateFlow(emptySet())
+        every { viewModel.selectionMode } returns MutableStateFlow(true)
+        every { viewModel.searchQuery } returns MutableStateFlow("")
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow(null)
+        every { viewModel.exerciseDetail } returns MutableStateFlow(null)
+        every { viewModel.errorMessage } returns MutableStateFlow(null)
+
+        lateinit var backDispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            IronLogTheme {
+                backDispatcher = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseLibraryScreen(
+                        onBack = {},
+                        onBatchAdd = {},
+                        onAddExerciseClick = {},
+                        onEditExerciseClick = {},
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.runOnIdle { backDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText("Discard", substring = true)).assertCountEquals(0)
+        verify(exactly = 1) { viewModel.toggleSelectionMode(false) }
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", application = Application::class)
+    @Test
+    fun `360dp filter bar displays Muscle Equipment Favorites and Recent without clipping Favorites`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasText("Muscle")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Equipment")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Favorites")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Recent")).assertCountEquals(1)
+
+        val favBounds = compose.onAllNodes(hasText("Favorites"))[0].getUnclippedBoundsInRoot()
+        assertTrue(
+            "Favorites chip clipped at right edge (${favBounds.right}) on 360dp",
+            favBounds.right <= 360.dp
+        )
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -161,8 +162,8 @@ class BrandPickerScreenshotTest {
     fun `picking mode exposes selected and unselected row states`() {
         render(isSelecting = true)
 
-        compose.onNodeWithText("Hammer Strength").assertIsSelected()
-        compose.onNodeWithText("Gym80").assertIsNotSelected()
+        compose.onAllNodes(hasText("Hammer Strength", substring = true))[0].assertIsSelected()
+        compose.onAllNodes(hasText("Gym80", substring = true))[0].assertIsNotSelected()
     }
 
     @Test
@@ -182,4 +183,30 @@ class BrandPickerScreenshotTest {
 
     @Test
     fun `brand picker dark`() = capture("brand-picker-dark", dark = true)
+
+    @Test
+    fun `BrandNamePickerSheet lists DB brand Panatta and supports search plus Use custom`() {
+        var picked: String? = null
+        compose.setContent {
+            IronLogTheme {
+                BrandNamePickerSheet(
+                    selectedBrand = "",
+                    dbBrands = listOf("Panatta", "HAMMER_STRENGTH"),
+                    onPick = { picked = it },
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText("Panatta")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Hammer Strength")).assertCountEquals(1)
+
+        compose.onAllNodes(hasSetTextAction())[0].performTextInput("Rogue")
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText("Use \"Rogue\"")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Use \"Rogue\""))[0].performClick()
+        assertEquals("Rogue", picked)
+    }
 }

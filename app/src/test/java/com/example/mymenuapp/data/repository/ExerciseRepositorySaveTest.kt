@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.models.Exercise
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,5 +67,15 @@ class ExerciseRepositorySaveTest {
         val saved = repoWithDb.getExerciseById(id)!!
         assertEquals("Squat v2", saved.name)
         assertEquals("Deep", saved.notes)
+    }
+
+    @Test
+    fun observeDistinctBrandsExposesDaoBrands() = runTest {
+        db.exerciseDao().insertExercise(Exercise(name = "Chest Press", brand = "Panatta"))
+        db.exerciseDao().insertExercise(Exercise(name = "Fly", brand = "Cybex"))
+
+        val brands = repo.observeDistinctBrands().first()
+
+        assertEquals(listOf("Cybex", "Panatta"), brands)
     }
 }

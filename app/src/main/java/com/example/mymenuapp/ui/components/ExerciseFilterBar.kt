@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +27,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Star
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import java.time.Instant
@@ -76,14 +74,16 @@ internal fun ExerciseFilterBar(
             FilterDropdownChip(
                 selected = selectedMuscle,
                 options = availableMuscles,
-                allLabel = "All muscles",
+                chipAllLabel = "Muscle",
+                menuAllLabel = "All muscles",
                 optionLabel = { it.displayName() },
                 onSelect = onSelectMuscle
             )
             FilterDropdownChip(
                 selected = selectedEquipment,
                 options = availableEquipment,
-                allLabel = "All equipment",
+                chipAllLabel = "Equipment",
+                menuAllLabel = "All equipment",
                 optionLabel = { it.displayName() },
                 onSelect = onSelectEquipment
             )
@@ -147,7 +147,8 @@ private fun LazyListScope.filterItems(
         FilterDropdownChip(
             selected = selectedMuscle,
             options = availableMuscles,
-            allLabel = "All muscles",
+            chipAllLabel = "Muscle",
+            menuAllLabel = "All muscles",
             optionLabel = { it.displayName() },
             onSelect = onSelectMuscle
         )
@@ -156,7 +157,8 @@ private fun LazyListScope.filterItems(
         FilterDropdownChip(
             selected = selectedEquipment,
             options = availableEquipment,
-            allLabel = "All equipment",
+            chipAllLabel = "Equipment",
+            menuAllLabel = "All equipment",
             optionLabel = { it.displayName() },
             onSelect = onSelectEquipment
         )
@@ -183,12 +185,13 @@ private fun LazyListScope.filterItems(
 private fun <T> FilterDropdownChip(
     selected: T?,
     options: List<T>,
-    allLabel: String,
+    chipAllLabel: String,
+    menuAllLabel: String,
     optionLabel: (T) -> String,
     onSelect: (T?) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val label = selected?.let(optionLabel) ?: allLabel
+    val label = selected?.let(optionLabel) ?: chipAllLabel
     Box {
         IronLogFilterChip(
             modifier = Modifier.semantics { role = Role.DropdownList },
@@ -196,7 +199,7 @@ private fun <T> FilterDropdownChip(
             onClick = { expanded = true },
             trailingIcon = {
                 Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
+                    imageVector = Lucide.ChevronDown,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -208,7 +211,7 @@ private fun <T> FilterDropdownChip(
             onDismissRequest = { expanded = false }
         ) {
             FilterOptionMenuItem(
-                label = allLabel,
+                label = menuAllLabel,
                 selected = selected == null,
                 onClick = {
                     expanded = false
@@ -261,7 +264,7 @@ private fun FavoritesFilterChip(
         onClick = onClick,
         leadingIcon = {
             Icon(
-                imageVector = if (favoritesOnly) Icons.Default.Star else Icons.Default.StarBorder,
+                imageVector = Lucide.Star,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
             )

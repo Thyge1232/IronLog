@@ -52,7 +52,9 @@ data class EditExerciseUiState(
     /** Antal gennemførte sæt for øvelsen, så [BrandChangeDialog] viser omfanget af ændringen. */
     val loggedSetCount: Int = 0,
     /** Sættes når navn, udstyr og brand allerede findes; dialogen tilbyder at opdatere den række. */
-    val pendingDuplicateId: Long? = null
+    val pendingDuplicateId: Long? = null,
+    val availableBrands: List<String> = emptyList(),
+    val usageCount: Int = 0
 )
 
 internal const val MAX_MUSCLES_PER_ROW = 2
@@ -67,19 +69,51 @@ class EditExerciseViewModel @Inject constructor(
     val uiState: StateFlow<EditExerciseUiState> = _uiState.asStateFlow()
     private var currentExerciseId: Long = savedStateHandle[KEY_EXERCISE_ID] ?: -1L
 
+    init {
+        viewModelScope.launch {
+            try {
+                exerciseRepository.observeDistinctBrands().collect { brands ->
+                    updateState { it.copy(availableBrands = brands) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Fallback: BrandNamePickerSheet tilbyder stadig standard-presets.
+            }
+        }
+    }
+
     fun loadExercise(exerciseId: Long) {
         // Rotation re-runs the screen's LaunchedEffect; a reload here would discard unsaved edits.
         if (exerciseId == currentExerciseId && !_uiState.value.isLoading) return
         currentExerciseId = exerciseId
-        if (exerciseId == -1L) { updateState { EditExerciseUiState(isLoading = false, originalIsCustom = true) }; return }
+        if (exerciseId == -1L) {
+            updateState {
+                EditExerciseUiState(
+                    isLoading = false,
+                    originalIsCustom = true,
+                    availableBrands = it.availableBrands
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             updateState { it.copy(isLoading = true) }
             try {
                 val exercise = exerciseRepository.getExerciseById(exerciseId)
+                val usageCount = if (exercise != null) {
+                    exerciseRepository.getExerciseUsageCount(exerciseId)
+                } else 0
                 updateState {
                     if (exercise != null) {
                         val primaryForEditor = exercise.primaryMuscles.firstOrNull()
                         val extraPrimaries = exercise.primaryMuscles.drop(1)
+                        val displayStartingWeight = when {
+                            exercise.equipment == EquipmentType.BARBELL && exercise.startingWeightKg <= 0f -> "20"
+                            exercise.startingWeightKg > 0f ->
+                                com.example.mymenuapp.ui.components.fmtInc(exercise.startingWeightKg)
+                            else -> ""
+                        }
                         it.copy(
                             isLoading = false, name = exercise.name,
                             primaryMuscle = primaryForEditor,
@@ -96,11 +130,10 @@ class EditExerciseViewModel @Inject constructor(
                             preferredIncrementKg = exercise.preferredIncrementKg,
                             originalPreferredIncrementKg = exercise.equipment?.defaultIncrementKg()
                                 ?: exercise.preferredIncrementKg,
-                            startingWeightKg = if (exercise.startingWeightKg > 0f) {
-                                com.example.mymenuapp.ui.components.fmtInc(exercise.startingWeightKg)
-                            } else "",
+                            startingWeightKg = displayStartingWeight,
                             originalStartingWeightKg = exercise.startingWeightKg,
                             originalIsCustom = exercise.isCustom,
+                            usageCount = usageCount,
                             isDirty = false, showDiscardDialog = false,
                             showValidationErrors = false,
                             deletedExercise = null,
@@ -167,13 +200,18 @@ class EditExerciseViewModel @Inject constructor(
         }
         val isMachineOrCable = newType == EquipmentType.MACHINE || newType == EquipmentType.CABLE
         val clearsBrand = current.brand.isNotBlank() && !isMachineOrCable
+        val newStartingWeight = when (newType) {
+            EquipmentType.BARBELL -> "20"
+            EquipmentType.MACHINE -> if (current.equipment == EquipmentType.MACHINE) current.startingWeightKg else ""
+            else -> ""
+        }
         current.copy(
             equipment = newType,
             preferredIncrementKg = newInc,
             originalPreferredIncrementKg = newType?.defaultIncrementKg()
                 ?: current.originalPreferredIncrementKg,
             brand = if (isMachineOrCable) current.brand else "",
-            startingWeightKg = if (newType == EquipmentType.MACHINE) current.startingWeightKg else "",
+            startingWeightKg = newStartingWeight,
             noticeMessage = if (clearsBrand) {
                 "Brand cleared: it only applies to Machine or Cable."
             } else {
@@ -307,9 +345,14 @@ class EditExerciseViewModel @Inject constructor(
                     equipment = state.equipment,
                     brand = state.brand.trim().ifBlank { null },
                     preferredIncrementKg = state.preferredIncrementKg,
-                    startingWeightKg = if (state.equipment == EquipmentType.MACHINE) {
-                        (state.startingWeightKg.toFloatOrNull() ?: 0f).coerceAtLeast(0f)
-                    } else 0f
+                    startingWeightKg = when (state.equipment) {
+                        EquipmentType.BARBELL -> {
+                            val parsed = state.startingWeightKg.toFloatOrNull() ?: 20f
+                            if (parsed <= 0f) 20f else parsed
+                        }
+                        EquipmentType.MACHINE -> (state.startingWeightKg.toFloatOrNull() ?: 0f).coerceAtLeast(0f)
+                        else -> 0f
+                    }
                 )
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
                 if (currentExerciseId == -1L || asNew || existingId != null) currentExerciseId = savedId
@@ -366,6 +409,8 @@ class EditExerciseViewModel @Inject constructor(
         savedStateHandle[KEY_ORIGINAL_STARTING_WEIGHT] = state.originalStartingWeightKg
         savedStateHandle[KEY_ORIGINAL_CUSTOM] = state.originalIsCustom
         savedStateHandle[KEY_IS_DIRTY] = state.isDirty
+        savedStateHandle[KEY_USAGE_COUNT] = state.usageCount
+        savedStateHandle[KEY_SHOW_DISCARD_DIALOG] = state.showDiscardDialog
     }
 
     private fun restoredState(): EditExerciseUiState {
@@ -389,7 +434,9 @@ class EditExerciseViewModel @Inject constructor(
             startingWeightKg = savedStateHandle[KEY_STARTING_WEIGHT] ?: "",
             originalStartingWeightKg = savedStateHandle[KEY_ORIGINAL_STARTING_WEIGHT] ?: 0f,
             originalIsCustom = savedStateHandle[KEY_ORIGINAL_CUSTOM] ?: true,
-            isDirty = savedStateHandle[KEY_IS_DIRTY] ?: false
+            isDirty = savedStateHandle[KEY_IS_DIRTY] ?: false,
+            usageCount = savedStateHandle[KEY_USAGE_COUNT] ?: 0,
+            showDiscardDialog = savedStateHandle[KEY_SHOW_DISCARD_DIALOG] ?: false
         )
     }
 
@@ -417,5 +464,7 @@ class EditExerciseViewModel @Inject constructor(
         const val KEY_ORIGINAL_STARTING_WEIGHT = "ee_original_starting_weight"
         const val KEY_ORIGINAL_CUSTOM = "ee_original_custom"
         const val KEY_IS_DIRTY = "ee_is_dirty"
+        const val KEY_USAGE_COUNT = "ee_usage_count"
+        const val KEY_SHOW_DISCARD_DIALOG = "ee_show_discard_dialog"
     }
 }

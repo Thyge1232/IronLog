@@ -9,19 +9,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -36,12 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Plus
@@ -54,8 +59,10 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
+import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
@@ -112,11 +119,14 @@ internal fun BrandPickerBottomSheet(
     onDismiss: () -> Unit,
     /** Bedste e1RM pr. øvelse; vises pr. brand når den findes. */
     e1RmByExerciseId: Map<Long, Double> = emptyMap(),
-    onAddBrand: (String) -> Unit = {}
+    onAddBrand: (String) -> Unit = {},
+    initialAddingBrand: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     var query by rememberSaveable { mutableStateOf("") }
-    var addingBrand by rememberSaveable { mutableStateOf(false) }
+    var addingBrand by rememberSaveable(group.groupKey, initialAddingBrand) {
+        mutableStateOf(initialAddingBrand)
+    }
     var newBrandName by rememberSaveable { mutableStateOf("") }
     val (variants, favorites, others) = remember(group.variants, query, favoriteIds) {
         val filtered = if (query.isBlank()) {
@@ -386,24 +396,45 @@ private fun BrandVariantRow(
                 .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = brandName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = rowContentColor,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (isFavorite) {
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = "Favorite",
-                            tint = colors.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
+                val density = LocalDensity.current
+                val titleText = remember(brandName, isFavorite) {
+                    if (!isFavorite) buildAnnotatedString { append(brandName) }
+                    else buildAnnotatedString {
+                        append(brandName)
+                        appendInlineContent("fav", " ")
                     }
                 }
+                val inlineContent = remember(isFavorite, colors.primary, density) {
+                    if (!isFavorite) emptyMap()
+                    else mapOf(
+                        "fav" to InlineTextContent(
+                            Placeholder(
+                                width = with(density) { 20.dp.toSp() },
+                                height = with(density) { 16.dp.toSp() },
+                                placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxSize().padding(start = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Lucide.Star,
+                                    contentDescription = "Favorite",
+                                    tint = colors.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    )
+                }
+                Text(
+                    text = titleText,
+                    inlineContent = inlineContent,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = rowContentColor
+                )
                 Text(
                     text = supporting,
                     style = MaterialTheme.typography.bodySmall,
@@ -421,7 +452,7 @@ private fun BrandVariantRow(
         Box {
             RowTrailingIconButton(
                 onClick = { showBrandMenu = true },
-                icon = Icons.Default.MoreVert,
+                icon = Lucide.EllipsisVertical,
                 contentDescription = "More options for $brandName"
             )
             IronLogOverflowMenu(
@@ -480,5 +511,124 @@ private fun BrandVariantRow(
                 )
             }
         }
+    }
+}
+
+/** Deduplikerer database-brands og standard-presets case-insensitivt i display-form. */
+internal fun mergeBrandNames(
+    dbBrands: List<String>,
+    presets: List<String> = brandPresets
+): List<String> = (dbBrands.map(::brandDisplayName) + presets.map(::brandDisplayName))
+    .filter { it.isNotBlank() }
+    .distinctBy { it.lowercase(Locale.ENGLISH) }
+    .sortedBy { it.lowercase(Locale.ENGLISH) }
+
+/** Databasedrevet brand-ark med live søgning og mulighed for at bruge en nyindtastet brandværdi. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BrandNamePickerSheet(
+    selectedBrand: String,
+    dbBrands: List<String>,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val allBrands = remember(dbBrands) { mergeBrandNames(dbBrands) }
+    val trimmedQuery = query.trim()
+    val filteredBrands = remember(allBrands, trimmedQuery) {
+        if (trimmedQuery.isEmpty()) allBrands
+        else allBrands.filter { it.contains(trimmedQuery, ignoreCase = true) }
+    }
+    val hasExactMatch = trimmedQuery.isEmpty() || allBrands.any {
+        brandDisplayName(it).equals(brandDisplayName(trimmedQuery), ignoreCase = true)
+    }
+    val sheetListState = rememberLazyListState()
+
+    IronLogBottomSheet(
+        onDismissRequest = onDismiss,
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                closeContentDescription = "Close brand picker"
+            ) {
+                Text(text = "Choose brand", modifier = Modifier.weight(1f))
+            }
+        }
+    ) {
+        Spacer(Modifier.height(12.dp))
+        IronLogSheetSearchField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = "Search or enter brand",
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
+        IronLogSheetSection(title = null) {
+            LazyColumn(
+                state = sheetListState,
+                contentPadding = PaddingValues(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .scrollAwareFadeEdgesVertical(
+                        color = SheetSectionContainer,
+                        canScrollUp = { sheetListState.canScrollBackward },
+                        canScrollDown = { sheetListState.canScrollForward }
+                    ),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!hasExactMatch) {
+                    item(key = "use_custom_brand", contentType = "use_custom") {
+                        IronLogSelectableRow(
+                            selected = false,
+                            showTrailingCheck = false,
+                            leading = {
+                                Icon(
+                                    imageVector = Lucide.Plus,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                onPick(trimmedQuery)
+                                onDismiss()
+                            }
+                        ) {
+                            Text(
+                                text = "Use \"$trimmedQuery\"",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight(650)
+                            )
+                        }
+                    }
+                }
+                if (trimmedQuery.isEmpty() || "no brand".contains(trimmedQuery, ignoreCase = true)) {
+                    item(key = "no_brand", contentType = "brand_option") {
+                        IronLogSelectableRow(
+                            selected = selectedBrand.isBlank(),
+                            onClick = {
+                                onPick("")
+                                onDismiss()
+                            }
+                        ) { Text(text = "No brand") }
+                    }
+                }
+                items(filteredBrands, key = { it }, contentType = { "brand_option" }) { brand ->
+                    val isPicked = brandDisplayName(brand).equals(
+                        brandDisplayName(selectedBrand),
+                        ignoreCase = true
+                    )
+                    IronLogSelectableRow(
+                        selected = isPicked,
+                        onClick = {
+                            onPick(brand)
+                            onDismiss()
+                        }
+                    ) { Text(text = brand) }
+                }
+            }
+        }
+        Spacer(Modifier.navigationBarsPadding().height(8.dp))
     }
 }

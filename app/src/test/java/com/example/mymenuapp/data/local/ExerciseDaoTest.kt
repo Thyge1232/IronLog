@@ -11,6 +11,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -152,5 +153,19 @@ class ExerciseDaoTest {
 
         set(planned, setNumber = 2, reps = 5, weight = 80.0, createdAt = 200L)
         assertEquals(1, db.exerciseDao().getCompletedSetCount(squat))
+    }
+
+    @Test
+    fun `observeDistinctBrands returns distinct non-blank active brands`() = runTest {
+        db.exerciseDao().insertExercise(Exercise(name = "Chest Press", brand = "Panatta"))
+        db.exerciseDao().insertExercise(Exercise(name = "Shoulder Press", brand = "HAMMER_STRENGTH"))
+        db.exerciseDao().insertExercise(Exercise(name = "Row", brand = "Panatta"))
+        db.exerciseDao().insertExercise(Exercise(name = "Squat", brand = null))
+        db.exerciseDao().insertExercise(Exercise(name = "Lunge", brand = "   "))
+        db.exerciseDao().insertExercise(Exercise(name = "Hidden", brand = "DeletedBrand", isDeleted = true))
+
+        val brands = db.exerciseDao().observeDistinctBrands().first()
+
+        assertEquals(listOf("HAMMER_STRENGTH", "Panatta"), brands)
     }
 }

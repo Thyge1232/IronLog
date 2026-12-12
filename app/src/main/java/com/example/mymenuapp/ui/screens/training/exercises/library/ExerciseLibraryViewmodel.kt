@@ -83,7 +83,8 @@ data class ExerciseLibraryUiState(
     val favoriteIds: Set<Long> = emptySet(),
     /** Bedste e1RM over alle pålidelige sæt (all-time) inden for [OneRMCalculator]s reps-loft. */
     val e1RmByExerciseId: Map<Long, Double> = emptyMap(),
-    val totalExerciseCountByMuscle: Map<MuscleGroup, Int> = emptyMap()
+    val totalExerciseCountByMuscle: Map<MuscleGroup, Int> = emptyMap(),
+    val brandPickerStartAdding: Boolean = false
 )
 
 @HiltViewModel
@@ -142,6 +143,7 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _hasInitialLoadCompleted = MutableStateFlow(false)
     private val _activeBrandPickerGroup = MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
     val activeBrandPickerGroup: StateFlow<ExerciseListItem.VariantGroup?> = _activeBrandPickerGroup.asStateFlow()
+    private val _brandPickerStartAdding = MutableStateFlow(false)
 
     private var observeExercisesJob: Job? = null
     private var brandE1rmJob: Job? = null
@@ -248,7 +250,8 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
-    fun openBrandPicker(group: ExerciseListItem.VariantGroup) {
+    fun openBrandPicker(group: ExerciseListItem.VariantGroup, startAdding: Boolean = false) {
+        _brandPickerStartAdding.value = startAdding
         _activeBrandPickerGroup.value = group
         val ids = group.variants.map { it.exercise.id }.distinct()
         if (ids.isEmpty()) return
@@ -273,8 +276,20 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
+    fun openBrandPickerForSingle(meta: ExerciseWithMeta) {
+        val ex = meta.exercise
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "${ex.name.trim().lowercase(Locale.ENGLISH)}_${ex.equipment?.name}",
+            name = ex.name,
+            equipment = ex.equipment,
+            variants = listOf(meta)
+        )
+        openBrandPicker(group, startAdding = true)
+    }
+
     fun closeBrandPicker() {
         brandE1rmJob?.cancel()
+        _brandPickerStartAdding.value = false
         _activeBrandPickerGroup.value = null
     }
 
@@ -494,10 +509,10 @@ class ExerciseLibraryViewModel @Inject constructor(
     val uiState: StateFlow<ExerciseLibraryUiState> = combine(
         baseUiState,
         _favoriteIds,
-        combine(_filterFavoritesOnly, _filterRecentOnly, ::Pair),
+        combine(_filterFavoritesOnly, _filterRecentOnly, _brandPickerStartAdding, ::Triple),
         _loadFailed,
         _e1RmByExerciseId
-    ) { base, fav, (favOnly, recentOnly), loadFailed, e1RmByExerciseId ->
+    ) { base, fav, (favOnly, recentOnly, brandStartAdding), loadFailed, e1RmByExerciseId ->
         var grouped = base.groupedExercises
         if (favOnly) {
             grouped = grouped.mapValues { (_, items) ->
@@ -531,7 +546,8 @@ class ExerciseLibraryViewModel @Inject constructor(
             filterFavoritesOnly = favOnly,
             filterRecentOnly = recentOnly,
             loadFailed = loadFailed,
-            e1RmByExerciseId = e1RmByExerciseId
+            e1RmByExerciseId = e1RmByExerciseId,
+            brandPickerStartAdding = brandStartAdding
         )
     }
         .flowOn(defaultDispatcher)
