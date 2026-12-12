@@ -3,21 +3,18 @@ package com.example.mymenuapp.ui.screens.training.volume
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,21 +32,29 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ChevronLeft
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import kotlin.math.roundToInt
+
+internal const val CycleStripTrackTag = "cycle-strip-track"
 
 @Composable
 fun CycleStrip(
@@ -75,11 +80,33 @@ fun CycleStrip(
         label = "cycleThumb"
     )
 
+    val outlineDividerColor = MaterialTheme.colorScheme.outlineVariant
+
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
+                .testTag(CycleStripTrackTag)
+                .semantics(mergeDescendants = false) {
+                    contentDescription = "Training cycle week selector"
+                    stateDescription = cycleWeekDescription(selectedWeek, selectedIndex + 1, cycle.size)
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = selectedIndex.toFloat(),
+                        range = 0f..cycle.lastIndex.coerceAtLeast(0).toFloat(),
+                        steps = (cycle.size - 2).coerceAtLeast(0)
+                    )
+                    setProgress { value ->
+                        val target = value.roundToInt().coerceIn(0, cycle.lastIndex)
+                        if (target != selectedIndex) {
+                            haptic.perform(TouchRole.TICK)
+                            onSelect(target)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                }
         ) {
             Canvas(
                 modifier = Modifier
@@ -140,30 +167,18 @@ fun CycleStrip(
                 caretPath.lineTo(tx, size.height * 0.98f)
                 caretPath.close()
                 drawPath(caretPath, selColor)
-            }
-
-            // Ugerne er tabs for TalkBack; Canvas alene kan ikke bære en tab-selector.
-            Row(
-                modifier = Modifier
-                    .matchParentSize()
-                    .selectableGroup()
-            ) {
-                cycle.forEachIndexed { i, week ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .semantics {
-                                role = Role.Tab
-                                selected = i == selectedIndex
-                                contentDescription = cycleWeekDescription(week, i + 1, cycle.size)
-                                onClick(label = "Select week ${i + 1}") {
-                                    haptic.perform(TouchRole.TICK)
-                                    onSelect(i)
-                                    true
-                                }
-                            }
-                    )
+                var weekOffset = 0
+                blockGroups.forEachIndexed { idx, (_, weeks) ->
+                    weekOffset += weeks
+                    if (idx < blockGroups.lastIndex) {
+                        val boundaryX = weekOffset * step
+                        drawLine(
+                            color = outlineDividerColor.copy(alpha = 0.7f),
+                            start = Offset(boundaryX, 6.dp.toPx()),
+                            end = Offset(boundaryX, size.height - 6.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    }
                 }
             }
         }
@@ -171,7 +186,8 @@ fun CycleStrip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 2.dp),
+                .padding(top = 4.dp)
+                .clearAndSetSemantics {},
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -192,8 +208,18 @@ fun CycleStrip(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 4.dp)
+                .clearAndSetSemantics {},
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            blockGroups.forEach { (block, weeks) ->
+            blockGroups.forEachIndexed { idx, (block, weeks) ->
+                if (idx > 0) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(10.dp)
+                            .background(outlineDividerColor)
+                    )
+                }
                 Text(
                     text = block.stripCode,
                     style = MaterialTheme.typography.labelSmall,
@@ -221,7 +247,7 @@ fun CycleStrip(
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    imageVector = Lucide.ChevronLeft,
                     contentDescription = "Previous week",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp)
@@ -246,7 +272,7 @@ fun CycleStrip(
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    imageVector = Lucide.ChevronRight,
                     contentDescription = "Next week",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp)

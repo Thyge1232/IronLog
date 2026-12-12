@@ -9,21 +9,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -31,15 +33,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,23 +50,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.RotateCcw
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.ui.components.IndustrialStepperButton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IndustrialStepperButton
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.groupedHorizontalItemShape
 import com.example.mymenuapp.ui.theme.perform
-import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val TargetsMapSaver = listSaver<SnapshotStateMap<MuscleGroup, Int>, String>(
     save = { map -> map.map { "${it.key.name}:${it.value}" } },
@@ -189,6 +199,17 @@ fun MuscleTargetEditorSheet(
         )
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    val hasNonDefaults by remember {
+        derivedStateOf {
+            MuscleGroup.entries.any { muscle ->
+                (targetsState[muscle] ?: getDefaultTarget(muscle)) != getDefaultTarget(muscle) ||
+                    !(visibleState[muscle] ?: true)
+            }
+        }
+    }
+
     val subtitle = if (activeBlock != null) {
         buildString {
             append("Block: ")
@@ -219,34 +240,81 @@ fun MuscleTargetEditorSheet(
             }
         },
         footer = {
-            IronLogSheetFooter(
-                primaryText = "Save all",
-                onPrimaryClick = {
-                    onSaveTargets(targetsState.toMap())
-                    val newHidden = MuscleGroup.entries.filterTo(mutableSetOf()) {
-                        !(visibleState[it] ?: true)
-                    }
-                    if (onSaveHiddenMuscles != null) {
-                        if (newHidden != hiddenMuscles) {
-                            onSaveHiddenMuscles(newHidden)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                IronLogSnackbarHost(hostState = snackbarHostState)
+                IronLogSheetFooter(
+                    primaryText = "Save all",
+                    onPrimaryClick = {
+                        onSaveTargets(targetsState.toMap())
+                        val newHidden = MuscleGroup.entries.filterTo(mutableSetOf()) {
+                            !(visibleState[it] ?: true)
                         }
-                    } else {
-                        MuscleGroup.entries.forEach { muscle ->
-                            if ((visibleState[muscle] ?: true) == (muscle in hiddenMuscles)) {
-                                onToggleVisibility(muscle)
+                        if (onSaveHiddenMuscles != null) {
+                            if (newHidden != hiddenMuscles) {
+                                onSaveHiddenMuscles(newHidden)
+                            }
+                        } else {
+                            MuscleGroup.entries.forEach { muscle ->
+                                if ((visibleState[muscle] ?: true) == (muscle in hiddenMuscles)) {
+                                    onToggleVisibility(muscle)
+                                }
                             }
                         }
-                    }
-                    haptic.perform(TouchRole.COMMIT)
-                    onDismiss()
-                },
-                secondaryText = "Undo changes",
-                onSecondaryClick = { showResetDialog = true },
-                secondaryEnabled = isDirty
-            )
+                        haptic.perform(TouchRole.COMMIT)
+                        onDismiss()
+                    },
+                    secondaryText = "Undo changes",
+                    onSecondaryClick = { showResetDialog = true },
+                    secondaryEnabled = isDirty
+                )
+            }
         }
     ) {
-        Spacer(Modifier.height(16.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    val previousTargets = targetsState.toMap()
+                    val previousVisible = visibleState.toMap()
+                    MuscleGroup.entries.forEach { muscle ->
+                        targetsState[muscle] = getDefaultTarget(muscle)
+                        visibleState[muscle] = true
+                    }
+                    coroutineScope.launch {
+                        val result = snackbarHostState.showSnackbar(
+                            message = "Reset to defaults",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Short
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            haptic.perform(TouchRole.COMMIT)
+                            targetsState.clear()
+                            targetsState.putAll(previousTargets)
+                            visibleState.clear()
+                            visibleState.putAll(previousVisible)
+                        }
+                    }
+                },
+                enabled = hasNonDefaults,
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
+            ) {
+                Icon(
+                    imageVector = Lucide.RotateCcw,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "Reset to defaults",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
@@ -271,8 +339,7 @@ fun MuscleTargetEditorSheet(
                     muscle, baseline, volumeMultiplier, rotationDays = rotationDays
                 )
                 val isVisible = visibleState[muscle] ?: (muscle !in hiddenMuscles)
-                val muscleName =
-                    muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                val muscleName = muscle.displayName()
                 val isLargeFont = LocalDensity.current.fontScale >= 1.3f
 
                 TargetRowTile(
@@ -424,12 +491,12 @@ private fun TargetStepperControls(
     onIncrease: () -> Unit
 ) {
     IndustrialStepperButton(
-        icon = Icons.Default.Remove,
+        icon = Lucide.Minus,
         onClick = onDecrease,
         enabled = baseline > 2,
         repeatable = true,
         label = "Decrease ${muscle.displayName()}",
-        shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+        shape = groupedHorizontalItemShape(0, 2)
     )
     if (valueHorizontalGapDp > 0) Spacer(Modifier.width(valueHorizontalGapDp.dp))
     Text(
@@ -442,12 +509,12 @@ private fun TargetStepperControls(
     )
     if (valueHorizontalGapDp > 0) Spacer(Modifier.width(valueHorizontalGapDp.dp))
     IndustrialStepperButton(
-        icon = Icons.Default.Add,
+        icon = Lucide.Plus,
         onClick = onIncrease,
         enabled = baseline < 36,
         repeatable = true,
         label = "Increase ${muscle.displayName()}",
-        shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+        shape = groupedHorizontalItemShape(1, 2)
     )
 }
 
