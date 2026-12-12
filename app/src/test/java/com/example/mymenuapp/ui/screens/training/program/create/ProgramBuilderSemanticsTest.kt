@@ -148,17 +148,26 @@ class ProgramBuilderSemanticsTest {
     }
 
     @Test
-    fun `exercise card opens the edit sheet`() {
+    fun `exercise card expands inline`() {
         compose.setContent {
             IronLogTheme {
+                var state by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(testState)
+                }
                 ProgramBuilderContent(
-                    uiState = testState,
+                    uiState = state,
                     canUndo = false,
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
                     today = testToday,
-                    actions = ProgramBuilderActions()
+                    actions = ProgramBuilderActions(
+                        onToggleSlotExpanded = { uiKey ->
+                            state = state.copy(
+                                expandedSlotUiKey = if (state.expandedSlotUiKey == uiKey) null else uiKey
+                            )
+                        }
+                    )
                 )
             }
         }
@@ -279,10 +288,10 @@ class ProgramBuilderSemanticsTest {
             .firstOrNull { actions -> actions.any { it.label.contains("Day 1") } }
 
         assertNotNull("Day 1 skal have custom actions", day1Actions)
-        assertEquals("Første dag må kun have 'down' action", listOf("Move Day 1 down"), day1Actions!!.map { it.label })
+        assertEquals("Første dag må kun have 'right' action", listOf("Move Day 1 right"), day1Actions!!.map { it.label })
 
-        val day1Down = day1Actions.first()
-        val result = day1Down.action()
+        val day1Right = day1Actions.first()
+        val result = day1Right.action()
         assertTrue("Action skal returnere true", result)
         assertEquals("onReorderDay skal kaldes med (1L, 2L)", Pair(1L, 2L), reorderedDay)
 
@@ -291,7 +300,7 @@ class ProgramBuilderSemanticsTest {
             .firstOrNull { actions -> actions.any { it.label.contains("Day 2") } }
 
         assertNotNull("Day 2 skal have custom actions", day2Actions)
-        assertEquals("Sidste dag må kun have 'up' action", listOf("Move Day 2 up"), day2Actions!!.map { it.label })
+        assertEquals("Sidste dag må kun have 'left' action", listOf("Move Day 2 left"), day2Actions!!.map { it.label })
     }
 
     @Test

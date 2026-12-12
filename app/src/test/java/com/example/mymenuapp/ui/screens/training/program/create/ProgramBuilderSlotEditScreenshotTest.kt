@@ -2,6 +2,10 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -47,6 +51,7 @@ class ProgramBuilderSlotEditScreenshotTest {
     private fun capture(name: String, dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
+                var expanded by remember { mutableStateOf(false) }
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseSlotCard(
                         slot = bench,
@@ -63,7 +68,9 @@ class ProgramBuilderSlotEditScreenshotTest {
                         onSaveNotes = {},
                         onFetchHistoryNotes = { emptyList() },
                         today = LocalDate.of(2026, 10, 29),
-                        onFetchNextSessionReps = { 8 }
+                        onFetchNextSessionReps = { 8 },
+                        isExpanded = expanded,
+                        onToggleExpand = { expanded = !expanded }
                     )
                 }
             }

@@ -153,7 +153,7 @@ class ProgramListScreenshotTest {
     }
 
     @Test
-    fun `program list empty shows starter split cards and dispatches click`() {
+    fun `program list empty shows starter split cards and opens preview sheet`() {
         val viewModel = render(dark = false, state = emptyState)
 
         compose.onNodeWithText("Quick start templates").assertExists()
@@ -164,10 +164,16 @@ class ProgramListScreenshotTest {
         compose.onNodeWithTag("${StarterSplitCardTagPrefix}${StarterSplitId.FULL_BODY_3D.name}")
             .assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Upper / Lower (4d)").performClick()
+        compose.waitForIdle()
 
+        compose.onNodeWithText("Customize in builder").performClick()
         verify {
             viewModel.onEvent(
-                TrainingProgramListEvent.OnCreateFromStarterSplit(StarterSplitId.UPPER_LOWER_4D)
+                TrainingProgramListEvent.OnCreateFromStarterSplit(
+                    splitId = StarterSplitId.UPPER_LOWER_4D,
+                    progressionStyle = com.example.mymenuapp.domain.StarterProgressionStyle.DOUBLE_PROGRESSION,
+                    activateAndGoToToday = false
+                )
             )
         }
     }
@@ -278,7 +284,7 @@ class ProgramListScreenshotTest {
         )
 
         compose.onAllNodesWithText("Accumulation · Week 1 of 4", substring = true).assertCountEquals(1)
-        compose.onAllNodesWithText("Intensification week 2/3", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Intensification · Week 2 of 3", substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -375,7 +381,7 @@ class ProgramListScreenshotTest {
     fun `active status pill does not clip at fontScale 1_5`() {
         render(dark = false, state = populatedState)
 
-        assertStatusPillIsNotClipped("Active")
+        assertStatusPillIsNotClipped("ACTIVE")
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
@@ -383,7 +389,7 @@ class ProgramListScreenshotTest {
     fun `active status pill does not clip at fontScale 2_0`() {
         render(dark = false, state = populatedState)
 
-        assertStatusPillIsNotClipped("Active")
+        assertStatusPillIsNotClipped("ACTIVE")
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
@@ -398,6 +404,7 @@ class ProgramListScreenshotTest {
         )
 
         compose.onAllNodesWithText("Inactive", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("ACTIVE", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("Activate", useUnmergedTree = true).assertCountEquals(1)
     }
 
@@ -413,25 +420,25 @@ class ProgramListScreenshotTest {
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.0f)
     @Test
-    fun `at normal font the active pill sits beside the name`() {
+    fun `at normal font the ACTIVE overline pill sits above the single-line name`() {
         render(dark = false, state = populatedState)
 
         val name = compose
             .onNodeWithText("Upper/Lower Bench Specialization", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val pill = compose
-            .onAllNodesWithText("Active", useUnmergedTree = true)[0]
+            .onAllNodesWithText("ACTIVE", useUnmergedTree = true)[0]
             .getUnclippedBoundsInRoot()
 
         assertTrue(
-            "pillen skal stå ved navnet: navn højre ${name.right}, pille venstre ${pill.left}",
-            name.right <= pill.left + 1.dp
+            "ACTIVE chip skal ligge over titlen: pille bund ${pill.bottom}, navn top ${name.top}",
+            pill.bottom <= name.top + 1.dp
         )
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
-    fun `at 1_3x the active pill stacks below a full width name`() {
+    fun `at 1_3x the ACTIVE pill stays above a full width name`() {
         render(dark = false, state = populatedState)
 
         val card = compose.onNodeWithTag("${ProgramCardTestTagPrefix}1").getUnclippedBoundsInRoot()
@@ -439,12 +446,12 @@ class ProgramListScreenshotTest {
             .onNodeWithText("Upper/Lower Bench Specialization", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val pill = compose
-            .onAllNodesWithText("Active", useUnmergedTree = true)[0]
+            .onAllNodesWithText("ACTIVE", useUnmergedTree = true)[0]
             .getUnclippedBoundsInRoot()
 
         assertTrue(
-            "pillen skal under navnet ved 1,3x: navn bund ${name.bottom}, pille top ${pill.top}",
-            pill.top >= name.bottom - 1.dp
+            "ACTIVE chip skal blive over titlen ved 1,3x: pille bund ${pill.bottom}, navn top ${name.top}",
+            pill.bottom <= name.top + 1.dp
         )
         assertTrue(
             "navnet skal beholde bredden ved siden af top-højre menuen: ${name.right - name.left} af ${card.right - card.left}",

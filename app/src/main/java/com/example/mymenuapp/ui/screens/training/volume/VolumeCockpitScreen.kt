@@ -17,17 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,19 +27,18 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,27 +46,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.Calendar
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.TriangleAlert
+import com.composables.icons.lucide.Undo2
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
-import com.example.mymenuapp.domain.WeekConfig
-import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.domain.volume.VolumeTolerance
-import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperButton
-import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.VolumeCockpitSkeleton
 import com.example.mymenuapp.ui.components.formatPercent
-import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -87,13 +80,30 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private data class EditingSupplierKey(
     val muscle: MuscleGroup,
     val slotUiKey: Long,
     val initialMusclePlanned: Int
+)
+
+private val EditingSupplierKeySaver = listSaver<EditingSupplierKey?, String>(
+    save = { key ->
+        if (key == null) emptyList()
+        else listOf(key.muscle.name, key.slotUiKey.toString(), key.initialMusclePlanned.toString())
+    },
+    restore = { items ->
+        if (items.size == 3) {
+            runCatching {
+                EditingSupplierKey(
+                    muscle = MuscleGroup.valueOf(items[0]),
+                    slotUiKey = items[1].toLong(),
+                    initialMusclePlanned = items[2].toInt()
+                )
+            }.getOrNull()
+        } else null
+    }
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,13 +130,14 @@ fun VolumeCockpitScreen(
         editorHost?.canUndo ?: kotlinx.coroutines.flow.MutableStateFlow(false)
     }.collectAsStateWithLifecycle()
 
-    var editingSupplierKey by remember { mutableStateOf<EditingSupplierKey?>(null) }
-    var showTargetEditor by remember { mutableStateOf(false) }
-    var showCalculationInfo by rememberSaveable { mutableStateOf(false) }
-    var zeroGroupOpen by rememberSaveable { mutableStateOf(false) }
-
     val haptic = LocalHapticFeedback.current
     val hostState = remember(snackbarHostState) { snackbarHostState ?: SnackbarHostState() }
+    val onToggleMuscle: (MuscleGroup) -> Unit = remember(vm, haptic) {
+        { muscle ->
+            haptic.perform(TouchRole.TICK)
+            vm.toggleExpanded(muscle)
+        }
+    }
 
     LaunchedEffect(editorHost) {
         editorHost?.snackbarEvent?.collect { event ->
@@ -173,7 +184,7 @@ fun VolumeCockpitScreen(
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Undo,
+                                imageVector = Lucide.Undo2,
                                 contentDescription = "Undo",
                                 modifier = Modifier.size(20.dp)
                             )
@@ -183,29 +194,54 @@ fun VolumeCockpitScreen(
             )
         }
     ) { pad ->
-        val s = state
-        if (s == null) {
-            VolumeCockpitSkeleton(modifier = Modifier.fillMaxSize().padding(pad))
-            return@Scaffold
-        }
+        VolumeCockpitPane(
+            state = state,
+            selectedWeek = selectedWeek,
+            expanded = expanded,
+            editorHost = editorHost,
+            onSelectWeek = vm::selectWeek,
+            onToggleMuscle = onToggleMuscle,
+            onRetryLoad = vm::retryLoad,
+            onOpenProgramBuilder = onOpenProgramBuilder,
+            modifier = Modifier
+                .padding(pad)
+                .fillMaxSize()
+        )
+    }
+}
 
+@Composable
+fun VolumeCockpitPane(
+    state: VolumeCockpitViewModel.CockpitState?,
+    selectedWeek: Int,
+    expanded: MuscleGroup?,
+    editorHost: VolumeCockpitEditorHost?,
+    onSelectWeek: (Int) -> Unit,
+    onToggleMuscle: (MuscleGroup) -> Unit,
+    onRetryLoad: () -> Unit,
+    onOpenProgramBuilder: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    var editingSupplierKey by rememberSaveable(stateSaver = EditingSupplierKeySaver) {
+        mutableStateOf(null)
+    }
+    var showTargetEditor by rememberSaveable { mutableStateOf(false) }
+    var showCalculationInfo by rememberSaveable { mutableStateOf(false) }
+    var zeroGroupOpen by rememberSaveable { mutableStateOf(false) }
+
+    val s = state
+    if (s == null) {
+        VolumeCockpitSkeleton(modifier = modifier.fillMaxSize())
+    } else {
         val (activeRows, zeroRows) = remember(s.rows) {
             s.rows.partition { it.planned > 0 }
         }
         val isDeloadRecovery = remember(s.hasError, s.rows, s.week.block, activeRows) {
             !s.hasError && s.rows.isNotEmpty() && s.week.block == BlockType.DELOAD && activeRows.isEmpty()
         }
-        val onToggleMuscle: (MuscleGroup) -> Unit = remember(vm, haptic) {
-            { muscle ->
-                haptic.perform(TouchRole.TICK)
-                vm.toggleExpanded(muscle)
-            }
-        }
 
         LazyColumn(
-            modifier = Modifier
-                .padding(pad)
-                .fillMaxSize(),
+            modifier = modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 32.dp + LocalBottomBarPadding.current)
         ) {
             item(key = "zone_cycle", contentType = "zone_cycle") {
@@ -214,7 +250,7 @@ fun VolumeCockpitScreen(
                     selectedWeek = selectedWeek,
                     editorHost = editorHost,
                     isDeloadRecovery = isDeloadRecovery,
-                    onSelectWeek = vm::selectWeek
+                    onSelectWeek = onSelectWeek
                 )
             }
 
@@ -224,6 +260,7 @@ fun VolumeCockpitScreen(
                     selectedWeek = selectedWeek,
                     isDeloadRecovery = isDeloadRecovery,
                     onInfo = { showCalculationInfo = true },
+                    inBandContent = { InBandLine(s = s) },
                     modifier = Modifier.padding(top = 16.dp)
                 )
             }
@@ -233,9 +270,9 @@ fun VolumeCockpitScreen(
                     EmptyStateCompact(
                         title = "Failed to load volume targets",
                         subtitle = "Check storage and retry",
-                        icon = Icons.Default.Warning,
+                        icon = Lucide.TriangleAlert,
                         actionLabel = "Retry",
-                        onAction = vm::retryLoad,
+                        onAction = onRetryLoad,
                         role = SignalRole.DANGER,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                     )
@@ -245,7 +282,7 @@ fun VolumeCockpitScreen(
                     EmptyStateCompact(
                         title = "No muscles visible",
                         subtitle = "Unhide muscles to see your volume ledger",
-                        icon = Icons.Default.FitnessCenter,
+                        icon = Lucide.Dumbbell,
                         actionLabel = if (editorHost != null) "Show muscles" else null,
                         onAction = if (editorHost != null) {
                             { showTargetEditor = true }
@@ -313,7 +350,7 @@ fun VolumeCockpitScreen(
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Icon(
-                                    imageVector = if (zeroGroupOpen) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    imageVector = if (zeroGroupOpen) Lucide.ChevronUp else Lucide.ChevronDown,
                                     contentDescription = if (zeroGroupOpen) "Collapse zero volume" else "Expand zero volume",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
@@ -431,231 +468,6 @@ fun VolumeCockpitScreen(
 }
 
 @Composable
-private fun CycleBlockCard(
-    s: VolumeCockpitViewModel.CockpitState,
-    selectedWeek: Int,
-    editorHost: VolumeCockpitEditorHost?,
-    isDeloadRecovery: Boolean,
-    onSelectWeek: (Int) -> Unit
-) {
-    IndustrialSectionCard(
-        title = "Cycle & block",
-        titleStyle = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(horizontal = ScreenPadding)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            StatColumn(
-                label = "Rotation",
-                value = "${s.rotationDays} days",
-                modifier = Modifier.weight(1f)
-            )
-            StatColumn(
-                label = "Training days",
-                value = "${s.trainingDaysPerRotation}",
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        CycleStrip(
-            cycle = CyclePlan.cycle,
-            selectedIndex = selectedWeek,
-            currentIndex = s.currentIndex,
-            onSelect = onSelectWeek
-        )
-        CycleWeekLine(
-            selectedIndex = selectedWeek,
-            currentIndex = s.currentIndex,
-            editorHost = editorHost,
-            blockSyncSummary = remember(s) { editorHost?.blockSyncSummary() }
-        )
-        val note = weekCountNote(
-            block = s.week.block,
-            hasTargets = s.hasTargets,
-            countedTargets = s.rows.countedTargets(),
-            hasError = s.hasError
-        )
-        if (note != null && !isDeloadRecovery) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-internal const val SetAsCurrentTag = "cockpit-set-as-current"
-
-/** #116: den valgte uges tal på én linje; programmet skrives kun via "Set as current". */
-@Composable
-internal fun CycleWeekLine(
-    selectedIndex: Int,
-    currentIndex: Int?,
-    editorHost: VolumeCockpitEditorHost?,
-    modifier: Modifier = Modifier,
-    blockSyncSummary: BlockSyncSummary? = remember(editorHost, selectedIndex, currentIndex) { editorHost?.blockSyncSummary() }
-) {
-    val haptic = LocalHapticFeedback.current
-    val week = CyclePlan.cycle.getOrNull(selectedIndex) ?: return
-    val followsBlock = blockSyncSummary
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = SecondaryActionHeight),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = cycleWeekLineText(week.block.weekConfig(week.weekInBlock)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (editorHost != null && currentIndex != null && selectedIndex != currentIndex) {
-                TextButton(
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        editorHost.setProgramWeekIndex(selectedIndex)
-                    },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight).testTag(SetAsCurrentTag)
-                ) {
-                    Text(
-                        text = "Set as current",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight(650)
-                    )
-                }
-            }
-        }
-        if (followsBlock != null) {
-            Text(
-                text = followsBlockText(followsBlock),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-/** UX-021: én linje med volumenændringen som procent, RPE og back-offs. */
-internal fun cycleWeekLineText(config: WeekConfig): String {
-    val base = "Volume ${volumeShiftLabel(config.volumeMultiplier)} · RPE ${formatRpe(config.baseRpe)}"
-    val backoff = if (config.backoffSets > 0) {
-        "${config.backoffSets} back-offs at ${formatPercent(config.backoffPercent * 100)}"
-    } else {
-        null
-    }
-    return if (backoff == null) base else "$base · $backoff"
-}
-
-/** Volumenfaktoren er intern aritmetik; brugeren ser ændringen mod 1,0. */
-internal fun volumeShiftLabel(multiplier: Float): String {
-    val percent = ((multiplier - 1f) * 100f).roundToInt()
-    return when {
-        percent > 0 -> "+$percent%"
-        percent < 0 -> "−${abs(percent)}%"
-        else -> "0%"
-    }
-}
-
-internal fun followsBlockText(summary: BlockSyncSummary): String {
-    val names = summary.syncedExerciseNames.filter { it.isNotBlank() }
-    val scope = when {
-        summary.syncedCount <= 0 -> "0 of ${summary.totalCount} exercises on ${summary.dayName}"
-        names.isEmpty() -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName}"
-        else -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName} " +
-            "(${names.joinToString(", ")})"
-    }
-    return "Only Block sync exercises change: $scope. Other exercises keep their own plan."
-}
-
-@Composable
-private fun StatColumn(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun VolumeLedgerHeader(
-    s: VolumeCockpitViewModel.CockpitState,
-    selectedWeek: Int,
-    isDeloadRecovery: Boolean,
-    onInfo: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = ScreenPadding, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Volume ledger",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            IconButton(onClick = onInfo, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = "How targets are calculated",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-
-        Column(modifier = Modifier.padding(horizontal = ScreenPadding)) {
-            if (s.currentIndex != null && selectedWeek != s.currentIndex) {
-                val currentProgWeek = CyclePlan.cycle[s.currentIndex]
-                Text(
-                    text = "Viewing ${s.week.block.stripCode} · Wk ${s.week.weekInBlock} · " +
-                        "program at ${currentProgWeek.block.stripCode} · Wk ${currentProgWeek.weekInBlock}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-
-            // Fejlen ejer fladen; båndstatus oveni ville være en dom uden mål (#35).
-            // UX-041: en tom liste har ingen båndstatus at vise; i deload erstattes den af banneret.
-            if (!s.hasError && s.rows.isNotEmpty() && !isDeloadRecovery) InBandLine(s = s)
-
-            val totalMuscles = MuscleGroup.entries.size
-            val hiddenCount = totalMuscles - s.rows.size
-            if (s.rows.isNotEmpty() && hiddenCount > 0) {
-                Text(
-                    text = "$hiddenCount ${if (hiddenCount == 1) "muscle" else "muscles"} hidden",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
-@Composable
 private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
     Row(
         modifier = Modifier
@@ -665,12 +477,12 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
     ) {
         if (s.inBandCount > 0) {
             Icon(
-                imageVector = Icons.Default.CheckCircle,
+                imageVector = Lucide.CircleCheck,
                 contentDescription = null,
                 tint = signalPalette(SignalRole.SUCCESS).onTint,
                 modifier = Modifier.size(16.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = inBandSummary(s.inBandCount),
                 style = MaterialTheme.typography.labelSmall,
@@ -738,7 +550,7 @@ private fun RestDaysCard(
         }
 
         IronLogSettingRow(
-            icon = Icons.Default.CalendarMonth,
+            icon = Lucide.Calendar,
             label = "Rest days",
             onClick = null
         ) {
@@ -824,7 +636,7 @@ private fun RestDaysCard(
                 )
                 Spacer(Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.Default.ChevronRight,
+                    imageVector = Lucide.ChevronRight,
                     contentDescription = null,
                     tint = linkColor,
                     modifier = Modifier.size(16.dp)
@@ -836,7 +648,7 @@ private fun RestDaysCard(
         Spacer(Modifier.height(4.dp))
         Column {
             IronLogSettingRow(
-                icon = Icons.Default.Tune,
+                icon = Lucide.SlidersHorizontal,
                 label = "Baselines",
                 onClickLabel = if (editorHost != null) "Edit baselines" else null,
                 onClick = if (editorHost != null) onEditBaselines else null
@@ -852,7 +664,7 @@ private fun RestDaysCard(
                     if (editorHost != null) {
                         Spacer(Modifier.width(4.dp))
                         Icon(
-                            imageVector = Icons.Default.ChevronRight,
+                            imageVector = Lucide.ChevronRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
@@ -861,10 +673,10 @@ private fun RestDaysCard(
                 }
             }
             Text(
-                text = "All programs · saved on Save all",
+                text = "Weekly muscle targets",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, top = 2.dp)
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp)
             )
         }
     }

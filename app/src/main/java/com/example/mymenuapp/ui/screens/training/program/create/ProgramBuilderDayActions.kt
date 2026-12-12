@@ -37,13 +37,14 @@ internal class ProgramBuilderDayActions(
     }
 
     fun onProgramNameChange(newName: String) {
+        val sanitized = newName.replace("\n", "").replace("\r", "")
         undo.pushUndoForNameEditIfNeeded()
         markEdited()
         uiState.update {
             it.copy(
-                programName = newName,
+                programName = sanitized,
                 isDirty = true,
-                canSave = evaluateCanSave(newName, it.days)
+                canSave = evaluateCanSave(sanitized, it.days)
             )
         }
         triggerAutoSave()
@@ -67,6 +68,7 @@ internal class ProgramBuilderDayActions(
             state.copy(
                 days = updatedDays,
                 expandedDayId = newDay.id,
+                expandedSlotUiKey = null,
                 isDirty = true,
                 canSave = evaluateCanSave(state.programName, updatedDays)
             )
@@ -127,6 +129,7 @@ internal class ProgramBuilderDayActions(
                         programName = nextName,
                         days = newDays,
                         expandedDayId = newDays.firstOrNull()?.id,
+                        expandedSlotUiKey = null,
                         isDirty = true,
                         canSave = evaluateCanSave(nextName, newDays)
                     )
@@ -183,6 +186,7 @@ internal class ProgramBuilderDayActions(
             state.copy(
                 days = updatedDays,
                 expandedDayId = copiedDay.id,
+                expandedSlotUiKey = null,
                 isDirty = true,
                 canSave = evaluateCanSave(state.programName, updatedDays)
             )
@@ -200,6 +204,7 @@ internal class ProgramBuilderDayActions(
             state.copy(
                 days = updatedDays,
                 expandedDayId = if (state.expandedDayId == dayId) null else state.expandedDayId,
+                expandedSlotUiKey = if (state.expandedDayId == dayId) null else state.expandedSlotUiKey,
                 isDirty = true,
                 canSave = evaluateCanSave(state.programName, updatedDays)
             )
@@ -243,7 +248,12 @@ internal class ProgramBuilderDayActions(
 
     fun toggleDayExpanded(dayId: Long) {
         commitActiveInput()
-        uiState.update { it.copy(expandedDayId = if (it.expandedDayId == dayId) null else dayId) }
+        uiState.update {
+            it.copy(
+                expandedDayId = if (it.expandedDayId == dayId) null else dayId,
+                expandedSlotUiKey = null
+            )
+        }
     }
 
     fun reorderDayByKey(fromDayId: Long, toDayId: Long) {

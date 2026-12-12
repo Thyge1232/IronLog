@@ -5,7 +5,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +19,7 @@ import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +56,7 @@ class ProgramBuilderSheetPreviewTest {
     ) {
         compose.setContent {
             IronLogTheme {
+                var expanded by remember { mutableStateOf(false) }
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ExerciseSlotCard(
                         slot = slot,
@@ -70,7 +74,9 @@ class ProgramBuilderSheetPreviewTest {
                         onFetchHistoryNotes = { emptyList() },
                         today = LocalDate.of(2026, 10, 29),
                         onFetchNextSessionReps = onFetchNextSessionReps,
-                        onFetchNextSessionRpe = onFetchNextSessionRpe
+                        onFetchNextSessionRpe = onFetchNextSessionRpe,
+                        isExpanded = expanded,
+                        onToggleExpand = { expanded = !expanded }
                     )
                 }
             }
@@ -141,9 +147,9 @@ class ProgramBuilderSheetPreviewTest {
         assertEquals(1, calls)
     }
 
-    // R7:UX-006: numpadden lukkes af Done, og arket feltet blev åbnet fra, skal tilbage.
     @Test
-    fun `closing the numpad returns to the slot edit sheet`() {
+    fun `tapping a field keeps inline card expanded while numpad opens and closes`() {
+        var expanded by mutableStateOf(false)
         var active by mutableStateOf(false)
         compose.setContent {
             IronLogTheme {
@@ -163,7 +169,10 @@ class ProgramBuilderSheetPreviewTest {
                         onSaveNotes = {},
                         onFetchHistoryNotes = { emptyList() },
                         today = LocalDate.of(2026, 10, 29),
-                        isActive = active
+                        isActive = active,
+                        isExpanded = expanded,
+                        activeField = if (active) SlotField.REPS else null,
+                        onToggleExpand = { expanded = !expanded }
                     )
                 }
             }
@@ -172,19 +181,18 @@ class ProgramBuilderSheetPreviewTest {
         compose.onNodeWithText("Bench Press", substring = true).performClick()
         compose.onNodeWithText("Reps").performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
+        assertTrue(active)
+        compose.onNodeWithText("What the log will show").assertExists()
 
         active = false
         compose.waitForIdle()
-
+        assertFalse(active)
         compose.onNodeWithText("What the log will show").assertExists()
     }
 
-    // R7:UX-006: numpadden kan gå videre til en anden øvelse; det må ikke åbne det gamle ark bag den.
     @Test
-    fun `moving the numpad to another exercise does not reopen the old sheet`() {
-        var active by mutableStateOf(false)
-        var numpadOpen by mutableStateOf(false)
+    fun `collapsing an inline card hides its editor content`() {
+        var expanded by mutableStateOf(true)
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -194,7 +202,7 @@ class ProgramBuilderSheetPreviewTest {
                         blockPreview = null,
                         jsonParser = json,
                         dragHandleModifier = null,
-                        onCellTap = { active = true; numpadOpen = true },
+                        onCellTap = {},
                         onSwipeStep = { _, _ -> },
                         onUpdatePreset = {},
                         onSetDoubleProgressionRange = { _, _ -> },
@@ -203,23 +211,15 @@ class ProgramBuilderSheetPreviewTest {
                         onSaveNotes = {},
                         onFetchHistoryNotes = { emptyList() },
                         today = LocalDate.of(2026, 10, 29),
-                        isActive = active,
-                        isNumpadOpen = numpadOpen
+                        isExpanded = expanded,
+                        onToggleExpand = { expanded = !expanded }
                     )
                 }
             }
         }
 
-        compose.onNodeWithText("Bench Press", substring = true).performClick()
-        compose.onNodeWithText("Reps").performClick()
-        compose.waitForIdle()
-        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
-
-        active = false                        // numpadden står nu på en anden øvelse
-        compose.waitForIdle()
-        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
-
-        numpadOpen = false                    // Done på den anden øvelse
+        compose.onNodeWithText("What the log will show").assertExists()
+        compose.onNodeWithText("Collapse").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
     }
@@ -333,16 +333,15 @@ class ProgramBuilderSheetPreviewTest {
     }
 
     @Test
-    fun `progression sheet shows tappable increment chip with 1_25 2_5 and 5 kg options`() {
+    fun `progression sheet exposes all 7 increment chips directly and updates selection`() {
         var chosenIncrement: Float? = null
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    ProgressionStrategySheet(
+                    ProgressionSheet(
                         currentPreset = ProgressionPreset.STRAIGHT_SETS,
                         exerciseName = "Bench Press",
                         onSelectPreset = {},
-                        onOpenCustom = {},
                         onDismiss = {},
                         incrementKg = 2.5f,
                         onSelectIncrement = { chosenIncrement = it }
@@ -351,12 +350,12 @@ class ProgramBuilderSheetPreviewTest {
             }
         }
 
-        compose.onNodeWithText("Increment +2.5 kg").performScrollTo().performClick()
-        compose.waitForIdle()
-
-        compose.onNodeWithText("+1.25 kg").assertExists()
-        compose.onNodeWithText("+5 kg").assertExists()
-        compose.onNodeWithText("+1.25 kg").performClick()
+        compose.onNodeWithText("Weight increment").performScrollTo()
+        listOf("0.25\u00A0kg", "0.5\u00A0kg", "1\u00A0kg", "1.25\u00A0kg", "2\u00A0kg", "2.5\u00A0kg", "5\u00A0kg").forEach { label ->
+            compose.onNodeWithText(label).assertExists()
+        }
+        compose.onNodeWithText("2.5\u00A0kg").assertIsSelected()
+        compose.onNodeWithText("1.25\u00A0kg").performClick()
         compose.waitForIdle()
 
         assertEquals(1.25f, chosenIncrement ?: 0f, 0.001f)

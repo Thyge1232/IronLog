@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +31,9 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -45,7 +42,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ArrowDown
 import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.ChevronUp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -54,25 +55,23 @@ import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.theme.CardContainer
+import com.example.mymenuapp.ui.theme.InputShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.groupedVerticalCardShape
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.abs
 import kotlin.math.min
 
-/** Tavlens listeender: 20dp i top/bund, 6dp som inderste radius, 4dp mellem rækkerne. */
-internal fun ledgerTileShape(isFirst: Boolean, isLast: Boolean): Shape {
-    val edge = 20.dp
-    val inner = 6.dp
-    return RoundedCornerShape(
-        topStart = if (isFirst) edge else inner,
-        topEnd = if (isFirst) edge else inner,
-        bottomStart = if (isLast) edge else inner,
-        bottomEnd = if (isLast) edge else inner
-    )
+/** Delegated to groupedVerticalCardShape tokens from Theme.kt. */
+internal fun ledgerTileShape(isFirst: Boolean, isLast: Boolean): Shape = when {
+    isFirst && isLast -> groupedVerticalCardShape(0, 1)
+    isFirst -> groupedVerticalCardShape(0, 2)
+    isLast -> groupedVerticalCardShape(1, 2)
+    else -> groupedVerticalCardShape(1, 3)
 }
 
 @Composable
@@ -160,6 +159,16 @@ private fun DeltaLabel(
                 modifier = modifier
             )
         }
+        target > 0 && status == VolumeRowStatus.UNDER -> {
+            val underColor = signalPalette(SignalRole.WARNING).base
+            StatusIconLabel(
+                icon = Lucide.ArrowDown,
+                iconTint = underColor,
+                text = label,
+                textColor = underColor,
+                modifier = modifier
+            )
+        }
         else -> Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
@@ -202,12 +211,14 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
     val fill = MaterialTheme.colorScheme.primary
+    val underColor = signalPalette(SignalRole.WARNING).base
     val overFill = signalPalette(volumeOvershootRole(row.status, row.planned, target)).base
     // A11Y-012: båndgrænsen er en 2 dp tick i outline, ikke den 30 % zone alene.
     val bandEdge = MaterialTheme.colorScheme.outline
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnFill = CardContainer
     val fillPath = remember { Path() }
+    val underDash = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) }
 
     Canvas(
         modifier = modifier
@@ -260,6 +271,21 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                             size = Size(fillWidth - targetX, barHeight)
                         )
                     }
+                }
+            }
+            if (row.status == VolumeRowStatus.UNDER) {
+                val shortfallEnd = if (bandLeft > fillWidth) bandLeft else targetX
+                if (shortfallEnd > fillWidth) {
+                    drawRoundRect(
+                        color = underColor,
+                        topLeft = Offset(fillWidth, top),
+                        size = Size(shortfallEnd - fillWidth, barHeight),
+                        cornerRadius = radius,
+                        style = Stroke(
+                            width = 1.5.dp.toPx(),
+                            pathEffect = underDash
+                        )
+                    )
                 }
             }
             // B7-01: kanten males kun der, hvor fyldet ikke allerede dækker den.
@@ -332,7 +358,7 @@ fun LedgerRowView(
     onToggle: () -> Unit,
     onSupplier: ((Supplier) -> Unit)?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(6.dp)
+    shape: Shape = InputShape
 ) {
     val haptic = LocalHapticFeedback.current
     LedgerTile(shape = shape, modifier = modifier) {
@@ -393,7 +419,7 @@ fun LedgerRowView(
                 }
                 Spacer(Modifier.width(4.dp))
                 Icon(
-                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    imageVector = if (expanded) Lucide.ChevronUp else Lucide.ChevronDown,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
@@ -471,7 +497,7 @@ fun LedgerRowView(
                             if (supplierClick != null) {
                                 Spacer(Modifier.width(8.dp))
                                 Icon(
-                                    imageVector = Icons.Default.ChevronRight,
+                                    imageVector = Lucide.ChevronRight,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)

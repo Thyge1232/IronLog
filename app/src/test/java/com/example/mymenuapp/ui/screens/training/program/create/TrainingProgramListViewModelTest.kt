@@ -4,6 +4,7 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.StarterProgressionStyle
 import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -377,6 +378,39 @@ class TrainingProgramListViewModelTest {
                 "Failed to create starter program. Check storage.",
                 (effect as TrainingProgramListEffect.ShowError).message
             )
+            assertFalse(vm.uiState.value.isCreatingStarter)
+        }
+
+    @Test
+    fun `creating from starter split with activateAndGoToToday emits NavigateToToday`() =
+        runTest(testDispatcher) {
+            every { repository.getAllProgramsDaySummary() } returns flowOf(listOf(summary(id = 1L, name = "Old", isActive = true)))
+            coEvery {
+                programRepository.createProgramFromStarterSplit(
+                    splitId = StarterSplitId.FULL_BODY_3D,
+                    activate = true
+                )
+            } returns 77L
+            coEvery { programRepository.getProgramById(77L) } returns null
+            val vm = TrainingProgramListViewModel(repository, programRepository, timeSource)
+
+            vm.onEvent(
+                TrainingProgramListEvent.OnCreateFromStarterSplit(
+                    splitId = StarterSplitId.FULL_BODY_3D,
+                    progressionStyle = StarterProgressionStyle.DOUBLE_PROGRESSION,
+                    activateAndGoToToday = true
+                )
+            )
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                programRepository.createProgramFromStarterSplit(
+                    splitId = StarterSplitId.FULL_BODY_3D,
+                    activate = true
+                )
+            }
+            val effect = vm.effect.first()
+            assertEquals(TrainingProgramListEffect.NavigateToToday, effect)
             assertFalse(vm.uiState.value.isCreatingStarter)
         }
 }

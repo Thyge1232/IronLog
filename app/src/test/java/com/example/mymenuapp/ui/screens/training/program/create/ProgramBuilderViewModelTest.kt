@@ -825,7 +825,7 @@ class ProgramBuilderViewModelTest {
     // ── reset ───────────────────────────────────────────────────────
 
     @Test
-    fun `resetting for a new program clears all builder state`() {
+    fun `resetting for a new program clears draft state and starts with Day 1`() {
         viewModel.onProgramNameChange("PPL")
         viewModel.addDay()
 
@@ -833,7 +833,8 @@ class ProgramBuilderViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals("", state.programName)
-        assertTrue(state.days.isEmpty())
+        assertEquals(listOf("Day 1"), state.days.map { it.name })
+        assertEquals(state.days.single().id, state.expandedDayId)
         assertFalse(state.isDirty)
         assertFalse(state.canSave)
     }
@@ -845,12 +846,12 @@ class ProgramBuilderViewModelTest {
         viewModel.resetForNewProgram()
         viewModel.onProgramNameChange("PPL")
         viewModel.addDay()
-        val dayId = viewModel.uiState.value.days.single().id
+        val dayIds = viewModel.uiState.value.days.map { it.id }
 
         viewModel.resetForNewProgram()
 
         assertEquals("PPL", viewModel.uiState.value.programName)
-        assertEquals(listOf(dayId), viewModel.uiState.value.days.map { it.id })
+        assertEquals(dayIds, viewModel.uiState.value.days.map { it.id })
     }
 
     @Test

@@ -61,13 +61,17 @@ class ProgramBuilderActions(
     val onFetchNextSessionReps: suspend (Long) -> Int? = { null },
     val onFetchNextSessionRpe: suspend (Long) -> Float? = { null },
     val onActivateProgram: () -> Unit = {},
+    val onNavigateToLog: () -> Unit = {},
     val onAddDay: () -> Unit = {},
+    val onToggleSlotExpanded: (Long) -> Unit = {},
+    val onSlotDragStarted: () -> Unit = {},
     val onNumpadInput: (String) -> Unit = {},
     val onNumpadBackspace: () -> Unit = {},
     val onNumpadContextAdd: (ActiveInputTarget) -> Unit = {},
     val onNumpadContextSub: (ActiveInputTarget) -> Unit = {},
     val onNumpadNext: () -> Unit = {},
-    val onNumpadDone: () -> Unit = {}
+    val onNumpadDone: () -> Unit = {},
+    val onNumpadCancel: () -> Unit = {}
 )
 
 private val tempIdCounter = AtomicLong(-1L)
@@ -131,7 +135,8 @@ data class ProgramBuilderUiState(
     val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
     val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
-    val showVolumeCockpit: Boolean = false
+    val showVolumeCockpit: Boolean = false,
+    val expandedSlotUiKey: Long? = null
 ) {
     // A new program keeps its create-mode chrome after autosave has given it an id.
     val isEditMode: Boolean get() = !isNewProgram && originalProgramId != null

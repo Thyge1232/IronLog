@@ -1,8 +1,15 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -61,28 +68,33 @@ class ProgramBuilderExerciseCardTest {
     ) {
         compose.setContent {
             IronLogTheme {
+                var expanded by remember { mutableStateOf(false) }
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.testTag("card")) {
-                        ExerciseSlotCard(
-                            slot = cardSlot,
-                            dayName = "Lower 1",
-                            blockPreview = null,
-                            jsonParser = Json { ignoreUnknownKeys = true },
-                            dragHandleModifier = null,
-                            onCellTap = {},
-                            onSwipeStep = { _, _ -> },
-                            onUpdatePreset = {},
-                            onSetDoubleProgressionRange = { _, _ -> },
-                            onSaveCustom = { _, _, _, _ -> },
-                            onRemove = onRemove,
-                            onSaveNotes = {},
-                            onFetchHistoryNotes = { emptyList() },
-                            today = LocalDate.of(2026, 10, 29),
-                            restSeconds = restSeconds,
-                            defaultRestSeconds = defaultRestSeconds,
-                            onReplace = onReplace,
-                            onSetRestSeconds = onSetRestSeconds
-                        )
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Box(Modifier.testTag("card")) {
+                            ExerciseSlotCard(
+                                slot = cardSlot,
+                                dayName = "Lower 1",
+                                blockPreview = null,
+                                jsonParser = Json { ignoreUnknownKeys = true },
+                                dragHandleModifier = null,
+                                onCellTap = {},
+                                onSwipeStep = { _, _ -> },
+                                onUpdatePreset = {},
+                                onSetDoubleProgressionRange = { _, _ -> },
+                                onSaveCustom = { _, _, _, _ -> },
+                                onRemove = onRemove,
+                                onSaveNotes = {},
+                                onFetchHistoryNotes = { emptyList() },
+                                today = LocalDate.of(2026, 10, 29),
+                                restSeconds = restSeconds,
+                                defaultRestSeconds = defaultRestSeconds,
+                                onReplace = onReplace,
+                                onSetRestSeconds = onSetRestSeconds,
+                                isExpanded = expanded,
+                                onToggleExpand = { expanded = !expanded }
+                            )
+                        }
                     }
                 }
             }
@@ -96,7 +108,7 @@ class ProgramBuilderExerciseCardTest {
         val card = compose.onNodeWithTag("card", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val handle = compose.onNodeWithContentDescription("Reorder Squat", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val title = compose.onNodeWithText("Squat · Barbell", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Squat \u00B7\u00A0Barbell", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val subtitle = compose.onNodeWithText("3 × 5", substring = true, useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val chip = compose.onNode(hasText("Block sync") and hasClickAction())
@@ -131,7 +143,7 @@ class ProgramBuilderExerciseCardTest {
         showCard()
 
         val card = compose.onNodeWithTag("card", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val title = compose.onNodeWithText("Squat · Barbell", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Squat \u00B7\u00A0Barbell", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val chip = compose.onNode(hasText("Block sync") and hasClickAction())
             .getUnclippedBoundsInRoot()
 
@@ -160,30 +172,28 @@ class ProgramBuilderExerciseCardTest {
     fun `equipment shares the title line and the load comes before the rpe`() {
         showCard()
 
-        compose.onNodeWithText("Squat · Barbell", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Squat \u00B7\u00A0Barbell", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("3 × 5 · 140 kg @8", useUnmergedTree = true).assertExists()
     }
 
     // R9:DS-012 (#125.3) & UX-09: sletning sker straks fra header-ikonet med 48dp touch target; ingen bund-CTA.
     @Test
-    fun `removing an exercise from the edit sheet header takes effect without a confirmation`() {
+    fun `removing an exercise from the expanded card takes effect without a confirmation`() {
         var removed = 0
         showCard(onRemove = { removed++ })
 
-        compose.onNode(hasText("Squat · Barbell", substring = true) and hasClickAction()).performClick()
+        compose.onNode(hasText("Squat \u00B7\u00A0Barbell", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
 
-        val removeNode = compose.onNodeWithContentDescription("Remove from day")
+        val removeNode = compose.onNodeWithText("Remove from day")
         val removeBounds = removeNode.getUnclippedBoundsInRoot()
         assertTrue(
-            "slet-ikonet skal have mindst 48dp touch target",
-            (removeBounds.right.value - removeBounds.left.value) >= 48f &&
-                (removeBounds.bottom.value - removeBounds.top.value) >= 48f
+            "Remove-knappen skal have mindst 48dp touch target",
+            (removeBounds.bottom.value - removeBounds.top.value) >= 48f
         )
-        val progressionTop = compose.onNodeWithText("Progression", useUnmergedTree = true)
-            .getUnclippedBoundsInRoot().top.value
-        assertTrue("slet-ikonet skal sidde i headeren over Progression", removeBounds.bottom.value <= progressionTop)
-        compose.onNodeWithText("Remove from day").assertDoesNotExist()
+        val progressionBottom = compose.onNodeWithText("Progression", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().bottom.value
+        assertTrue("Remove-knappen skal sidde i bunden under Progression", removeBounds.top.value >= progressionBottom)
 
         removeNode.performClick()
         compose.waitForIdle()
@@ -200,7 +210,7 @@ class ProgramBuilderExerciseCardTest {
             """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
         showCard(slot.copy(progressionStrategyJson = backoffJson))
 
-        compose.onNode(hasText("Squat · Barbell", substring = true) and hasClickAction()).performClick()
+        compose.onNode(hasText("Squat \u00B7\u00A0Barbell", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
 
         val setsBounds = compose.onNodeWithContentDescription("Sets", substring = true).getUnclippedBoundsInRoot()
@@ -231,13 +241,14 @@ class ProgramBuilderExerciseCardTest {
             onSetRestSeconds = { chosenRest = it }
         )
 
-        compose.onNode(hasText("Squat · Barbell", substring = true) and hasClickAction()).performClick()
+        compose.onNode(hasText("Squat \u00B7\u00A0Barbell", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
 
         compose.onNodeWithText("Default rest timer").performScrollTo().assertExists()
         compose.onNodeWithText("2:00", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Default rest timer").performClick()
         compose.waitForIdle()
+        compose.onNodeWithText("Custom").assertExists()
         compose.onNodeWithText("2:30").performClick()
         compose.waitForIdle()
         assertEquals(150, chosenRest)

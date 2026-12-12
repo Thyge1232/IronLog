@@ -14,7 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -117,7 +117,7 @@ class CycleStripTest {
             }
         }
 
-        compose.onNodeWithContentDescription(weekDescription(2))
+        compose.onNodeWithTag(CycleStripTrackTag)
             .performTouchInput { swipeUp() }
 
         assertEquals(0, selected.intValue)
@@ -130,14 +130,14 @@ class CycleStripTest {
         selected.intValue = 0
         render()
 
-        compose.onNodeWithContentDescription(weekDescription(1))
-            .performTouchInput { swipeRight(startX = centerX, endX = centerX + width / CyclePlan.cycle.size) }
+        compose.onNodeWithTag(CycleStripTrackTag)
+            .performTouchInput {
+                val weekWidth = width / CyclePlan.cycle.size.toFloat()
+                swipeRight(startX = weekWidth * 0.5f, endX = weekWidth * 1.5f)
+            }
 
         assertEquals(1, selected.intValue)
     }
-
-    private fun weekDescription(index: Int) =
-        cycleWeekDescription(CyclePlan.cycle[index], index + 1, CyclePlan.cycle.size)
 
     @Test
     fun `long week chip at font scale 1_3 light`() = capture("cycle-strip-13-light", dark = false)
