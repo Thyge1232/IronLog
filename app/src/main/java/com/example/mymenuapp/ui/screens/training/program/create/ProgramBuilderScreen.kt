@@ -14,6 +14,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +57,9 @@ import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.nav.MultiPaneMinWidthBreakpoint
 import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.nav.rememberWindowWidthDp
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
@@ -66,6 +70,7 @@ import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitViewModel
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.motionEnabled
@@ -173,9 +178,13 @@ fun ProgramBuilderScreen(
             }
         }
     }
+    val windowWidthDp = rememberWindowWidthDp()
+    val isMultiPane = windowWidthDp >= MultiPaneMinWidthBreakpoint
+    val currentIsMultiPane by rememberUpdatedState(isMultiPane)
+
     // Land an edit made inside the debounce window before the screen goes away.
-    BackHandler(enabled = !uiState.showVolumeCockpit && uiState.isDirty, onBack = leaveScreen)
-    BackHandler(enabled = !uiState.showVolumeCockpit && uiState.activeInput != null) {
+    BackHandler(enabled = (isMultiPane || !uiState.showVolumeCockpit) && uiState.isDirty, onBack = leaveScreen)
+    BackHandler(enabled = (isMultiPane || !uiState.showVolumeCockpit) && uiState.activeInput != null) {
         viewModel.onNumpadDone()
     }
     if (showDiscardDialog) {
@@ -198,7 +207,7 @@ fun ProgramBuilderScreen(
             onCancelRpeCustom = viewModel::cancelRpeCustom,
             onProgramNameChange = viewModel::onProgramNameChange,
             onNameEditEnd = viewModel::onNameEditEnd,
-            onOpenVolumeCockpit = viewModel::openVolumeCockpit,
+            onOpenVolumeCockpit = { if (!currentIsMultiPane) viewModel.openVolumeCockpit() },
             onToggleDayExpanded = viewModel::toggleDayExpanded,
             onUpdateDayName = viewModel::updateDayName,
             onToggleRestDay = viewModel::toggleRestDay,
@@ -236,75 +245,99 @@ fun ProgramBuilderScreen(
     }
 
     val isMotionEnabled = motionEnabled()
-    AnimatedContent(
-        targetState = uiState.showVolumeCockpit,
-        transitionSpec = {
-            if (isMotionEnabled) {
-                fadeIn() togetherWith fadeOut()
-            } else {
-                EnterTransition.None togetherWith ExitTransition.None
-            }
-        },
-        label = "BuilderCockpitTransition"
-    ) { showCockpit ->
-        if (showCockpit) {
-            val closeCockpit = {
-                viewModel.flushPendingSave()
-                viewModel.closeVolumeCockpit()
-            }
-            BackHandler(onBack = closeCockpit)
-            VolumeCockpitScreen(
-                onBack = closeCockpit,
-                host = viewModel,
-                editorHost = viewModel,
-                snackbarHostState = snackbarHostState,
-                vm = volumeCockpitViewModel ?: hiltViewModel()
-            )
-        } else {
-            // Kun builderen viser denne snackbar; cockpittet har sin egen collector på samme host.
-            LaunchedEffect(Unit) {
-                viewModel.snackbarEvent.collect { event ->
-                    val result = snackbarHostState.showSnackbar(
-                        message = event.message,
-                        actionLabel = when {
-                            event.retry != null -> "Retry"
-                            event.withUndo -> "Undo"
-                            else -> null
-                        },
-                        duration = if (event.withUndo || event.retry != null) SnackbarDuration.Long
-                        else SnackbarDuration.Short
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        haptic.perform(TouchRole.COMMIT)
-                        when {
-                            event.retry == RetryAction.SAVE -> viewModel.saveProgramFinal()
-                            event.withUndo -> viewModel.undo()
-                        }
+    if (isMultiPane || !uiState.showVolumeCockpit) {
+        LaunchedEffect(viewModel) {
+            viewModel.snackbarEvent.collect { event ->
+                val result = snackbarHostState.showSnackbar(
+                    message = event.message,
+                    actionLabel = when {
+                        event.retry != null -> "Retry"
+                        event.withUndo -> "Undo"
+                        else -> null
+                    },
+                    duration = if (event.withUndo || event.retry != null) SnackbarDuration.Long
+                    else SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    haptic.perform(TouchRole.COMMIT)
+                    when {
+                        event.retry == RetryAction.SAVE -> viewModel.saveProgramFinal()
+                        event.withUndo -> viewModel.undo()
                     }
                 }
             }
-            ProgramBuilderContent(
-                uiState = uiState,
-                canUndo = canUndo,
-                deleteConfirmDayId = deleteConfirmDayId,
-                pendingRpeCustom = pendingRpeCustom,
-                jsonParser = viewModel.jsonParser,
+        }
+    }
+
+    val builderContent: @Composable (Modifier) -> Unit = { contentModifier ->
+        ProgramBuilderContent(
+            uiState = uiState,
+            canUndo = canUndo,
+            deleteConfirmDayId = deleteConfirmDayId,
+            pendingRpeCustom = pendingRpeCustom,
+            jsonParser = viewModel.jsonParser,
+            snackbarHostState = snackbarHostState,
+            today = viewModel.today,
+            actions = actions,
+            listState = builderListState,
+            volumeSummary = volumeSummary,
+            onDuplicateDay = viewModel::duplicateDay,
+            onReplaceExercise = { dayId, slotId ->
+                viewModel.beginReplaceExercise(dayId, slotId)
+                navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
+            },
+            onSetWeightIncrement = viewModel::setWeightIncrement,
+            onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds,
+            exerciseRestSeconds = exerciseRestSeconds,
+            defaultRestTimerSeconds = defaultRestTimerSeconds,
+            onApplyStarterSplit = viewModel::applyStarterSplit,
+            showVolumeCard = !isMultiPane,
+            modifier = contentModifier
+        )
+    }
+
+    if (isMultiPane) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            builderContent(Modifier.weight(1f))
+            VerticalDivider(color = CardHairline)
+            VolumeCockpitScreen(
+                onBack = {},
+                host = viewModel,
+                editorHost = viewModel,
                 snackbarHostState = snackbarHostState,
-                today = viewModel.today,
-                actions = actions,
-                listState = builderListState,
-                volumeSummary = volumeSummary,
-                onDuplicateDay = viewModel::duplicateDay,
-                onReplaceExercise = { dayId, slotId ->
-                    viewModel.beginReplaceExercise(dayId, slotId)
-                    navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
-                },
-                onSetWeightIncrement = viewModel::setWeightIncrement,
-                onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds,
-                exerciseRestSeconds = exerciseRestSeconds,
-                defaultRestTimerSeconds = defaultRestTimerSeconds,
-                onApplyStarterSplit = viewModel::applyStarterSplit
+                vm = volumeCockpitViewModel ?: hiltViewModel(),
+                embedded = true,
+                modifier = Modifier.weight(0.85f)
             )
+        }
+    } else {
+        AnimatedContent(
+            targetState = uiState.showVolumeCockpit,
+            transitionSpec = {
+                if (isMotionEnabled) {
+                    fadeIn() togetherWith fadeOut()
+                } else {
+                    EnterTransition.None togetherWith ExitTransition.None
+                }
+            },
+            label = "BuilderCockpitTransition"
+        ) { showCockpit ->
+            if (showCockpit) {
+                val closeCockpit = {
+                    viewModel.flushPendingSave()
+                    viewModel.closeVolumeCockpit()
+                }
+                BackHandler(onBack = closeCockpit)
+                VolumeCockpitScreen(
+                    onBack = closeCockpit,
+                    host = viewModel,
+                    editorHost = viewModel,
+                    snackbarHostState = snackbarHostState,
+                    vm = volumeCockpitViewModel ?: hiltViewModel()
+                )
+            } else {
+                builderContent(Modifier)
+            }
         }
     }
 }
@@ -329,7 +362,8 @@ fun ProgramBuilderContent(
     onSetExerciseRestSeconds: (Long, Int) -> Unit = { _, _ -> },
     exerciseRestSeconds: Map<Long, Int> = emptyMap(),
     defaultRestTimerSeconds: Int = 180,
-    onApplyStarterSplit: (StarterSplitId) -> Unit = {}
+    onApplyStarterSplit: (StarterSplitId) -> Unit = {},
+    showVolumeCard: Boolean = true
 ) {
     val resolvedVolumeSummary = volumeSummary ?: run {
         val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
@@ -366,7 +400,7 @@ fun ProgramBuilderContent(
     val isCompactEditMode = uiState.expandedSlotUiKey != null && uiState.activeInput != null
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
     // "empty_days" cannot coexist with exercise cards, so it is not counted in the offset.
-    val exerciseCardOffset = if (isCompactEditMode) 0 else 1 + if (hasExercises) 1 else 0
+    val exerciseCardOffset = if (isCompactEditMode) 0 else 1 + if (showVolumeCard && hasExercises) 1 else 0
     LaunchedEffect(uiState.activeInput?.dayId, uiState.activeInput?.slotId) {
         val targetSlotId = uiState.activeInput?.slotId ?: return@LaunchedEffect
         val cardIdx = exerciseCardIndex(
@@ -493,7 +527,7 @@ fun ProgramBuilderContent(
                     }
                 }
 
-                if (hasExercises && !isCompactEditMode) {
+                if (showVolumeCard && hasExercises && !isCompactEditMode) {
                     item(key = "volume_card", contentType = "volume_card") {
                         VolumeRotationCard(
                             summary = resolvedVolumeSummary,

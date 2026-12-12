@@ -61,6 +61,10 @@ import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.BuildConfig
 import com.example.mymenuapp.data.repository.ThemeMode
+import com.example.mymenuapp.nav.NavigationRailMinWidthBreakpoint
+import com.example.mymenuapp.nav.SingleColumnMaxWidth
+import com.example.mymenuapp.nav.adaptiveMaxWidth
+import com.example.mymenuapp.nav.rememberWindowWidthDp
 import com.example.mymenuapp.services.WorkoutTimerService
 import com.example.mymenuapp.ui.components.IronLogRestDurationMenu
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
@@ -113,6 +117,7 @@ fun SettingsScreen(
     }
 
     val scrollState = rememberScrollState()
+    val isWide = rememberWindowWidthDp() >= NavigationRailMinWidthBreakpoint
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -135,6 +140,7 @@ fun SettingsScreen(
                     canScrollDown = { scrollState.canScrollForward }
                 )
                 .verticalScroll(scrollState)
+                .then(if (isWide) Modifier.adaptiveMaxWidth(SingleColumnMaxWidth) else Modifier)
                 .padding(
                     start = ScreenPadding,
                     end = ScreenPadding,

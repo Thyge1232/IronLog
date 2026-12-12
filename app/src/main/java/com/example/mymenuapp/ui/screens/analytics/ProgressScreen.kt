@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,6 +64,10 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.TrendingUp
 import com.composables.icons.lucide.TriangleAlert
+import com.example.mymenuapp.nav.MultiPaneMinWidthBreakpoint
+import com.example.mymenuapp.nav.WideListMaxWidth
+import com.example.mymenuapp.nav.adaptiveMaxWidth
+import com.example.mymenuapp.nav.rememberWindowWidthDp
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSegmentedControl
@@ -165,6 +170,7 @@ internal fun ProgressContent(
         }
     }
     val showCoachCta = hasWorkoutsInPeriod(uiState)
+    val isMultiPane = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
     val hasProgressData = showCoachCta ||
         uiState.relativeStrength.weighInY.isNotEmpty() ||
         uiState.recoverySummary.checkIns.isNotEmpty() ||
@@ -306,7 +312,7 @@ internal fun ProgressContent(
                 }
                 when (uiState.selectedLens) {
                     ProgressLens.OVERVIEW -> {
-                        item(key = "whole_body_stats") {
+                        val wholeBodyStatsBlock: @Composable () -> Unit = {
                             WholeBodyStats(
                                 frequency = uiState.frequency,
                                 relativeStrength = uiState.relativeStrength,
@@ -317,7 +323,7 @@ internal fun ProgressContent(
                                 streakWeeks = uiState.streakWeeks
                             )
                         }
-                        item(key = "key_lifts") {
+                        val keyLiftsBlock: @Composable () -> Unit = {
                             KeyLiftsCard(
                                 rows = uiState.keyLifts,
                                 span = periodSpan,
@@ -332,53 +338,95 @@ internal fun ProgressContent(
                                 }
                             )
                         }
-                        item(key = "records") {
+                        val recordsBlock: @Composable () -> Unit = {
                             PersonalRecordsCard(
                                 prs = uiState.recentPrs,
                                 span = periodSpan,
                                 onOpenDetail = onOpenExerciseDetail
                             )
                         }
-                        item(key = "volume_status") {
+                        val volumeStatusBlock: @Composable () -> Unit = {
                             VolumeOverviewBanner(
                                 rows = uiState.muscleVolumeRows,
                                 onOpenVolumeLens = { onSelectLens(ProgressLens.VOLUME) }
                             )
                         }
-                        if (showCoachCta) {
-                            item(key = "coach_cta") {
-                                val keyLiftExerciseIds = remember(uiState.keyLifts) {
-                                    uiState.keyLifts.map { it.exerciseId }
+                        val coachCtaBlock: @Composable () -> Unit = {
+                            val keyLiftExerciseIds = remember(uiState.keyLifts) {
+                                uiState.keyLifts.map { it.exerciseId }
+                            }
+                            CoachCta(
+                                period = uiState.selectedPeriod,
+                                today = uiState.today,
+                                exerciseIds = keyLiftExerciseIds,
+                                onNavigateToAiExport = onNavigateToAiExport,
+                                customRange = uiState.customRange
+                            )
+                        }
+
+                        if (isMultiPane) {
+                            item(key = "overview_two_pane") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        wholeBodyStatsBlock()
+                                        keyLiftsBlock()
+                                    }
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        recordsBlock()
+                                        volumeStatusBlock()
+                                        if (showCoachCta) {
+                                            coachCtaBlock()
+                                        }
+                                    }
                                 }
-                                CoachCta(
-                                    period = uiState.selectedPeriod,
-                                    today = uiState.today,
-                                    exerciseIds = keyLiftExerciseIds,
-                                    onNavigateToAiExport = onNavigateToAiExport,
-                                    customRange = uiState.customRange
-                                )
+                            }
+                        } else {
+                            item(key = "whole_body_stats") { wholeBodyStatsBlock() }
+                            item(key = "key_lifts") { keyLiftsBlock() }
+                            item(key = "records") { recordsBlock() }
+                            item(key = "volume_status") { volumeStatusBlock() }
+                            if (showCoachCta) {
+                                item(key = "coach_cta") { coachCtaBlock() }
                             }
                         }
                     }
 
                     ProgressLens.VOLUME -> {
                         item(key = "volume_lens") {
-                            VolumeLensSection(
-                                rows = uiState.muscleVolumeRows,
-                                span = periodSpan
-                            )
+                            Box(
+                                modifier = if (isMultiPane) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier
+                            ) {
+                                VolumeLensSection(
+                                    rows = uiState.muscleVolumeRows,
+                                    span = periodSpan
+                                )
+                            }
                         }
                     }
 
                     ProgressLens.BODY_RECOVERY -> {
                         item(key = "recovery_lens") {
-                            BodyAndRecoveryLensSection(
-                                relativeStrength = uiState.relativeStrength,
-                                bodyweightTrend = uiState.bodyweightTrend,
-                                recoverySummary = uiState.recoverySummary,
-                                span = periodSpan,
-                                onOpenBodyweightSheet = onOpenBodyweightSheet
-                            )
+                            Box(
+                                modifier = if (isMultiPane) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier
+                            ) {
+                                BodyAndRecoveryLensSection(
+                                    relativeStrength = uiState.relativeStrength,
+                                    bodyweightTrend = uiState.bodyweightTrend,
+                                    recoverySummary = uiState.recoverySummary,
+                                    span = periodSpan,
+                                    onOpenBodyweightSheet = onOpenBodyweightSheet
+                                )
+                            }
                         }
                     }
                 }
@@ -517,17 +565,33 @@ internal fun SectionHeader(
     modifier: Modifier = Modifier,
     stacked: Boolean = false
 ) {
-    // Over standardtekst eller smalle kort deler titel og caption ikke plads: caption klippedes ved 1,3 (B10-16).
-    if (stacked || LocalDensity.current.fontScale > 1f) {
-        Column(modifier = modifier.fillMaxWidth()) {
+    val isMultiPane = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
+    val stackedContent: @Composable (Modifier) -> Unit = { m ->
+        Column(modifier = m.fillMaxWidth()) {
             SectionTitle(title)
             SectionCaption(
                 caption = caption,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-    } else {
-        Row(
+    }
+    // Over standardtekst eller smalle kort deler titel og caption ikke plads: caption klippedes ved 1,3 (B10-16).
+    when {
+        stacked || LocalDensity.current.fontScale > 1f -> stackedContent(modifier)
+        isMultiPane -> BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            if (maxWidth < 360.dp) {
+                stackedContent(Modifier)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SectionTitle(title = title, modifier = Modifier.weight(1f).alignByBaseline())
+                    SectionCaption(caption = caption, modifier = Modifier.alignByBaseline())
+                }
+            }
+        }
+        else -> Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -572,7 +636,8 @@ private fun KeyLiftsCard(
     onUnlockRelativeStrength: () -> Unit = onOpenBodyweightSheet
 ) {
     val hasBodyweight = bodyweightKg != null && bodyweightKg > 0.0
-    val stackControls = LocalDensity.current.fontScale >= 1.3f
+    val isMultiPane = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
+    val fontScale = LocalDensity.current.fontScale
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val titleColumn: @Composable (Modifier) -> Unit = { m ->
@@ -620,23 +685,32 @@ private fun KeyLiftsCard(
                     }
                 }
             }
-            if (stackControls) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    titleColumn(Modifier.fillMaxWidth())
-                    controlsRow()
+            val headerBlock: @Composable (Boolean) -> Unit = { stack ->
+                if (stack) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        titleColumn(Modifier.fillMaxWidth())
+                        controlsRow()
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        titleColumn(Modifier.weight(1f))
+                        controlsRow()
+                    }
+                }
+            }
+            if (isMultiPane) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    headerBlock(fontScale >= 1.3f || maxWidth < 360.dp)
                 }
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    titleColumn(Modifier.weight(1f))
-                    controlsRow()
-                }
+                headerBlock(fontScale >= 1.3f)
             }
             if (rows.isEmpty()) {
                 EmptySectionText("No key lifts yet")

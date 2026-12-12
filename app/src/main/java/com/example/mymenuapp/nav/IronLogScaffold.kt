@@ -17,16 +17,21 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -222,6 +227,9 @@ fun IronLogScaffold(navController: NavHostController) {
         isNumpadOpen = scaffoldState.isNumpadOpen,
         effectiveViewportHeight = effectiveViewportHeight
     )
+    val windowWidthDp = rememberWindowWidthDp()
+    val useNavigationRail = shouldUseNavigationRail(windowWidthDp = windowWidthDp, showBottomBar = showBottomBar)
+    val showBottomBarSurface = showBottomBar && !useNavigationRail
 
     val permissionContext = LocalContext.current
     LifecycleResumeEffect(timerManager, scaffoldTimerViewModel) {
@@ -341,7 +349,7 @@ fun IronLogScaffold(navController: NavHostController) {
 
     val hazeState = remember { HazeState() }
     val onLog = isOnWorkoutGraph
-    val useHaze = shouldUseBottomNavHaze(showBottomBar = showBottomBar, onLog = onLog)
+    val useHaze = shouldUseBottomNavHaze(showBottomBar = showBottomBarSurface, onLog = onLog)
 
     val selectedTab = when {
         currentDestination?.hierarchy?.any {
@@ -358,11 +366,39 @@ fun IronLogScaffold(navController: NavHostController) {
         } == true -> BottomNavDestination.Log
         else -> null
     }
+    val onNavItemClick: (BottomNavDestination) -> Unit = { destination ->
+        haptic.perform(TouchRole.TICK)
+        if (destination == selectedTab) {
+            navController.popBackStack(destination.route, inclusive = false)
+        } else {
+            navController.navigate(destination.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     CompositionLocalProvider(LocalAppSnackbarHostState provides appSnackbarHostState) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            snackbarHost = { IronLogSnackbarHost(hostState = appSnackbarHostState) },
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (useNavigationRail) {
+                IronLogNavigationRail(
+                    selectedTab = selectedTab,
+                    onTabClick = onNavItemClick
+                )
+            }
+            Scaffold(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                contentWindowInsets = if (useNavigationRail) {
+                    ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
+                } else {
+                    ScaffoldDefaults.contentWindowInsets
+                },
+                snackbarHost = { IronLogSnackbarHost(hostState = appSnackbarHostState) },
             topBar = {
                 if (logViewModel != null && appChromeVisible(scaffoldState.isSessionFinished)) {
                     val isTimerRunning by remember(timerManager) {
@@ -424,30 +460,17 @@ fun IronLogScaffold(navController: NavHostController) {
                         scaffoldTimerViewModel = scaffoldTimerViewModel,
                         timerManager = timerManager,
                         scaffoldState = scaffoldState,
-                        showBottomBar = showBottomBar,
+                        showBottomBar = showBottomBarSurface,
                         onTimerAdd30 = onTimerAdd30,
                         onTimerSkip = onTimerSkip,
                         onTimerPreset = onTimerPreset,
                         onTimerQuickAdjust = onTimerQuickAdjust,
                         onFinishClick = onFinishClick
                     )
-                    AnimatedVisibility(visible = showBottomBar) {
+                    AnimatedVisibility(visible = showBottomBarSurface) {
                         BottomNavBar(
                             selectedTab = selectedTab,
-                            onTabClick = { destination ->
-                                haptic.perform(TouchRole.TICK)
-                                if (destination == selectedTab) {
-                                    navController.popBackStack(destination.route, inclusive = false)
-                                } else {
-                                    navController.navigate(destination.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            },
+                            onTabClick = onNavItemClick,
                             hazeState = hazeState.takeIf { useHaze }
                         )
                     }
@@ -469,7 +492,7 @@ fun IronLogScaffold(navController: NavHostController) {
             CompositionLocalProvider(
                 LocalBottomBarPadding provides bottomBarContentPadding(
                     onLog = onLog,
-                    showBottomBar = showBottomBar,
+                    showBottomBar = showBottomBarSurface,
                     scaffoldBottomPadding = innerPadding.calculateBottomPadding(),
                     navigationBarInset = navigationBarInset
                 )
@@ -489,6 +512,7 @@ fun IronLogScaffold(navController: NavHostController) {
                         .padding(bottom = navInsetFloor)
                 )
             }
+        }
         }
     }
 }

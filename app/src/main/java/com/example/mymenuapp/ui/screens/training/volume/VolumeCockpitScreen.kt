@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -115,7 +116,8 @@ fun VolumeCockpitScreen(
     modifier: Modifier = Modifier,
     vm: VolumeCockpitViewModel = hiltViewModel(),
     snackbarHostState: SnackbarHostState? = null,
-    onOpenProgramBuilder: (() -> Unit)? = if (editorHost != null) onBack else null
+    onOpenProgramBuilder: (() -> Unit)? = if (editorHost != null) onBack else null,
+    embedded: Boolean = false
 ) {
     DisposableEffect(host, vm) {
         vm.bind(host)
@@ -139,7 +141,8 @@ fun VolumeCockpitScreen(
         }
     }
 
-    LaunchedEffect(editorHost) {
+    LaunchedEffect(editorHost, embedded) {
+        if (embedded) return@LaunchedEffect
         editorHost?.snackbarEvent?.collect { event ->
             val result = hostState.showSnackbar(
                 message = event.message,
@@ -159,6 +162,34 @@ fun VolumeCockpitScreen(
                 }
             }
         }
+    }
+
+    if (embedded) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            IronLogScreenHeader(
+                title = "Volume cockpit",
+                titleStyle = MaterialTheme.typography.headlineMedium,
+                onBack = null
+            )
+            VolumeCockpitPane(
+                state = state,
+                selectedWeek = selectedWeek,
+                expanded = expanded,
+                editorHost = editorHost,
+                onSelectWeek = vm::selectWeek,
+                onToggleMuscle = onToggleMuscle,
+                onRetryLoad = vm::retryLoad,
+                onOpenProgramBuilder = null,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
+        }
+        return
     }
 
     Scaffold(

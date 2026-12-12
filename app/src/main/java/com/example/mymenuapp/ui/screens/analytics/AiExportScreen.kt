@@ -68,6 +68,10 @@ import com.composables.icons.lucide.Shield
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.nav.MultiPaneMinWidthBreakpoint
+import com.example.mymenuapp.nav.WideListMaxWidth
+import com.example.mymenuapp.nav.adaptiveMaxWidth
+import com.example.mymenuapp.nav.rememberWindowWidthDp
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -371,6 +375,7 @@ fun AiExportScreenContent(
 
     val exportListState = rememberLazyListState()
     val importListState = rememberLazyListState()
+    val isWide = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -391,7 +396,8 @@ fun AiExportScreenContent(
                 )
                 StudioTabSelector(
                     selectedTab = selectedStudioTab,
-                    onSelect = { selectedStudioTab = it }
+                    onSelect = { selectedStudioTab = it },
+                    modifier = if (isWide) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier
                 )
                 AnimatedVisibility(
                     visible = uiState.isLoading,
@@ -449,6 +455,7 @@ fun AiExportScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .then(if (isWide) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier)
                     .scrollAwareFadeEdgesVertical(
                         color = MaterialTheme.colorScheme.background,
                         canScrollUp = { importListState.canScrollBackward },
@@ -474,11 +481,83 @@ fun AiExportScreenContent(
                 )
             }
         } else {
+            val promptStatusBlock: @Composable () -> Unit = {
+                PromptStatusRow(
+                    statusLabel = promptStatusLabel(
+                        tokenCount = uiState.tokenCount,
+                        prompt = uiState.generatedPrompt,
+                        isBusy = uiState.isLoading || uiState.isGenerating
+                    ),
+                    showFullPromptAction = uiState.generatedPrompt.isNotBlank(),
+                    enabled = !uiState.isLoading && !uiState.isGenerating &&
+                        uiState.generatedPrompt.isNotBlank(),
+                    onShowFullPrompt = onShowFullPrompt
+                )
+            }
+            val periodBlock: @Composable () -> Unit = {
+                ExportSection(title = "Period") {
+                    PeriodPresetsRow(
+                        currentRange = uiState.config.dateRange,
+                        today = uiState.today,
+                        sessionCount = uiState.workouts.size,
+                        onCustomClick = onCustomRangeClick
+                    ) { start, end ->
+                        onDateRangeSelected(start, end)
+                    }
+                }
+            }
+            val trendExercisesBlock: @Composable () -> Unit = {
+                val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
+                ExportSection(title = "Trend exercises") {
+                    TrendExerciseSection(
+                        selectedIds = uiState.config.strengthTrendExerciseIds,
+                        availableExercises = uiState.availableExercises,
+                        orphanNames = uiState.orphanExerciseNames,
+                        enabled = trendEnabled,
+                        onRemove = { id -> onExerciseToggled(id, false) },
+                        onAdd = onOpenExercisePicker
+                    )
+                }
+            }
+            val granularityBlock: @Composable () -> Unit = {
+                ExportSection(title = "Data granularity") {
+                    DataGranularityContent(
+                        config = uiState.config,
+                        onGranularityChange = onGranularityChange
+                    )
+                }
+            }
+            val includeMetricsBlock: @Composable () -> Unit = {
+                ExportSection(title = "Include metrics") {
+                    IncludeMetricsContent(
+                        config = uiState.config,
+                        onMetricToggle = onMetricToggle
+                    )
+                }
+            }
+            val rawDataExportBlock: @Composable () -> Unit = {
+                ExportSection(title = "Raw data export") {
+                    IronLogSecondaryButton(
+                        text = "Export workout log (.csv)",
+                        icon = Lucide.Download,
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            onExportCsv()
+                        },
+                        enabled = !uiState.isLoading,
+                        height = SecondaryActionHeight,
+                        shape = PillShape,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
             LazyColumn(
                 state = exportListState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .then(if (isWide) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier)
                     .scrollAwareFadeEdgesVertical(
                         color = MaterialTheme.colorScheme.background,
                         canScrollUp = { exportListState.canScrollBackward },
@@ -493,77 +572,38 @@ fun AiExportScreenContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(key = "prompt_status", contentType = "prompt_status") {
-                    PromptStatusRow(
-                        statusLabel = promptStatusLabel(
-                            tokenCount = uiState.tokenCount,
-                            prompt = uiState.generatedPrompt,
-                            isBusy = uiState.isLoading || uiState.isGenerating
-                        ),
-                        showFullPromptAction = uiState.generatedPrompt.isNotBlank(),
-                        enabled = !uiState.isLoading && !uiState.isGenerating &&
-                            uiState.generatedPrompt.isNotBlank(),
-                        onShowFullPrompt = onShowFullPrompt
-                    )
+                    promptStatusBlock()
                 }
-
-                item(key = "period", contentType = "period") {
-                    ExportSection(title = "Period") {
-                        PeriodPresetsRow(
-                            currentRange = uiState.config.dateRange,
-                            today = uiState.today,
-                            sessionCount = uiState.workouts.size,
-                            onCustomClick = onCustomRangeClick
-                        ) { start, end ->
-                            onDateRangeSelected(start, end)
+                if (isWide) {
+                    item(key = "export_two_pane", contentType = "export_two_pane") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                periodBlock()
+                                trendExercisesBlock()
+                                rawDataExportBlock()
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                granularityBlock()
+                                includeMetricsBlock()
+                            }
                         }
                     }
-                }
-
-                item(key = "trend_exercises", contentType = "trend_exercises") {
-                    val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
-                    ExportSection(title = "Trend exercises") {
-                        TrendExerciseSection(
-                            selectedIds = uiState.config.strengthTrendExerciseIds,
-                            availableExercises = uiState.availableExercises,
-                            orphanNames = uiState.orphanExerciseNames,
-                            enabled = trendEnabled,
-                            onRemove = { id -> onExerciseToggled(id, false) },
-                            onAdd = onOpenExercisePicker
-                        )
-                    }
-                }
-
-                item(key = "granularity", contentType = "granularity") {
-                    ExportSection(title = "Data granularity") {
-                        DataGranularityContent(
-                            config = uiState.config,
-                            onGranularityChange = onGranularityChange
-                        )
-                    }
-                }
-                item(key = "include_metrics", contentType = "include_metrics") {
-                    ExportSection(title = "Include metrics") {
-                        IncludeMetricsContent(
-                            config = uiState.config,
-                            onMetricToggle = onMetricToggle
-                        )
-                    }
-                }
-                item(key = "raw_data_export", contentType = "raw_data_export") {
-                    ExportSection(title = "Raw data export") {
-                        IronLogSecondaryButton(
-                            text = "Export workout log (.csv)",
-                            icon = Lucide.Download,
-                            onClick = {
-                                haptic.perform(TouchRole.COMMIT)
-                                onExportCsv()
-                            },
-                            enabled = !uiState.isLoading,
-                            height = SecondaryActionHeight,
-                            shape = PillShape,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                } else {
+                    item(key = "period", contentType = "period") { periodBlock() }
+                    item(key = "trend_exercises", contentType = "trend_exercises") { trendExercisesBlock() }
+                    item(key = "granularity", contentType = "granularity") { granularityBlock() }
+                    item(key = "include_metrics", contentType = "include_metrics") { includeMetricsBlock() }
+                    item(key = "raw_data_export", contentType = "raw_data_export") { rawDataExportBlock() }
                 }
             }
         }
@@ -588,7 +628,8 @@ fun AiExportScreenContent(
 @Composable
 private fun StudioTabSelector(
     selectedTab: Int,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     IronLogSegmentedControl(
         items = StudioTabLabels.indices.toList(),
@@ -596,7 +637,7 @@ private fun StudioTabSelector(
         onSelect = onSelect,
         label = { StudioTabLabels[it] },
         equalWidth = true,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding)
             .padding(bottom = 12.dp)
@@ -691,6 +732,7 @@ private fun PromptStatusRow(
 @Composable
 private fun AiStudioBottomBarSurface(content: @Composable () -> Unit) {
     val appBarPadding = LocalBottomBarPadding.current
+    val isWide = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
@@ -705,6 +747,7 @@ private fun AiStudioBottomBarSurface(content: @Composable () -> Unit) {
                     if (appBarPadding > 0.dp) Modifier.padding(bottom = appBarPadding)
                     else Modifier.navigationBarsPadding()
                 )
+                .then(if (isWide) Modifier.adaptiveMaxWidth(WideListMaxWidth) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             content()
