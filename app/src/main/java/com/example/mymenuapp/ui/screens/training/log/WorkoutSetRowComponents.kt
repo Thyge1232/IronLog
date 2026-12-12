@@ -207,8 +207,6 @@ fun UnifiedSetRow(
     isDeleteMode: Boolean = false,
     setRole: SetRoleLabel? = null,
     isEditingRow: Boolean? = null,
-    previousSet: PreviousSetUi? = null,
-    onCopyPrevious: ((PreviousSetUi) -> Unit)? = null,
     onLockedRowTap: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
@@ -525,40 +523,7 @@ fun UnifiedSetRow(
             }
         }
     }
-    if (!isCompleted && isEditable && previousSet != null) {
-        val prevText = remember(previousSet) { formatPreviousSetLine(previousSet) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 48.dp)
-                .clip(SetCellShape)
-                .clickable(
-                    enabled = onCopyPrevious != null,
-                    onClickLabel = "Fill set ${set.setNumber} from previous",
-                    role = Role.Button,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onCopyPrevious?.invoke(previousSet)
-                    }
-                )
-                .padding(start = SetLabelColumnWidth + SetGridGap, end = CheckColumnWidth + SetGridGap),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = prevText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
     }
-    }
-}
-
-internal fun formatPreviousSetLine(prev: PreviousSetUi): String {
-    val rpe = prev.rpe?.let { " @ ${formatRpe(it)}" }.orEmpty()
-    return "Prev: ${formatWeight(prev.weight)} × ${prev.reps}$rpe ↵"
 }
 
 @Composable

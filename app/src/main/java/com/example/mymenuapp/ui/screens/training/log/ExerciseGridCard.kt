@@ -807,10 +807,6 @@ fun ExerciseGridCard(
                                         topSetWeight
                                     ),
                                     isEditingRow = activeSetId == set.id,
-                                    previousSet = item.previousSetsByNumber[set.setNumber],
-                                    onCopyPrevious = onCopyPreviousSet?.let { cb ->
-                                        { prev -> cb(set.id, prev) }
-                                    },
                                     onLockedRowTap = onLockedRowTap
                                 )
                             }
