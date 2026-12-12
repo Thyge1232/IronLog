@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +62,7 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.ProgressionPresetTag
 import com.example.mymenuapp.ui.components.equipmentBrandText
 import com.example.mymenuapp.ui.components.formatComputedKg
+import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatRpeText
@@ -485,7 +487,7 @@ internal fun ExerciseSlotCard(
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(Modifier.size(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("Collapse")
                         }
                         TextButton(
@@ -501,7 +503,7 @@ internal fun ExerciseSlotCard(
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(Modifier.size(6.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Remove from day",
                                 color = MaterialTheme.colorScheme.error

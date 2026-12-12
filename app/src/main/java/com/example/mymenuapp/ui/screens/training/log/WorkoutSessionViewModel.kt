@@ -719,8 +719,13 @@ class WorkoutSessionViewModel internal constructor(
 
     private val _scrollToToday = MutableSharedFlow<Unit>()
     val scrollToToday: SharedFlow<Unit> = _scrollToToday.asSharedFlow()
+    private val _scrollToDate = MutableSharedFlow<LocalDate>(extraBufferCapacity = 1)
+    val scrollToDate: SharedFlow<LocalDate> = _scrollToDate.asSharedFlow()
     fun requestScrollToToday() {
         viewModelScope.launch { _scrollToToday.emit(Unit) }
+    }
+    fun requestScrollToDate(date: LocalDate) {
+        _scrollToDate.tryEmit(date)
     }
 
     fun updateSetAtomically(

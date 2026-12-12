@@ -77,7 +77,7 @@ class ProgramBuilderSpor3BViewModelTest {
         val dayId = viewModel.uiState.value.days.single().id
         viewModel.onExercisesBatchSelected(dayId, listOf(1L))
         val slot = viewModel.uiState.value.days.single().exercises.single()
-        viewModel.applyPreset(dayId, slot.id, ProgressionPreset.MANUAL)
+        viewModel.applyPreset(dayId, slot.id, ProgressionPreset.NONE)
         return dayId to viewModel.uiState.value.days.single().exercises.single()
     }
 

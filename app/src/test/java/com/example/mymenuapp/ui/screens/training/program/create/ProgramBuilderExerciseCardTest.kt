@@ -228,7 +228,7 @@ class ProgramBuilderExerciseCardTest {
 
         compose.onNodeWithText("Switch to Custom").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("independent of the block", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Apply custom").assertExists()
     }
 
     @Test

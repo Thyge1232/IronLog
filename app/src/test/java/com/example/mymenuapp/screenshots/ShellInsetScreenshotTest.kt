@@ -213,9 +213,9 @@ class ShellInsetScreenshotTest {
         }
         compose.waitForIdle()
         val root = compose.onRoot().getUnclippedBoundsInRoot()
-        val copyPrompt = compose.onNodeWithText("Copy prompt").getUnclippedBoundsInRoot()
+        val copyPrompt = compose.onNodeWithText("Share prompt…").getUnclippedBoundsInRoot()
         assertTrue(
-            "Copy prompt ender ved ${copyPrompt.bottom}; systeminset'en på " +
+            "Share prompt… ender ved ${copyPrompt.bottom}; systeminset'en på " +
                 "${standaloneNavInset.value}dp skal være fri",
             copyPrompt.bottom <= root.bottom - standaloneNavInset
         )

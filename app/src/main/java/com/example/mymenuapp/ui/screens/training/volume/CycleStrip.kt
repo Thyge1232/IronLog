@@ -34,8 +34,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -187,7 +187,7 @@ fun CycleStrip(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 4.dp)
-                .clearAndSetSemantics {},
+                .semantics { hideFromAccessibility() },
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -197,7 +197,7 @@ fun CycleStrip(
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics { hideFromAccessibility() },
                     maxLines = 1,
                     softWrap = false
                 )
@@ -208,7 +208,7 @@ fun CycleStrip(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 4.dp)
-                .clearAndSetSemantics {},
+                .semantics { hideFromAccessibility() },
             verticalAlignment = Alignment.CenterVertically
         ) {
             blockGroups.forEachIndexed { idx, (block, weeks) ->
@@ -225,7 +225,7 @@ fun CycleStrip(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(weeks.toFloat()),
+                    modifier = Modifier.weight(weeks.toFloat()).semantics { hideFromAccessibility() },
                     maxLines = 1,
                     softWrap = false
                 )

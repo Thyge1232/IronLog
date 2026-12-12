@@ -3,12 +3,14 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
@@ -199,8 +201,9 @@ class BrandPickerScreenshotTest {
         }
         compose.waitForIdle()
 
-        compose.onAllNodes(hasText("Panatta")).assertCountEquals(1)
         compose.onAllNodes(hasText("Hammer Strength")).assertCountEquals(1)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Panatta"))
+        compose.onAllNodes(hasText("Panatta")).assertCountEquals(1)
 
         compose.onAllNodes(hasSetTextAction())[0].performTextInput("Rogue")
         compose.waitForIdle()

@@ -359,11 +359,13 @@ fun WorkoutCalendarScreen(
 
 
     LaunchedEffect(Unit) {
-        viewModel.scrollToToday.collect {
-            val target = (PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, today).toInt())
+        suspend fun scrollPagerTo(date: LocalDate) {
+            val target = (PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, date).toInt())
                 .coerceIn(0, PAGER_PAGE_COUNT - 1)
             scope.launch { pagerState.animateScrollToPage(target) }
         }
+        launch { viewModel.scrollToToday.collect { scrollPagerTo(today) } }
+        launch { viewModel.scrollToDate.collect { date -> scrollPagerTo(date) } }
     }
 
     val nextDayId = uiMeta.nextDayTemplateId

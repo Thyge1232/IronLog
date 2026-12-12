@@ -80,6 +80,7 @@ class WorkoutCalendarRestoreTest {
         every { viewModel.setDeletedEvent } returns emptyFlow<SetUndoPayload>()
         every { viewModel.exerciseDeletedEvent } returns emptyFlow<DeletedExerciseInfo>()
         every { viewModel.scrollToToday } returns MutableSharedFlow<Unit>()
+        every { viewModel.scrollToDate } returns MutableSharedFlow<LocalDate>()
         every { viewModel.setCurrentPageDate(any()) } answers {
             settledDates += firstArg<LocalDate>()
             Unit

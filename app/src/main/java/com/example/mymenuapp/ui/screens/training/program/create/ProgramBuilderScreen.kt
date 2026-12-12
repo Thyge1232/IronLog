@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.volume.CyclePlan
@@ -232,10 +235,11 @@ fun ProgramBuilderScreen(
         )
     }
 
+    val isMotionEnabled = motionEnabled()
     AnimatedContent(
         targetState = uiState.showVolumeCockpit,
         transitionSpec = {
-            if (motionEnabled()) {
+            if (isMotionEnabled) {
                 fadeIn() togetherWith fadeOut()
             } else {
                 EnterTransition.None togetherWith ExitTransition.None
@@ -698,6 +702,7 @@ fun ProgramBuilderContent(
                             },
                             echoValue = currentVal,
                             echoContext = echoContext,
+                            isValueSelected = active.isFirstKeystroke,
                             showNextButton = true,
                             showDoneButton = true,
                             onKeyPress = actions.onNumpadInput,

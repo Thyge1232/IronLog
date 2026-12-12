@@ -77,7 +77,9 @@ class AnalyticsViewModelTest {
         // collect (regel 10). Hver Flow init'en samler på, stubbes her med tomme data.
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(emptySet<Long>())
-        every { userPreferencesRepository.userPreferencesFlow } returns flowOf(UserPreferences())
+        every { userPreferencesRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(startDate = null, nextWorkoutIndex = 0, hasSeenAiDisclaimer = false)
+        )
         every { muscleGroupTargetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getRpeSamples(any(), any()) } returns flowOf(emptyList())
@@ -1042,8 +1044,8 @@ class AnalyticsViewModelTest {
 
     @Test
     fun `key lift relative trend uses bodyweight carry-forward within 7 days`() {
-        val liftDate = LocalDate.of(2026, 3, 5)
-        val bwDate = LocalDate.of(2026, 3, 1)
+        val liftDate = LocalDate.of(2026, 3, 2)
+        val bwDate = LocalDate.of(2026, 2, 26)
         val weighIns = listOf(BodyweightReading(date = bwDate, kg = 80.0f))
         val rawSets = listOf(
             RawPrSet(
@@ -1174,7 +1176,12 @@ class AnalyticsViewModelTest {
             mapOf(MuscleGroup.CHEST to 10)
         )
         every { userPreferencesRepository.userPreferencesFlow } returns flowOf(
-            UserPreferences(hiddenMuscleGroups = setOf(MuscleGroup.CALVES))
+            UserPreferences(
+                startDate = null,
+                nextWorkoutIndex = 0,
+                hasSeenAiDisclaimer = false,
+                hiddenMuscleGroups = setOf(MuscleGroup.CALVES)
+            )
         )
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(
             listOf(
@@ -1242,9 +1249,9 @@ class AnalyticsViewModelTest {
     fun `Overview stats compute avgRpe and streakWeeks`() {
         every { analyticsRepository.getRpeSamples(any(), any()) } returns flowOf(
             listOf(
-                RpeSample(today.minusDays(3), 8.0f),
-                RpeSample(today.minusDays(1), 9.0f),
-                RpeSample(today, null)
+                RpeSample(today.minusDays(3), 8.0f, 8.0f),
+                RpeSample(today.minusDays(1), 9.0f, 8.5f),
+                RpeSample(today, null, 8.0f)
             )
         )
         every { analyticsRepository.getSessionsPerDay(any(), any()) } returns flowOf(

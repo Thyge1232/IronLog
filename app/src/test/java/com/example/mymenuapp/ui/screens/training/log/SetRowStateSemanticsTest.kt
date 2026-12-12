@@ -108,7 +108,10 @@ class SetRowStateSemanticsTest {
     fun `custom accessibility action fjerner saet naar redigerbar`() {
         var deleted = 0
         render(completed = false, isReadOnly = false, onDelete = { deleted++ }) {}
-        val action = compose.onNodeWithText("1", useUnmergedTree = true)
+        val action = compose.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions) and
+                androidx.compose.ui.test.hasText("1")
+        )
             .fetchSemanticsNode()
             .config[SemanticsActions.CustomActions]
             .first { it.label == "Remove set 1" }

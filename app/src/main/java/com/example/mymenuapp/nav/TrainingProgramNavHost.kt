@@ -34,6 +34,7 @@ import com.example.mymenuapp.PendingDeepLink
 import com.example.mymenuapp.PendingDeepLinkHolder
 import com.example.mymenuapp.ShortcutTarget
 import com.example.mymenuapp.ui.screens.analytics.AiExportScreen
+import com.example.mymenuapp.ui.screens.analytics.AnalyticsViewModel
 import com.example.mymenuapp.ui.screens.analytics.ProgressScreen
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
 import com.example.mymenuapp.ui.screens.settings.SettingsScreen
@@ -280,13 +281,21 @@ fun TrainingProgramNavHost(
                         viewModel.requestScrollToToday()
                     }
             }
-            // IL-133: navnet på en ny øvelse fra editoren bevares indtil Bølge 3A skifter til created_exercise_id.
-            var savedExerciseName by rememberSaveable { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) {
-                savedStateHandle.getStateFlow<String?>(NavResults.SAVED_EXERCISE_NAME, null)
-                    .collectLatest { name ->
-                        if (name == null) return@collectLatest
-                        savedExerciseName = name
+                savedStateHandle.getStateFlow<Long?>(NavResults.NAVIGATE_TO_WORKOUT_DATE, null)
+                    .collectLatest { epochDay ->
+                        if (epochDay == null) return@collectLatest
+                        savedStateHandle.remove<Long>(NavResults.NAVIGATE_TO_WORKOUT_DATE)
+                        viewModel.requestScrollToDate(LocalDate.ofEpochDay(epochDay))
+                    }
+            }
+            var createdExerciseId by rememberSaveable { mutableStateOf<Long?>(null) }
+            LaunchedEffect(Unit) {
+                savedStateHandle.getStateFlow<Long?>(NavResults.CREATED_EXERCISE_ID, null)
+                    .collectLatest { id ->
+                        if (id == null) return@collectLatest
+                        createdExerciseId = id
+                        savedStateHandle.remove<Long>(NavResults.CREATED_EXERCISE_ID)
                         savedStateHandle.remove<String>(NavResults.SAVED_EXERCISE_NAME)
                     }
             }
@@ -306,13 +315,14 @@ fun TrainingProgramNavHost(
                 onCurrentDateChanged = { date ->
                     savedStateHandle[NavResults.SELECTED_EXERCISES_DATE] = date.toEpochDay()
                 },
-                savedExerciseName = savedExerciseName,
-                onConsumeSavedExercise = { savedExerciseName = null }
+                createdExerciseId = createdExerciseId,
+                onConsumeCreatedExerciseId = { createdExerciseId = null }
             )
         }
         composable<Screen.ProgramList> {
             TrainingProgramListScreen(
                 onOpenSettings = { navController.navigate(Screen.Settings) },
+                onNavigateToToday = { navigateToRootTab(navController, Screen.WorkoutUnified) },
                 onNavigateToProgramBuilder = { programId ->
                     navController.navigate(Screen.ProgramOverview(programId = programId))
                 },
@@ -347,7 +357,16 @@ fun TrainingProgramNavHost(
             )
         }
 
-        composable<Screen.Analytics> {
+        composable<Screen.Analytics> { backStackEntry ->
+            val analyticsViewModel: AnalyticsViewModel = hiltViewModel()
+            LaunchedEffect(Unit) {
+                backStackEntry.savedStateHandle.getStateFlow(NavResults.OPEN_BODYWEIGHT_SHEET, false)
+                    .collectLatest { shouldOpen ->
+                        if (!shouldOpen) return@collectLatest
+                        backStackEntry.savedStateHandle[NavResults.OPEN_BODYWEIGHT_SHEET] = false
+                        analyticsViewModel.openBodyweightSheet()
+                    }
+            }
             ProgressScreen(
                 onNavigateToAiExport = { fromDate, toDate, exerciseIds ->
                     navController.navigate(
@@ -362,7 +381,15 @@ fun TrainingProgramNavHost(
                 onOpenSettings = { navController.navigate(Screen.Settings) },
                 onNavigateToLog = {
                     navigateToRootTab(navController, Screen.WorkoutUnified)
-                }
+                },
+                onNavigateToWorkoutDate = { date ->
+                    navigateToRootTab(navController, Screen.WorkoutUnified)
+                    runCatching {
+                        navController.getBackStackEntry<Screen.WorkoutUnified>()
+                            .savedStateHandle[NavResults.NAVIGATE_TO_WORKOUT_DATE] = date.toEpochDay()
+                    }
+                },
+                viewModel = analyticsViewModel
             )
         }
 

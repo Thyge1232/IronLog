@@ -141,8 +141,8 @@ class QuickExercisePickerScreenshotTest {
     fun `picker exposes compact shared filter bar and header New action`() {
         show(dark = false)
 
-        compose.onNodeWithText("All muscles").assertExists()
-        compose.onNodeWithText("All equipment").assertExists()
+        compose.onNodeWithText("Muscle").assertExists()
+        compose.onNodeWithText("Equipment").assertExists()
         compose.onNodeWithText("Recent").assertExists()
         compose.onNodeWithText("New").assertExists()
     }

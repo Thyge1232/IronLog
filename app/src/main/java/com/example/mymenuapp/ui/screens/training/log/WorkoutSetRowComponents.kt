@@ -806,7 +806,8 @@ fun SwipeAdjustCell(
                 Surface(
                     shape = PillShape,
                     color = MaterialTheme.colorScheme.inverseSurface,
-                    shadowElevation = 4.dp
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.clearAndSetSemantics {}
                 ) {
                     Text(
                         text = displayText,

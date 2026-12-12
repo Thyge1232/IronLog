@@ -552,6 +552,8 @@ fun AiExportScreenContent(
                 item(key = "raw_data_export", contentType = "raw_data_export") {
                     ExportSection(title = "Raw data export") {
                         IronLogSecondaryButton(
+                            text = "Export workout log (.csv)",
+                            icon = Lucide.Download,
                             onClick = {
                                 haptic.perform(TouchRole.COMMIT)
                                 onExportCsv()
@@ -560,18 +562,7 @@ fun AiExportScreenContent(
                             height = SecondaryActionHeight,
                             shape = PillShape,
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                imageVector = Lucide.Download,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Export workout log (.csv)",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
+                        )
                     }
                 }
             }

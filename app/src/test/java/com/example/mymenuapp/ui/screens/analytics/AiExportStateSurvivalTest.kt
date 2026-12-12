@@ -25,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -35,6 +36,9 @@ class AiExportStateSurvivalTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(testDispatcher)
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
@@ -65,6 +69,7 @@ class AiExportStateSurvivalTest {
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())
         every { userPrefsRepository.getPinnedKeyLiftIds() } returns flowOf(null)
         every { userPrefsRepository.aiImportUndoJson } returns flowOf(null)
+        every { context.cacheDir } returns tempFolder.root
         coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns emptyList()
         coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()

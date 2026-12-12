@@ -511,9 +511,14 @@ internal fun ProgressCard(
 }
 
 @Composable
-internal fun SectionHeader(title: String, caption: String, modifier: Modifier = Modifier) {
-    // Over standardtekst deler titel og caption ikke plads: caption klippedes ved 1,3 (B10-16).
-    if (LocalDensity.current.fontScale > 1f) {
+internal fun SectionHeader(
+    title: String,
+    caption: String,
+    modifier: Modifier = Modifier,
+    stacked: Boolean = false
+) {
+    // Over standardtekst eller smalle kort deler titel og caption ikke plads: caption klippedes ved 1,3 (B10-16).
+    if (stacked || LocalDensity.current.fontScale > 1f) {
         Column(modifier = modifier.fillMaxWidth()) {
             SectionTitle(title)
             SectionCaption(
@@ -670,7 +675,7 @@ private fun KeyLiftUnitToggle(
             }
         },
         label = { if (it) "×BW" else "kg" },
-        modifier = Modifier.widthIn(min = 116.dp),
+        modifier = Modifier.width(124.dp),
         equalWidth = true,
         minHeight = 56.dp
     )

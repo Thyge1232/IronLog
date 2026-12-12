@@ -889,6 +889,7 @@ class ProgressScreenScreenshotTest {
             }
         }
 
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Edit"))
         compose.onNodeWithText("Edit")
             .assertExists()
             .assertHeightIsAtLeast(48.dp)

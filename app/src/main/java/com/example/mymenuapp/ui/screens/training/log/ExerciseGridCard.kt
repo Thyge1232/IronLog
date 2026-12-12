@@ -146,7 +146,7 @@ fun ExerciseGridCard(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
     onEditExercise: () -> Unit = {},
     onSavePinnedNotes: ((String?) -> Unit)? = null,
-    plate25KgEnabled: Boolean = true,
+    plate25KgEnabled: Boolean = false,
     plate125KgEnabled: Boolean = true,
     checkedWarmupSteps: Set<Int> = emptySet(),
     onToggleWarmupStep: ((Int) -> Unit)? = null,

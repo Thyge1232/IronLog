@@ -1,3 +1,1 @@
 # SNACKBAR-ironlog-only ratchet — faldende antal er grønt; loftet sænkes af designRules, ny fil har baseline 0.
-ui/screens/analytics/AiExportExercisePickerSheet.kt:1
-ui/screens/training/program/create/ProgramBuilderScreen.kt:2

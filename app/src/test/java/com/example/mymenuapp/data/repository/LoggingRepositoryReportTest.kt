@@ -54,15 +54,31 @@ class LoggingRepositoryReportTest {
             val olderDate = LocalDate.of(2026, 10, 3)
             val newerDate = LocalDate.of(2026, 10, 17)
 
-            val olderWorkout = PlannedWorkout(id = 1L, scheduledDate = olderDate, isCompleted = true)
+            val olderWorkout = PlannedWorkout(
+                id = 1L,
+                scheduledDate = olderDate,
+                programId = 1L,
+                dayId = 1L,
+                dayType = "Upper",
+                isCompleted = true
+            )
             val targetWorkout = PlannedWorkout(
                 id = 2L,
                 scheduledDate = targetDate,
+                programId = 1L,
+                dayId = 1L,
+                dayType = "Upper",
                 isCompleted = true,
-                startedAt = 1_000L,
-                completedAt = 3_601_000L
+                durationMinutes = 60L
             )
-            val newerWorkout = PlannedWorkout(id = 3L, scheduledDate = newerDate, isCompleted = true)
+            val newerWorkout = PlannedWorkout(
+                id = 3L,
+                scheduledDate = newerDate,
+                programId = 1L,
+                dayId = 1L,
+                dayType = "Upper",
+                isCompleted = true
+            )
 
             val benchTemplate = Exercise(
                 id = 50L,
@@ -72,9 +88,9 @@ class LoggingRepositoryReportTest {
                 primaryMuscles = listOf(MuscleGroup.CHEST),
                 secondaryMuscles = emptyList()
             )
-            val targetPe = PlannedExercise(id = 20L, plannedWorkoutId = 2L, exerciseId = 50L, orderIndex = 0)
-            val olderPe = PlannedExercise(id = 10L, plannedWorkoutId = 1L, exerciseId = 50L, orderIndex = 0)
-            val newerPe = PlannedExercise(id = 30L, plannedWorkoutId = 3L, exerciseId = 50L, orderIndex = 0)
+            val targetPe = PlannedExercise(id = 20L, exerciseId = 50L, workoutId = 2L, order = 0, targetSets = 1, targetReps = 5)
+            val olderPe = PlannedExercise(id = 10L, exerciseId = 50L, workoutId = 1L, order = 0, targetSets = 1, targetReps = 5)
+            val newerPe = PlannedExercise(id = 30L, exerciseId = 50L, workoutId = 3L, order = 0, targetSets = 1, targetReps = 5)
 
             coEvery { workoutDao.getWorkoutById(2L) } returns targetWorkout
             coEvery { workoutDao.getExercisesWithSetsDirect(2L) } returns listOf(

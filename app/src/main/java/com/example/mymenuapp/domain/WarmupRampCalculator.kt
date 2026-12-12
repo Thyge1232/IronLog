@@ -1,6 +1,6 @@
 package com.example.mymenuapp.domain
 
-import kotlin.math.round
+import kotlin.math.floor
 
 data class WarmupStep(
     val stepNumber: Int,
@@ -76,6 +76,6 @@ object WarmupRampCalculator {
 
     internal fun roundToIncrement(weightKg: Double, incrementKg: Double): Double {
         if (!weightKg.isFinite() || !incrementKg.isFinite() || incrementKg <= 0.0) return 0.0
-        return round(weightKg / incrementKg) * incrementKg
+        return floor(weightKg / incrementKg + 0.5) * incrementKg
     }
 }

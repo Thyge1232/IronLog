@@ -11,8 +11,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.volume.CyclePlan
@@ -79,8 +79,9 @@ class CycleStripA11yTest {
     fun `decorative axis numbers and block labels are hidden from talkback`() {
         render(selectedIndex = 2)
 
-        compose.onAllNodesWithText("ACC").assertCountEquals(0)
-        compose.onAllNodesWithText("INT").assertCountEquals(0)
-        compose.onAllNodesWithText("1").assertCountEquals(0)
+        val hidden = SemanticsMatcher.keyIsDefined(SemanticsProperties.HideFromAccessibility)
+        compose.onNodeWithText("ACC").assert(hidden)
+        compose.onNodeWithText("INT").assert(hidden)
+        compose.onNodeWithText("1").assert(hidden)
     }
 }

@@ -1708,6 +1708,17 @@ class AiExportViewModelTest {
         assertTrue(viewModel.lastImportUndo != null)
         assertTrue(viewModel.uiState.value.errorMessage?.contains("disk full") == true)
     }
+
+    @Test
+    fun `onSharePromptClicked emits SharePrompt event when prompt is under 120 KB`() {
+        buildViewModel(hasSeenAiDisclaimer = true)
+        collectEvents()
+        viewModel._uiState.value = viewModel._uiState.value.copy(generatedPrompt = "Bench 100 kg x 5")
+
+        viewModel.onSharePromptClicked()
+
+        assertTrue(emitted.any { it is ExportEvent.SharePrompt && it.prompt == "Bench 100 kg x 5" })
+    }
 }
 
 /** R2-SEC-02: kun CSV-eksporten i `cacheDir/exports` er eksponeret via file_paths.xml.
@@ -1916,17 +1927,6 @@ class AiExportCsvFileProviderTest {
 
         assertFalse("files older than 24h must be purged", stale.exists())
         assertTrue("files younger than 24h must survive", fresh.exists())
-    }
-
-    @Test
-    fun `onSharePromptClicked emits SharePrompt event when prompt is under 120 KB`() {
-        buildViewModel(hasSeenAiDisclaimer = true)
-        collectEvents()
-        viewModel._uiState.value = viewModel._uiState.value.copy(generatedPrompt = "Bench 100 kg x 5")
-
-        viewModel.onSharePromptClicked()
-
-        assertTrue(emitted.any { it is ExportEvent.SharePrompt && it.prompt == "Bench 100 kg x 5" })
     }
 
     @Test

@@ -1,9 +1,4 @@
 # DIALOG-ironlog-only ratchet — faldende antal er grønt; loftet sænkes af designRules, ny fil har baseline 0.
-ui/screens/analytics/CustomDateRangeSheet.kt:2
 ui/screens/analytics/LogBodyweightSheet.kt:1
 ui/screens/training/exercises/library/EditExerciseScreen.kt:1
 ui/screens/training/log/WorkoutCalendarContent.kt:1
-ui/screens/training/program/create/ProgramBuilderDayTabs.kt:1
-ui/screens/training/program/create/ProgramBuilderGridAndSheets.kt:1
-ui/screens/training/program/create/TrainingProgramListScreen.kt:1
-ui/screens/training/volume/VolumeCockpitPanels.kt:1

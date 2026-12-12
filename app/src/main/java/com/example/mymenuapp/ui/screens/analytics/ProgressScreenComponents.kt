@@ -76,12 +76,11 @@ import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
-import com.example.mymenuapp.ui.components.TouchRole
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.components.perform
 import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -90,8 +89,10 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.motionEnabled
+import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -809,7 +810,8 @@ internal fun VolumeLensSection(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionHeader(
                 title = "Volume on-target",
-                caption = "logged sets/wk vs. target \u00B7 $span"
+                caption = "Logged sets/wk vs. target \u00B7 $span",
+                stacked = true
             )
             if (rows.isEmpty()) {
                 EmptySectionText("No muscle targets configured")
@@ -824,22 +826,18 @@ internal fun VolumeLensSection(
 
 @Composable
 private fun MuscleVolumeProgressRowItem(row: MuscleVolumeProgressRow) {
-    val signal = MaterialTheme.colorScheme.signalPalette
     val statusRole = when (row.status) {
         VolumeRowStatus.IN_BAND -> SignalRole.SUCCESS
         VolumeRowStatus.OVER -> SignalRole.WARNING
         VolumeRowStatus.UNDER -> SignalRole.NEUTRAL
     }
+    val statusPalette = signalPalette(statusRole)
     val statusLabel = when (row.status) {
         VolumeRowStatus.IN_BAND -> "On target"
         VolumeRowStatus.OVER -> "Above band"
         VolumeRowStatus.UNDER -> "Below target"
     }
-    val barColor = when (row.status) {
-        VolumeRowStatus.IN_BAND -> signal.accent(SignalRole.SUCCESS)
-        VolumeRowStatus.OVER -> signal.accent(SignalRole.WARNING)
-        VolumeRowStatus.UNDER -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val barColor = statusPalette.base
     val ratio = (row.loggedSetsPerWeek.toFloat() / row.targetWeeklySets.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     Column(
@@ -854,7 +852,7 @@ private fun MuscleVolumeProgressRowItem(row: MuscleVolumeProgressRow) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = row.muscleGroup.displayName,
+                text = row.muscleGroup.displayName(),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight(650),
                 color = MaterialTheme.colorScheme.onSurface,
@@ -865,7 +863,7 @@ private fun MuscleVolumeProgressRowItem(row: MuscleVolumeProgressRow) {
             Text(
                 text = statusLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = signal.accent(statusRole),
+                color = statusPalette.base,
                 maxLines = 1
             )
             Text(
@@ -912,7 +910,11 @@ internal fun BodyAndRecoveryLensSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        SectionHeader(title = "Bodyweight", caption = "7d rolling average \u00B7 $span")
+                        SectionHeader(
+                            title = "Bodyweight",
+                            caption = "7d rolling average \u00B7 $span",
+                            stacked = true
+                        )
                     }
                     IronLogSecondaryButton(
                         text = "Log weight",

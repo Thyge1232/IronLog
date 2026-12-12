@@ -91,6 +91,7 @@ class WorkoutCalendarScreenStateTest {
         every { viewModel.exerciseDeletedEvent } returns deletedEvents
         every { viewModel.weekAdvancedEvent } returns emptyFlow<WeekAdvanceUndoPayload>()
         every { viewModel.scrollToToday } returns MutableSharedFlow<Unit>()
+        every { viewModel.scrollToDate } returns MutableSharedFlow<LocalDate>()
         every { viewModel.nextUpPreviewFlow } returns MutableStateFlow<NextUpPreview?>(null)
         every { viewModel.preloadDates(any()) } answers { preloaded += firstArg<Set<LocalDate>>() }
     }

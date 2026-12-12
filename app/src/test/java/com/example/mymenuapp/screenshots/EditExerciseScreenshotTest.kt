@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -406,7 +407,7 @@ class EditExerciseScreenshotTest {
         compose.onAllNodes(hasText("Hammer Strength")).assertCountEquals(2) // 1 in selector + 1 in sheet
 
         // Search for Panatta in the Choose brand sheet.
-        compose.onAllNodes(hasSetTextAction()).last().performTextInput("pan")
+        compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("pan")
         compose.waitForIdle()
 
         compose.onAllNodes(hasText("Panatta")).assertCountEquals(1)
@@ -420,7 +421,7 @@ class EditExerciseScreenshotTest {
         compose.onAllNodes(hasText("Hammer Strength"))[0].performClick()
         compose.waitForIdle()
 
-        compose.onAllNodes(hasSetTextAction()).last().performTextInput("Rogue")
+        compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("Rogue")
         compose.waitForIdle()
 
         compose.onAllNodes(hasText("Use \"Rogue\"")).assertCountEquals(1)

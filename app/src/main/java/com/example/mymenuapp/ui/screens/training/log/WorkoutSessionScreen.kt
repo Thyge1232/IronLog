@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,7 +70,6 @@ import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.WindowLayoutMode
 import com.example.mymenuapp.ui.components.numpadContentHeight
 import com.example.mymenuapp.ui.components.rememberWindowLayoutMode
-import com.example.mymenuapp.ui.components.showIronLogSnackbar
 import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardShape
@@ -424,13 +424,17 @@ fun WorkoutSessionScreen(
                                 onStartWarmupRest = onStartWarmupRest,
                                 onCopyPreviousSet = onCopyPreviousSet,
                                 onLockedRowTap = onLockedRowTap ?: {
-                                    snackbarScope.launch {
-                                        showIronLogSnackbar(
-                                            snackbarHostState,
-                                            message = "Workout completed — unlock to edit",
-                                            actionLabel = "Edit",
-                                            onAction = onStartEditCompletedSession
-                                        )
+                                    val host = snackbarHostState
+                                    if (host != null) {
+                                        snackbarScope.launch {
+                                            val result = host.showReplacing(
+                                                message = "Workout completed — unlock to edit",
+                                                actionLabel = "Edit"
+                                            )
+                                            if (result == SnackbarResult.ActionPerformed) {
+                                                onStartEditCompletedSession()
+                                            }
+                                        }
                                     }
                                 },
                                 externalDeleteMode = deleteModeStates?.let { it[clientId] == true },

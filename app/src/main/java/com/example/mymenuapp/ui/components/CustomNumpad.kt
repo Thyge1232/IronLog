@@ -186,7 +186,7 @@ fun CustomNumpad(
 
     Surface(
         modifier = modifier.then(
-            if (isLandscapeDock) Modifier.widthIn(max = NumpadSideDockWidth).fillMaxHeight()
+            if (isLandscapeDock) Modifier.width(NumpadSideDockWidth).fillMaxHeight()
             else Modifier.fillMaxWidth()
         ),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -442,12 +442,12 @@ private fun NumpadKeyGrid(
     val onAddClick: () -> Unit = remember(onContextAdd) { { onContextAdd?.invoke() } }
     val onNextClick: () -> Unit = remember(onNext) { { onNext?.invoke() } }
     val onDoneClick: () -> Unit = remember(onDone) { { onDone?.invoke() } }
-    val rowModifier = if (fillVerticalSpace) Modifier.weight(1f) else Modifier
     // UX-03 (#144.4): mobil cifferorden (1-2-3 øverst, . 0 ⌫ nederst), + over −, Next over Save.
     Column(
         modifier = if (fillVerticalSpace) Modifier.fillMaxHeight() else Modifier,
         verticalArrangement = Arrangement.spacedBy(NumpadKeyGap)
     ) {
+        val rowModifier = if (fillVerticalSpace) Modifier.weight(1f) else Modifier
         NumpadKeyRow(modifier = rowModifier) {
             DigitKey("1", keyMinHeight, onKeyPress)
             DigitKey("2", keyMinHeight, onKeyPress)

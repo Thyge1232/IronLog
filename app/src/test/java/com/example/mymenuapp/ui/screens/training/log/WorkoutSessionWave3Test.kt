@@ -136,7 +136,14 @@ class WorkoutSessionWave3Test {
     @Test
     fun `finished report epoch day in SavedStateHandle restores summary after ViewModel rebuild`() {
         val pastDate = today.minusDays(2)
-        val completed = PlannedWorkout(id = 77L, scheduledDate = pastDate, isCompleted = true)
+        val completed = PlannedWorkout(
+            id = 77L,
+            scheduledDate = pastDate,
+            programId = 1L,
+            dayId = 1L,
+            dayType = "Upper",
+            isCompleted = true
+        )
         coEvery { loggingRepository.getWorkoutByDate(pastDate) } returns completed
         coEvery { loggingRepository.getCompletedWorkoutReport(77L) } returns CompletedWorkoutReport(
             workout = completed,
@@ -178,12 +185,15 @@ class WorkoutSessionWave3Test {
             id = 501L,
             plannedExerciseId = 10L,
             setNumber = 1,
-            weight = 100.0,
             reps = 5,
-            isCompleted = false
+            weight = 100.0,
+            isCompleted = false,
+            volume = 500.0,
+            estimated1RM = 116.7
         )
         val ex = ExerciseWithSets(
-            exercise = PlannedExercise(id = 10L, plannedWorkoutId = 1L, exerciseId = 5L, orderIndex = 0),
+            clientId = "10",
+            exercise = PlannedExercise(id = 10L, exerciseId = 5L, workoutId = 1L, order = 0, targetSets = 1, targetReps = 5),
             template = Exercise(
                 id = 5L,
                 name = "Squat",
@@ -194,8 +204,22 @@ class WorkoutSessionWave3Test {
             ),
             sets = persistentListOf(openSet)
         )
-        pageLoader.givePage(WorkoutPageState(date = today, workout = PlannedWorkout(1L, today), exercises = persistentListOf(ex), isLoading = false))
-        pageLoader.givePage(WorkoutPageState(date = futureDate, workout = PlannedWorkout(2L, futureDate), exercises = persistentListOf(ex), isLoading = false))
+        pageLoader.givePage(
+            WorkoutPageState(
+                date = today,
+                workout = PlannedWorkout(1L, today, 1L, 1L, "Upper"),
+                exercises = persistentListOf(ex),
+                isLoading = false
+            )
+        )
+        pageLoader.givePage(
+            WorkoutPageState(
+                date = futureDate,
+                workout = PlannedWorkout(2L, futureDate, 1L, 1L, "Upper"),
+                exercises = persistentListOf(ex),
+                isLoading = false
+            )
+        )
 
         val vm = buildViewModel()
         vm.preloadDates(setOf(today, futureDate))
@@ -204,12 +228,12 @@ class WorkoutSessionWave3Test {
         vm.setActiveInput(10L, 501L, AdjustType.WEIGHT, "105")
         vm.logActiveSetAndCommit(futureDate)
         settle()
-        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(501L, true, any(), any()) }
+        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(501L, true) }
 
         vm.setActiveInput(10L, 501L, AdjustType.WEIGHT, "105")
         vm.logActiveSetAndCommit(today)
         settle()
-        coVerify(exactly = 1) { loggingRepository.updateSetCompleted(501L, true, any(), any()) }
+        coVerify(exactly = 1) { loggingRepository.updateSetCompleted(501L, true) }
     }
 
     @Test
@@ -225,6 +249,6 @@ class WorkoutSessionWave3Test {
         val rebuilt = buildViewModel(handle)
         settle()
         assertEquals(setOf(1, 2), rebuilt.state.value.checkedWarmupStepsByExercise[10L])
-        coVerify(exactly = 0) { loggingRepository.updateSet(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { loggingRepository.updateSetAtomically(any(), any(), any(), any()) }
     }
 }

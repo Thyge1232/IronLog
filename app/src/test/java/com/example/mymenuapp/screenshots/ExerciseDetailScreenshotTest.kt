@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -162,7 +164,7 @@ class ExerciseDetailScreenshotTest {
             action(1f)
         }
         compose.waitForIdle()
-        assertTrue(compose.onAllNodesWithText("22 Sep 2026").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithText("8 Sep 2026").fetchSemanticsNodes().isNotEmpty())
     }
 
     @Test
@@ -182,7 +184,9 @@ class ExerciseDetailScreenshotTest {
 
         compose.onNodeWithText("Session history").performScrollTo()
         val latestSessionLabel = "Fri 16 Oct 2026"
-        compose.onNodeWithText(latestSessionLabel).performScrollTo().performClick()
+        compose.onNode(hasText(latestSessionLabel) and hasClickAction())
+            .performScrollTo()
+            .performClick()
 
         assertTrue(dismissed)
         assertEquals(today.minusDays(4), navigatedDate)

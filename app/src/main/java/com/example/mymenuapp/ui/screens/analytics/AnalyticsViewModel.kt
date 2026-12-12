@@ -27,6 +27,7 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
+import com.example.mymenuapp.domain.volume.RotationFactor
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -440,7 +441,8 @@ class AnalyticsViewModel @Inject constructor(
                 runCatching { BlockType.valueOf(p.blockType).weekConfig(p.weekInBlock).volumeMultiplier }
                     .getOrNull()
             }
-            val rotationDays = program?.restDaysPerRotation ?: -1
+            val restDaysPref = program?.restDaysPerRotation ?: -1
+            val rotationFactor = if (restDaysPref < 0) RotationFactor.AUTO else RotationFactor.of(restDaysPref)
             analyticsRepository.getMuscleVolume(start, end).map { stats ->
                 val weeks = when {
                     customRange != null ->
@@ -462,7 +464,7 @@ class AnalyticsViewModel @Inject constructor(
                             muscle = muscle,
                             baseline = targets[muscle],
                             volumeMultiplier = multiplier,
-                            rotationDays = rotationDays
+                            rotationFactor = rotationFactor
                         )
                         MuscleVolumeProgressRow(
                             muscleGroup = muscle,

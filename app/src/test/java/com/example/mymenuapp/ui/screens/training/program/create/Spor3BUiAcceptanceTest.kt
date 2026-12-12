@@ -16,9 +16,11 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.StarterProgressionStyle
 import com.example.mymenuapp.domain.StarterSplitId
+import com.example.mymenuapp.domain.volume.ChainOperator
 import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
 import com.example.mymenuapp.domain.volume.LedgerRow
-import com.example.mymenuapp.domain.volume.TargetChain
+import com.example.mymenuapp.domain.volume.VolumeChain
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.screens.training.volume.LedgerRowView
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
@@ -56,7 +58,7 @@ class Spor3BUiAcceptanceTest {
         reps = "5",
         weight = "140",
         rpe = "8.0",
-        progressionPreset = ProgressionPreset.MANUAL
+        progressionPreset = ProgressionPreset.NONE
     )
     private val day = WorkoutDayDraft(
         id = 1L,
@@ -151,7 +153,7 @@ class Spor3BUiAcceptanceTest {
         }
 
         compose.onAllNodesWithContentDescription("Create program")[0].performClick()
-        compose.onAllNodesWithText("Blank program").assertCountEquals(1)
+        compose.onAllNodesWithText("Blank custom program").assertCountEquals(1)
         compose.onAllNodesWithText("Upper / Lower (4d)")[0].performClick()
         compose.onAllNodesWithText("Block sync")[0].performClick()
         compose.onAllNodesWithText("Activate & go to Today")[0].performClick()
@@ -195,10 +197,19 @@ class Spor3BUiAcceptanceTest {
         val underRow = LedgerRow(
             muscle = MuscleGroup.CHEST,
             baseline = 10,
-            chain = TargetChain(baseline = 10, afterBlock = 10, afterRotation = 10, target = 10),
+            isDefaultBaseline = false,
+            chain = VolumeChain(
+                baseline = 10,
+                factors = emptyList(),
+                rawProduct = 10f,
+                target = 10,
+                operator = ChainOperator.EXACT,
+                clampVerdict = EffectiveWeeklyTarget.ClampVerdict.NONE
+            ),
             planned = 8,
+            suppliers = emptyList(),
             status = VolumeRowStatus.UNDER,
-            suppliers = emptyList()
+            deltaPercent = -20
         )
         compose.setContent {
             IronLogTheme {

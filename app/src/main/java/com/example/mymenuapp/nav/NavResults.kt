@@ -9,4 +9,5 @@ object NavResults {
     const val OPEN_BODYWEIGHT_SHEET = "open_bodyweight_sheet"
     const val AI_COACH_DRAFT_TEXT = "ai_coach_draft_text"
     const val FOCUS_ACTIVE_WORKOUT = "focus_active_workout"
+    const val NAVIGATE_TO_WORKOUT_DATE = "navigate_to_workout_date"
 }

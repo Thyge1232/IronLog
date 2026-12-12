@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
@@ -291,7 +292,9 @@ class NumpadFitTest {
             }
         }
         if (openNumpad) {
-            compose.onNodeWithContentDescription("Edit weight, currently 150", substring = true).performClick()
+            compose.onNodeWithContentDescription("Edit weight, currently 150", substring = true)
+                .performScrollTo()
+                .performClick()
         }
         compose.waitForIdle()
     }

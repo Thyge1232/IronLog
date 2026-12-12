@@ -325,7 +325,7 @@ class QuickExercisePickerSheetTest {
             }
         }
 
-        compose.onNodeWithText("All muscles").assertIsNotSelected()
+        compose.onNodeWithText("Muscle").assertIsNotSelected()
     }
 
     @Test
@@ -413,7 +413,7 @@ class QuickExercisePickerSheetTest {
             }
         }
 
-        compose.onNodeWithText("All equipment").performClick()
+        compose.onNodeWithText("Equipment").performClick()
         compose.onNodeWithText("Machine").performClick()
         compose.waitForIdle()
 

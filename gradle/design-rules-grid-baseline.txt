@@ -9,6 +9,5 @@ ui/components/Skeleton.kt:1
 ui/screens/analytics/KeyLiftPickerSheet.kt:1
 ui/screens/training/log/WorkoutCalendarComponents.kt:1
 ui/screens/training/program/create/ProgramBuilderSheets.kt:1
-ui/screens/training/volume/CycleStrip.kt:1
 ui/screens/training/volume/LedgerRowView.kt:2
-ui/screens/training/volume/VolumeCockpitScreen.kt:3
+ui/screens/training/volume/VolumeCockpitScreen.kt:1
