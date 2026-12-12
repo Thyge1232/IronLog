@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.WorkoutSetCompletionCoordinator
 import com.example.mymenuapp.services.WorkoutTimerService
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toImmutableList
@@ -53,6 +54,7 @@ internal class WorkoutSessionToggle(
     private val exerciseRestSeconds: StateFlow<Map<Long, Int>>? = null,
     private val loadedExerciseRestIds: Set<Long>? = null,
     private val allExerciseRestLoaded: (() -> Boolean)? = null,
+    private val coordinator: WorkoutSetCompletionCoordinator? = null,
 ) {
 
     fun stopRestTimer() {
@@ -114,13 +116,14 @@ internal class WorkoutSessionToggle(
                     activeFocusTarget.value = mutation.focusTarget
                     state.update { state ->
                         val freshPage = state.pageCache[date] ?: return@update state
-                        val newSessionStartTime = when {
-                            mutation.isFirstComplete && state.sessionStartTime == 0L ->
-                                timeSource.wallClockMs()
-                            !isCompleted && !hasCompletedSetsAfterToggle &&
-                                freshPage.workout?.isCompleted != true -> 0L
-                            else -> state.sessionStartTime
-                        }
+                        val newSessionStartTime = WorkoutSetCompletionCoordinator.resolveSessionStartTime(
+                            isFirstComplete = mutation.isFirstComplete,
+                            isCompleted = isCompleted,
+                            hasCompletedSetsAfterToggle = hasCompletedSetsAfterToggle,
+                            isWorkoutCompleted = freshPage.workout?.isCompleted == true,
+                            currentSessionStartTime = state.sessionStartTime,
+                            now = timeSource.wallClockMs()
+                        )
                         if (newSessionStartTime != state.sessionStartTime) {
                             startTimerChangedTo = newSessionStartTime
                         }
@@ -145,12 +148,14 @@ internal class WorkoutSessionToggle(
                         val startTimeToSave = state.value.sessionStartTime
                         if (startTimeToSave > 0L) {
                             scope.launch(ioDispatcher) {
-                                userPrefsRepository.saveSessionStart(startTimeToSave, date)
+                                coordinator?.persistSessionStart(startTimeToSave, date)
+                                    ?: userPrefsRepository.saveSessionStart(startTimeToSave, date)
                             }
                         }
                     } else if (!isCompleted && !hasCompletedSetsAfterToggle && startTimerChangedTo == 0L) {
                         scope.launch(ioDispatcher) {
-                            userPrefsRepository.clearSessionStart()
+                            coordinator?.clearSessionStart()
+                                ?: userPrefsRepository.clearSessionStart()
                         }
                     }
 
