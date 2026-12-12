@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_next_workout_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF1C2026"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/widget_next_program"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="IronLog"
+        android:textColor="#FFA3AAB5"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/widget_next_day"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="No active program"
+        android:textColor="#FFE6E8EC"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_next_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Create a program to start"
+        android:textColor="#FF4C9AFF"
+        android:textSize="13sp" />
+
+    <ProgressBar
+        android:id="@+id/widget_next_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:layout_marginTop="8dp"
+        android:max="100"
+        android:progress="0"
+        android:progressBackgroundTint="#FF30363F"
+        android:progressTint="#FF4C9AFF"
+        android:visibility="gone" />
+</LinearLayout>
