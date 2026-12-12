@@ -30,6 +30,7 @@ import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
 import com.example.mymenuapp.ui.theme.navigationBlue
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.reflect.KClass
 
@@ -71,6 +72,7 @@ internal fun bottomBarContentPadding(
     else -> scaffoldBottomPadding.coerceAtLeast(navigationBarInset)
 }
 
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 internal fun BottomNavBar(
     selectedTab: BottomNavDestination?,
