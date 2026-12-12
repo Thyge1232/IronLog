@@ -1,5 +1,9 @@
 package com.example.mymenuapp.domain
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.example.mymenuapp.data.repository.TimerNextSetSnapshot
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -11,12 +15,15 @@ import io.mockk.slot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
@@ -58,17 +65,35 @@ class TimerManagerTest {
         override fun wallClockMs(): Long = wallClock
     }
 
+    private class FakeDataStore : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        override val data: Flow<Preferences> = state
+
+        override suspend fun updateData(
+            transform: suspend (t: Preferences) -> Preferences
+        ): Preferences {
+            val updated = transform(state.value)
+            state.value = updated
+            return updated
+        }
+    }
+
     private val userPrefs = mockk<UserPreferencesRepository>()
     private val testDispatcher = UnconfinedTestDispatcher()
 
     private fun timerManager(
         timeSource: TimeSource,
         savedDeadline: Long? = null,
+        savedTotalSeconds: Int? = null,
         dispatcher: CoroutineDispatcher = testDispatcher
     ): TimerManager {
         every { userPrefs.getTimerDeadline() } returns flowOf(savedDeadline)
-        coEvery { userPrefs.saveTimerDeadline(any()) } just Runs
-        coEvery { userPrefs.clearTimerDeadline() } just Runs
+        every { userPrefs.getTimerTotalSeconds() } returns flowOf(savedTotalSeconds)
+        every { userPrefs.getTimerNextSetSnapshot() } returns flowOf(null)
+        coEvery { userPrefs.saveTimerSession(any(), any()) } just Runs
+        coEvery { userPrefs.clearTimerSession() } just Runs
+        coEvery { userPrefs.saveTimerNextSetSnapshot(any()) } just Runs
+        coEvery { userPrefs.clearTimerNextSetSnapshot() } just Runs
         return TimerManager(userPrefs, timeSource, dispatcher)
     }
 
@@ -86,12 +111,14 @@ class TimerManagerTest {
         // back to persisting elapsed-realtime, this catches it immediately.
         val time = FakeTimeSource(elapsed = 500_000L, wallClock = 1_700_000_000_000L)
         val manager = timerManager(time)
-        val saved = slot<Long>()
-        coEvery { userPrefs.saveTimerDeadline(capture(saved)) } just Runs
+        val savedDeadline = slot<Long>()
+        val savedTotal = slot<Int>()
+        coEvery { userPrefs.saveTimerSession(capture(savedDeadline), capture(savedTotal)) } just Runs
 
         manager.startTimer(120)
 
-        assertEquals(1_700_000_120_000L, saved.captured) // wall clock + 120s
+        assertEquals(1_700_000_120_000L, savedDeadline.captured) // wall clock + 120s
+        assertEquals(120, savedTotal.captured)
         assertEquals(120, manager.timerState.value.secondsRemaining)
         assertTrue(manager.timerState.value.isRunning)
     }
@@ -109,7 +136,7 @@ class TimerManagerTest {
         val manager = timerManager(afterReboot, savedDeadline = wallClockDeadlineInThePast)
 
         assertFalse(manager.timerState.value.isRunning)
-        coVerify { userPrefs.clearTimerDeadline() }
+        coVerify { userPrefs.clearTimerSession() }
     }
 
     @Test
@@ -261,13 +288,15 @@ class TimerManagerTest {
         val manager = timerManager(time)
         manager.startTimer(60)
         time.elapsed = 10_000L // 50s left
-        val saved = slot<Long>()
-        coEvery { userPrefs.saveTimerDeadline(capture(saved)) } just Runs
+        val savedDeadline = slot<Long>()
+        val savedTotal = slot<Int>()
+        coEvery { userPrefs.saveTimerSession(capture(savedDeadline), capture(savedTotal)) } just Runs
 
         manager.addTime(30)
 
         assertEquals(80, manager.timerState.value.secondsRemaining)
-        assertEquals(1_700_000_000_000L + 80_000L, saved.captured)
+        assertEquals(1_700_000_000_000L + 80_000L, savedDeadline.captured)
+        assertEquals(90, savedTotal.captured)
     }
 
     @Test
@@ -367,7 +396,7 @@ class TimerManagerTest {
 
         assertFalse(manager.timerState.value.isRunning)
         assertEquals(0, manager.timerState.value.secondsRemaining)
-        coVerify { userPrefs.clearTimerDeadline() }
+        coVerify { userPrefs.clearTimerSession() }
     }
 
     @Test
@@ -454,8 +483,9 @@ class TimerManagerTest {
         val time = FakeTimeSource(elapsed = 0L, wallClock = 1_700_000_000_000L)
         val savedFlow = kotlinx.coroutines.flow.MutableSharedFlow<Long?>()
         every { userPrefs.getTimerDeadline() } returns savedFlow
-        coEvery { userPrefs.saveTimerDeadline(any()) } just Runs
-        coEvery { userPrefs.clearTimerDeadline() } just Runs
+        every { userPrefs.getTimerTotalSeconds() } returns flowOf(null)
+        coEvery { userPrefs.saveTimerSession(any(), any()) } just Runs
+        coEvery { userPrefs.clearTimerSession() } just Runs
 
         val manager = TimerManager(userPrefs, time, UnconfinedTestDispatcher(testScheduler))
         manager.startTimer(90)
@@ -464,6 +494,74 @@ class TimerManagerTest {
         assertTrue(manager.timerState.value.isRunning)
         assertEquals(90, manager.timerState.value.secondsRemaining)
         assertEquals(90_000L, manager.deadline)
+        manager.stopTimer()
+    }
+
+    @Test
+    fun `totalSeconds and TimerNextSetSnapshot survive re-instantiation across simulated process death`() = runTest {
+        val realPrefs = UserPreferencesRepository(FakeDataStore())
+        val clock1 = FakeTimeSource(elapsed = 10_000L, wallClock = 1_700_000_000_000L)
+        val manager1 = TimerManager(realPrefs, clock1, UnconfinedTestDispatcher())
+        val nextSet = TimerNextSetSnapshot(
+            exerciseName = "Squat",
+            setNumber = 2,
+            isBackoff = true,
+            weightKg = 130.0,
+            reps = 6,
+            rpe = 8.0f
+        )
+
+        manager1.startTimer(180)
+        manager1.saveNextSetSnapshot(nextSet)
+
+        // Simulate 120s passing and fresh process start on a new TimerManager instance.
+        val clock2 = FakeTimeSource(elapsed = 500L, wallClock = 1_700_000_120_000L)
+        val manager2 = TimerManager(realPrefs, clock2, UnconfinedTestDispatcher())
+
+        assertTrue(manager2.timerState.value.isRunning)
+        assertEquals(60, manager2.timerState.value.secondsRemaining)
+        assertEquals(180, manager2.timerState.value.totalSeconds)
+        assertEquals(nextSet, manager2.readNextSetSnapshot())
+
+        manager2.stopTimer()
+        val manager3 = TimerManager(realPrefs, clock2, UnconfinedTestDispatcher())
+        assertFalse(manager3.timerState.value.isRunning)
+        assertEquals(0, manager3.timerState.value.totalSeconds)
+        assertNull(manager3.readNextSetSnapshot())
+    }
+
+    @Test
+    fun `addTime updates persisted totalSeconds across simulated process death`() = runTest {
+        val realPrefs = UserPreferencesRepository(FakeDataStore())
+        val clock1 = FakeTimeSource(elapsed = 0L, wallClock = 1_700_000_000_000L)
+        val manager1 = TimerManager(realPrefs, clock1, UnconfinedTestDispatcher())
+
+        manager1.startTimer(120)
+        clock1.elapsed = 30_000L
+        clock1.wallClock = 1_700_000_030_000L
+        manager1.addTime(30) // remaining = 120s, total = 150s
+
+        val clock2 = FakeTimeSource(elapsed = 1_000L, wallClock = 1_700_000_060_000L)
+        val manager2 = TimerManager(realPrefs, clock2, UnconfinedTestDispatcher())
+
+        assertTrue(manager2.timerState.value.isRunning)
+        assertEquals(90, manager2.timerState.value.secondsRemaining)
+        assertEquals(150, manager2.timerState.value.totalSeconds)
+        manager2.stopTimer()
+    }
+
+    @Test
+    fun `restoring without positive persisted totalSeconds falls back to remainingSeconds`() = runTest {
+        val afterReboot = FakeTimeSource(elapsed = 10_000L, wallClock = 1_700_000_000_000L)
+        val manager = timerManager(
+            timeSource = afterReboot,
+            savedDeadline = 1_700_000_075_000L,
+            savedTotalSeconds = 0
+        )
+
+        assertTrue(manager.timerState.value.isRunning)
+        assertEquals(75, manager.timerState.value.secondsRemaining)
+        assertEquals(75, manager.timerState.value.totalSeconds)
         manager.stopTimer()
     }
 }
