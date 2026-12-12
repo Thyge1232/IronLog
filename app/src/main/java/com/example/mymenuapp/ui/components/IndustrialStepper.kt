@@ -1,7 +1,10 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -49,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.Plus
+import com.example.mymenuapp.ui.theme.ControlOutline
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import com.example.mymenuapp.ui.theme.SpatialFastSpring
@@ -143,14 +148,29 @@ internal fun IndustrialStepperCard(
 internal fun pressedStateTone(): Color =
     MaterialTheme.colorScheme.primary.copy(alpha = PressedStateAlpha)
 
-/** Hvileflade: tonal surfaceBright uden dobbelt-ramme (UX-01 / UX-16); trykket lægges ovenpå. */
+/** Hvileflade: tonal surfaceBright i kort, surfaceContainerHigh når standalone i lyst tema. */
 @Composable
-internal fun industrialStepperContainerColor(): Color = MaterialTheme.colorScheme.surfaceBright
+internal fun industrialStepperContainerColor(standalone: Boolean = false): Color {
+    val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    return if (standalone && !isDark) MaterialTheme.colorScheme.surfaceContainerHigh
+    else MaterialTheme.colorScheme.surfaceBright
+}
 
 /** Deaktiveret knap har ingen flade; ikonet skal stadig måle ≥ 3:1 mod kortet. */
 @Composable
-internal fun industrialStepperButtonContainer(enabled: Boolean): Color =
-    if (enabled) industrialStepperContainerColor() else Color.Transparent
+internal fun industrialStepperButtonContainer(
+    enabled: Boolean,
+    standalone: Boolean = false
+): Color =
+    if (enabled) industrialStepperContainerColor(standalone = standalone) else Color.Transparent
+
+@Composable
+internal fun industrialStepperButtonBorder(enabled: Boolean, standalone: Boolean): BorderStroke? =
+    if (!standalone) null
+    else BorderStroke(
+        1.dp,
+        if (enabled) ControlOutline else MaterialTheme.colorScheme.outlineVariant
+    )
 
 /** 50 % onSurface: målt ≥ 3:1 mod surfaceVariant i begge temaer. */
 @Composable
@@ -168,10 +188,12 @@ internal fun IndustrialStepperButton(
     enabled: Boolean = true,
     repeatable: Boolean = false,
     label: String,
-    shape: Shape = PillShape
+    shape: Shape = PillShape,
+    standalone: Boolean = false
 ) {
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
-    val containerColor = industrialStepperButtonContainer(enabled)
+    val containerColor = industrialStepperButtonContainer(enabled, standalone = standalone)
+    val border = industrialStepperButtonBorder(enabled, standalone = standalone)
     val tint = industrialStepperIconTint(enabled)
     // Alias: `androidx.compose.ui.semantics.onClick` is also in scope inside the semantics
     // block below, so the parameter cannot keep that name (PB-1, #23).
@@ -184,6 +206,7 @@ internal fun IndustrialStepperButton(
             modifier = modifier
                 .size(48.dp)
                 .background(containerColor, shape)
+                .then(if (border != null) Modifier.border(border, shape) else Modifier)
                 .semantics {
                     role = Role.Button
                     contentDescription = label
@@ -219,6 +242,7 @@ internal fun IndustrialStepperButton(
             interactionSource = interactionSource,
             shape = shape,
             color = containerColor,
+            border = border,
             modifier = modifier
                 .size(48.dp)
                 .graphicsLayer {

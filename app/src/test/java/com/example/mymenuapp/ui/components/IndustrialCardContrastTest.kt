@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.screens.training.program.create.programNamePlaceholderColor
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -28,6 +29,7 @@ class IndustrialCardContrastTest {
 
     private data class Probe(
         val card: Color,
+        val expectedCardContainer: Color,
         val content: Color,
         val placeholder: Color,
         val scheme: ColorScheme
@@ -43,6 +45,7 @@ class IndustrialCardContrastTest {
                 }
                 result = Probe(
                     card = industrialSectionCardColor(),
+                    expectedCardContainer = CardContainer,
                     content = content,
                     placeholder = programNamePlaceholderColor(),
                     scheme = MaterialTheme.colorScheme
@@ -55,8 +58,13 @@ class IndustrialCardContrastTest {
 
     private fun assertCardUsesContainerSurface(dark: Boolean) {
         val p = probe(dark)
-        assertEquals(p.scheme.surfaceContainer, p.card)
-        assertNotEquals(p.scheme.surface, p.card)
+        assertEquals(p.expectedCardContainer, p.card)
+        if (dark) {
+            assertEquals(p.scheme.surfaceContainer, p.card)
+        } else {
+            assertEquals(p.scheme.surfaceContainerLowest, p.card)
+        }
+        assertNotEquals(p.scheme.background, p.card)
     }
 
     private fun assertCardContentIsOnSurface(dark: Boolean) {

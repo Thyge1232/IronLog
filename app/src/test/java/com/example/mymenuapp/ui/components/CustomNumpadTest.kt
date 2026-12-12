@@ -48,8 +48,11 @@ import com.example.mymenuapp.ui.screens.training.log.UnifiedSetRow
 import com.example.mymenuapp.ui.screens.training.log.WEIGHT_ECHO_WARNING
 import com.example.mymenuapp.ui.screens.training.log.setRowStatus
 import com.example.mymenuapp.ui.screens.training.log.weightEchoWarning
+import com.example.mymenuapp.ui.theme.IronLogActiveCellValue
 import com.example.mymenuapp.ui.theme.IronLogCellValue
+import com.example.mymenuapp.ui.theme.IronLogNumpadDigit
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.IronLogTimerValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -610,13 +613,13 @@ class SetRowAndStatusTest {
     }
 
     @Test
-    fun `kun det aktive felt faar displayMedium`() {
+    fun `kun det aktive felt faar IronLogActiveCellValue`() {
         var cellValueSize = 0f
-        var displayMediumSize = 0f
+        var activeCellValueSize = 0f
         compose.setContent {
             IronLogTheme {
                 cellValueSize = IronLogCellValue.fontSize.value
-                displayMediumSize = MaterialTheme.typography.displayMedium.fontSize.value
+                activeCellValueSize = IronLogActiveCellValue.fontSize.value
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column {
                         UnifiedSetRow(
@@ -645,9 +648,32 @@ class SetRowAndStatusTest {
             .layoutInput.style.fontSize.value
         val repsSize = layoutOf(compose.onNodeWithText("5", useUnmergedTree = true))
             .layoutInput.style.fontSize.value
-        assertEquals(displayMediumSize, weightSize, 0.01f)
+        assertEquals(activeCellValueSize, weightSize, 0.01f)
         assertEquals(cellValueSize, repsSize, 0.01f)
         assertTrue("reps ${repsSize}sp skal vaere mindre end aktiv ${weightSize}sp", repsSize < weightSize)
+    }
+
+    @Test
+    fun `numpad echo bruger IronLogTimerValue og taster bruger IronLogNumpadDigit`() {
+        var timerSize = 0f
+        var digitSize = 0f
+        compose.setContent {
+            IronLogTheme {
+                timerSize = IronLogTimerValue.fontSize.value
+                digitSize = IronLogNumpadDigit.fontSize.value
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    CustomNumpad(config = defaultConfig())
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val echoSize = layoutOf(compose.onNodeWithText("102.5", useUnmergedTree = true))
+            .layoutInput.style.fontSize.value
+        val keySize = layoutOf(compose.onNodeWithText("5", useUnmergedTree = true))
+            .layoutInput.style.fontSize.value
+        assertEquals(timerSize, echoSize, 0.01f)
+        assertEquals(digitSize, keySize, 0.01f)
     }
 
     private fun renderCell(onCommit: (Double) -> Unit) {

@@ -2,9 +2,19 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -53,6 +63,30 @@ class IronLogSheetHeaderTest {
 
     @Test
     fun `badge-ikonet er neutralt i moerkt tema`() = assertIconIsNeutral(dark = true)
+
+    @Test
+    fun `sheet header har heading-semantik paa titel og 48dp lukknap`() {
+        var closed = false
+        compose.setContent {
+            IronLogTheme {
+                IronLogSheetHeader(
+                    onClose = { closed = true },
+                    icon = Lucide.Settings,
+                    closeContentDescription = "Close sheet"
+                ) {
+                    Text("Settings sheet")
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+        compose.onNodeWithContentDescription("Close sheet")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertTrue(closed)
+    }
 }
 
 private fun luminance(color: Color): Double =
