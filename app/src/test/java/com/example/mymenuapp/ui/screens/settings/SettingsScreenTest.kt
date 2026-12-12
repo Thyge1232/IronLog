@@ -4,8 +4,10 @@ import android.app.Application
 import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -78,6 +80,26 @@ class SettingsScreenTest {
 
         compose.onNodeWithText("1.25 kg microplates").assertIsOn().performClick()
         verify { viewModel.setPlate125KgEnabled(false) }
+    }
+
+    @Test
+    fun `post-peak straight sets drop segmented control shows options and delegates selection`() {
+        val viewModel = mount(SettingsUiState(postPeakStraightSetsDropPct = 10))
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Post-Peak Straight Sets drop"))
+        compose.onNodeWithText("Post-Peak Straight Sets drop").assertExists()
+        compose.onNodeWithText("Reduces straight-set weights after a Peak block (skipped deloads drop once)")
+            .assertExists()
+        compose.onNodeWithText("Off").assertIsNotSelected()
+        compose.onNodeWithText("−5%").assertIsNotSelected()
+        compose.onNodeWithText("−10%").assertIsSelected()
+        compose.onNodeWithText("−15%").assertIsNotSelected()
+
+        compose.onNodeWithText("−15%").performClick()
+        verify { viewModel.setPostPeakStraightSetsDropPct(15) }
+
+        compose.onNodeWithText("Off").performClick()
+        verify { viewModel.setPostPeakStraightSetsDropPct(0) }
     }
 
     @Test

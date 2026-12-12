@@ -257,6 +257,39 @@ fun SettingsScreen(
                         checked = state.plate125KgEnabled,
                         onCheckedChange = viewModel::setPlate125KgEnabled
                     )
+                    HorizontalDivider(color = CardHairline)
+                    Column(
+                        modifier = Modifier.padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 12.dp,
+                            bottom = 16.dp
+                        )
+                    ) {
+                        Text(
+                            text = "Post-Peak Straight Sets drop",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Reduces straight-set weights after a Peak block (skipped deloads drop once)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        IronLogSegmentedControl(
+                            items = POST_PEAK_DROP_PCT_OPTIONS,
+                            selected = state.postPeakStraightSetsDropPct,
+                            onSelect = viewModel::setPostPeakStraightSetsDropPct,
+                            label = ::formatPostPeakDropPctLabel,
+                            equalWidth = true,
+                            minHeight = PrimaryActionHeight,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                        )
+                    }
                 }
             }
 
@@ -537,6 +570,11 @@ private fun RestValuePicker(
         )
     }
 }
+
+private val POST_PEAK_DROP_PCT_OPTIONS = listOf(0, 5, 10, 15)
+
+private fun formatPostPeakDropPctLabel(pct: Int): String =
+    if (pct == 0) "Off" else "−$pct%"
 
 private val ThemeMode.label: String
     get() = when (this) {

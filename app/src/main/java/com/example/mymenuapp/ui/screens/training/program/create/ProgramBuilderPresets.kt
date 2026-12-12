@@ -2,12 +2,15 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.PostPeakStraightSetReset
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.domain.applyWeekConfig
+import com.example.mymenuapp.ui.components.formatWeightInput
 import java.util.Locale
+import kotlin.math.abs
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -18,6 +21,7 @@ internal class ProgramBuilderPresets(
     private val uiState: MutableStateFlow<ProgramBuilderUiState>,
     private val json: Json,
     private val host: ProgramBuilderEditHost,
+    private val postPeakDropPct: () -> Int = { 10 },
 ) {
     private fun hasSlot(dayId: Long, slotId: Long): Boolean =
         uiState.value.days.any { day -> day.id == dayId && day.exercises.any { it.id == slotId } }
@@ -125,19 +129,42 @@ internal class ProgramBuilderPresets(
         // pushUndo makes week and block changes undoable.
         host.pushUndo()
         val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
+        val dropPct = postPeakDropPct()
+        var straightSetDropCount = 0
         uiState.update { state ->
+            straightSetDropCount = 0
             val config = blockType.weekConfig(safeWeekInBlock)
+            val applyReset = PostPeakStraightSetReset.shouldApplyPostPeakReset(
+                previousBlock = state.blockType,
+                newBlock = blockType,
+                dropPct = dropPct
+            )
             val updatedDays = state.days.map { day ->
                 day.copy(exercises = day.exercises.map { slot ->
-                    if (slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
-                        val newJson = createBlockDefaultJsonForWeek(
-                            json, slot.reps, blockType, safeWeekInBlock, slot.preferredIncrementKg
-                        )
-                        slot.copy(
-                            rpe = "%.1f".format(Locale.US, config.baseRpe),
-                            progressionStrategyJson = newJson
-                        ).withSetsFromStrategy(json, slot.progressionStrategyJson)
-                    } else slot
+                    when {
+                        slot.progressionPreset == ProgressionPreset.BLOCK_DEFAULT -> {
+                            val newJson = createBlockDefaultJsonForWeek(
+                                json, slot.reps, blockType, safeWeekInBlock, slot.preferredIncrementKg
+                            )
+                            slot.copy(
+                                rpe = "%.1f".format(Locale.US, config.baseRpe),
+                                progressionStrategyJson = newJson
+                            ).withSetsFromStrategy(json, slot.progressionStrategyJson)
+                        }
+                        applyReset && PostPeakStraightSetReset.isAffectedPreset(slot.progressionPreset) -> {
+                            val oldWeight = slot.weight.trim().toDoubleOrNull()
+                            val newWeight = PostPeakStraightSetReset.resetWeightForStraightSet(
+                                targetWeight = oldWeight,
+                                incrementKg = slot.preferredIncrementKg.toDouble(),
+                                dropPct = dropPct
+                            )
+                            if (oldWeight != null && newWeight != null && abs(newWeight - oldWeight) >= 1e-9) {
+                                straightSetDropCount++
+                                slot.copy(weight = formatWeightInput(newWeight))
+                            } else slot
+                        }
+                        else -> slot
+                    }
                 }.toImmutableList())
             }.toImmutableList()
             state.copy(
@@ -151,7 +178,13 @@ internal class ProgramBuilderPresets(
         }
         host.triggerAutoSave()
         val label = "${blockType.displayName} · week $safeWeekInBlock"
-        host.notify(if (advance) "Advanced to $label" else "Moved to $label", withUndo = true)
+        val baseMessage = if (advance) "Advanced to $label" else "Moved to $label"
+        val message = if (straightSetDropCount > 0) {
+            "$baseMessage · Straight sets −${dropPct}%"
+        } else {
+            baseMessage
+        }
+        host.notify(message, withUndo = true)
     }
 
     fun applyCustomStrategy(

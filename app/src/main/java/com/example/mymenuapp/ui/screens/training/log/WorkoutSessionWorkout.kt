@@ -452,15 +452,17 @@ internal class WorkoutSessionWorkout(
                 val program = programRepository.getProgramById(current.programId) ?: run {
                     dbSyncError.trySend("Program not found — week not advanced"); return@launch
                 }
+                val dropPct = userPrefsRepository.userPreferencesFlow.first().postPeakStraightSetsDropPct
                 val nextWeekInBlock = current.weekInBlock + 1
                 val (newBlockType, newWeekInBlock, newMacroWeek) = if (nextWeekInBlock > current.blockType.maxWeeks) {
                     Triple(current.blockType.nextBlock(), 1, program.currentWeek + 1)
                 } else Triple(current.blockType, nextWeekInBlock, program.currentWeek + 1)
-                programRepository.advanceProgramToWeek(
+                val adjustments = programRepository.advanceProgramToWeekWithReset(
                     program = program,
                     blockType = newBlockType,
                     weekInBlock = newWeekInBlock,
-                    currentWeek = newMacroWeek
+                    currentWeek = newMacroWeek,
+                    dropPct = dropPct
                 )
                 weekAdvancedEvent.tryEmit(
                     WeekAdvanceUndoPayload(
@@ -469,7 +471,9 @@ internal class WorkoutSessionWorkout(
                         previousWeekInBlock = current.weekInBlock,
                         previousCurrentWeek = program.currentWeek,
                         newBlockType = newBlockType,
-                        newWeekInBlock = newWeekInBlock
+                        newWeekInBlock = newWeekInBlock,
+                        straightSetsDropPct = if (adjustments.isNotEmpty()) dropPct else 0,
+                        resetSlotAdjustments = adjustments
                     )
                 )
             } catch (e: CancellationException) {
@@ -487,11 +491,12 @@ internal class WorkoutSessionWorkout(
                 val program = programRepository.getProgramById(payload.programId) ?: run {
                     dbSyncError.trySend("Program not found — week not restored"); return@launch
                 }
-                programRepository.advanceProgramToWeek(
+                programRepository.advanceProgramToWeekWithReset(
                     program = program,
                     blockType = payload.previousBlockType,
                     weekInBlock = payload.previousWeekInBlock,
-                    currentWeek = payload.previousCurrentWeek
+                    currentWeek = payload.previousCurrentWeek,
+                    restoreSlotWeights = payload.resetSlotAdjustments
                 )
             } catch (e: CancellationException) {
                 throw e

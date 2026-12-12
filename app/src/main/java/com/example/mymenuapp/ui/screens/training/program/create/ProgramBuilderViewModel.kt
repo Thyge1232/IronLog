@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -91,6 +93,7 @@ class ProgramBuilderViewModel @Inject constructor(
     val exerciseRestSeconds: StateFlow<Map<Long, Int>> = _exerciseRestSeconds.asStateFlow()
     private val _defaultRestTimerSeconds = MutableStateFlow(180)
     val defaultRestTimerSeconds: StateFlow<Int> = _defaultRestTimerSeconds.asStateFlow()
+    private val _postPeakStraightSetsDropPct = MutableStateFlow(10)
 
     private val saver = ProgramBuilderSaver(json, repository, _uiState)
     private val undoManager = ProgramBuilderUndo(_uiState)
@@ -164,7 +167,9 @@ class ProgramBuilderViewModel @Inject constructor(
     private val numpad: ProgramBuilderNumpad = ProgramBuilderNumpad(
         _uiState, _pendingRpeCustom, _invalidInputEvent, viewModelScope, json, editHost
     )
-    private val presets: ProgramBuilderPresets = ProgramBuilderPresets(_uiState, json, editHost)
+    private val presets: ProgramBuilderPresets = ProgramBuilderPresets(
+        _uiState, json, editHost, postPeakDropPct = { _postPeakStraightSetsDropPct.value }
+    )
 
     private val cockpitBridge: ProgramBuilderCockpitBridge = ProgramBuilderCockpitBridge(
         json = json,
@@ -188,6 +193,13 @@ class ProgramBuilderViewModel @Inject constructor(
             userPrefsRepository.observeAllExerciseRestSeconds()
                 .catch { e -> Log.e("IronLog", "Exercise rest flow crashed", e); emit(emptyMap()) }
                 .collect { _exerciseRestSeconds.value = it }
+        }
+        viewModelScope.launch {
+            userPrefsRepository.userPreferencesFlow
+                .map { it.postPeakStraightSetsDropPct }
+                .distinctUntilChanged()
+                .catch { e -> Log.e("IronLog", "Post-peak drop pct flow crashed", e); emit(10) }
+                .collect { _postPeakStraightSetsDropPct.value = it }
         }
         cockpitBridge.startEffectiveTargetScaling()
     }

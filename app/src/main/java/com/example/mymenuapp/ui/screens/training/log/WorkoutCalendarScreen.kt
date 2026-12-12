@@ -263,7 +263,7 @@ fun WorkoutCalendarScreen(
             val result = snackbarHostState.showReplacing(
                 message = weekAdvancedMessage(payload),
                 actionLabel = "Undo",
-                duration = SnackbarDuration.Short
+                duration = if (payload.resetSlotAdjustments.isNotEmpty()) SnackbarDuration.Long else SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) viewModel.undoAdvanceWeek(payload)
         }

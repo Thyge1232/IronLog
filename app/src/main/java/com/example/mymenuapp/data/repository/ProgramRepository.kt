@@ -10,8 +10,11 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.BlockWeekSync
+import com.example.mymenuapp.domain.PostPeakStraightSetReset
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
+import com.example.mymenuapp.domain.ResetSlotAdjustment
 import com.example.mymenuapp.domain.StarterSplitId
 import com.example.mymenuapp.domain.StarterSplits
 import com.example.mymenuapp.domain.TimeSource
@@ -138,16 +141,33 @@ class ProgramRepository @Inject constructor(
         }
     }
 
-    /** Moves the program to [blockType] week [weekInBlock]; BLOCK_DEFAULT slots follow the week,
-     *  and a NULL column is that default too. Open planned rows are rewritten in the same
-     *  transaction so the next session neither inherits the old RPE nor loses its back-off sets. */
+    /** Moves the program to [blockType] week [weekInBlock] without changing straight-set weights. */
     suspend fun advanceProgramToWeek(
         program: ProgramTemplate,
         blockType: BlockType,
         weekInBlock: Int,
         currentWeek: Int
-    ): Unit = withContext(ioDispatcher) {
+    ) {
+        advanceProgramToWeekWithReset(
+            program = program,
+            blockType = blockType,
+            weekInBlock = weekInBlock,
+            currentWeek = currentWeek,
+            dropPct = 0
+        )
+    }
+
+    /** Moves the program to [blockType] week [weekInBlock]; applies or undoes post-Peak straight-set resets atomically. */
+    suspend fun advanceProgramToWeekWithReset(
+        program: ProgramTemplate,
+        blockType: BlockType,
+        weekInBlock: Int,
+        currentWeek: Int,
+        dropPct: Int = 0,
+        restoreSlotWeights: List<ResetSlotAdjustment> = emptyList()
+    ): List<ResetSlotAdjustment> = withContext(ioDispatcher) {
         db.withTransaction {
+            val previousBlock = BlockType.fromString(program.blockType)
             programDao.advanceProgramToWeek(
                 id = program.id,
                 blockType = blockType.name,
@@ -157,8 +177,10 @@ class ProgramRepository @Inject constructor(
             val config = blockType.weekConfig(weekInBlock)
             val updatedDaysWithSlots = mutableListOf<Pair<Long, List<ExerciseSlot>>>()
             val allUpdatedSlots = mutableListOf<ExerciseSlot>()
+            val allSlots = mutableListOf<ExerciseSlot>()
 
             programDao.getDaysWithSlotsForProgramSync(program.id).forEach { (day, slots) ->
+                allSlots.addAll(slots)
                 val blockDefaultSlots = slots
                     .filter {
                         ProgressionPreset.fromStored(it.progressionPreset) ==
@@ -185,6 +207,34 @@ class ProgramRepository @Inject constructor(
                 programDao.updateSlots(allUpdatedSlots)
             }
             syncOpenPlannedExercisesForDays(updatedDaysWithSlots)
+
+            if (restoreSlotWeights.isNotEmpty()) {
+                restoreSlotWeights.forEach { adj ->
+                    programDao.updateSlotWeightDirect(adj.slotId, adj.oldWeight)
+                }
+                return@withTransaction emptyList()
+            }
+
+            val adjustments = PostPeakStraightSetReset.computeAdjustments(
+                previousBlock = previousBlock,
+                newBlock = blockType,
+                dropPct = dropPct,
+                slots = allSlots.map { slot ->
+                    val incrementKg = ProgressionStrategyParser.smallestIncrementKg(
+                        ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson, json)
+                    )?.toDouble() ?: 2.5
+                    PostPeakStraightSetReset.SlotWeightInput(
+                        slotId = slot.id,
+                        preset = ProgressionPreset.fromStored(slot.progressionPreset),
+                        targetWeight = slot.targetWeight,
+                        incrementKg = incrementKg
+                    )
+                }
+            )
+            adjustments.forEach { adj ->
+                programDao.updateSlotWeightDirect(adj.slotId, adj.newWeight)
+            }
+            adjustments
         }
     }
 
