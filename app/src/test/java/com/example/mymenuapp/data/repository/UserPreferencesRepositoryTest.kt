@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
@@ -54,6 +55,9 @@ class UserPreferencesRepositoryTest {
         assertNull(prefs.autoBackupFolderUri)
         assertNull(prefs.autoBackupFolderName)
         assertFalse(prefs.autoBackupAfterWorkout)
+        assertFalse(prefs.plate25KgEnabled)
+        assertTrue(prefs.plate125KgEnabled)
+        assertEquals(10, prefs.postPeakStraightSetsDropPct)
         assertTrue(prefs.hiddenMuscleGroups.isEmpty())
     }
 
@@ -471,5 +475,103 @@ class UserPreferencesRepositoryTest {
         assertNull(repository.autoBackupFolderUri.first())
         assertNull(repository.autoBackupFolderName.first())
         assertFalse(repository.autoBackupAfterWorkout.first())
+    }
+
+    @Test
+    fun `plate25KgEnabled and plate125KgEnabled round-trip independently`() = runTest {
+        repository.setPlate25KgEnabled(true)
+        repository.setPlate125KgEnabled(false)
+
+        val prefs = repository.userPreferencesFlow.first()
+        assertTrue(prefs.plate25KgEnabled)
+        assertFalse(prefs.plate125KgEnabled)
+
+        repository.setPlate25KgEnabled(false)
+        repository.setPlate125KgEnabled(true)
+
+        val reset = repository.userPreferencesFlow.first()
+        assertFalse(reset.plate25KgEnabled)
+        assertTrue(reset.plate125KgEnabled)
+    }
+
+    @Test
+    fun `postPeakStraightSetsDropPct round-trips allowed steps and clamps invalid values`() = runTest {
+        for (pct in listOf(0, 5, 10, 15)) {
+            repository.setPostPeakStraightSetsDropPct(pct)
+            assertEquals(pct, repository.userPreferencesFlow.first().postPeakStraightSetsDropPct)
+        }
+
+        repository.setPostPeakStraightSetsDropPct(-10)
+        assertEquals(0, repository.userPreferencesFlow.first().postPeakStraightSetsDropPct)
+
+        repository.setPostPeakStraightSetsDropPct(7)
+        assertEquals(5, repository.userPreferencesFlow.first().postPeakStraightSetsDropPct)
+
+        repository.setPostPeakStraightSetsDropPct(99)
+        assertEquals(15, repository.userPreferencesFlow.first().postPeakStraightSetsDropPct)
+
+        dataStore.updateData {
+            it.toMutablePreferences().apply {
+                this[intPreferencesKey("post_peak_straight_sets_drop_pct")] = 42
+            }
+        }
+        assertEquals(15, repository.userPreferencesFlow.first().postPeakStraightSetsDropPct)
+    }
+
+    @Test
+    fun `timer session persists deadline and totalSeconds while keeping legacy deadline getter`() = runTest {
+        repository.saveTimerSession(deadlineMs = 1_700_000_180_000L, totalSeconds = 180)
+
+        assertEquals(1_700_000_180_000L, repository.getTimerDeadline().first())
+        assertEquals(180, repository.getTimerTotalSeconds().first())
+
+        repository.clearTimerSession()
+
+        assertNull(repository.getTimerDeadline().first())
+        assertNull(repository.getTimerTotalSeconds().first())
+    }
+
+    @Test
+    fun `TimerNextSetSnapshot round-trips with and without rpe and clears cleanly`() = runTest {
+        assertNull(repository.getTimerNextSetSnapshot().first())
+
+        val withRpe = TimerNextSetSnapshot(
+            exerciseName = "Bench Press",
+            setNumber = 2,
+            isBackoff = true,
+            weightKg = 92.5,
+            reps = 8,
+            rpe = 8.5f
+        )
+        repository.saveTimerNextSetSnapshot(withRpe)
+        assertEquals(withRpe, repository.getTimerNextSetSnapshot().first())
+
+        val withoutRpe = TimerNextSetSnapshot(
+            exerciseName = "Squat",
+            setNumber = 1,
+            isBackoff = false,
+            weightKg = 140.0,
+            reps = 5,
+            rpe = null
+        )
+        repository.saveTimerNextSetSnapshot(withoutRpe)
+        assertEquals(withoutRpe, repository.getTimerNextSetSnapshot().first())
+
+        repository.clearTimerNextSetSnapshot()
+        assertNull(repository.getTimerNextSetSnapshot().first())
+    }
+
+    @Test
+    fun `importing a snapshot clears timer totalSeconds and next set snapshot`() = runTest {
+        repository.saveTimerSession(deadlineMs = 999L, totalSeconds = 180)
+        repository.saveTimerNextSetSnapshot(
+            TimerNextSetSnapshot("Deadlift", 1, false, 180.0, 5, 9.0f)
+        )
+
+        repository.importSnapshot(PreferencesSnapshot(startDate = "2026-01-15"))
+
+        assertNull(repository.getTimerDeadline().first())
+        assertNull(repository.getTimerTotalSeconds().first())
+        assertNull(repository.getTimerNextSetSnapshot().first())
     }
 }

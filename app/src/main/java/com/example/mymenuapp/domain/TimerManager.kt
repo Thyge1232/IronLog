@@ -1,5 +1,6 @@
 package com.example.mymenuapp.domain
 
+import com.example.mymenuapp.data.repository.TimerNextSetSnapshot
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -63,8 +64,14 @@ class TimerManager @Inject constructor(
     @Deprecated("No-op. WorkoutCalendarScreen lifecycle observer will be cleaned up.")
     fun setActivityVisible(visible: Boolean) { /* no-op */ }
 
+    private sealed interface PersistCommand {
+        data class SaveSession(val wallClockDeadlineMs: Long, val totalSeconds: Int) : PersistCommand
+        data object ClearSession : PersistCommand
+        data class SaveNextSet(val snapshot: TimerNextSetSnapshot?) : PersistCommand
+    }
+
     private val deadlineElapsedMs = AtomicLong(0L)
-    private val persistenceChannel = Channel<Long?>(Channel.CONFLATED)
+    private val persistenceChannel = Channel<PersistCommand>(Channel.UNLIMITED)
 
     /** True when the last rest ran past its deadline instead of being stopped or skipped. */
     fun hasExpired(): Boolean =
@@ -80,13 +87,19 @@ class TimerManager @Inject constructor(
                 val remainingMs = savedWallClockDeadline - nowWall
                 if (remainingMs > 0L) {
                     val remainingSeconds = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(0)
+                    val persistedTotalSeconds = userPrefsRepository.getTimerTotalSeconds().first() ?: 0
+                    val totalSeconds = if (persistedTotalSeconds > 0) {
+                        maxOf(persistedTotalSeconds, remainingSeconds)
+                    } else {
+                        remainingSeconds
+                    }
                     synchronized(stateLock) {
                         if (timerGeneration.get() == 0L) {
                             deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + remainingMs)
                             _timerState.value = TimerState(
                                 isRunning = true,
                                 secondsRemaining = remainingSeconds,
-                                totalSeconds = remainingSeconds
+                                totalSeconds = totalSeconds
                             )
                             timerGeneration.incrementAndGet()
                             startTicking()
@@ -95,15 +108,22 @@ class TimerManager @Inject constructor(
                 } else {
                     val shouldClear = synchronized(stateLock) { timerGeneration.get() == 0L }
                     if (shouldClear) {
-                        userPrefsRepository.clearTimerDeadline()
+                        userPrefsRepository.clearTimerSession()
                     }
                 }
             }
-            for (deadlineToPersist in persistenceChannel) {
-                if (deadlineToPersist != null) {
-                    userPrefsRepository.saveTimerDeadline(deadlineToPersist)
-                } else {
-                    userPrefsRepository.clearTimerDeadline()
+            for (command in persistenceChannel) {
+                when (command) {
+                    is PersistCommand.SaveSession ->
+                        userPrefsRepository.saveTimerSession(command.wallClockDeadlineMs, command.totalSeconds)
+                    PersistCommand.ClearSession ->
+                        userPrefsRepository.clearTimerSession()
+                    is PersistCommand.SaveNextSet ->
+                        if (command.snapshot != null) {
+                            userPrefsRepository.saveTimerNextSetSnapshot(command.snapshot)
+                        } else {
+                            userPrefsRepository.clearTimerNextSetSnapshot()
+                        }
                 }
             }
         }
@@ -125,7 +145,7 @@ class TimerManager @Inject constructor(
             )
             timerGeneration.incrementAndGet()
             startTicking()
-            persistenceChannel.trySend(wallClockDeadline)
+            persistenceChannel.trySend(PersistCommand.SaveSession(wallClockDeadline, seconds))
         }
     }
 
@@ -168,7 +188,7 @@ class TimerManager @Inject constructor(
             startTicking()
             // Persist as wall-clock, matching startTimer — never the raw elapsed-realtime deadline.
             val wallClockDeadline = timeSource.wallClockMs() + remaining * 1000L
-            persistenceChannel.trySend(wallClockDeadline)
+            persistenceChannel.trySend(PersistCommand.SaveSession(wallClockDeadline, total))
         }
     }
 
@@ -178,11 +198,20 @@ class TimerManager @Inject constructor(
             cancelTick()
             deadlineElapsedMs.set(0L)
             _timerState.value = TimerState(isRunning = false, secondsRemaining = 0, totalSeconds = 0)
-            persistenceChannel.trySend(null)
+            persistenceChannel.trySend(PersistCommand.ClearSession)
         }
     }
 
     fun skipTimer() = stopTimer()
+
+    fun saveNextSetSnapshot(snapshot: TimerNextSetSnapshot?) {
+        synchronized(stateLock) {
+            persistenceChannel.trySend(PersistCommand.SaveNextSet(snapshot))
+        }
+    }
+
+    suspend fun readNextSetSnapshot(): TimerNextSetSnapshot? =
+        userPrefsRepository.getTimerNextSetSnapshot().first()
 
     private fun startTicking() {
         tickJob?.cancel()
@@ -207,7 +236,7 @@ class TimerManager @Inject constructor(
             timerGeneration.incrementAndGet()
             cancelTick()
             _timerState.value = TimerState(isRunning = false, secondsRemaining = 0, totalSeconds = 0)
-            persistenceChannel.trySend(null)
+            persistenceChannel.trySend(PersistCommand.ClearSession)
         }
         return true
     }

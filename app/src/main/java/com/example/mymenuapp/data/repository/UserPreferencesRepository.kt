@@ -3,10 +3,12 @@ package com.example.mymenuapp.data.repository
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.dataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -25,6 +27,7 @@ import java.io.IOException
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
@@ -57,7 +60,10 @@ data class UserPreferences(
     val backupReminderCadence: BackupReminderCadence = BackupReminderCadence.EVERY_14_DAYS,
     val autoBackupFolderUri: String? = null,
     val autoBackupFolderName: String? = null,
-    val autoBackupAfterWorkout: Boolean = false
+    val autoBackupAfterWorkout: Boolean = false,
+    val plate25KgEnabled: Boolean = false,
+    val plate125KgEnabled: Boolean = true,
+    val postPeakStraightSetsDropPct: Int = 10
 )
 
 
@@ -71,6 +77,16 @@ class UserPreferencesRepository @Inject constructor(
     private val TIMER_VIBRATE_ENABLED_KEY = booleanPreferencesKey("timer_vibrate_enabled")
     private val KEEP_SCREEN_AWAKE_KEY = booleanPreferencesKey("keep_screen_awake_during_workout")
     private val TIMER_DEADLINE_KEY = longPreferencesKey("timer_deadline_ms")
+    private val TIMER_TOTAL_SECONDS_KEY = intPreferencesKey("timer_total_seconds")
+    private val TIMER_NEXT_SET_EXERCISE_KEY = stringPreferencesKey("timer_next_set_exercise_name")
+    private val TIMER_NEXT_SET_NUMBER_KEY = intPreferencesKey("timer_next_set_number")
+    private val TIMER_NEXT_SET_IS_BACKOFF_KEY = booleanPreferencesKey("timer_next_set_is_backoff")
+    private val TIMER_NEXT_SET_WEIGHT_KG_KEY = doublePreferencesKey("timer_next_set_weight_kg")
+    private val TIMER_NEXT_SET_REPS_KEY = intPreferencesKey("timer_next_set_reps")
+    private val TIMER_NEXT_SET_RPE_KEY = floatPreferencesKey("timer_next_set_rpe")
+    private val PLATE_25KG_ENABLED_KEY = booleanPreferencesKey("plate_25kg_enabled")
+    private val PLATE_125KG_ENABLED_KEY = booleanPreferencesKey("plate_125kg_enabled")
+    private val POST_PEAK_STRAIGHT_SETS_DROP_PCT_KEY = intPreferencesKey("post_peak_straight_sets_drop_pct")
     private val SESSION_START_TIME_KEY = longPreferencesKey("session_start_time_ms")
     private val SESSION_START_DATE_KEY = stringPreferencesKey("session_start_date")
     private val START_DATE_KEY = stringPreferencesKey("program_start_date")
@@ -191,7 +207,12 @@ class UserPreferencesRepository @Inject constructor(
             backupReminderCadence = parseBackupReminderCadence(preferences[BACKUP_REMINDER_CADENCE_KEY]),
             autoBackupFolderUri = preferences[AUTO_BACKUP_FOLDER_URI_KEY],
             autoBackupFolderName = preferences[AUTO_BACKUP_FOLDER_NAME_KEY],
-            autoBackupAfterWorkout = preferences[AUTO_BACKUP_AFTER_WORKOUT_KEY] ?: false
+            autoBackupAfterWorkout = preferences[AUTO_BACKUP_AFTER_WORKOUT_KEY] ?: false,
+            plate25KgEnabled = preferences[PLATE_25KG_ENABLED_KEY] ?: false,
+            plate125KgEnabled = preferences[PLATE_125KG_ENABLED_KEY] ?: true,
+            postPeakStraightSetsDropPct = preferences[POST_PEAK_STRAIGHT_SETS_DROP_PCT_KEY]
+                ?.let(::normalizePostPeakDropPct)
+                ?: DEFAULT_POST_PEAK_DROP_PCT
         )
     }.distinctUntilChanged()
 
@@ -280,6 +301,8 @@ class UserPreferencesRepository @Inject constructor(
             p.remove(SESSION_START_TIME_KEY)
             p.remove(SESSION_START_DATE_KEY)
             p.remove(TIMER_DEADLINE_KEY)
+            p.remove(TIMER_TOTAL_SECONDS_KEY)
+            clearNextSetKeys(p)
             // The undo snapshot points at row ids from the database that was just replaced.
             p.remove(AI_IMPORT_UNDO_KEY)
             p[DATA_SEEDED_KEY] = true
@@ -319,6 +342,93 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { prefs ->
             prefs.remove(TIMER_DEADLINE_KEY)
         }
+    }
+
+    fun getTimerTotalSeconds(): Flow<Int?> = prefsData.map { prefs ->
+        prefs[TIMER_TOTAL_SECONDS_KEY]
+    }.distinctUntilChanged()
+
+    suspend fun saveTimerSession(deadlineMs: Long, totalSeconds: Int) {
+        dataStore.edit { prefs ->
+            prefs[TIMER_DEADLINE_KEY] = deadlineMs
+            prefs[TIMER_TOTAL_SECONDS_KEY] = totalSeconds
+        }
+    }
+
+    suspend fun clearTimerSession() {
+        dataStore.edit { prefs ->
+            prefs.remove(TIMER_DEADLINE_KEY)
+            prefs.remove(TIMER_TOTAL_SECONDS_KEY)
+            clearNextSetKeys(prefs)
+        }
+    }
+
+    suspend fun saveTimerNextSetSnapshot(snapshot: TimerNextSetSnapshot) {
+        dataStore.edit { prefs ->
+            prefs[TIMER_NEXT_SET_EXERCISE_KEY] = snapshot.exerciseName
+            prefs[TIMER_NEXT_SET_NUMBER_KEY] = snapshot.setNumber
+            prefs[TIMER_NEXT_SET_IS_BACKOFF_KEY] = snapshot.isBackoff
+            prefs[TIMER_NEXT_SET_WEIGHT_KG_KEY] = snapshot.weightKg
+            prefs[TIMER_NEXT_SET_REPS_KEY] = snapshot.reps
+            val rpe = snapshot.rpe
+            if (rpe != null) {
+                prefs[TIMER_NEXT_SET_RPE_KEY] = rpe
+            } else {
+                prefs.remove(TIMER_NEXT_SET_RPE_KEY)
+            }
+        }
+    }
+
+    fun getTimerNextSetSnapshot(): Flow<TimerNextSetSnapshot?> = prefsData.map { prefs ->
+        val exerciseName = prefs[TIMER_NEXT_SET_EXERCISE_KEY] ?: return@map null
+        val setNumber = prefs[TIMER_NEXT_SET_NUMBER_KEY] ?: return@map null
+        val isBackoff = prefs[TIMER_NEXT_SET_IS_BACKOFF_KEY] ?: false
+        val weightKg = prefs[TIMER_NEXT_SET_WEIGHT_KG_KEY] ?: return@map null
+        val reps = prefs[TIMER_NEXT_SET_REPS_KEY] ?: return@map null
+        TimerNextSetSnapshot(
+            exerciseName = exerciseName,
+            setNumber = setNumber,
+            isBackoff = isBackoff,
+            weightKg = weightKg,
+            reps = reps,
+            rpe = prefs[TIMER_NEXT_SET_RPE_KEY]
+        )
+    }.distinctUntilChanged()
+
+    suspend fun clearTimerNextSetSnapshot() {
+        dataStore.edit { prefs ->
+            clearNextSetKeys(prefs)
+        }
+    }
+
+    private fun clearNextSetKeys(prefs: MutablePreferences) {
+        prefs.remove(TIMER_NEXT_SET_EXERCISE_KEY)
+        prefs.remove(TIMER_NEXT_SET_NUMBER_KEY)
+        prefs.remove(TIMER_NEXT_SET_IS_BACKOFF_KEY)
+        prefs.remove(TIMER_NEXT_SET_WEIGHT_KG_KEY)
+        prefs.remove(TIMER_NEXT_SET_REPS_KEY)
+        prefs.remove(TIMER_NEXT_SET_RPE_KEY)
+    }
+
+    suspend fun setPlate25KgEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[PLATE_25KG_ENABLED_KEY] = enabled }
+    }
+
+    suspend fun setPlate125KgEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[PLATE_125KG_ENABLED_KEY] = enabled }
+    }
+
+    suspend fun setPostPeakStraightSetsDropPct(pct: Int) {
+        val normalized = normalizePostPeakDropPct(pct)
+        dataStore.edit { prefs -> prefs[POST_PEAK_STRAIGHT_SETS_DROP_PCT_KEY] = normalized }
+    }
+
+    private fun normalizePostPeakDropPct(pct: Int): Int =
+        VALID_POST_PEAK_DROP_PCTS.minBy { abs(it - pct) }
+
+    private companion object {
+        const val DEFAULT_POST_PEAK_DROP_PCT = 10
+        val VALID_POST_PEAK_DROP_PCTS = listOf(0, 5, 10, 15)
     }
     fun getAiSelectedExercises(): Flow<Set<Long>> = prefsData.map { prefs ->
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()

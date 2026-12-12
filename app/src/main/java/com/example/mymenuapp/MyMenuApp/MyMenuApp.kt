@@ -24,7 +24,7 @@ class MyMenuApp : Application() {
 
         CoroutineScope(SupervisorJob() + ioDispatcher).launch {
             try {
-                dataSeeder.get().seedDatabaseIfEmpty()
+                dataSeeder.get().seedIfNeeded()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
