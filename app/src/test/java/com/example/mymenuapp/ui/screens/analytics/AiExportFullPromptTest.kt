@@ -1,7 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -31,7 +30,7 @@ class AiExportFullPromptTest {
 
     // R8:LOGIC-010
     @Test
-    fun `View full prompt is disabled when the period has no prompt`() {
+    fun `View full prompt is hidden when the period has no prompt`() {
         compose.setContent {
             IronLogTheme {
                 AiExportScreenContent(
@@ -42,7 +41,7 @@ class AiExportFullPromptTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("View full prompt").assertIsNotEnabled()
+        compose.onNodeWithText("View full prompt").assertDoesNotExist()
     }
 
     // R8:LOGIC-010

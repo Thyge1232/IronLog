@@ -1,11 +1,16 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
@@ -14,6 +19,7 @@ import com.example.mymenuapp.ui.screens.analytics.buildExerciseDetail
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -134,5 +140,51 @@ class ExerciseDetailScreenshotTest {
         compose.onNodeWithText("1RM").assertExists()
         compose.onNodeWithText("115\u00A0kg").assertExists()
         compose.onNodeWithText("Session history").performScrollTo().assertExists()
+    }
+
+    @Test
+    fun `chart exposes TalkBack progress range and SetProgress scrubbing`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ExerciseDetailSheet(detail = detail, span = "12 weeks", onDismiss = {})
+            }
+        }
+
+        val chartNode = compose.onNodeWithContentDescription("e1RM chart with 5 sessions")
+        val semantics = chartNode.fetchSemanticsNode().config
+        assertTrue(SemanticsProperties.ProgressBarRangeInfo in semantics)
+        assertEquals(
+            ProgressBarRangeInfo(current = 4f, range = 0f..4f, steps = 3),
+            semantics[SemanticsProperties.ProgressBarRangeInfo]
+        )
+
+        chartNode.performSemanticsAction(SemanticsActions.SetProgress) { action ->
+            action(1f)
+        }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText("22 Sep 2026").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun `tapping historical session dismisses sheet and navigates to workout date`() {
+        var dismissed = false
+        var navigatedDate: LocalDate? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ExerciseDetailSheet(
+                    detail = detail,
+                    span = "12 weeks",
+                    onDismiss = { dismissed = true },
+                    onNavigateToWorkoutDate = { navigatedDate = it }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Session history").performScrollTo()
+        val latestSessionLabel = "Fri 16 Oct 2026"
+        compose.onNodeWithText(latestSessionLabel).performScrollTo().performClick()
+
+        assertTrue(dismissed)
+        assertEquals(today.minusDays(4), navigatedDate)
     }
 }

@@ -4,7 +4,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,11 +17,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
@@ -27,25 +34,35 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,11 +74,14 @@ import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.ai.E1rmTrendCalculator
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.TouchRole
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.perform
 import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -72,11 +92,13 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.motionEnabled
+import com.example.mymenuapp.ui.theme.signalPalette
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
@@ -214,7 +236,9 @@ internal fun WholeBodyStats(
     relativeStrength: RelativeStrengthTrend,
     hardSets: Int?,
     span: String,
-    onOpenBodyweightSheet: () -> Unit
+    onOpenBodyweightSheet: () -> Unit,
+    avgRpe: Float? = null,
+    streakWeeks: Int = 0
 ) {
     val sessions = frequency?.takeIf { it.hasData }
     val weighIns = relativeStrength.weighInY
@@ -248,22 +272,40 @@ internal fun WholeBodyStats(
             onClick = onOpenBodyweightSheet
         )
     }
+    val effortStreakTile: @Composable (Modifier) -> Unit = { m ->
+        KpiTile(
+            label = "Avg RPE",
+            value = avgRpe?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
+            sub = "$streakWeeks wk streak",
+            modifier = m
+        )
+    }
 
     if (LocalDensity.current.fontScale >= KPI_STACK_FONT_SCALE) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             sessionsTile(Modifier.fillMaxWidth())
             hardSetsTile(Modifier.fillMaxWidth())
             bodyweightTile(Modifier.fillMaxWidth())
+            effortStreakTile(Modifier.fillMaxWidth())
         }
     } else {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            sessionsTile(Modifier.weight(1f).fillMaxHeight())
-            hardSetsTile(Modifier.weight(1f).fillMaxHeight())
-            bodyweightTile(Modifier.weight(1f).fillMaxHeight())
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                sessionsTile(Modifier.weight(1f).fillMaxHeight())
+                hardSetsTile(Modifier.weight(1f).fillMaxHeight())
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                bodyweightTile(Modifier.weight(1f).fillMaxHeight())
+                effortStreakTile(Modifier.weight(1f).fillMaxHeight())
+            }
         }
     }
 }
@@ -322,7 +364,7 @@ internal fun KpiTile(
                     Surface(
                         shape = PillShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(24.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -426,12 +468,18 @@ internal fun CoachCta(
     today: LocalDate,
     exerciseIds: List<Long>,
     onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    customRange: Pair<LocalDate, LocalDate>? = null
 ) {
+    val label = if (customRange != null) {
+        "Ask the coach \u00B7 ${windowSpanLabel(period, customRange)}"
+    } else {
+        coachCtaLabel(period)
+    }
     IronLogSecondaryButton(
-        text = coachCtaLabel(period),
+        text = label,
         onClick = {
-            val (fromDate, toDate) = chartPeriodRange(period, today)
+            val (fromDate, toDate) = customRange ?: chartPeriodRange(period, today)
             onNavigateToAiExport(fromDate, toDate, exerciseIds)
         },
         modifier = modifier.fillMaxWidth(),
@@ -462,9 +510,15 @@ internal fun relativeRowState(row: KeyLiftRow): RelativeRowState = when {
     else -> RelativeRowState.NO_SETS
 }
 
-/** Progression may be green; a regression or a plateau is neutral, never a danger signal (DESIGN.md:206). */
-internal fun deltaSignalRole(delta: Float, isFlat: Boolean = false): SignalRole =
-    if (!isFlat && delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
+/** Synced to displayed rounded delta (#145.5): > 0 is tertiary green, <= 0 neutral gray (never error red). */
+internal fun deltaSignalRole(
+    delta: Float,
+    @Suppress("UNUSED_PARAMETER") isFlat: Boolean = false,
+    isRelativeStrength: Boolean = false
+): SignalRole {
+    val rounded = if (isRelativeStrength) Math.round(delta * 100f) else Math.round(delta)
+    return if (rounded > 0) SignalRole.SUCCESS else SignalRole.NEUTRAL
+}
 
 /** Delta i kg: "0.0\u00A0kg" ved nul, ellers fortegn med ægte minus (#144.7). */
 internal fun formatDeltaKg(delta: Float): String =
@@ -526,10 +580,15 @@ internal fun sparklineIsFlat(series: List<Float>): Boolean {
     return trend.direction == E1rmTrendCalculator.Direction.FLAT
 }
 
-/** Sand kun ved reel fremgang uden for støjbåndet (#108, #144.7); flad og tilbagegang er neutral. */
-internal fun sparklineIsGain(series: List<Float>): Boolean {
-    val trend = E1rmTrendCalculator.of(series.map { it.toDouble() }) ?: return false
-    return trend.direction == E1rmTrendCalculator.Direction.PROGRESS
+/** True kun ved positivt afrundet endpoint-delta (#145.5); nul og nedgang er altid neutral. */
+internal fun sparklineIsGain(
+    series: List<Float>,
+    isRelativeStrength: Boolean = false
+): Boolean {
+    if (series.size < 2) return false
+    val endpointDelta = series.last() - series.first()
+    val rounded = if (isRelativeStrength) Math.round(endpointDelta * 100f) else Math.round(endpointDelta)
+    return rounded > 0
 }
 
 /** Startværdi for tal-optælling: første visning tæller fra 0, senere fra forrige værdi. */
@@ -558,14 +617,15 @@ internal fun E1rmSparkline(
     isRelativeStrength: Boolean = false
 ) {
     if (series.isEmpty()) return
-    val trend = remember(series) { E1rmTrendCalculator.of(series.map { it.toDouble() }) }
-    val isFlat = trend?.direction == E1rmTrendCalculator.Direction.FLAT
-    val isGain = trend?.direction == E1rmTrendCalculator.Direction.PROGRESS
+    val isGain = sparklineIsGain(series, isRelativeStrength)
     val gainColor = MaterialTheme.colorScheme.tertiary
     val neutralColor = MaterialTheme.colorScheme.onSurfaceVariant
     val trendColor = if (isGain) gainColor else neutralColor
-    val hasPointsAboveBaseline = series.size >= 2 && series.any { it > series.first() }
-    val upperColor = if (isFlat || !hasPointsAboveBaseline) neutralColor else gainColor
+    val hasRoundedPeakAboveBaseline = series.size >= 2 && series.any { point ->
+        val diff = point - series.first()
+        if (isRelativeStrength) Math.round(diff * 100f) > 0 else Math.round(diff) > 0
+    }
+    val upperColor = if (!isGain && !hasRoundedPeakAboveBaseline) neutralColor else gainColor
     val outlineColor = MaterialTheme.colorScheme.outline
     val density = LocalDensity.current
     val dashEffect = remember(density) {
@@ -678,4 +738,432 @@ internal fun E1rmSparkline(
                 }
             }
     )
+}
+
+internal fun windowSpanLabel(
+    period: ChartPeriod,
+    customRange: Pair<LocalDate, LocalDate>?
+): String = if (customRange != null) {
+    "${customRange.first.format(PROGRESS_DATE_FORMAT)} \u2013 ${customRange.second.format(PROGRESS_DATE_FORMAT)}"
+} else {
+    chartPeriodSpanLabel(period)
+}
+
+@Composable
+internal fun VolumeOverviewBanner(
+    rows: List<MuscleVolumeProgressRow>,
+    onOpenVolumeLens: () -> Unit
+) {
+    val onTargetCount = rows.count { it.status == VolumeRowStatus.IN_BAND }
+    val summary = if (rows.isEmpty()) {
+        "Weekly sets vs. targets"
+    } else {
+        "$onTargetCount of ${rows.size} muscles in band"
+    }
+    ProgressCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = "View Volume lens",
+                    onClick = onOpenVolumeLens
+                )
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Volume on-target",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(
+                imageVector = Lucide.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun VolumeLensSection(
+    rows: List<MuscleVolumeProgressRow>,
+    span: String
+) {
+    ProgressCard {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionHeader(
+                title = "Volume on-target",
+                caption = "logged sets/wk vs. target \u00B7 $span"
+            )
+            if (rows.isEmpty()) {
+                EmptySectionText("No muscle targets configured")
+            } else {
+                rows.forEach { row ->
+                    MuscleVolumeProgressRowItem(row)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MuscleVolumeProgressRowItem(row: MuscleVolumeProgressRow) {
+    val signal = MaterialTheme.colorScheme.signalPalette
+    val statusRole = when (row.status) {
+        VolumeRowStatus.IN_BAND -> SignalRole.SUCCESS
+        VolumeRowStatus.OVER -> SignalRole.WARNING
+        VolumeRowStatus.UNDER -> SignalRole.NEUTRAL
+    }
+    val statusLabel = when (row.status) {
+        VolumeRowStatus.IN_BAND -> "On target"
+        VolumeRowStatus.OVER -> "Above band"
+        VolumeRowStatus.UNDER -> "Below target"
+    }
+    val barColor = when (row.status) {
+        VolumeRowStatus.IN_BAND -> signal.accent(SignalRole.SUCCESS)
+        VolumeRowStatus.OVER -> signal.accent(SignalRole.WARNING)
+        VolumeRowStatus.UNDER -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val ratio = (row.loggedSetsPerWeek.toFloat() / row.targetWeeklySets.coerceAtLeast(1)).coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = row.muscleGroup.displayName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = signal.accent(statusRole),
+                maxLines = 1
+            )
+            Text(
+                text = "${row.loggedSetsPerWeek} / ${row.targetWeeklySets} sets/wk",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+        val trackColor = MaterialTheme.colorScheme.surfaceVariant
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(PillShape)
+                .background(trackColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(ratio)
+                    .fillMaxHeight()
+                    .clip(PillShape)
+                    .background(barColor)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BodyAndRecoveryLensSection(
+    relativeStrength: RelativeStrengthTrend,
+    bodyweightTrend: List<BodyweightTrendPoint>,
+    recoverySummary: RecoveryTrendSummary,
+    span: String,
+    onOpenBodyweightSheet: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ProgressCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SectionHeader(title = "Bodyweight", caption = "7d rolling average \u00B7 $span")
+                    }
+                    IronLogSecondaryButton(
+                        text = "Log weight",
+                        onClick = onOpenBodyweightSheet,
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    )
+                }
+                val latestKg = relativeStrength.latestWeighInKg
+                val deltaText = bodyweightSub(relativeStrength.weighInY)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = latestKg?.let { "${formatComputedKg(it.toDouble())}\u00A0kg" } ?: "—",
+                        style = IronLogHeroValue,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    if (deltaText != null) {
+                        Text(
+                            text = deltaText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight(650),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+                }
+                if (bodyweightTrend.size >= 2) {
+                    Bodyweight7dTrendChart(points = bodyweightTrend)
+                } else {
+                    EmptySectionText("Log at least 2 weigh-ins in this window for the 7d trend")
+                }
+            }
+        }
+
+        if (recoverySummary.checkIns.isNotEmpty()) {
+            ProgressCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SectionHeader(
+                        title = "Recovery check-ins",
+                        caption = "${recoverySummary.checkIns.size} logged \u00B7 $span"
+                    )
+                    RecoveryMetricRow(
+                        label = "Sleep quality",
+                        averageText = recoverySummary.avgSleep?.let {
+                            String.format(Locale.US, "%.1f / 5", it)
+                        } ?: "—",
+                        count = recoverySummary.checkIns.count { it.sleepQuality != null }
+                    )
+                    RecoveryMetricRow(
+                        label = "Life stress",
+                        averageText = recoverySummary.avgStress?.let {
+                            String.format(Locale.US, "%.1f / 5", it)
+                        } ?: "—",
+                        count = recoverySummary.checkIns.count { it.lifeStress != null }
+                    )
+                    RecoveryMetricRow(
+                        label = "Session fatigue",
+                        averageText = recoverySummary.avgSessionFatigue?.let {
+                            String.format(Locale.US, "%.1f / 10", it)
+                        } ?: "—",
+                        count = recoverySummary.checkIns.count { it.sessionFatigueRating != null }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecoveryMetricRow(
+    label: String,
+    averageText: String,
+    count: Int
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = "$count check-ins",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        Text(
+            text = averageText,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight(650),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun Bodyweight7dTrendChart(points: List<BodyweightTrendPoint>) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    var selectedIndex by remember(points) { mutableStateOf<Int?>(null) }
+    var chartWidthPx by remember { mutableIntStateOf(0) }
+    val activeIndex = selectedIndex ?: (points.size - 1)
+    val activePoint = points[activeIndex]
+    val rawDotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val trendColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+    val selectionRingColor = MaterialTheme.colorScheme.surface
+    val padPx = with(density) { 8.dp.toPx() }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${formatComputedKg(activePoint.trendKg.toDouble())}\u00A0kg 7d avg",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = trendColor,
+                maxLines = 1
+            )
+            Text(
+                text = "${activePoint.date.format(PROGRESS_DATE_FORMAT)} \u00B7 ${formatComputedKg(activePoint.rawKg.toDouble())}\u00A0kg raw",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp)
+                .onSizeChanged { chartWidthPx = it.width }
+                .semantics {
+                    contentDescription = "Bodyweight 7-day trend chart with ${points.size} weigh-ins"
+                    stateDescription = "${activePoint.date.format(PROGRESS_DATE_FORMAT)}: ${formatComputedKg(activePoint.trendKg.toDouble())} kg 7d avg"
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        current = activeIndex.toFloat(),
+                        range = 0f..(points.size - 1).toFloat(),
+                        steps = (points.size - 2).coerceAtLeast(0)
+                    )
+                    setProgress { target ->
+                        val nextIdx = target.roundToInt().coerceIn(0, points.lastIndex)
+                        if (selectedIndex != nextIdx) {
+                            selectedIndex = nextIdx
+                        }
+                        true
+                    }
+                }
+                .pointerInput(points, chartWidthPx) {
+                    detectTapGestures { offset ->
+                        val idx = nearestPointIndex(offset.x, size.width.toFloat(), padPx, points.size)
+                        haptic.perform(TouchRole.TICK)
+                        selectedIndex = if (selectedIndex == idx) null else idx
+                    }
+                }
+                .pointerInput(points, chartWidthPx) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            val idx = nearestPointIndex(offset.x, size.width.toFloat(), padPx, points.size)
+                            if (selectedIndex != idx) {
+                                haptic.perform(TouchRole.TICK)
+                                selectedIndex = idx
+                            }
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            val idx = nearestPointIndex(change.position.x, size.width.toFloat(), padPx, points.size)
+                            if (selectedIndex != idx) {
+                                haptic.perform(TouchRole.TICK)
+                                selectedIndex = idx
+                            }
+                        }
+                    )
+                }
+                .drawWithCache {
+                    val minVal = points.minOf { minOf(it.rawKg, it.trendKg) }
+                    val maxVal = points.maxOf { maxOf(it.rawKg, it.trendKg) }
+                    val span = (maxVal - minVal).coerceAtLeast(1.0f)
+                    val low = minVal - span * 0.1f
+                    val high = maxVal + span * 0.1f
+                    val fullSpan = (high - low).coerceAtLeast(1.0f)
+                    val usableW = (size.width - padPx * 2f).coerceAtLeast(1f)
+                    val usableH = (size.height - padPx * 2f).coerceAtLeast(1f)
+                    val stepX = if (points.size > 1) usableW / (points.size - 1) else 0f
+                    val rawOffsets = points.mapIndexed { idx, p ->
+                        val x = padPx + idx * stepX
+                        val y = padPx + (1f - ((p.rawKg - low) / fullSpan)) * usableH
+                        Offset(x, y)
+                    }
+                    val trendOffsets = points.mapIndexed { idx, p ->
+                        val x = padPx + idx * stepX
+                        val y = padPx + (1f - ((p.trendKg - low) / fullSpan)) * usableH
+                        Offset(x, y)
+                    }
+                    val trendPath = Path().apply {
+                        moveTo(trendOffsets.first().x, trendOffsets.first().y)
+                        trendOffsets.drop(1).forEach { lineTo(it.x, it.y) }
+                    }
+                    val lineStroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val gridStroke = 1.dp.toPx()
+                    val rawRadius = 3.dp.toPx()
+                    val selectedRadius = 5.dp.toPx()
+                    onDrawBehind {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(padPx, padPx + usableH / 2f),
+                            end = Offset(size.width - padPx, padPx + usableH / 2f),
+                            strokeWidth = gridStroke
+                        )
+                        rawOffsets.forEach { dot ->
+                            drawCircle(color = rawDotColor, radius = rawRadius, center = dot)
+                        }
+                        drawPath(path = trendPath, color = trendColor, style = lineStroke)
+                        val selIdx = selectedIndex
+                        if (selIdx != null && selIdx in trendOffsets.indices) {
+                            val pt = trendOffsets[selIdx]
+                            drawLine(
+                                color = trendColor.copy(alpha = 0.35f),
+                                start = Offset(pt.x, padPx),
+                                end = Offset(pt.x, size.height - padPx),
+                                strokeWidth = gridStroke
+                            )
+                            drawCircle(color = selectionRingColor, radius = selectedRadius + 2.dp.toPx(), center = pt)
+                            drawCircle(color = trendColor, radius = selectedRadius, center = pt)
+                        }
+                    }
+                }
+        )
+    }
+}
+
+private fun nearestPointIndex(x: Float, width: Float, pad: Float, count: Int): Int {
+    if (count <= 1) return 0
+    val usable = (width - pad * 2f).coerceAtLeast(1f)
+    val ratio = ((x - pad) / usable).coerceIn(0f, 1f)
+    return (ratio * (count - 1)).roundToInt().coerceIn(0, count - 1)
 }

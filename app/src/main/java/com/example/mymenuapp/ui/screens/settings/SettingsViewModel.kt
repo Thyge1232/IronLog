@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,9 +24,13 @@ data class SettingsUiState(
     val isTimerBeepEnabled: Boolean = false,
     val isTimerVibrateEnabled: Boolean = true,
     val keepScreenAwakeDuringWorkout: Boolean = false,
+    val plate25KgEnabled: Boolean = false,
+    val plate125KgEnabled: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Epoch millis when the last JSON backup succeeded, or null if never (B2). */
-    val lastBackupAt: Long? = null
+    val lastBackupAt: Long? = null,
+    val areTimerNotificationsEnabled: Boolean = true,
+    val askedNotificationPermission: Boolean = false
 )
 
 @HiltViewModel
@@ -38,20 +43,28 @@ class SettingsViewModel @Inject constructor(
     }
 ) : ViewModel() {
 
+    private val _timerNotificationsEnabled = MutableStateFlow(true)
+
     fun nowMillis(): Long = timeSource.wallClockMs()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         userPrefsRepository.userPreferencesFlow,
-        userPrefsRepository.lastBackupAt
-    ) { prefs, lastBackup ->
+        userPrefsRepository.lastBackupAt,
+        userPrefsRepository.askedNotificationPermission,
+        _timerNotificationsEnabled
+    ) { prefs, lastBackup, askedPermission, notificationsEnabled ->
         SettingsUiState(
             restTimerSeconds = prefs.restTimerSeconds,
             isTimerSoundEnabled = prefs.isTimerSoundEnabled,
             isTimerBeepEnabled = prefs.isTimerBeepEnabled,
             isTimerVibrateEnabled = prefs.isTimerVibrateEnabled,
             keepScreenAwakeDuringWorkout = prefs.keepScreenAwakeDuringWorkout,
+            plate25KgEnabled = prefs.plate25KgEnabled,
+            plate125KgEnabled = prefs.plate125KgEnabled,
             themeMode = prefs.themeMode,
-            lastBackupAt = lastBackup
+            lastBackupAt = lastBackup,
+            areTimerNotificationsEnabled = notificationsEnabled,
+            askedNotificationPermission = askedPermission
         )
     }.stateIn(
         scope = viewModelScope,
@@ -81,5 +94,21 @@ class SettingsViewModel @Inject constructor(
 
     fun setKeepScreenAwakeDuringWorkout(enabled: Boolean) = viewModelScope.launch {
         withContext(ioDispatcher) { userPrefsRepository.setKeepScreenAwakeDuringWorkout(enabled) }
+    }
+
+    fun setPlate25KgEnabled(enabled: Boolean) = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setPlate25KgEnabled(enabled) }
+    }
+
+    fun setPlate125KgEnabled(enabled: Boolean) = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setPlate125KgEnabled(enabled) }
+    }
+
+    fun updateTimerNotificationsEnabled(enabled: Boolean) {
+        _timerNotificationsEnabled.value = enabled
+    }
+
+    fun markNotificationPermissionAsked() = viewModelScope.launch {
+        withContext(ioDispatcher) { userPrefsRepository.setAskedNotificationPermission(true) }
     }
 }

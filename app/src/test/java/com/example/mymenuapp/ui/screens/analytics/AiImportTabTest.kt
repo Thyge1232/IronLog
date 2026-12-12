@@ -9,6 +9,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -84,7 +85,7 @@ class AiImportTabTest {
     fun `an empty prompt keeps analyze disabled and hides the format behind a toggle`() {
         setImport(AiExportUiState(today = today))
 
-        compose.onNodeWithText("Paste & Analyze").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithText("Paste & analyze").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithText("Analyze").assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText("Paste the AI's full reply — we automatically extract the program changes")
             .assertIsDisplayed()
@@ -96,10 +97,11 @@ class AiImportTabTest {
     }
 
     @Test
-    fun `a pasted reply without actions keeps analyze disabled`() {
+    fun `a pasted reply without actions keeps analyze disabled and offers follow-up prompt`() {
         setImport(AiExportUiState(today = today, importedRawText = "No JSON here"))
 
         compose.onNodeWithText("Analyze").assertIsNotEnabled()
+        compose.onNodeWithText("Copy follow-up prompt").assertIsDisplayed().assertIsEnabled()
     }
 
     @Test
@@ -201,5 +203,31 @@ class AiImportTabTest {
         setImport(AiExportUiState(today = today))
 
         compose.onNode(hasSetTextAction()).assertHeightIsAtLeast(120.dp)
+    }
+
+    @Test
+    fun `back click with unapplied patch prompts to discard analyzed changes`() {
+        var backCalls = 0
+        compose.setContent {
+            IronLogTheme {
+                AiExportScreenContent(
+                    uiState = AiExportUiState(
+                        today = today,
+                        importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}",
+                        parsedPatch = patch,
+                        selectedActionIds = setOf("action_0")
+                    ),
+                    initialTab = 1,
+                    onBack = { backCalls++ }
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Discard analyzed changes?").assertIsDisplayed()
+        assertEquals(0, backCalls)
+
+        compose.onNodeWithText("Discard").performClick()
+        assertEquals(1, backCalls)
     }
 }

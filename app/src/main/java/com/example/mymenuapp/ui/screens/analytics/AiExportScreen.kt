@@ -1,5 +1,8 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,21 +13,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,18 +61,23 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Shield
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSegmentedControl
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
@@ -78,8 +87,8 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.launch
 import java.time.LocalDate
-
 
 internal val METRIC_TYPES = MetricType.entries
 private val StudioTabLabels = listOf("Export", "Import")
@@ -94,6 +103,7 @@ fun AiExportScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
 
     // The picker sheet draws in its own window, so it hosts its own snackbar; single removal uses this one.
     val pickerSnackbarHostState = remember { SnackbarHostState() }
@@ -103,9 +113,12 @@ fun AiExportScreen(
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
     var showCsvDisclosure by rememberSaveable { mutableStateOf(false) }
     var csvDisclosureSeen by rememberSaveable { mutableStateOf(false) }
+    var hasClipboardContent by remember { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshToday()
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        hasClipboardContent = runCatching { clipboard?.hasPrimaryClip() == true }.getOrDefault(false)
         onPauseOrDispose { }
     }
 
@@ -121,6 +134,10 @@ fun AiExportScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is ExportEvent.ShowInfo -> snackbarHostState.showSnackbar(event.message)
+                is ExportEvent.SharePrompt -> {
+                    haptic.perform(TouchRole.COMMIT)
+                    sharePromptText(context, event.prompt)
+                }
                 is ExportEvent.ShowUndo -> {
                     val host = if (isExercisePickerVisible) pickerSnackbarHostState else snackbarHostState
                     val result = host.showSnackbar(
@@ -162,7 +179,8 @@ fun AiExportScreen(
 
     AiExportScreenContent(
         uiState = uiState,
-        initialTab = 0,
+        initialTab = if (uiState.hasPendingImportDraft) 1 else 0,
+        hasClipboardContent = hasClipboardContent,
         onBack = onBack,
         onImportTextChanged = { viewModel.onImportTextChanged(it) },
         onParseClick = { viewModel.parseImportedText() },
@@ -184,9 +202,13 @@ fun AiExportScreen(
                 viewModel.onShareCsvClicked()
             }
         },
+        onSharePrompt = { viewModel.onSharePromptClicked() },
         onChatGpt = { viewModel.onOpenInChatGptClicked() },
         onGemini = { viewModel.onOpenInGeminiClicked() },
         onCopyPrompt = { viewModel.onCopyPromptClicked() },
+        onFollowUpPromptCopied = {
+            snackbarScope.launch { snackbarHostState.showSnackbar("Follow-up prompt copied") }
+        },
         snackbarHostState = snackbarHostState
     )
 
@@ -234,8 +256,8 @@ fun AiExportScreen(
         IronLogConfirmDialog(
             title = if (isCsv) "Export CSV" else "Export prompt",
             body = if (isCsv) csvDisclosure() else promptDisclosure(uiState.config),
-            confirmLabel = if (isCsv) "Export CSV" else "Copy prompt",
-            icon = Icons.Default.Shield,
+            confirmLabel = if (isCsv) "Export CSV" else "Continue",
+            icon = Lucide.Shield,
             onConfirm = { viewModel.acceptPrivacy() },
             onDismiss = { viewModel.dismissPrivacyDialog() },
             destructive = false
@@ -247,7 +269,7 @@ fun AiExportScreen(
             title = "Export CSV",
             body = csvDisclosure(),
             confirmLabel = "Export CSV",
-            icon = Icons.Default.Shield,
+            icon = Lucide.Shield,
             onConfirm = {
                 csvDisclosureSeen = true
                 showCsvDisclosure = false
@@ -301,11 +323,11 @@ private fun metricDisclosure(metric: MetricType): String = when (metric) {
     MetricType.Notes -> "exercise notes"
 }
 
-
 @Composable
 fun AiExportScreenContent(
     uiState: AiExportUiState,
     initialTab: Int = 0,
+    hasClipboardContent: Boolean = false,
     onBack: () -> Unit = {},
     onImportTextChanged: (String) -> Unit = {},
     onParseClick: () -> Unit = {},
@@ -321,15 +343,34 @@ fun AiExportScreenContent(
     onMetricToggle: (MetricType) -> Unit = {},
     onShowFullPrompt: () -> Unit = {},
     onExportCsv: () -> Unit = {},
+    onSharePrompt: () -> Unit = {},
     onChatGpt: () -> Unit = {},
     onGemini: () -> Unit = {},
     onCopyPrompt: () -> Unit = {},
+    onFollowUpPromptCopied: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val haptic = LocalHapticFeedback.current
     var selectedStudioTab by rememberSaveable { mutableStateOf(initialTab) }
     val importPatchActions = uiState.parsedPatch?.actions.orEmpty()
     val hasImportBottomBar = selectedStudioTab == 1 && importPatchActions.isNotEmpty()
+    val hasUnappliedPatch = uiState.parsedPatch != null
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+
+    val handleBack = {
+        if (hasUnappliedPatch) {
+            showDiscardDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = hasUnappliedPatch) {
+        showDiscardDialog = true
+    }
+
+    val exportListState = rememberLazyListState()
+    val importListState = rememberLazyListState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -346,7 +387,7 @@ fun AiExportScreenContent(
                 CompactIndustrialTopBar(
                     title = "AI Coach Studio",
                     titleStyle = MaterialTheme.typography.headlineMedium,
-                    onBack = onBack
+                    onBack = handleBack
                 )
                 StudioTabSelector(
                     selectedTab = selectedStudioTab,
@@ -366,13 +407,13 @@ fun AiExportScreenContent(
                 PromptExportBar(
                     enabled = !uiState.isLoading && !uiState.isGenerating &&
                         uiState.generatedPrompt.isNotBlank(),
+                    onSharePrompt = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onSharePrompt()
+                    },
                     onCopyPrompt = {
                         haptic.perform(TouchRole.COMMIT)
                         onCopyPrompt()
-                    },
-                    onExportCsv = {
-                        haptic.perform(TouchRole.COMMIT)
-                        onExportCsv()
                     },
                     onGemini = {
                         haptic.perform(TouchRole.COMMIT)
@@ -404,33 +445,45 @@ fun AiExportScreenContent(
     ) { innerPadding ->
         if (selectedStudioTab == 1) {
             LazyColumn(
+                state = importListState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .scrollAwareFadeEdgesVertical(
+                        color = MaterialTheme.colorScheme.background,
+                        canScrollUp = { importListState.canScrollBackward },
+                        canScrollDown = { importListState.canScrollForward }
+                    ),
                 contentPadding = PaddingValues(
                     start = ScreenPadding,
                     top = ScreenPadding,
                     end = ScreenPadding,
                     bottom = if (hasImportBottomBar) 16.dp else 32.dp + LocalBottomBarPadding.current
                 ),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    AiImportSection(
-                        uiState = uiState,
-                        onImportTextChanged = onImportTextChanged,
-                        onParseClick = onParseClick,
-                        onToggleAction = onToggleAction,
-                        onUndoImport = onUndoImport,
-                        onDismissImportConfirmation = onDismissImportConfirmation
-                    )
-                }
+                aiImportItems(
+                    uiState = uiState,
+                    hasClipboardContent = hasClipboardContent,
+                    onImportTextChanged = onImportTextChanged,
+                    onParseClick = onParseClick,
+                    onToggleAction = onToggleAction,
+                    onUndoImport = onUndoImport,
+                    onDismissImportConfirmation = onDismissImportConfirmation,
+                    onFollowUpPromptCopied = onFollowUpPromptCopied
+                )
             }
         } else {
             LazyColumn(
+                state = exportListState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .scrollAwareFadeEdgesVertical(
+                        color = MaterialTheme.colorScheme.background,
+                        canScrollUp = { exportListState.canScrollBackward },
+                        canScrollDown = { exportListState.canScrollForward }
+                    ),
                 contentPadding = PaddingValues(
                     start = ScreenPadding,
                     top = ScreenPadding,
@@ -439,20 +492,21 @@ fun AiExportScreenContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
+                item(key = "prompt_status", contentType = "prompt_status") {
                     PromptStatusRow(
                         statusLabel = promptStatusLabel(
                             tokenCount = uiState.tokenCount,
                             prompt = uiState.generatedPrompt,
                             isBusy = uiState.isLoading || uiState.isGenerating
                         ),
+                        showFullPromptAction = uiState.generatedPrompt.isNotBlank(),
                         enabled = !uiState.isLoading && !uiState.isGenerating &&
                             uiState.generatedPrompt.isNotBlank(),
                         onShowFullPrompt = onShowFullPrompt
                     )
                 }
 
-                item {
+                item(key = "period", contentType = "period") {
                     ExportSection(title = "Period") {
                         PeriodPresetsRow(
                             currentRange = uiState.config.dateRange,
@@ -465,7 +519,7 @@ fun AiExportScreenContent(
                     }
                 }
 
-                item {
+                item(key = "trend_exercises", contentType = "trend_exercises") {
                     val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
                     ExportSection(title = "Trend exercises") {
                         TrendExerciseSection(
@@ -479,7 +533,7 @@ fun AiExportScreenContent(
                     }
                 }
 
-                item {
+                item(key = "granularity", contentType = "granularity") {
                     ExportSection(title = "Data granularity") {
                         DataGranularityContent(
                             config = uiState.config,
@@ -487,7 +541,7 @@ fun AiExportScreenContent(
                         )
                     }
                 }
-                item {
+                item(key = "include_metrics", contentType = "include_metrics") {
                     ExportSection(title = "Include metrics") {
                         IncludeMetricsContent(
                             config = uiState.config,
@@ -495,8 +549,48 @@ fun AiExportScreenContent(
                         )
                     }
                 }
+                item(key = "raw_data_export", contentType = "raw_data_export") {
+                    ExportSection(title = "Raw data export") {
+                        IronLogSecondaryButton(
+                            onClick = {
+                                haptic.perform(TouchRole.COMMIT)
+                                onExportCsv()
+                            },
+                            enabled = !uiState.isLoading,
+                            height = SecondaryActionHeight,
+                            shape = PillShape,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Lucide.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Export workout log (.csv)",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+
+    if (showDiscardDialog) {
+        IronLogConfirmDialog(
+            title = "Discard analyzed changes?",
+            body = "You have unapplied coaching adjustments. Going back will discard them.",
+            confirmLabel = "Discard",
+            dismissLabel = "Stay",
+            onConfirm = {
+                showDiscardDialog = false
+                onBack()
+            },
+            onDismiss = { showDiscardDialog = false },
+            destructive = true
+        )
     }
 }
 
@@ -548,25 +642,26 @@ private fun ExportSection(
     }
 }
 
-/** The prompt's length and full-text entry sit with the settings; the footer keeps the two actions. */
+/** The prompt's length and full-text entry sit with the settings; hidden action when blank. */
 @Composable
 private fun PromptStatusRow(
     statusLabel: String,
+    showFullPromptAction: Boolean,
     enabled: Boolean,
     onShowFullPrompt: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    val stack = LocalDensity.current.fontScale >= 1.5f
+    val statusText: @Composable (Modifier) -> Unit = { m ->
         Text(
             text = statusLabel,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
+            modifier = m
         )
+    }
+    val actionButton: @Composable () -> Unit = {
         TextButton(
             onClick = onShowFullPrompt,
             enabled = enabled,
@@ -575,10 +670,29 @@ private fun PromptStatusRow(
         ) {
             Text("View full prompt", style = MaterialTheme.typography.labelMedium)
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = Lucide.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp)
             )
+        }
+    }
+
+    if (stack) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            statusText(Modifier.fillMaxWidth())
+            if (showFullPromptAction) actionButton()
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            statusText(Modifier.weight(1f))
+            if (showFullPromptAction) actionButton()
         }
     }
 }
@@ -590,14 +704,16 @@ private fun AiStudioBottomBarSurface(content: @Composable () -> Unit) {
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
         modifier = Modifier
-            .padding(bottom = appBarPadding)
             .fillMaxWidth()
             .footerTopEdge()
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (appBarPadding > 0.dp) Modifier else Modifier.navigationBarsPadding())
+                .then(
+                    if (appBarPadding > 0.dp) Modifier.padding(bottom = appBarPadding)
+                    else Modifier.navigationBarsPadding()
+                )
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             content()
@@ -605,73 +721,90 @@ private fun AiStudioBottomBarSurface(content: @Composable () -> Unit) {
     }
 }
 
-/** Two actions, one row: a 188 dp footer pushed the export list down to a sliver. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PromptExportBar(
     enabled: Boolean,
+    onSharePrompt: () -> Unit,
     onCopyPrompt: () -> Unit,
-    onExportCsv: () -> Unit,
     onGemini: () -> Unit,
     onChatGpt: () -> Unit
 ) {
-    var openInMenuExpanded by remember { mutableStateOf(false) }
-    val copyLabel = if (LocalDensity.current.fontScale >= 1.5f) "Copy" else "Copy prompt"
-    val barPadding = PaddingValues(horizontal = 12.dp)
+    val stackQuickChips = LocalDensity.current.fontScale >= 1.5f
+    val chipPadding = PaddingValues(horizontal = 12.dp)
     AiStudioBottomBarSurface {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            IronLogPrimaryButton(
-                text = copyLabel,
-                onClick = onCopyPrompt,
-                enabled = enabled,
-                height = PrimaryActionHeight,
-                shape = PillShape,
-                contentPadding = barPadding,
-                modifier = Modifier.weight(1f)
-            )
-            Box(modifier = Modifier.weight(1f)) {
-                IronLogSecondaryButton(
-                    text = "Open in…",
-                    onClick = { openInMenuExpanded = true },
-                    enabled = enabled,
-                    // Same height as the primary: a 48 dp pill beside a 56 dp one reads as a mistake.
-                    height = PrimaryActionHeight,
-                    contentPadding = barPadding,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                IronLogOverflowMenu(
-                    expanded = openInMenuExpanded,
-                    onDismissRequest = { openInMenuExpanded = false }
+            if (stackQuickChips) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("ChatGPT") },
-                        onClick = {
-                            openInMenuExpanded = false
-                            onChatGpt()
-                        }
+                    QuickExportChip(text = "ChatGPT", enabled = enabled, onClick = onChatGpt, contentPadding = chipPadding)
+                    QuickExportChip(text = "Gemini", enabled = enabled, onClick = onGemini, contentPadding = chipPadding)
+                    QuickExportChip(text = "Copy", enabled = enabled, onClick = onCopyPrompt, contentPadding = chipPadding)
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    QuickExportChip(
+                        text = "ChatGPT",
+                        enabled = enabled,
+                        onClick = onChatGpt,
+                        contentPadding = chipPadding,
+                        modifier = Modifier.weight(1f)
                     )
-                    DropdownMenuItem(
-                        text = { Text("Gemini") },
-                        onClick = {
-                            openInMenuExpanded = false
-                            onGemini()
-                        }
+                    QuickExportChip(
+                        text = "Gemini",
+                        enabled = enabled,
+                        onClick = onGemini,
+                        contentPadding = chipPadding,
+                        modifier = Modifier.weight(1f)
                     )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text("Export CSV") },
-                        onClick = {
-                            openInMenuExpanded = false
-                            onExportCsv()
-                        }
+                    QuickExportChip(
+                        text = "Copy",
+                        enabled = enabled,
+                        onClick = onCopyPrompt,
+                        contentPadding = chipPadding,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
+            IronLogPrimaryButton(
+                text = "Share prompt…",
+                onClick = onSharePrompt,
+                enabled = enabled,
+                height = PrimaryActionHeight,
+                shape = PillShape,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
+}
+
+@Composable
+private fun QuickExportChip(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier
+) {
+    IronLogTertiaryButton(
+        text = text,
+        onClick = onClick,
+        enabled = enabled,
+        height = SecondaryActionHeight,
+        shape = PillShape,
+        contentPadding = contentPadding,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -717,6 +850,6 @@ private const val PromptLongThreshold = 1_500
 internal fun tokenLabel(tokenCount: Int): String =
     if (tokenCount >= PromptLongThreshold) "Prompt · long" else "Prompt · short"
 
-/** A generation in flight keeps the previous label; an empty period says why Copy is disabled. */
+/** A generation in flight keeps the previous label; an empty period says why Share is disabled. */
 internal fun promptStatusLabel(tokenCount: Int, prompt: String, isBusy: Boolean): String =
     if (!isBusy && prompt.isBlank()) "No sessions in this period" else tokenLabel(tokenCount)

@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.repository.ThemeMode
@@ -44,7 +47,10 @@ class SettingsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun setContent(dark: Boolean) {
+    private fun setContent(
+        dark: Boolean,
+        areTimerNotificationsEnabled: Boolean = true
+    ) {
         val viewModel = mockk<SettingsViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(
             SettingsUiState(
@@ -52,7 +58,8 @@ class SettingsScreenshotTest {
                 isTimerSoundEnabled = false,
                 isTimerBeepEnabled = true,
                 themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
-                lastBackupAt = 1_792_756_800_000L
+                lastBackupAt = 1_792_756_800_000L,
+                areTimerNotificationsEnabled = areTimerNotificationsEnabled
             )
         )
         compose.setContent {
@@ -71,8 +78,13 @@ class SettingsScreenshotTest {
         }
     }
 
-    private fun capture(name: String, dark: Boolean, verify: () -> Unit = {}) {
-        setContent(dark = dark)
+    private fun capture(
+        name: String,
+        dark: Boolean,
+        areTimerNotificationsEnabled: Boolean = true,
+        verify: () -> Unit = {}
+    ) {
+        setContent(dark = dark, areTimerNotificationsEnabled = areTimerNotificationsEnabled)
         verify()
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
@@ -130,14 +142,28 @@ class SettingsScreenshotTest {
     fun `the rest-timer and workout switches are toggled by their whole row`() {
         setContent(dark = false)
 
-        compose.onAllNodes(isToggleable()).assertCountEquals(4)
+        compose.onAllNodes(isToggleable()).assertCountEquals(6)
         compose.onAllNodes(isToggleable())[0].assertIsOn()
         compose.onAllNodes(isToggleable())[1].assertIsOff()
         compose.onAllNodes(isToggleable())[2].assertIsOn()
         compose.onAllNodes(isToggleable())[3].assertIsOff()
+        compose.onAllNodes(isToggleable())[4].assertIsOff()
+        compose.onAllNodes(isToggleable())[5].assertIsOn()
         compose.onNodeWithText("Beep when rest ends").assertExists()
         compose.onNodeWithText("Vibrate when rest ends").assertExists()
         compose.onNodeWithText("Keep screen awake during workout").assertExists()
+        compose.onNodeWithText("25 kg plates").assertExists()
+        compose.onNodeWithText("1.25 kg microplates").assertExists()
+    }
+
+    @Test
+    fun `settings notifications blocked dark`() = capture(
+        name = "settings-notifications-blocked-dark",
+        dark = true,
+        areTimerNotificationsEnabled = false
+    ) {
+        compose.onNodeWithText("Lock-screen timer notifications off").assertExists()
+        compose.onNodeWithText("Turn on").assertExists()
     }
 
     @Test

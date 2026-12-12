@@ -1,30 +1,20 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.content.res.Configuration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,22 +23,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Calendar
 import com.composables.icons.lucide.CalendarRange
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogDatePickerDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.theme.DialogShape
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -148,105 +137,25 @@ internal fun CustomDateRangeSheet(
         }
     }
 
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val haptic = LocalHapticFeedback.current
-    val englishConfiguration = remember(configuration) {
-        Configuration(configuration).apply { setLocale(Locale.ENGLISH) }
-    }
-    val englishContext = remember(context, englishConfiguration) {
-        context.createConfigurationContext(englishConfiguration)
-    }
-
     if (showFromPicker) {
-        val draft = rememberDatePickerState(initialSelectedDateMillis = fromMillis)
-        CompositionLocalProvider(
-            LocalConfiguration provides englishConfiguration,
-            LocalContext provides englishContext
-        ) {
-            DatePickerDialog(
-                onDismissRequest = {
-                    haptic.perform(TouchRole.TICK)
-                    showFromPicker = false
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            fromMillis = commitPickerMillis(draft.selectedDateMillis, fromMillis)
-                            showFromPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("OK", fontWeight = FontWeight(650))
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            showFromPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("Cancel")
-                    }
-                },
-                shape = DialogShape
-            ) {
-                CompositionLocalProvider(
-                    LocalConfiguration provides englishConfiguration,
-                    LocalContext provides englishContext
-                ) {
-                    DatePicker(state = draft)
-                }
-            }
-        }
+        IronLogDatePickerDialog(
+            initialDate = fromLocal,
+            onConfirm = { picked ->
+                fromMillis = commitPickerMillis(dateToPickerMillis(picked), fromMillis)
+                showFromPicker = false
+            },
+            onDismiss = { showFromPicker = false }
+        )
     }
     if (showToPicker) {
-        val draft = rememberDatePickerState(initialSelectedDateMillis = toMillis)
-        CompositionLocalProvider(
-            LocalConfiguration provides englishConfiguration,
-            LocalContext provides englishContext
-        ) {
-            DatePickerDialog(
-                onDismissRequest = {
-                    haptic.perform(TouchRole.TICK)
-                    showToPicker = false
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            toMillis = commitPickerMillis(draft.selectedDateMillis, toMillis)
-                            showToPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("OK", fontWeight = FontWeight(650))
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            showToPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("Cancel")
-                    }
-                },
-                shape = DialogShape
-            ) {
-                CompositionLocalProvider(
-                    LocalConfiguration provides englishConfiguration,
-                    LocalContext provides englishContext
-                ) {
-                    DatePicker(state = draft)
-                }
-            }
-        }
+        IronLogDatePickerDialog(
+            initialDate = toLocal,
+            onConfirm = { picked ->
+                toMillis = commitPickerMillis(dateToPickerMillis(picked), toMillis)
+                showToPicker = false
+            },
+            onDismiss = { showToPicker = false }
+        )
     }
 }
 
@@ -289,7 +198,7 @@ private fun DateFieldRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.Default.CalendarMonth,
+                Lucide.Calendar,
                 null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
@@ -309,7 +218,7 @@ private fun DateFieldRow(
                 )
             }
             Icon(
-                Icons.Default.Edit,
+                Lucide.Pencil,
                 null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)

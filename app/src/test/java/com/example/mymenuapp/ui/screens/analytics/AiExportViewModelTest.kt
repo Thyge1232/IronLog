@@ -1879,14 +1879,17 @@ class AiExportCsvFileProviderTest {
         assertTrue("exMax for session 2 must be 150.0", capturedExMax.contains(150.0))
     }
 
-    // K4:SEC-02
+    // K4:SEC-02 + AP-31: 24h TTL cleanup replaces aggressive onCleared deletion of exports/.
     @Test
-    fun `onCleared deletes prompt cache and exports directory`() {
+    fun `onCleared deletes prompt cache while preserving exports younger than 24h`() {
         val prompt = File(context.cacheDir, "ironlog_prompt_latest.txt")
             .apply { writeText("cached prompt") }
         val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val csv = File(exportsDir, "ironlog_export_latest.csv")
-            .apply { writeText("date,exercise,...") }
+            .apply {
+                writeText("date,exercise,...")
+                setLastModified(timeSource.wallClockMs() - 60_000L)
+            }
 
         assertTrue(prompt.exists())
         assertTrue(csv.exists())
@@ -1894,7 +1897,36 @@ class AiExportCsvFileProviderTest {
         viewModel.onCleared()
 
         assertFalse("prompt cache must be deleted on cleared", prompt.exists())
-        assertFalse("exports directory must be deleted on cleared", exportsDir.exists())
+        assertTrue("exports younger than 24h must NOT be deleted on cleared", csv.exists())
+    }
+
+    @Test
+    fun `cleanupExpiredExportFiles deletes files older than 24h and keeps newer ones`() {
+        val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val stale = File(exportsDir, "stale.csv").apply {
+            writeText("old")
+            setLastModified(timeSource.wallClockMs() - 25L * 60 * 60 * 1000L)
+        }
+        val fresh = File(exportsDir, "fresh.csv").apply {
+            writeText("new")
+            setLastModified(timeSource.wallClockMs() - 2L * 60 * 60 * 1000L)
+        }
+
+        viewModel.cleanupExpiredExportFiles(nowMs = timeSource.wallClockMs())
+
+        assertFalse("files older than 24h must be purged", stale.exists())
+        assertTrue("files younger than 24h must survive", fresh.exists())
+    }
+
+    @Test
+    fun `onSharePromptClicked emits SharePrompt event when prompt is under 120 KB`() {
+        buildViewModel(hasSeenAiDisclaimer = true)
+        collectEvents()
+        viewModel._uiState.value = viewModel._uiState.value.copy(generatedPrompt = "Bench 100 kg x 5")
+
+        viewModel.onSharePromptClicked()
+
+        assertTrue(emitted.any { it is ExportEvent.SharePrompt && it.prompt == "Bench 100 kg x 5" })
     }
 
     @Test

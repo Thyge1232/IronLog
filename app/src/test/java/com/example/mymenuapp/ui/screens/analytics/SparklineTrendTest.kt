@@ -9,18 +9,18 @@ import org.junit.Test
 class SparklineTrendTest {
 
     @Test
-    fun `sparklineIsGain returns true only when progression exceeds the noise band`() {
+    fun `sparklineIsGain returns true only when rounded endpoint delta exceeds zero`() {
         assertTrue(sparklineIsGain(listOf(100f, 105f)))
         assertTrue(sparklineIsGain(listOf(100f, 95f, 110f)))
         assertTrue(sparklineIsGain(listOf(100f, 101f, 110f, 120f)))
+        assertTrue(sparklineIsGain(listOf(121f, 122f, 124f, 125f)))
     }
 
     @Test
-    fun `sparklineIsGain returns false when series is flat or inside the noise band`() {
+    fun `sparklineIsGain returns false when series is flat or rounds to zero`() {
         assertFalse(sparklineIsGain(listOf(100f, 100f)))
         assertFalse(sparklineIsGain(listOf(100f, 100f, 100f)))
-        assertFalse(sparklineIsGain(listOf(100f, 100.5f)))
-        assertFalse(sparklineIsGain(listOf(121f, 122f, 124f, 125f)))
+        assertFalse(sparklineIsGain(listOf(100f, 100.4f)))
         assertTrue(sparklineIsFlat(listOf(100f, 100f)))
         assertTrue(sparklineIsFlat(listOf(100f, 100.5f)))
         assertTrue(sparklineIsFlat(listOf(121f, 122f, 124f, 125f)))

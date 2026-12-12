@@ -285,6 +285,7 @@ class AnalyticsRepository @Inject constructor(
     }
 
 
+    /** Primary-muscle hard sets (`1.0` primary, `0.0` secondary, #25/#77); reused by Volume Cockpit and Progress. */
     fun getMuscleVolume(
         weekStart: LocalDate,
         weekEnd: LocalDate = weekStart.plusDays(6)
