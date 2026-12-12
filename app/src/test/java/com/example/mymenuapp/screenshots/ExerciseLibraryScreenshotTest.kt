@@ -257,7 +257,7 @@ class ExerciseLibraryScreenshotTest {
     fun `exercise library large font shows the whole long name`() {
         render(dark = false, state = longNameState)
 
-        compose.onNodeWithText("Incline Dumbbell Bench Press").assertIsDisplayed()
+        compose.onNodeWithText("Incline Dumbbell Bench Press", substring = true).assertIsDisplayed()
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

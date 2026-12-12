@@ -95,4 +95,7 @@ interface ExerciseDao {
         """
     )
     suspend fun getCompletedSetCount(exerciseId: Long): Int
+
+    @Query("SELECT DISTINCT brand FROM exercises WHERE isDeleted = 0 AND brand IS NOT NULL AND TRIM(brand) != '' ORDER BY brand ASC")
+    fun observeDistinctBrands(): Flow<List<String>>
 }

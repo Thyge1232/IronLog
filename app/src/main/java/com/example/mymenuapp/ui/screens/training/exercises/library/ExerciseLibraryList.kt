@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,9 +18,8 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,17 +33,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.StarOff
 import com.composables.icons.lucide.Trash2
@@ -57,7 +64,6 @@ import com.example.mymenuapp.ui.components.RowCountBadge
 import com.example.mymenuapp.ui.components.RowEmphasis
 import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
-import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.nestedTreeLine
@@ -109,6 +115,8 @@ internal fun LazyListScope.exerciseLibraryGroups(
                 when (item) {
                     is ExerciseListItem.Single -> {
                         val meta = item.meta
+                        val supportsBrand = meta.exercise.equipment == EquipmentType.MACHINE ||
+                            meta.exercise.equipment == EquipmentType.CABLE
                         ExerciseLibraryRow(
                             meta = meta,
                             selectionMode = selectionMode,
@@ -117,6 +125,9 @@ internal fun LazyListScope.exerciseLibraryGroups(
                             onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
                             onEdit = { onEditExerciseClick(meta.exercise.id) },
                             onDelete = { viewModel.deleteExercise(meta.exercise.id) },
+                            onAddBrandVariant = if (supportsBrand) {
+                                { viewModel.openBrandPickerForSingle(meta) }
+                            } else null,
                             // Langt tryk starter kun multi-select hvor "Add (N)" faktisk tilføjer.
                             onLongClick = if (isBatchAddMode) {
                                 { viewModel.startSelectionWithItem(meta.exercise.id) }
@@ -163,7 +174,8 @@ fun ExerciseLibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSingleSelect: Boolean = false,
-    variantOf: String? = null
+    variantOf: String? = null,
+    onAddBrandVariant: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
@@ -221,7 +233,7 @@ fun ExerciseLibraryRow(
             Box {
                 RowTrailingIconButton(
                     onClick = { showRowMenu = true },
-                    icon = Icons.Default.MoreVert,
+                    icon = Lucide.EllipsisVertical,
                     contentDescription = "More options for ${meta.exercise.name}"
                 )
                 IronLogOverflowMenu(
@@ -244,6 +256,22 @@ fun ExerciseLibraryRow(
                             onToggleFavorite()
                         }
                     )
+                    if (onAddBrandVariant != null) {
+                        DropdownMenuItem(
+                            text = { Text("Add brand variant") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Lucide.Plus,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            onClick = {
+                                showRowMenu = false
+                                onAddBrandVariant()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Edit exercise") },
                         leadingIcon = {
@@ -336,29 +364,56 @@ internal fun variantGroupSubtitle(equipment: EquipmentType?, brandCount: Int, se
 
 private val FavoriteStarSize = 14.dp
 
-/** Keeps every exercise title flush-left by placing the favorite star after the title. */
+/** Indlejrer favoritstjernen inline, så ★ følger sidste ord ved linjeombrydning. */
 @Composable
 private fun ExerciseTitleWithFavorite(
     text: String,
     isFavorite: Boolean,
     fontWeight: FontWeight = FontWeight(650)
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        RowTitle(
-            text = text,
-            modifier = Modifier.weight(1f, fill = false),
-            fontWeight = fontWeight
-        )
-        if (isFavorite) {
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                Icons.Default.Star,
-                contentDescription = "Favorite",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(FavoriteStarSize)
-            )
+    val density = LocalDensity.current
+    val maxLines = if (density.fontScale >= 1.3f) 2 else 1
+    val annotatedTitle = remember(text, isFavorite) {
+        if (!isFavorite) buildAnnotatedString { append(text) }
+        else buildAnnotatedString {
+            append(text)
+            appendInlineContent("fav", " ")
         }
     }
+    val starTint = MaterialTheme.colorScheme.primary
+    val inlineContent = remember(isFavorite, starTint, density) {
+        if (!isFavorite) emptyMap()
+        else mapOf(
+            "fav" to InlineTextContent(
+                Placeholder(
+                    width = with(density) { (FavoriteStarSize + 4.dp).toSp() },
+                    height = with(density) { FavoriteStarSize.toSp() },
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                )
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(start = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Lucide.Star,
+                        contentDescription = "Favorite",
+                        tint = starTint,
+                        modifier = Modifier.size(FavoriteStarSize)
+                    )
+                }
+            }
+        )
+    }
+    Text(
+        text = annotatedTitle,
+        inlineContent = inlineContent,
+        style = MaterialTheme.typography.bodyLarge,
+        fontWeight = fontWeight,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /** Flad valgrække inde i `GroupedCardItem`: ingen indre 16dp-boks eller dobbelt ramme over divideren. */

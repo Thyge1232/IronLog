@@ -15,7 +15,9 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +32,10 @@ class EditExerciseNoticeTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val repository = mockk<ExerciseRepository>()
+    private val repository = mockk<ExerciseRepository>().apply {
+        every { observeDistinctBrands() } returns flowOf(emptyList())
+        coEvery { getExerciseUsageCount(any()) } returns 0
+    }
     private val exerciseDao = mockk<ExerciseDao>(relaxed = true)
     private val viewModel = EditExerciseViewModel(repository, SavedStateHandle(), exerciseDao)
 

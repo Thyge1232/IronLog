@@ -10,8 +10,11 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -33,6 +36,8 @@ class EditExerciseViewModelTest {
 
     @Before
     fun setUp() {
+        every { exerciseRepository.observeDistinctBrands() } returns flowOf(emptyList())
+        coEvery { exerciseRepository.getExerciseUsageCount(any()) } returns 0
         coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns emptyList()
         coEvery { exerciseDao.getCompletedSetCount(any()) } returns 0
         viewModel = EditExerciseViewModel(exerciseRepository, savedStateHandle, exerciseDao)
@@ -846,5 +851,68 @@ class EditExerciseViewModelTest {
         viewModel.consumeError()
 
         assertNull(viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `loading an existing exercise populates usageCount`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.getExerciseUsageCount(5L) } returns 3
+
+        viewModel.loadExercise(5L)
+
+        assertEquals(3, viewModel.uiState.value.usageCount)
+    }
+
+    @Test
+    fun `availableBrands updates from repository flow`() {
+        val brandsFlow = MutableStateFlow(listOf("Panatta"))
+        every { exerciseRepository.observeDistinctBrands() } returns brandsFlow
+        val vm = EditExerciseViewModel(exerciseRepository, SavedStateHandle(), exerciseDao)
+
+        assertEquals(listOf("Panatta"), vm.uiState.value.availableBrands)
+
+        brandsFlow.value = listOf("Panatta", "Watson")
+        assertEquals(listOf("Panatta", "Watson"), vm.uiState.value.availableBrands)
+    }
+
+    @Test
+    fun `barbell exercise defaults startingWeightKg to 20 when stored is 0 or cleared`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise().copy(
+            equipment = EquipmentType.BARBELL,
+            startingWeightKg = 0f
+        )
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(5L)
+
+        assertEquals("20", viewModel.uiState.value.startingWeightKg)
+
+        viewModel.setStartingWeight("")
+        viewModel.saveExercise()
+
+        assertEquals(20f, captured.captured.startingWeightKg, 0.01f)
+    }
+
+    @Test
+    fun `barbell exercise saves custom startingWeightKg such as 15`() {
+        viewModel.loadExercise(-1L)
+        viewModel.updateName("EZ Bar Curl")
+        viewModel.togglePrimary(MuscleGroup.BICEPS)
+        viewModel.setEquipment(EquipmentType.BARBELL)
+        viewModel.setStartingWeight("15")
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 11L
+
+        viewModel.saveExercise()
+
+        assertEquals(15f, captured.captured.startingWeightKg, 0.01f)
+    }
+
+    @Test
+    fun `switching equipment to barbell defaults startingWeightKg to 20`() {
+        viewModel.loadExercise(-1L)
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        assertEquals("20", viewModel.uiState.value.startingWeightKg)
     }
 }

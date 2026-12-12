@@ -8,16 +8,17 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
@@ -164,13 +165,18 @@ class EditExerciseScreenshotTest {
 
     @Test
     fun `edit exercise delete lives in the overflow`() {
-        val viewModel = render(dark = false)
+        val viewModel = render(dark = false, state = editState.copy(usageCount = 2))
 
         compose.onAllNodesWithText("Delete exercise").assertCountEquals(0)
 
-        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More options"))[0].performClick()
         compose.onAllNodesWithText("Delete exercise").assertCountEquals(1)
-        compose.onNodeWithText("Delete exercise").performClick()
+        compose.onAllNodes(hasText("Delete exercise"))[0].performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText("Delete exercise?")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Used in 2 programs.", substring = true)).assertCountEquals(1)
+        compose.onAllNodes(hasText("Delete"))[0].performClick()
 
         verify { viewModel.deleteExercise() }
     }
@@ -363,9 +369,63 @@ class EditExerciseScreenshotTest {
     fun `the brand picker offers Cybex`() {
         render(dark = false)
 
-        compose.onNodeWithText("Hammer Strength").performClick()
+        compose.onAllNodes(hasText("Hammer Strength"))[0].performClick()
 
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction())[1].performScrollToNode(androidx.compose.ui.test.hasText("Cybex"))
-        compose.onNodeWithText("Cybex").assertExists()
+        compose.onAllNodes(hasScrollAction())[1].performScrollToNode(hasText("Cybex"))
+        compose.onAllNodes(hasText("Cybex")).assertCountEquals(1)
+    }
+
+    @Test
+    fun `barbell exercise shows bar weight chips 10 12 15 20 25`() {
+        val viewModel = render(
+            dark = false,
+            state = editState.copy(equipment = EquipmentType.BARBELL, startingWeightKg = "20")
+        )
+
+        compose.onAllNodes(hasText("Bar weight (kg)")).assertCountEquals(1)
+        listOf("10", "12", "15", "20", "25").forEach { chip ->
+            compose.onAllNodes(hasText(chip)).assertCountEquals(1)
+        }
+        compose.onAllNodes(hasText("20"))[0].assertIsSelected()
+        compose.onAllNodes(hasText("15"))[0].performClick()
+
+        verify { viewModel.setStartingWeight("15") }
+    }
+
+    @Test
+    fun `user created brand Panatta is searchable in Choose brand and deduplicates presets`() {
+        val viewModel = render(
+            dark = false,
+            state = editState.copy(availableBrands = listOf("Panatta", "HAMMER_STRENGTH"))
+        )
+
+        compose.onAllNodes(hasText("Hammer Strength"))[0].performClick()
+        compose.waitForIdle()
+
+        // HAMMER_STRENGTH normalizes to Hammer Strength and deduplicates against preset Hammer Strength.
+        compose.onAllNodes(hasText("Hammer Strength")).assertCountEquals(2) // 1 in selector + 1 in sheet
+
+        // Search for Panatta in the Choose brand sheet.
+        compose.onAllNodes(hasSetTextAction()).last().performTextInput("pan")
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText("Panatta")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Cybex")).assertCountEquals(0)
+    }
+
+    @Test
+    fun `Choose brand offers Use query for unseen brand`() {
+        val viewModel = render(dark = false)
+
+        compose.onAllNodes(hasText("Hammer Strength"))[0].performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasSetTextAction()).last().performTextInput("Rogue")
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText("Use \"Rogue\"")).assertCountEquals(1)
+        compose.onAllNodes(hasText("Use \"Rogue\""))[0].performClick()
+
+        verify { viewModel.setBrand("Rogue") }
     }
 }

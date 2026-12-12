@@ -22,8 +22,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -871,5 +874,69 @@ class ExerciseLibraryViewModelTest {
                 ?.mapNotNull { it.exercise.brand }
                 .orEmpty()
             assertTrue("Cybex" in updatedBrands)
+        }
+
+    @Test
+    fun `openBrandPickerForSingle opens brand picker for 1-variant exercise with startAdding`() =
+        runTest(testDispatcher) {
+            val single = meta(10L, "Chest Press", muscle = MuscleGroup.CHEST, equipment = EquipmentType.MACHINE, brand = "Matrix")
+            setUp(listOf(single))
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            viewModel.openBrandPickerForSingle(single)
+            advanceUntilIdle()
+
+            val group = viewModel.activeBrandPickerGroup.value!!
+            assertEquals("Chest Press", group.name)
+            assertEquals(listOf(single), group.variants)
+            assertTrue(viewModel.uiState.value.brandPickerStartAdding)
+
+            viewModel.closeBrandPicker()
+            assertFalse(viewModel.uiState.value.brandPickerStartAdding)
+        }
+
+    @Test
+    fun `search debounce keeps previous items visible and isLoading false during 300ms window`() =
+        runTest {
+            val stdDispatcher = StandardTestDispatcher(testScheduler)
+            every { exerciseRepository.allExercisesWithPerformance } returns flowOf(
+                listOf(
+                    meta(1L, "Bench Press"),
+                    meta(2L, "Squat", muscle = MuscleGroup.QUADS)
+                )
+            )
+            coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns emptyList()
+            every { userPrefsRepository.getFavoriteExerciseIds() } returns flowOf(emptySet())
+            val vm = ExerciseLibraryViewModel(
+                exerciseRepository,
+                analyticsRepository,
+                trainingProgramRepository,
+                loggingRepository,
+                userPrefsRepository,
+                timeSource,
+                stdDispatcher,
+                stdDispatcher,
+                SavedStateHandle()
+            )
+            backgroundScope.launch(stdDispatcher) { vm.uiState.collect {} }
+            runCurrent()
+            advanceTimeBy(301)
+            runCurrent()
+            assertFalse(vm.uiState.value.isLoading)
+            assertEquals(2, vm.uiState.value.groupedExercises.values.flatten().size)
+
+            vm.onSearchQueryChanged("squat")
+            advanceTimeBy(150)
+            runCurrent()
+
+            // During the 300ms debounce, previous list remains visible with no loading skeleton flash.
+            assertFalse(vm.uiState.value.isLoading)
+            assertEquals(2, vm.uiState.value.groupedExercises.values.flatten().size)
+
+            advanceTimeBy(200)
+            runCurrent()
+            assertFalse(vm.uiState.value.isLoading)
+            assertEquals(1, vm.uiState.value.groupedExercises.values.flatten().size)
         }
 }

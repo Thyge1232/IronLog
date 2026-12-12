@@ -70,4 +70,7 @@ class ExerciseRepository @Inject constructor(
     suspend fun restoreExercise(id: Long) {
         exerciseDao.restoreExercise(id)
     }
+
+    fun observeDistinctBrands(): Flow<List<String>> =
+        exerciseDao.observeDistinctBrands().distinctUntilChanged()
 }
