@@ -55,6 +55,7 @@ fun Modifier.adaptiveMaxWidth(maxWidth: Dp = SingleColumnMaxWidth): Modifier =
         .fillMaxWidth()
         .wrapContentWidth(Alignment.CenterHorizontally)
         .widthIn(max = maxWidth)
+        .fillMaxWidth()
 
 @Composable
 internal fun IronLogNavigationRail(
