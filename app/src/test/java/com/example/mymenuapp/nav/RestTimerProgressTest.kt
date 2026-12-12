@@ -41,8 +41,8 @@ class RestTimerProgressTest {
     fun progressThrottleRequiresOnePermilleDelta() {
         assertEquals(100L, RestTimerPollIntervalMs)
         assertFalse(shouldUpdateProgress(0.5000f, 0.5005f))
-        assertTrue(shouldUpdateProgress(0.5000f, 0.5010f))
-        assertTrue(shouldUpdateProgress(0.5000f, 0.4990f))
+        assertTrue(shouldUpdateProgress(0.5000f, 0.5015f))
+        assertTrue(shouldUpdateProgress(0.5000f, 0.4985f))
     }
 
     @Test

@@ -1,5 +1,4 @@
 # ICON-lucide-only ratchet — faldende antal er grønt; loftet sænkes af designRules, ny fil har baseline 0.
-nav/BottomNavDestination.kt:8
 nav/IronLogTopBars.kt:3
 ui/components/ExerciseFilterBar.kt:4
 ui/screens/analytics/AiExportScreen.kt:3

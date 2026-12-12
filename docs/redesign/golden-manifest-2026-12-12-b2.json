@@ -1,0 +1,44 @@
+{
+  "wave": "Bølge 2",
+  "total_screenshots_in_repo": 361,
+  "total_modified": 24,
+  "total_new": 5,
+  "total_deleted": 2,
+  "modified_files": [
+    "k1-resttimer-dark.png",
+    "k1-resttimer-light.png",
+    "log-rest-timer-presets-dark.png",
+    "log-rest-timer-presets-light.png",
+    "nav-bottom-dark.png",
+    "nav-bottom-light.png",
+    "nav-bottom-none-dark.png",
+    "nav-bottom-none-light.png",
+    "shell-progress-2x-dark.png",
+    "shell-progress-2x-light.png",
+    "shell-progress-empty-2x-dark.png",
+    "shell-progress-empty-2x-light.png",
+    "shell-progress-empty-inset80-dark.png",
+    "shell-progress-empty-inset80-light.png",
+    "shell-progress-empty-large-font-dark.png",
+    "shell-progress-empty-large-font-light.png",
+    "shell-progress-inset80-dark.png",
+    "shell-progress-inset80-light.png",
+    "shell-rest-bar-running-2x-dark.png",
+    "shell-rest-bar-running-2x-light.png",
+    "shell-rest-bar-running-dark.png",
+    "shell-rest-bar-running-light.png",
+    "shell-today-2x-dark.png",
+    "shell-today-2x-light.png"
+  ],
+  "new_files": [
+    "log-rest-timer-custom-light.png",
+    "shell-rest-bar-done-2x-dark.png",
+    "shell-rest-bar-done-2x-light.png",
+    "shell-today-active-nav-dark.png",
+    "shell-today-active-nav-light.png"
+  ],
+  "deleted_files": [
+    "shell-finish-bar-armed-dark.png",
+    "shell-finish-bar-armed-light.png"
+  ]
+}
