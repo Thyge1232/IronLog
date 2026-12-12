@@ -5,8 +5,15 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import androidx.compose.animation.core.AnimationConstants
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -68,3 +75,58 @@ fun motionEnabled(): Boolean {
     if (LocalInspectionMode.current) return false
     return LocalMotionEnabled.current ?: (readAnimatorDurationScale(LocalContext.current) > 0f)
 }
+
+/** Returnerer [millis] når motion er aktivt, ellers `0` ved reduceret bevægelse. */
+internal fun motionDurationMillis(millis: Int, enabled: Boolean): Int =
+    if (enabled) millis.coerceAtLeast(0) else 0
+
+/** Returnerer [millis] når [motionEnabled] er sand, ellers `0` ms. */
+@Composable
+fun motionDurationMillis(millis: Int): Int =
+    motionDurationMillis(millis = millis, enabled = motionEnabled())
+
+/** Tween der falder tilbage til `snap()` (0 ms) når bevægelse er slået fra. */
+internal fun <T> motionTween(
+    durationMillis: Int = AnimationConstants.DefaultDurationMillis,
+    delayMillis: Int = 0,
+    easing: Easing = FastOutSlowInEasing,
+    enabled: Boolean
+): FiniteAnimationSpec<T> =
+    if (enabled) tween(durationMillis = durationMillis, delayMillis = delayMillis, easing = easing)
+    else snap()
+
+/** Tween der automatisk følger [motionEnabled] og falder tilbage til `snap()` (0 ms). */
+@Composable
+fun <T> motionTween(
+    durationMillis: Int = AnimationConstants.DefaultDurationMillis,
+    delayMillis: Int = 0,
+    easing: Easing = FastOutSlowInEasing
+): FiniteAnimationSpec<T> = motionTween(
+    durationMillis = durationMillis,
+    delayMillis = delayMillis,
+    easing = easing,
+    enabled = motionEnabled()
+)
+
+/** Spring der falder tilbage til `snap()` (0 ms) når bevægelse er slået fra. */
+internal fun <T> motionSpring(
+    dampingRatio: Float = Spring.DampingRatioNoBouncy,
+    stiffness: Float = Spring.StiffnessMedium,
+    visibilityThreshold: T? = null,
+    enabled: Boolean
+): FiniteAnimationSpec<T> =
+    if (enabled) spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = visibilityThreshold)
+    else snap()
+
+/** Spring der automatisk følger [motionEnabled] og falder tilbage til `snap()` (0 ms). */
+@Composable
+fun <T> motionSpring(
+    dampingRatio: Float = Spring.DampingRatioNoBouncy,
+    stiffness: Float = Spring.StiffnessMedium,
+    visibilityThreshold: T? = null
+): FiniteAnimationSpec<T> = motionSpring(
+    dampingRatio = dampingRatio,
+    stiffness = stiffness,
+    visibilityThreshold = visibilityThreshold,
+    enabled = motionEnabled()
+)

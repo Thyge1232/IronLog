@@ -56,8 +56,7 @@ val designRules = listOf(
         exemptPaths = listOf(
             "ui/components/IronLogConfirmDialog.kt",
             "ui/components/IronLogDialogs.kt"
-        ),
-        baseline = "design-rules-dialog-baseline.txt"
+        )
     ),
     DesignRule(
         id = "SNACKBAR-ironlog-only",
@@ -83,8 +82,7 @@ val designRules = listOf(
         why = "Material Icons outside Lucide fragment stroke weight and icon vocabulary; migrate " +
             "to Lucide icons.",
         pattern = Regex("""androidx\.compose\.material\.icons"""),
-        exemptPaths = emptyList(),
-        baseline = "design-rules-icon-baseline.txt"
+        exemptPaths = emptyList()
     )
 )
 

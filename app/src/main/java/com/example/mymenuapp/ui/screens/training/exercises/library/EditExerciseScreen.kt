@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,7 +36,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,11 +66,11 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.ui.components.IronLogChoiceDialog
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -84,8 +82,6 @@ import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardDefaultBorder
-import com.example.mymenuapp.ui.theme.DialogContainer
-import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.GroupShape
 import com.example.mymenuapp.ui.theme.PickerRowShape
 import com.example.mymenuapp.ui.theme.PillShape
@@ -236,12 +232,14 @@ fun EditExerciseScreen(
                 "Save as new leaves them on the old one."
         }
         // Tre synlige valg: "Save as new" må ikke være den skjulte dismiss (UX-026).
-        BrandChangeDialog(
+        IronLogChoiceDialog(
             title = "Change $changeKind?",
             body = setHistoryCopy,
-            onUpdateExisting = { viewModel.saveExercise(renameConfirmed = true) },
-            onSaveAsNew = { viewModel.saveExercise(asNew = true) },
-            onCancel = { viewModel.dismissBrandChange() }
+            primaryLabel = "Update existing",
+            onPrimary = { viewModel.saveExercise(renameConfirmed = true) },
+            secondaryLabel = "Save as new",
+            onSecondary = { viewModel.saveExercise(asNew = true) },
+            onDismiss = { viewModel.dismissBrandChange() }
         )
     }
 
@@ -570,70 +568,6 @@ fun EditExerciseScreen(
 /** Sandt når editoren blev åbnet fra biblioteket, som så kan vise Undo efter pop (DS-012). */
 private fun NavController.previousIsExerciseLibrary(): Boolean =
     previousBackStackEntry?.destination?.hasRoute(Screen.ExerciseLibrary::class) == true
-
-/** Bekræftelse før et navn-/udstyrs-/brandskift på en øvelse med historik; tre valg, ingen skjult handling. */
-@Composable
-private fun BrandChangeDialog(
-    title: String,
-    body: String,
-    onUpdateExisting: () -> Unit,
-    onSaveAsNew: () -> Unit,
-    onCancel: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    AlertDialog(
-        onDismissRequest = onCancel,
-        shape = DialogShape,
-        containerColor = DialogContainer,
-        title = {
-            Text(
-                text = title,
-                fontWeight = FontWeight(650),
-                modifier = Modifier.semantics { heading() }
-            )
-        },
-        text = { Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        confirmButton = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IronLogPrimaryButton(
-                    text = "Update existing",
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        onUpdateExisting()
-                    },
-                    height = SecondaryActionHeight,
-                    shape = PillShape,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                IronLogSecondaryButton(
-                    text = "Save as new",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onSaveAsNew()
-                    },
-                    height = SecondaryActionHeight,
-                    shape = PillShape,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                TextButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onCancel()
-                    },
-                    shape = PillShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("Cancel")
-                }
-            }
-        }
-    )
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

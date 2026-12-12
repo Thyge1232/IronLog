@@ -85,6 +85,7 @@ internal fun IronLogSheetHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    // design-rules:allow GRID-4dp — 2dp tight sheet title-to-subtitle gap
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }

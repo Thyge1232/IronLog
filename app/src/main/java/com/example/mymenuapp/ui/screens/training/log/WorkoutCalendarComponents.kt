@@ -582,7 +582,7 @@ fun TemplatePickerBottomSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
-                                    .padding(vertical = 2.dp)
+                                    .padding(vertical = 4.dp)
                                     .semantics { contentDescription = "Import ${day.name} from ${program.name}" },
                                 shape = MaterialTheme.shapes.medium,
                                 color = Color.Transparent

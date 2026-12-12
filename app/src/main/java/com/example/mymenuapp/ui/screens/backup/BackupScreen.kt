@@ -23,9 +23,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -100,6 +97,8 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.History
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.TriangleAlert
@@ -375,7 +374,7 @@ fun BackupScreen(
             )
 
             BackupCard(
-                icon = Icons.Default.History,
+                icon = Lucide.History,
                 iconBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
                 iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 title = "Restore",
@@ -983,7 +982,7 @@ private fun BackupAutomationCard(
                         thumbContent = if (autoBackupAfterWorkout) {
                             {
                                 Icon(
-                                    Icons.Default.Check,
+                                    Lucide.Check,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp)

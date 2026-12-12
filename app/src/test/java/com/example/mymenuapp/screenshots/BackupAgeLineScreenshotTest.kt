@@ -67,6 +67,7 @@ class BackupAgeLineScreenshotTest {
             label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // design-rules:allow GRID-4dp — 2dp golden fixture label-to-line gap
             modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
         )
         BackupAgeLine(lastBackupAt = lastBackupAt, onBackup = {}, nowMillis = now)

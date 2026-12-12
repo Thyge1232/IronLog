@@ -329,6 +329,7 @@ internal fun SheetGroupLabel(text: String) {
 internal fun SheetContextLines(vararg lines: String?) {
     val visible = lines.filterNotNull().filter { it.isNotBlank() }
     if (visible.isEmpty()) return
+    // design-rules:allow GRID-4dp — 2dp tight context-line spacing
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         visible.forEach { line ->
             Text(

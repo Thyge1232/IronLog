@@ -181,7 +181,7 @@ fun ExerciseListSkeleton(
                 liveRegion = LiveRegionMode.Polite
                 contentDescription = "Loading exercises"
             },
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         repeat(groups) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
