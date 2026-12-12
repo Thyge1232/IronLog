@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -155,7 +156,7 @@ internal fun ProgressContent(
     onConsumeBodyweightConfirmation: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    var showCustomRangeSheet by remember { mutableStateOf(false) }
+    var showCustomRangeSheet by rememberSaveable { mutableStateOf(false) }
     val confirmation = uiState.bodyweightConfirmation
     LaunchedEffect(confirmation) {
         if (confirmation != null) {

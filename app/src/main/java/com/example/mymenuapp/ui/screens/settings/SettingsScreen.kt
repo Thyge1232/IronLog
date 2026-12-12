@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -428,6 +429,8 @@ private fun RestNotificationsWarningRow(
             onClick = onTurnOn,
             height = SecondaryActionHeight,
             shape = PillShape,
+            border = BorderStroke(1.dp, palette.base),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.onTint),
             contentPadding = PaddingValues(horizontal = 12.dp)
         )
     }
