@@ -40,7 +40,7 @@ fun IronLogScreenHeader(
     subtitle: String? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     titleStyle: TextStyle =
-        if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall,
+        if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayMedium,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
@@ -92,7 +92,7 @@ fun IronLogScreenHeader(
 fun IronLogRootHeader(
     title: String,
     modifier: Modifier = Modifier,
-    titleStyle: TextStyle = MaterialTheme.typography.displaySmall,
+    titleStyle: TextStyle = MaterialTheme.typography.displayMedium,
     onBack: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}

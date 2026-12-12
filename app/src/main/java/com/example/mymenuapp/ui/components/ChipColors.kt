@@ -21,24 +21,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.foundation.text.TextAutoSize
 import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorMeta
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
@@ -215,9 +224,63 @@ internal fun <T> PeriodChips(
 }
 
 private val SegmentedTrackPadding = 4.dp
-private val SegmentedPillMinHeight = 32.dp
+private val SegmentedGap = 4.dp
+private val SegmentedItemHorizontalPadding = 8.dp
+private val SegmentedPillMinHeight = 40.dp
+private const val SegmentFontStepSp = 0.25f
 
-/** Kompakt 40dp segmenteret vælger (UX-16 / #144.2) med flydende aktiv pille i høj kontrast. */
+@Composable
+private fun rememberSharedSegmentFontSize(
+    labels: List<String>,
+    trackWidthPx: Int,
+    equalWidth: Boolean,
+    baseStyle: TextStyle,
+    minFontSize: TextUnit
+): TextUnit {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val measureStyle = remember(baseStyle) { baseStyle.copy(fontWeight = FontWeight(650)) }
+    return remember(labels, trackWidthPx, equalWidth, measureStyle, minFontSize, density) {
+        if (labels.isEmpty() || trackWidthPx <= 0) return@remember baseStyle.fontSize
+        val maxSp = baseStyle.fontSize.value
+        val minSp = minFontSize.value.coerceAtMost(maxSp)
+        val overheadPx = with(density) {
+            (SegmentedTrackPadding * 2 + SegmentedGap * (labels.size - 1)).roundToPx()
+        }
+        val itemPaddingPx = with(density) { (SegmentedItemHorizontalPadding * 2).roundToPx() }
+        var candidate = maxSp
+        while (candidate > minSp) {
+            val candidateStyle = measureStyle.copy(fontSize = candidate.sp)
+            val fits = if (equalWidth) {
+                val perSegmentPx = (((trackWidthPx - overheadPx).coerceAtLeast(0)) / labels.size - itemPaddingPx)
+                    .coerceAtLeast(0)
+                labels.all { text ->
+                    textMeasurer.measure(
+                        text = text,
+                        style = candidateStyle,
+                        maxLines = 1,
+                        softWrap = false
+                    ).size.width <= perSegmentPx
+                }
+            } else {
+                val totalAvailPx = (trackWidthPx - overheadPx - itemPaddingPx * labels.size).coerceAtLeast(0)
+                labels.sumOf { text ->
+                    textMeasurer.measure(
+                        text = text,
+                        style = candidateStyle,
+                        maxLines = 1,
+                        softWrap = false
+                    ).size.width
+                } <= totalAvailPx
+            }
+            if (fits) return@remember candidate.sp
+            candidate = (candidate - SegmentFontStepSp).coerceAtLeast(minSp)
+        }
+        minSp.sp
+    }
+}
+
+/** 48dp segmenteret vælger (UX-16 / #144.2) med fælles skriftstørrelse på tværs af segmenter (QA2-08). */
 @Composable
 internal fun <T> IronLogSegmentedControl(
     items: List<T>,
@@ -227,26 +290,38 @@ internal fun <T> IronLogSegmentedControl(
     modifier: Modifier = Modifier,
     equalWidth: Boolean = true,
     enabled: Boolean = true,
-    minHeight: Dp = ChipMinHeight
+    minHeight: Dp = SecondaryActionHeight
 ) {
     val haptic = LocalHapticFeedback.current
     val trackColor = SegmentedTrackContainer
     val activePillColor = SegmentedActivePill
     val activeBorderColor = MaterialTheme.colorScheme.outlineVariant
-    val pillMinHeight = (minHeight - SegmentedTrackPadding * 2).coerceAtLeast(SegmentedPillMinHeight)
+    val effectiveMinHeight = minHeight.coerceAtLeast(SecondaryActionHeight)
+    val pillMinHeight = (effectiveMinHeight - SegmentedTrackPadding * 2).coerceAtLeast(SegmentedPillMinHeight)
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+    val labels = items.map(label)
+    val baseStyle = MaterialTheme.typography.labelLarge
+    val sharedSegmentFontSize = rememberSharedSegmentFontSize(
+        labels = labels,
+        trackWidthPx = trackWidthPx,
+        equalWidth = equalWidth,
+        baseStyle = baseStyle,
+        minFontSize = IronLogAutoSizeFloorMeta
+    )
 
     Row(
         modifier = modifier
-            .heightIn(min = minHeight)
+            .heightIn(min = effectiveMinHeight)
             .clip(PillShape)
             .background(trackColor, PillShape)
             .border(1.dp, activeBorderColor, PillShape)
+            .onSizeChanged { trackWidthPx = it.width }
             .padding(SegmentedTrackPadding)
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(SegmentedGap)
     ) {
-        items.forEach { item ->
+        items.forEachIndexed { index, item ->
             val isSelected = item == selected
             val segmentModifier = if (equalWidth) Modifier.weight(1f) else Modifier
             Box(
@@ -269,12 +344,13 @@ internal fun <T> IronLogSegmentedControl(
                             }
                         }
                     )
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = SegmentedItemHorizontalPadding, vertical = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = label(item),
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    text = labels[index],
+                    style = baseStyle.copy(
+                        fontSize = sharedSegmentFontSize,
                         fontWeight = if (isSelected) FontWeight(650) else FontWeight(500)
                     ),
                     color = if (isSelected) {
@@ -283,11 +359,7 @@ internal fun <T> IronLogSegmentedControl(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     maxLines = 1,
-                    softWrap = false,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = IronLogAutoSizeFloorMeta,
-                        maxFontSize = MaterialTheme.typography.labelLarge.fontSize
-                    )
+                    softWrap = false
                 )
             }
         }

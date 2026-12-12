@@ -15,11 +15,16 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.example.mymenuapp.ui.theme.CardContainer
+import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import org.junit.Assert.assertEquals
@@ -320,6 +325,45 @@ class IndustrialStepperTest {
         val buttonBounds = compose.onNodeWithContentDescription("Increase Step").getUnclippedBoundsInRoot()
         val gap = buttonBounds.top - labelBounds.bottom
         assertTrue("afstand mellem label og cirkel skal vaere mindst 8dp, var $gap", gap >= 8.dp)
+    }
+
+    @Test
+    fun `standalone stepper i lyst tema bruger surfaceContainerHigh og ControlOutline med mindst 3 til 1 kontrast`() {
+        var container = Color.Unspecified
+        var borderColor: Color? = null
+        var lightScheme: ColorScheme? = null
+        var cardSurface = Color.Unspecified
+        var clicked = 0
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                lightScheme = MaterialTheme.colorScheme
+                cardSurface = CardContainer
+                container = industrialStepperButtonContainer(enabled = true, standalone = true)
+                borderColor = industrialStepperButtonBorder(enabled = true, standalone = true)
+                    ?.brush?.let { ControlOutline }
+                IndustrialStepperButton(
+                    icon = Lucide.Plus,
+                    onClick = { clicked++ },
+                    label = "Standalone increase",
+                    standalone = true
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        val scheme = requireNotNull(lightScheme)
+        assertEquals(scheme.surfaceContainerHigh, container)
+        assertNotEquals(scheme.surfaceBright, container)
+        val outline = requireNotNull(borderColor)
+        assertTrue(contrast(outline, cardSurface) >= 3.0)
+        assertTrue(contrast(outline, scheme.surfaceContainerHighest) >= 3.0)
+
+        compose.onNodeWithContentDescription("Standalone increase")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        compose.waitForIdle()
+        assertEquals(1, clicked)
     }
 }
 

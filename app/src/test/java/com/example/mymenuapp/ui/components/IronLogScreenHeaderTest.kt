@@ -1,14 +1,17 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -115,5 +118,38 @@ class IronLogScreenHeaderTest {
 
         compose.onNodeWithText("Today").assertIsDisplayed()
         compose.onNodeWithText("Upper Lower · Block 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun `full and root headers default to displayMedium 32sp while compact uses titleLarge`() {
+        var displayMediumSp = 0f
+        var titleLargeSp = 0f
+        compose.setContent {
+            IronLogTheme {
+                displayMediumSp = MaterialTheme.typography.displayMedium.fontSize.value
+                titleLargeSp = MaterialTheme.typography.titleLarge.fontSize.value
+                Column {
+                    IronLogRootHeader(title = "Root")
+                    IronLogScreenHeader(title = "Full")
+                    IronLogScreenHeader(title = "Compact", compact = true)
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(32f, displayMediumSp, 0.01f)
+        assertEquals(displayMediumSp, fontSizeOf("Root"), 0.01f)
+        assertEquals(displayMediumSp, fontSizeOf("Full"), 0.01f)
+        assertEquals(titleLargeSp, fontSizeOf("Compact"), 0.01f)
+    }
+
+    private fun fontSizeOf(text: String): Float {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(text)
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(results)
+        return results.first().layoutInput.style.fontSize.value
     }
 }

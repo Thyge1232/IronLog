@@ -34,8 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -60,6 +62,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.InputShape
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -73,22 +76,44 @@ import com.example.mymenuapp.ui.theme.SheetShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
+@OptIn(ExperimentalMaterial3Api::class)
+internal object IronLogModalDefaults {
+    val confirmAllChanges: (SheetValue) -> Boolean = { true }
+
+    @Composable
+    fun rememberSheetState(
+        skipPartiallyExpanded: Boolean = true,
+        confirmValueChange: (SheetValue) -> Boolean = confirmAllChanges
+    ): SheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = skipPartiallyExpanded,
+        confirmValueChange = confirmValueChange
+    )
+}
+
 /** Fælles sheet-skal: header og sticky footer uden for det scrollbare indhold. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun IronLogBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    confirmValueChange: (SheetValue) -> Boolean = IronLogModalDefaults.confirmAllChanges,
+    sheetState: SheetState = IronLogModalDefaults.rememberSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = confirmValueChange
+    ),
+    properties: ModalBottomSheetProperties = ModalBottomSheetProperties(),
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val sheetContainer = SheetContainer
     ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = {
+            if (confirmValueChange(SheetValue.Hidden)) onDismissRequest()
+        },
         modifier = modifier,
         sheetState = sheetState,
+        properties = properties,
         shape = SheetShape,
         containerColor = sheetContainer,
         scrimColor = SheetScrim,
@@ -242,14 +267,51 @@ internal fun IronLogSelectableRow(
                 )
             }
         }
-        if (selected && showTrailingCheck) {
+        if (showTrailingCheck) {
             Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Lucide.Check,
-                contentDescription = null,
-                tint = colors.onSecondaryContainer,
-                modifier = Modifier.size(20.dp)
-            )
+            SelectableRowIndicator(selected = selected, role = role)
+        }
+    }
+}
+
+@Composable
+private fun SelectableRowIndicator(selected: Boolean, role: Role) {
+    val colors = MaterialTheme.colorScheme
+    if (role == Role.Checkbox) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(InputShape)
+                .then(
+                    if (selected) Modifier.background(colors.primary)
+                    else Modifier.border(2.dp, colors.outline, InputShape)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .border(2.dp, if (selected) colors.primary else colors.outline, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary)
+                )
+            }
         }
     }
 }

@@ -44,6 +44,8 @@ import com.composables.icons.lucide.Delete
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.ui.theme.ActionShape
+import com.example.mymenuapp.ui.theme.IronLogNumpadDigit
+import com.example.mymenuapp.ui.theme.IronLogTimerValue
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -65,7 +67,7 @@ val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 4 + 32.dp
 /** LX25/UX-03: kompakt 1-linjes echo-stribe (~44dp ved 1.0x), skalerer med fontScale. */
 val NumpadEchoHeight: Dp
     @Composable get() = with(LocalDensity.current) {
-        MaterialTheme.typography.displayLarge.lineHeight.toDp()
+        IronLogTimerValue.lineHeight.toDp()
     } + 4.dp
 
 @Immutable
@@ -214,7 +216,7 @@ private fun NumpadEchoValueText(
     echoValue: String?,
     modifier: Modifier = Modifier
 ) {
-    val maxFontSize = MaterialTheme.typography.displayLarge.fontSize
+    val maxFontSize = IronLogTimerValue.fontSize
     val rawFloor = ironLogScaleIndependentFloor(
         floorDp = MaterialTheme.typography.headlineSmall.fontSize.value,
         max = maxFontSize
@@ -225,7 +227,7 @@ private fun NumpadEchoValueText(
         // Em dash when nothing is typed, so the strip keeps its height under the thumb.
         text = echoValue?.ifEmpty { "—" } ?: "—",
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.displayLarge,
+        style = IronLogTimerValue,
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         softWrap = false,
@@ -486,9 +488,9 @@ private fun NumpadButton(
     val haptic = LocalHapticFeedback.current
     val textStyle = when (role) {
         NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE ->
-            MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.SemiBold)
+            IronLogNumpadDigit.copy(fontWeight = FontWeight(650))
 
-        else -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+        else -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650))
     }
 
     Surface(

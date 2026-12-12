@@ -20,12 +20,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 @Composable
-internal fun industrialSectionCardColor(): Color = MaterialTheme.colorScheme.surfaceContainer
+internal fun industrialSectionCardColor(): Color = CardContainer
 
 @Composable
 internal fun IndustrialSectionCard(
