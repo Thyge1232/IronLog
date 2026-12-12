@@ -96,7 +96,7 @@ class ProgramBuilderViewModel @Inject constructor(
     private val undoManager = ProgramBuilderUndo(_uiState)
     override val canUndo: StateFlow<Boolean> = undoManager.canUndo
 
-    private val persistence = ProgramBuilderPersistence(
+    private val persistence: ProgramBuilderPersistence = ProgramBuilderPersistence(
         json = json,
         repository = repository,
         exerciseRepository = exerciseRepository,
@@ -119,7 +119,7 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     )
 
-    private val slotActions = ProgramBuilderSlotActions(
+    private val slotActions: ProgramBuilderSlotActions = ProgramBuilderSlotActions(
         json = json,
         exerciseRepository = exerciseRepository,
         userPrefsRepository = userPrefsRepository,
@@ -133,7 +133,7 @@ class ProgramBuilderViewModel @Inject constructor(
         commitActiveInput = { numpad.commitActiveInput() }
     )
 
-    private val dayActions = ProgramBuilderDayActions(
+    private val dayActions: ProgramBuilderDayActions = ProgramBuilderDayActions(
         json = json,
         exerciseRepository = exerciseRepository,
         scope = viewModelScope,
@@ -146,7 +146,7 @@ class ProgramBuilderViewModel @Inject constructor(
         commitActiveInput = { numpad.commitActiveInput() }
     )
 
-    private val editHost = object : ProgramBuilderEditHost {
+    private val editHost: ProgramBuilderEditHost = object : ProgramBuilderEditHost {
         override fun pushUndo() = undoManager.pushUndo()
         override fun finalizeUndo() = undoManager.finalizeUndo()
         override fun triggerAutoSave() = persistence.triggerAutoSave()
@@ -161,12 +161,12 @@ class ProgramBuilderViewModel @Inject constructor(
         ) = slotActions.updateExerciseSlot(dayId, slotId, autoSave, update)
     }
 
-    private val numpad = ProgramBuilderNumpad(
+    private val numpad: ProgramBuilderNumpad = ProgramBuilderNumpad(
         _uiState, _pendingRpeCustom, _invalidInputEvent, viewModelScope, json, editHost
     )
-    private val presets = ProgramBuilderPresets(_uiState, json, editHost)
+    private val presets: ProgramBuilderPresets = ProgramBuilderPresets(_uiState, json, editHost)
 
-    private val cockpitBridge = ProgramBuilderCockpitBridge(
+    private val cockpitBridge: ProgramBuilderCockpitBridge = ProgramBuilderCockpitBridge(
         json = json,
         targetRepository = targetRepository,
         userPrefsRepository = userPrefsRepository,
