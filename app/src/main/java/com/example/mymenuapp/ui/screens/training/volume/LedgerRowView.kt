@@ -53,6 +53,7 @@ import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -84,7 +85,7 @@ internal fun LedgerTile(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(content = content)
@@ -205,7 +206,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     // A11Y-012: båndgrænsen er en 2 dp tick i outline, ikke den 30 % zone alene.
     val bandEdge = MaterialTheme.colorScheme.outline
     val tick = MaterialTheme.colorScheme.onSurface
-    val tickOnFill = MaterialTheme.colorScheme.surfaceContainer
+    val tickOnFill = CardContainer
     val fillPath = remember { Path() }
 
     Canvas(

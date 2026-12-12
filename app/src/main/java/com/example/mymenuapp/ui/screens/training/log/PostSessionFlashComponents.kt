@@ -55,6 +55,7 @@ import com.example.mymenuapp.ui.components.formatSetSummary
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CardShape
@@ -357,7 +358,7 @@ internal fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
             haptic.perform(TouchRole.TICK)
             onClick()
         },
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         shape = CardShape,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
             null

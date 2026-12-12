@@ -56,6 +56,7 @@ import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.screens.backup.backupSummaryLabel
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
@@ -307,7 +308,7 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(content = content)

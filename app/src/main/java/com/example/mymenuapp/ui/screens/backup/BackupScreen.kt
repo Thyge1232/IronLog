@@ -70,6 +70,7 @@ import com.example.mymenuapp.ui.screens.training.log.BackupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAgeDays
 import com.example.mymenuapp.ui.screens.training.log.backupStatusColor
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -529,7 +530,7 @@ private fun BackupCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(

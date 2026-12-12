@@ -86,6 +86,8 @@ import com.example.mymenuapp.ui.components.formatSetSummary
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
+import com.example.mymenuapp.ui.theme.CardContainer
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.HighlightAlpha
@@ -279,11 +281,12 @@ fun ExerciseGridCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
+        border = CardDefaultBorder,
         shadowElevation = CardShadowElevation,
         color = if (isDragging) MaterialTheme.colorScheme.primaryContainer
         else if (showRowMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-            .compositeOver(MaterialTheme.colorScheme.surfaceContainer)
-        else MaterialTheme.colorScheme.surfaceContainer
+            .compositeOver(CardContainer)
+        else CardContainer
     ) {
         Column {
             Row(

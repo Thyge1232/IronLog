@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
@@ -110,7 +111,7 @@ internal fun BottomNavBar(
         }
         val isDark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
         val hairlineColor = CardHairline
-        val navSurface = MaterialTheme.colorScheme.surfaceContainer
+        val navSurface = CardContainer
         val selectedIconColor = if (isDark) MaterialTheme.colorScheme.onPrimaryContainer else navigationBlue
         val selectedTextColor = if (isDark) MaterialTheme.colorScheme.primary else navigationBlue
         val indicatorColor = if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer

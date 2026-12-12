@@ -62,8 +62,10 @@ import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.theme.CardContainer
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -283,7 +285,7 @@ internal fun KpiTile(
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = CardContainer,
         border = if (isDark) null else BorderStroke(1.dp, CardHairline),
         shadowElevation = CardShadowElevation
     ) {
@@ -378,11 +380,11 @@ private fun KpiValueText(
     } else {
         value
     }
-    val maxValueSize = MaterialTheme.typography.displayMedium.fontSize
+    val maxValueSize = IronLogHeroValue.fontSize
     val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
     Text(
         text = displayed,
-        style = MaterialTheme.typography.displayMedium,
+        style = IronLogHeroValue,
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = minValueSize, maxFontSize = maxValueSize),
