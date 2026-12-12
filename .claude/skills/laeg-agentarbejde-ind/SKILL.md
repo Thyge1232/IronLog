@@ -19,7 +19,7 @@ En builders aflevering er en påstand. Alle grundregler (frisk reviewer, disjunk
 2. Luk tilhørende poster i `docs/redesign/implementation_log.md` og `owner_decisions.md` (`[LUKKET <dato> — <hash>; <tal>]`).
 3. **Kør compile + design-gate først** (hurtig fejlfangst):
    `.\gradlew.bat compileDebugUnitTestKotlin designRules`
-   (inkl. evt. målrettede `--tests <Klasse>` fra reviewernes `KRÆVER GRADLE`).
+   (inkl. evt. målrettede `--tests <Klasse>` fra reviewernes `KRÆVER GRADLE` samt hurtige kontrakttests som `--tests "*.ScreenHeaderAdoptionTest" --tests "*.LucideIconAdoptionTest"` når headers/ikoner røres).
 4. **Kør derefter den fulde port i ét kald:**
    `.\gradlew.bat testDebugUnitTest assembleDebug verifyDesign printTestCount --continue`
    (`verifyDesign` indeholder `verifyRoborazziDebug`, `designRules`, `checkAgentRulesSync` og `checkDesignSync` — kør den aldrig dobbelt).

@@ -3,4 +3,4 @@ description: Evaluér en arbejdsdag eller en runde i projektet — hvad i workfl
 ---
 
 Læs og følg `.agents/skills/retro/SKILL.md` punkt for punkt (§§1–6).
-Husk i IronLog: regelfilens SSOT er `AGENTS.md` (hvorefter `bash tools/sync-agent-rules.sh` synkroniserer `CLAUDE.md` og `GEMINI.md`).
+Husk i IronLog: `AGENTS.md` er eneste regelfil (`CLAUDE.md` og `GEMINI.md` er forbudte dubletter), og `.agents/skills/` er SSOT — kør `"C:\Program Files\Git\bin\bash.exe" tools/sync-agent-rules.sh` + `--check` efter enhver skill-rettelse.

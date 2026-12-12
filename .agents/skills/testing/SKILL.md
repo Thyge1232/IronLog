@@ -27,6 +27,7 @@ Stub hver `Flow`, som ViewModellens `init{}` kollekterer — en manglende stub f
 - Formaterede tal: sæt default-locale til `da-DK` i `try/finally` og assert at komma-formen ikke optræder (`AGENTS.md` §4).
 - Ændr aldrig produktionskode blot for at få en test grøn; afslører testen en uafklaret produktbeslutning, skriv det under `Usikkerheder`.
 - Android-stubs (`isReturnDefaultValues = true`, `app/build.gradle.kts:74`): getters på fx `Intent` returnerer `null` i JVM-tests; verificér setteren med `mockkConstructor` + `unmockkConstructor` i `finally`.
+- Multi-pane (`>= 720.dp`) & sealed state: i 2-pane optræder samme øvelsesnavn ofte i begge panes (fx `ProgramBuilder` + indlejret `VolumeCockpit`), så `onNodeWithText` fejler ved >1 match — scope under pane-`testTag` eller brug `onAllNodesWithText(...).onFirst()`. Deklarér `mutableStateOf<SealedParent>(SubObject)` med eksplicit supertypetype, når variablen reassignes til andre subtyper.
 
 ## 3. Goldens og testtal
 

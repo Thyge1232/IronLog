@@ -23,6 +23,7 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | `ui-measure` | Koordinator | kontrast-, pixel- eller størrelsespåstand |
 | `run-ironlog` | Koordinator | appen skal bygges, installeres eller ses på telefonen |
 | `skill-audit` | Koordinator | ejeren spørger om skills/regler skal ændres |
+| `retro` | Koordinator | workflow, skills eller tids-/tokenforbrug evalueres (`/retro`) |
 | `canvas` `[arkiv]` | Koordinator | kun ved eksplicit redigering af v56-canvasset |
 | `ui-builder` | Builder | UI, komponent eller skærm bygges |
 | `domain-builder` | Builder | domain, data, Room, Flow, beregninger |

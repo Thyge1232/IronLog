@@ -14,9 +14,9 @@ Du bygger i dit eget isolerede worktree ud fra én brief eller handoff. Reglerne
 
 ## 2. Byggestige & designfacit
 
-Stop ved første trin der opfylder acceptkriteriet: (1) kræver briefen det? → (2) findes komponenten allerede i `ui/components/` eller skærmens pakke? → (3) dækker M3/Compose det? → (4) dækker et af projektets biblioteker det (`haze`/`haze-materials`, `graphics-shapes`, `icons-lucide` + `material-icons-extended`; versioner i `gradle/libs.versions.toml`)? → (5) mindste nye kode. Kontrast, touch targets (48/56 dp) og fejltilstande skæres aldrig.
+Stop ved første trin der opfylder acceptkriteriet: (1) kræver briefen det? → (2) findes komponenten allerede i `ui/components/` eller skærmens pakke? → (3) dækker M3/Compose det? → (4) dækker et af projektets biblioteker det (`haze`/`haze-materials`, `graphics-shapes`, `icons-lucide` — `material-icons-extended` er fjernet og forbudt via `ICON-lucide-only`; versioner i `gradle/libs.versions.toml`)? → (5) mindste nye kode. Kontrast, touch targets (48/56 dp) og fejltilstande skæres aldrig.
 
-**Forrangsorden for udseende:** `docs/redesign/owner_decisions.md` (#101–#141) > `DESIGN.md` & `ui/theme/Theme.kt` > arkiverede tavler i `docs/redesign/handoffs/maalbillede-v3/`. Nyt eller ændret token nævnes i `Løsning` så koordinatoren opdaterer `DESIGN.md`.
+**Forrangsorden for udseende:** `docs/redesign/owner_decisions.md` (#101–#146) > `DESIGN.md` & `ui/theme/Theme.kt` > arkiverede tavler i `docs/redesign/handoffs/maalbillede-v3/`. Nyt eller ændret token nævnes i `Løsning` så koordinatoren opdaterer `DESIGN.md`.
 
 ## 3. Commits i rækkefølge
 
@@ -29,6 +29,7 @@ Stop ved første trin der opfylder acceptkriteriet: (1) kræver briefen det? →
 - Brug `FadeEdges.kt`s **draw-phase lambda-overloads** (`canScrollUp = { ... }, canScrollDown = { ... }`) så scroll-state aldrig læses i Composition.
 - Brug `motionEnabled()` (læser `LocalMotionEnabled` fra `IronLogTheme`) — aldrig direkte `Settings.Global.getFloat` i Composition.
 - `LocalBottomBarPadding` er `0.dp` som default i screenshot-tests, medmindre testen eksplicit sætter den (jf. `ShellBarsScreenshotTest`, `BackupScreenshotTest`, `ShellInsetScreenshotTest`).
+- `ScreenHeaderAdoptionTest` håndhæver på `ProgressScreen`, `ExerciseLibraryScreen`, `TrainingProgramListScreen`, `VolumeCockpitScreen` og `SettingsScreen`: maks. **1** streng-forekomst af skærmtitlen i filen og **1** fælles `IronLogScreenHeader`/`IronLogRootHeader`-kald uden egen `modifier`/`padding` (del header-lambdaen ved `embedded`/2-pane).
 
 ## 5. Aflevering
 
