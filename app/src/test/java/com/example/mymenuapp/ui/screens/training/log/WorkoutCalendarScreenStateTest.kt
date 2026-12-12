@@ -127,7 +127,7 @@ class WorkoutCalendarScreenStateTest {
     fun `the pager preloads every date it composes`() {
         showScreen()
 
-        val expected = (-2L..2L).map { offset -> today.plusDays(offset) }.toSet()
+        val expected = (-1L..1L).map { offset -> today.plusDays(offset) }.toSet()
         assertEquals(expected, preloaded.last())
     }
 

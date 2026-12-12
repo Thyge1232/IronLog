@@ -461,27 +461,31 @@ fun ExerciseGridCard(
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (presetLabel != null || targetRx != null) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val targetMaxLines = if (fontScale >= 1.3f) 2 else 1
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
                                         targetRx?.let { rx ->
                                             Text(
                                                 text = rx,
                                                 style = rxStyle,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
+                                                maxLines = targetMaxLines,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             backoffSuffix?.let { suffix ->
                                                 Text(
-                                                    text = " $suffix",
+                                                    text = suffix,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
+                                                    maxLines = targetMaxLines,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                             if (presetLabel != null) {
                                                 Text(
-                                                    text = " · ",
+                                                    text = "·",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -492,9 +496,8 @@ fun ExerciseGridCard(
                                                 text = tag,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
+                                                maxLines = targetMaxLines,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
@@ -740,9 +743,11 @@ fun ExerciseGridCard(
                         .padding(start = CardPadding, end = CardEndPadding, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(SetGridGap)
                 ) {
+                    val headerRequester = remember { BringIntoViewRequester() }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .bringIntoViewRequester(headerRequester)
                             .semantics { heading() },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -771,6 +776,9 @@ fun ExerciseGridCard(
                                 // Efter denne frame er numpad-reserven målt ind i listens viewport.
                                 withFrameNanos { }
                                 rowRequester.bringIntoView()
+                                if (set.setNumber <= 3) {
+                                    headerRequester.bringIntoView()
+                                }
                             }
                             Box(Modifier.bringIntoViewRequester(rowRequester)) {
                                 UnifiedSetRow(

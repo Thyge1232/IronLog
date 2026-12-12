@@ -12,6 +12,7 @@ import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,7 +64,7 @@ class Wave3LogSheetsScreenshotTest {
             }
         }
         compose.onAllNodesWithText("Plate calculator").assertCountEquals(1)
-        compose.onRoot().captureRoboImage("src/test/screenshots/plate-calculator-sheet-light.png")
+        captureScreenRoboImage("src/test/screenshots/plate-calculator-sheet-light.png")
     }
 
     @Test
@@ -81,7 +82,7 @@ class Wave3LogSheetsScreenshotTest {
             }
         }
         compose.onAllNodesWithText("Plate calculator").assertCountEquals(1)
-        compose.onRoot().captureRoboImage("src/test/screenshots/plate-calculator-sheet-dark.png")
+        captureScreenRoboImage("src/test/screenshots/plate-calculator-sheet-dark.png")
     }
 
     @Test
@@ -100,7 +101,7 @@ class Wave3LogSheetsScreenshotTest {
             }
         }
         compose.onAllNodesWithText("Warm-up ramp").assertCountEquals(1)
-        compose.onRoot().captureRoboImage("src/test/screenshots/warmup-ramp-sheet-light.png")
+        captureScreenRoboImage("src/test/screenshots/warmup-ramp-sheet-light.png")
     }
 
     @Test
@@ -119,7 +120,7 @@ class Wave3LogSheetsScreenshotTest {
             }
         }
         compose.onAllNodesWithText("Warm-up ramp").assertCountEquals(1)
-        compose.onRoot().captureRoboImage("src/test/screenshots/warmup-ramp-sheet-dark.png")
+        captureScreenRoboImage("src/test/screenshots/warmup-ramp-sheet-dark.png")
     }
 
     @Test

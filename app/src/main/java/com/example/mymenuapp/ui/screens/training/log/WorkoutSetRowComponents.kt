@@ -75,7 +75,7 @@ import com.example.mymenuapp.ui.components.clipShape
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
-import com.example.mymenuapp.ui.theme.CardBorder
+import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.IronLogActiveCellValue
 import com.example.mymenuapp.ui.theme.IronLogCellValue
@@ -701,7 +701,7 @@ fun SwipeAdjustCell(
                 isActive -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, cellShape)
                 // Open cells get a 1 dp edge, so weight and reps read as editable in glare (A11Y-010).
                 !isCompleted && !isReadOnly && !isActiveRow ->
-                    Modifier.border(1.dp, CardBorder, cellShape)
+                    Modifier.border(1.dp, ControlOutline, cellShape)
                 else -> Modifier
             }
         )
