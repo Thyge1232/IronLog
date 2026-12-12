@@ -15,23 +15,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,29 +43,31 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.WeekConfig
-import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
-import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
-import com.example.mymenuapp.ui.theme.PillShape
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import java.util.Locale
+import kotlinx.serialization.json.Json
 
 /** Blokuge-data til Block sync-kortet; udelades når kalderen ikke har blokken ved hånden. */
 @Immutable
@@ -80,11 +80,10 @@ data class BlockDefaultPreview(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProgressionStrategySheet(
+internal fun ProgressionSheet(
     currentPreset: ProgressionPreset,
     exerciseName: String,
     onSelectPreset: (ProgressionPreset) -> Unit,
-    onOpenCustom: () -> Unit,
     onDismiss: () -> Unit,
     equipment: String? = null,
     dayName: String? = null,
@@ -93,10 +92,61 @@ internal fun ProgressionStrategySheet(
     minReps: Int = 8,
     maxReps: Int = 12,
     onDoubleProgressionRange: (Int, Int) -> Unit = { _, _ -> },
-    onSelectIncrement: (Float) -> Unit = {}
+    onSelectIncrement: (Float) -> Unit = {},
+    slot: ExerciseSlotDraft? = null,
+    jsonParser: Json = rememberDefaultJson,
+    initialCustomExpanded: Boolean = currentPreset.pickerChoice() == ProgressionPreset.CUSTOM,
+    onSaveCustom: (newJson: String, newRpe: String, newReps: String, newIncrement: Float) -> Unit = { _, _, _, _ -> }
 ) {
     val haptic = LocalHapticFeedback.current
     var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
+    var customExpanded by rememberSaveable(currentPreset, initialCustomExpanded) {
+        mutableStateOf(initialCustomExpanded || currentPreset.pickerChoice() == ProgressionPreset.CUSTOM)
+    }
+
+    val effectiveSlot = remember(slot, exerciseName, incrementKg, currentPreset) {
+        slot ?: ExerciseSlotDraft(
+            exerciseId = 0L,
+            exerciseName = exerciseName,
+            preferredIncrementKg = incrementKg?.takeIf { it > 0f } ?: 2.5f,
+            progressionPreset = currentPreset
+        )
+    }
+    val initialCustomStrategy = rememberSaveable(
+        effectiveSlot.uiKey, effectiveSlot.progressionStrategyJson, effectiveSlot.rpe, effectiveSlot.reps,
+        saver = RpeAutoSaver
+    ) {
+        initialCustomStrategyForSlot(effectiveSlot, effectiveSlot.progressionStrategyJson, jsonParser)
+    }
+    var customStrategy by rememberSaveable(
+        effectiveSlot.uiKey, effectiveSlot.progressionStrategyJson, effectiveSlot.rpe, effectiveSlot.reps,
+        stateSaver = RpeAutoSaver
+    ) {
+        mutableStateOf(initialCustomStrategy)
+    }
+
+    val isCustomDirty = customExpanded &&
+        currentPreset != ProgressionPreset.DOUBLE_PROGRESSION &&
+        customStrategy != initialCustomStrategy
+    val isCustomDirtyNow by rememberUpdatedState(isCustomDirty)
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target ->
+            if (target == SheetValue.Hidden && isCustomDirtyNow) {
+                showDiscardDialog = true
+                false
+            } else {
+                true
+            }
+        }
+    )
+
+    val requestDismiss: () -> Unit = {
+        if (isCustomDirty) showDiscardDialog = true else onDismiss()
+    }
+
     val selectOrConfirm: (ProgressionPreset) -> Unit = { target ->
         if (currentPreset == ProgressionPreset.CUSTOM && target != ProgressionPreset.CUSTOM) {
             pendingOverwrite = target
@@ -104,13 +154,27 @@ internal fun ProgressionStrategySheet(
             onSelectPreset(target)
         }
     }
+
+    if (showDiscardDialog) {
+        IronLogConfirmDialog(
+            title = "Discard changes?",
+            body = "Discard unsaved custom progression settings?",
+            confirmLabel = "Discard",
+            onConfirm = { showDiscardDialog = false; onDismiss() },
+            onDismiss = { showDiscardDialog = false },
+            dismissLabel = "Keep editing",
+            icon = Lucide.Trash2
+        )
+    }
+
     IronLogBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = requestDismiss,
+        sheetState = sheetState,
         header = {
             IronLogSheetHeader(
                 onClose = {
                     haptic.perform(TouchRole.TICK)
-                    onDismiss()
+                    requestDismiss()
                 },
                 closeContentDescription = "Close progression"
             ) {
@@ -148,6 +212,7 @@ internal fun ProgressionStrategySheet(
                 selected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
                 onClick = {
                     haptic.perform(TouchRole.TICK)
+                    customExpanded = false
                     selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT)
                 }
             )
@@ -157,18 +222,42 @@ internal fun ProgressionStrategySheet(
             SheetGroupLabel("Fixed scheme · ignores the block")
             FixedSchemeGroup(
                 currentPreset = currentPreset,
+                customExpanded = customExpanded,
                 minReps = minReps,
                 maxReps = maxReps,
                 incrementKg = incrementKg,
+                slot = effectiveSlot,
+                customStrategy = customStrategy,
+                onCustomStrategyChange = { customStrategy = it },
                 onRangeChange = onDoubleProgressionRange,
-                onPick = selectOrConfirm,
-                onOpenCustom = onOpenCustom
+                onPick = { preset ->
+                    customExpanded = false
+                    selectOrConfirm(preset)
+                },
+                onToggleCustom = { customExpanded = !customExpanded },
+                onApplyShortcut = { shortcut ->
+                    onSelectPreset(shortcut)
+                    onDismiss()
+                },
+                onApplyCustom = {
+                    val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), customStrategy)
+                    val rpeStr = "%.1f".format(Locale.US, customStrategy.targetRpe)
+                    val repsStr = customStrategy.targetReps.toString()
+                    onSaveCustom(jsonString, rpeStr, repsStr, customStrategy.smallestIncrementKg)
+                    onDismiss()
+                }
             )
             if (currentPreset != ProgressionPreset.NONE) {
-                IncrementChipRow(
-                    incrementKg = incrementKg?.takeIf { it > 0f } ?: 2.5f,
-                    onSelectIncrement = onSelectIncrement
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SheetGroupLabel("Weight increment")
+                    IncrementSelector(
+                        value = incrementKg?.takeIf { it > 0f } ?: 2.5f,
+                        onValueChange = { inc ->
+                            customStrategy = customStrategy.copy(smallestIncrementKg = inc)
+                            onSelectIncrement(inc)
+                        }
+                    )
+                }
             }
             if (pendingOverwrite != null) {
                 IronLogConfirmDialog(
@@ -185,6 +274,42 @@ internal fun ProgressionStrategySheet(
             }
         }
     }
+}
+
+private val rememberDefaultJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProgressionStrategySheet(
+    currentPreset: ProgressionPreset,
+    exerciseName: String,
+    onSelectPreset: (ProgressionPreset) -> Unit,
+    onOpenCustom: () -> Unit,
+    onDismiss: () -> Unit,
+    equipment: String? = null,
+    dayName: String? = null,
+    blockPreview: BlockDefaultPreview? = null,
+    incrementKg: Float? = null,
+    minReps: Int = 8,
+    maxReps: Int = 12,
+    onDoubleProgressionRange: (Int, Int) -> Unit = { _, _ -> },
+    onSelectIncrement: (Float) -> Unit = {}
+) {
+    ProgressionSheet(
+        currentPreset = currentPreset,
+        exerciseName = exerciseName,
+        onSelectPreset = onSelectPreset,
+        onDismiss = onDismiss,
+        equipment = equipment,
+        dayName = dayName,
+        blockPreview = blockPreview,
+        incrementKg = incrementKg,
+        minReps = minReps,
+        maxReps = maxReps,
+        onDoubleProgressionRange = onDoubleProgressionRange,
+        onSelectIncrement = onSelectIncrement,
+        onSaveCustom = { _, _, _, _ -> onOpenCustom() }
+    )
 }
 
 @Composable
@@ -237,7 +362,6 @@ private fun SelectionRing(selected: Boolean) {
     }
 }
 
-/** Én valgt-stil for alle rækker: `secondaryContainer` + 1dp `SelectedOutline` (DESIGN.md §Grundregler 8, R9:UI-009). */
 @Composable
 private fun selectedRowColor(selected: Boolean): Color =
     if (selected) MaterialTheme.colorScheme.secondaryContainer
@@ -296,7 +420,6 @@ private fun BlockDefaultCard(
     }
 }
 
-// Read-only stribe, ikke en vælger: ingen flade eller skygge som de klikbare rækker (B13-04).
 @Composable
 private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
     val config = remember(preview.blockType, preview.weekInBlock) {
@@ -332,66 +455,6 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
             )
         }
         HorizontalDivider(thickness = 1.dp, color = hairline)
-    }
-}
-
-private val WEIGHT_INCREMENT_OPTIONS = listOf(1.25f, 2.5f, 5.0f)
-
-@Composable
-private fun IncrementChipRow(
-    incrementKg: Float,
-    onSelectIncrement: (Float) -> Unit
-) {
-    var showMenu by remember { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SheetGroupLabel("Weight increment")
-        Box {
-            AssistChip(
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showMenu = true
-                },
-                label = { Text(incrementLabel(incrementKg)) },
-                trailingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                shape = PillShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            )
-            IronLogOverflowMenu(
-                expanded = showMenu,
-                onDismissRequest = { showMenu = false },
-                header = "Weight increment"
-            ) {
-                WEIGHT_INCREMENT_OPTIONS.forEach { option ->
-                    val isCurrent = kotlin.math.abs(incrementKg - option) < 0.001f
-                    DropdownMenuItem(
-                        text = { Text("+${fmtInc(option)} kg") },
-                        trailingIcon = if (isCurrent) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        } else null,
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            showMenu = false
-                            onSelectIncrement(option)
-                        }
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -431,61 +494,56 @@ internal fun backoffLabel(config: WeekConfig): String =
 @Composable
 private fun FixedSchemeGroup(
     currentPreset: ProgressionPreset,
+    customExpanded: Boolean,
     minReps: Int,
     maxReps: Int,
+    incrementKg: Float?,
+    slot: ExerciseSlotDraft,
+    customStrategy: ProgressionStrategy.RpeAuto,
+    onCustomStrategyChange: (ProgressionStrategy.RpeAuto) -> Unit,
     onRangeChange: (Int, Int) -> Unit,
     onPick: (ProgressionPreset) -> Unit,
-    onOpenCustom: () -> Unit,
-    incrementKg: Float? = null
+    onToggleCustom: () -> Unit,
+    onApplyShortcut: (ProgressionPreset) -> Unit,
+    onApplyCustom: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PICKER_PRESETS
             .filter { it != ProgressionPreset.BLOCK_DEFAULT }
             .forEach { preset ->
+                val isCustomRow = preset == ProgressionPreset.CUSTOM
                 FixedSchemeRow(
                     title = preset.pickerRowTitle(),
                     description = preset.pickerRowDescription(incrementKg),
                     selected = currentPreset.pickerChoice() == preset,
-                    onClick = if (preset == ProgressionPreset.CUSTOM) {
-                        onOpenCustom
+                    onClick = if (isCustomRow) {
+                        {
+                            haptic.perform(TouchRole.TICK)
+                            onToggleCustom()
+                        }
                     } else {
                         {
                             haptic.perform(TouchRole.TICK)
                             onPick(preset)
                         }
                     },
-                    showChevron = preset == ProgressionPreset.CUSTOM,
-                    content = if (preset == ProgressionPreset.CUSTOM &&
-                        currentPreset == ProgressionPreset.DOUBLE_PROGRESSION
-                    ) {
+                    showChevron = isCustomRow,
+                    expanded = isCustomRow && customExpanded,
+                    content = if (isCustomRow && customExpanded) {
                         {
-                            // To kort à 2×48dp knapper kan ikke dele 360dp; stablet får hvert kort 276dp.
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 32.dp, end = 12.dp, bottom = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IndustrialStepperCard(
-                                    label = "Min reps",
-                                    value = minReps.toString(),
-                                    onDecrease = { onRangeChange(minReps - 1, maxReps) },
-                                    onIncrease = { onRangeChange(minReps + 1, maxReps) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    decreaseEnabled = minReps > 1,
-                                    increaseEnabled = minReps < maxReps
-                                )
-                                IndustrialStepperCard(
-                                    label = "Max reps",
-                                    value = maxReps.toString(),
-                                    onDecrease = { onRangeChange(minReps, maxReps - 1) },
-                                    onIncrease = { onRangeChange(minReps, maxReps + 1) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    decreaseEnabled = maxReps > minReps,
-                                    increaseEnabled = maxReps < 30
-                                )
-                            }
+                            CustomProgressionInlineContent(
+                                slot = slot,
+                                currentPreset = currentPreset,
+                                strategy = customStrategy,
+                                onStrategyChange = onCustomStrategyChange,
+                                minReps = minReps,
+                                maxReps = maxReps,
+                                onDoubleProgressionRange = onRangeChange,
+                                onApplyShortcut = onApplyShortcut,
+                                onApplyCustom = onApplyCustom,
+                                modifier = Modifier.padding(start = 16.dp, end = 12.dp, bottom = 12.dp)
+                            )
                         }
                     } else {
                         null
@@ -522,6 +580,7 @@ private fun FixedSchemeRow(
     selected: Boolean,
     onClick: () -> Unit,
     showChevron: Boolean = false,
+    expanded: Boolean = false,
     content: (@Composable () -> Unit)? = null
 ) {
     Surface(
@@ -559,7 +618,7 @@ private fun FixedSchemeRow(
                 }
                 if (showChevron) {
                     Icon(
-                        imageVector = if (content != null) Icons.Default.KeyboardArrowUp else Lucide.ChevronRight,
+                        imageVector = if (expanded) Lucide.ChevronUp else Lucide.ChevronDown,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(20.dp)

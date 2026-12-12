@@ -214,15 +214,24 @@ class ProgramBuilderScreenshotTest {
     private fun captureEditSheet(name: String, dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
+                var state by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(populatedState)
+                }
                 Surface(color = MaterialTheme.colorScheme.background) {
                     ProgramBuilderContent(
-                        uiState = populatedState,
+                        uiState = state,
                         canUndo = false,
                         deleteConfirmDayId = null,
                         jsonParser = Json { ignoreUnknownKeys = true },
                         snackbarHostState = SnackbarHostState(),
                         today = today,
-                        actions = ProgramBuilderActions()
+                        actions = ProgramBuilderActions(
+                            onToggleSlotExpanded = { uiKey ->
+                                state = state.copy(
+                                    expandedSlotUiKey = if (state.expandedSlotUiKey == uiKey) null else uiKey
+                                )
+                            }
+                        )
                     )
                 }
             }

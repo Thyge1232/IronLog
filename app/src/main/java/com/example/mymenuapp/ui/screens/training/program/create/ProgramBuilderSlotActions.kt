@@ -260,6 +260,20 @@ internal class ProgramBuilderSlotActions(
         triggerAutoSave()
     }
 
+    fun toggleSlotExpanded(slotUiKey: Long) {
+        val wasExpanded = uiState.value.expandedSlotUiKey == slotUiKey
+        commitActiveInput()
+        val nextKey = if (wasExpanded) null else slotUiKey
+        savedStateHandle[KEY_EXPANDED_SLOT_UI_KEY] = nextKey
+        uiState.update { it.copy(expandedSlotUiKey = nextKey) }
+    }
+
+    fun onSlotDragStarted() {
+        commitActiveInput()
+        savedStateHandle[KEY_EXPANDED_SLOT_UI_KEY] = null
+        uiState.update { it.copy(expandedSlotUiKey = null) }
+    }
+
     fun removeExerciseFromDay(dayId: Long, slotId: Long) {
         commitActiveInput()
         val slot = uiState.value.days.find { it.id == dayId }
@@ -267,12 +281,15 @@ internal class ProgramBuilderSlotActions(
         undo.pushUndo()
         markEdited()
         uiState.update { state ->
+            val clearExpanded = state.expandedSlotUiKey == slot.uiKey
+            if (clearExpanded) savedStateHandle[KEY_EXPANDED_SLOT_UI_KEY] = null
             state.copy(
                 days = state.days.map { day ->
                     if (day.id == dayId) day.copy(
                         exercises = day.exercises.filter { it.id != slotId }.toImmutableList()
                     ) else day
                 }.toImmutableList(),
+                expandedSlotUiKey = if (clearExpanded) null else state.expandedSlotUiKey,
                 isDirty = true
             )
         }

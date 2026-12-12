@@ -148,15 +148,14 @@ class ProgramBuilderCockpitFeedbackTest {
     }
 
     @Test
-    fun `a successful save reaches the cockpit frame`() {
+    fun `a successful save reaches the cockpit frame via haptic without snackbar spam`() {
         setContent()
 
         saveSuccessEvents.tryEmit(42L)
-        compose.waitUntil {
-            compose.onAllNodesWithText("Program saved").fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.waitUntil { haptic.types.isNotEmpty() }
 
-        compose.onNodeWithText("Program saved").assertIsDisplayed()
+        assertTrue(haptic.types.isNotEmpty())
+        compose.onAllNodesWithText("Program saved").assertCountEquals(0)
     }
 
     @Test

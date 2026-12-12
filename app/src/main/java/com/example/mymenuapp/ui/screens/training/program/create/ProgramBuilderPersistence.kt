@@ -12,6 +12,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,7 @@ import kotlinx.serialization.json.Json
 internal const val KEY_PENDING_ADD_EXERCISE_DAY_ID = "pending_add_exercise_day_id"
 internal const val KEY_PENDING_REPLACE_DAY_ID = "pending_replace_day_id"
 internal const val KEY_PENDING_REPLACE_SLOT_ID = "pending_replace_slot_id"
+internal const val KEY_EXPANDED_SLOT_UI_KEY = "expanded_slot_ui_key"
 
 // ─── LOAD / AUTOSAVE / FLUSH / ACTIVATE ──────────────────────────────────────
 internal class ProgramBuilderPersistence(
@@ -127,6 +129,7 @@ internal class ProgramBuilderPersistence(
         savedStateHandle[KEY_PENDING_ADD_EXERCISE_DAY_ID] = null
         savedStateHandle[KEY_PENDING_REPLACE_DAY_ID] = null
         savedStateHandle[KEY_PENDING_REPLACE_SLOT_ID] = null
+        savedStateHandle[KEY_EXPANDED_SLOT_UI_KEY] = null
     }
 
     /** Only the first entry into a new program resets; coming back from the library keeps the draft. */
@@ -140,9 +143,12 @@ internal class ProgramBuilderPersistence(
         entryInitialised = true
         programDeletedDuringEdit = false
         resetTransientState()
+        val initialDay = WorkoutDayDraft(name = "Day 1")
         uiState.update { current ->
             ProgramBuilderUiState(
                 isNewProgram = true,
+                days = persistentListOf(initialDay),
+                expandedDayId = initialDay.id,
                 muscleGroupTargetBaselines = current.muscleGroupTargetBaselines,
                 muscleGroupTargets = current.muscleGroupTargets,
                 hiddenMuscleGroups = current.hiddenMuscleGroups
@@ -214,7 +220,9 @@ internal class ProgramBuilderPersistence(
                         autoSyncTargets = program.autoSyncTargets,
                         expandedDayId = savedStateHandle.get<Long>("expanded_day_id")
                             ?.takeIf { expId -> dayDrafts.any { it.id == expId } }
-                            ?: dayDrafts.firstOrNull()?.id
+                            ?: dayDrafts.firstOrNull()?.id,
+                        expandedSlotUiKey = savedStateHandle.get<Long>(KEY_EXPANDED_SLOT_UI_KEY)
+                            ?.takeIf { key -> dayDrafts.any { d -> d.exercises.any { it.uiKey == key } } }
                     )
                 }
             } catch (e: CancellationException) {
@@ -241,6 +249,7 @@ internal class ProgramBuilderPersistence(
             uiState.value.expandedDayId?.let { expandedId ->
                 savedStateHandle["expanded_day_id"] = expandedId
             }
+            savedStateHandle[KEY_EXPANDED_SLOT_UI_KEY] = uiState.value.expandedSlotUiKey
             outcome.programId
         }
     }

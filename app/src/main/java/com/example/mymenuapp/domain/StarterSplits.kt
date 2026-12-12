@@ -8,6 +8,11 @@ enum class StarterSplitId {
     PPL_6D
 }
 
+enum class StarterProgressionStyle {
+    DOUBLE_PROGRESSION,
+    BLOCK_SYNC
+}
+
 data class StarterSlotSpec(
     val exerciseName: String,
     val targetReps: Int,
@@ -219,6 +224,19 @@ object StarterSplits {
     }
 
     fun normalizeExerciseName(name: String): String = name.trim().lowercase(Locale.US)
+
+    fun doubleProgressionStrategy(
+        targetReps: Int,
+        incrementKg: Float = 2.5f
+    ): ProgressionStrategy.DoubleProgression {
+        val minReps = targetReps.coerceIn(1, 30)
+        return ProgressionStrategy.DoubleProgression(
+            minReps = minReps,
+            maxReps = (minReps + 4).coerceAtMost(30),
+            targetRpe = 8.0f,
+            smallestIncrementKg = incrementKg.takeIf { it.isFinite() && it > 0f } ?: 2.5f
+        )
+    }
 
     /** Matches each template exercise by name and skips any missing/deleted ones without failing. */
     fun <T : Any> resolveSplitDays(

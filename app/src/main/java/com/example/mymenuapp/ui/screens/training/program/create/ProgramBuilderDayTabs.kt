@@ -21,14 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,28 +56,27 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.IronLogTextInputDialog
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesHorizontal
-import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SpatialFastSpring
 import com.example.mymenuapp.ui.theme.motionEnabled
@@ -230,7 +221,7 @@ internal fun DayTabsRow(
                                 .testTag(DayTabsMenuTag)
                         ) {
                             Icon(
-                                Icons.Default.MoreVert,
+                                imageVector = Lucide.EllipsisVertical,
                                 contentDescription = "More options for ${selectedDay.name}",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
@@ -265,8 +256,10 @@ internal fun DayTabsRow(
         }
     }
     if (showRename && selectedDay != null) {
-        RenameDayDialog(
-            name = selectedDay.name,
+        IronLogTextInputDialog(
+            title = "Rename day",
+            initialValue = selectedDay.name,
+            label = "Day name",
             onDismiss = { showRename = false },
             onConfirm = { name ->
                 showRename = false
@@ -310,8 +303,8 @@ private fun DayMenuItems(
         text = { Text("Duplicate day") },
         leadingIcon = {
             Icon(
-                Icons.Default.ContentCopy,
-                null,
+                imageVector = Lucide.Copy,
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(18.dp)
             )
@@ -393,9 +386,6 @@ private fun DayMenuItems(
     )
 }
 
-// Dagfanerne er pill-chips (24dp ved 48dp højde); segment-kanter giver ikke mening, når rækken ombrydes (#111).
-private val DayChipShape = RoundedCornerShape(24.dp)
-
 private val SpatialFastColorSpring = spring<Color>(dampingRatio = 0.9f, stiffness = 1400f)
 
 @Composable
@@ -437,18 +427,21 @@ private fun DayTab(
             }
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
-            .clip(DayChipShape)
+            .clip(PillShape)
             .drawBehind { drawRect(background.value) }
-            .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, DayChipShape))
+            .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, PillShape))
             .clickable(role = Role.Tab, onClick = onSelect)
             .semantics {
                 selected = isSelected
+                if (day.isRestDay) {
+                    contentDescription = "${day.name}, Rest day"
+                }
                 customActions = listOfNotNull(
-                    if (canMoveBack) CustomAccessibilityAction("Move ${day.name} up") {
+                    if (canMoveBack) CustomAccessibilityAction("Move ${day.name} left") {
                         onMoveBack()
                         true
                     } else null,
-                    if (canMoveForward) CustomAccessibilityAction("Move ${day.name} down") {
+                    if (canMoveForward) CustomAccessibilityAction("Move ${day.name} right") {
                         onMoveForward()
                         true
                     } else null
@@ -467,6 +460,14 @@ private fun DayTab(
                     contentDescription = null,
                     tint = contentColor,
                     modifier = Modifier.size(16.dp)
+                )
+            }
+            if (day.isRestDay) {
+                Icon(
+                    imageVector = Lucide.Moon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(14.dp)
                 )
             }
             // Fulde dagnavne; rækken ombrydes ved fontScale 1,3 i stedet for at afkorte (R3:UI-002c).
@@ -492,12 +493,12 @@ private fun AddDayTab(
         modifier = Modifier
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
-            .clip(DayChipShape)
+            .clip(PillShape)
             .clickable(onClick = onClick)
             .then(if (showLabel) Modifier else Modifier.semantics { contentDescription = "Add day" })
             .drawWithCache {
                 val stroke = 1.dp.toPx()
-                val radius = CornerRadius(24.dp.toPx())
+                val radius = CornerRadius(size.height / 2f)
                 val path = Path().apply {
                     addRoundRect(
                         RoundRect(
@@ -525,7 +526,7 @@ private fun AddDayTab(
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
-                imageVector = Icons.Default.Add,
+                imageVector = Lucide.Plus,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
@@ -541,65 +542,4 @@ private fun AddDayTab(
             }
         }
     }
-}
-
-@Composable
-private fun RenameDayDialog(
-    name: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var text by remember(name) { mutableStateOf(name) }
-    val focusRequester = remember { FocusRequester() }
-    val haptic = LocalHapticFeedback.current
-    val commit = {
-        if (text.isNotBlank()) {
-            haptic.perform(TouchRole.COMMIT)
-            onConfirm(text.trim())
-        }
-    }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    AlertDialog(
-        onDismissRequest = {
-            haptic.perform(TouchRole.TICK)
-            onDismiss()
-        },
-        shape = DialogShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = {
-            Text(
-                text = "Rename day",
-                fontWeight = FontWeight(650),
-                modifier = Modifier.semantics { heading() }
-            )
-        },
-        text = {
-            IronLogTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("Day name") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { commit() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-            )
-        },
-        confirmButton = {
-            IronLogPrimaryButton(
-                text = "Save",
-                onClick = commit
-            )
-        },
-        dismissButton = {
-            IronLogTertiaryButton(
-                text = "Cancel",
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                }
-            )
-        }
-    )
 }

@@ -28,6 +28,12 @@ internal interface ProgramBuilderEditHost {
 
 private val DECIMAL_INPUT_REGEX = Regex("^\\d*\\.?\\d*$")
 
+private data class ActiveInputTargetKey(
+    val dayId: Long,
+    val slotId: Long,
+    val field: SlotField
+)
+
 // ─── CELL TAP / NUMPAD ──────────────────────────────────────────────────
 internal class ProgramBuilderNumpad(
     private val uiState: MutableStateFlow<ProgramBuilderUiState>,
@@ -38,17 +44,42 @@ internal class ProgramBuilderNumpad(
     private val host: ProgramBuilderEditHost,
 ) {
     private var bufferedRpeStep = 0
+    private var initialFieldSnapshot: Pair<ActiveInputTargetKey, String>? = null
+
+    private fun captureInitialFieldSnapshot(dayId: Long, slotId: Long, field: SlotField) {
+        val slot = uiState.value.days.firstOrNull { it.id == dayId }
+            ?.exercises?.firstOrNull { it.id == slotId }
+        if (slot == null) {
+            initialFieldSnapshot = null
+            return
+        }
+        val value = when (field) {
+            SlotField.WEIGHT -> slot.weight
+            SlotField.SETS -> slot.sets
+            SlotField.REPS -> slot.reps
+            SlotField.RPE -> slot.rpe
+        }
+        initialFieldSnapshot = ActiveInputTargetKey(dayId, slotId, field) to value
+    }
 
     fun onCellTapped(dayId: Long, slotId: Long, field: SlotField) {
         host.finalizeUndo()
+        val slotUiKey = uiState.value.days.firstOrNull { it.id == dayId }
+            ?.exercises?.firstOrNull { it.id == slotId }?.uiKey
         if (field == SlotField.RPE && isBlockSynced(dayId, slotId)) {
             bufferedRpeStep = 0
             pendingRpeCustom.value = PendingRpeCustom(dayId, slotId, opensInput = true)
-            uiState.update { it.copy(activeInput = null) }
+            uiState.update { it.copy(activeInput = null, expandedSlotUiKey = slotUiKey ?: it.expandedSlotUiKey) }
             return
         }
         host.pushUndo()
-        uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
+        captureInitialFieldSnapshot(dayId, slotId, field)
+        uiState.update {
+            it.copy(
+                activeInput = ActiveInputTarget(dayId, slotId, field),
+                expandedSlotUiKey = slotUiKey ?: it.expandedSlotUiKey
+            )
+        }
     }
 
     private fun isBlockSynced(dayId: Long, slotId: Long): Boolean {
@@ -70,6 +101,7 @@ internal class ProgramBuilderNumpad(
             it.copy(progressionPreset = ProgressionPreset.CUSTOM)
         }
         if (pending.opensInput) {
+            captureInitialFieldSnapshot(pending.dayId, pending.slotId, SlotField.RPE)
             uiState.update {
                 it.copy(activeInput = ActiveInputTarget(pending.dayId, pending.slotId, SlotField.RPE))
             }
@@ -111,7 +143,7 @@ internal class ProgramBuilderNumpad(
                 DECIMAL_INPUT_REGEX.matches(candidate) && candidate != "."
             SlotField.RPE ->
                 DECIMAL_INPUT_REGEX.matches(candidate) && candidate != "." &&
-                    (candidate.toFloatOrNull() ?: 0f) in 0f..10f
+                    (candidate.toFloatOrNull() ?: 0f) in 1.0f..10.0f
         }
         if (!isValid) {
             scope.launch { invalidInputEvent.emit(Unit) }
@@ -161,7 +193,27 @@ internal class ProgramBuilderNumpad(
     /** Closes the numpad with a real number in every numeric field, so screen and save agree. */
     fun commitActiveInput() {
         val target = uiState.value.activeInput ?: return
+        initialFieldSnapshot = null
         normalizeSlot(target.dayId, target.slotId)
+        host.finalizeUndo()
+        uiState.update { it.copy(activeInput = null) }
+    }
+
+    /** Rolls back the currently edited field to its value before focus and closes the numpad (AP-11). */
+    fun cancelActiveInput() {
+        val target = uiState.value.activeInput ?: return
+        val snapshot = initialFieldSnapshot
+        initialFieldSnapshot = null
+        if (snapshot != null && snapshot.first == ActiveInputTargetKey(target.dayId, target.slotId, target.field)) {
+            host.updateExerciseSlot(target.dayId, target.slotId, autoSave = false) { slot ->
+                when (target.field) {
+                    SlotField.WEIGHT -> slot.copy(weight = snapshot.second)
+                    SlotField.SETS -> slot.copy(sets = snapshot.second)
+                    SlotField.REPS -> slot.copy(reps = snapshot.second)
+                    SlotField.RPE -> slot.copy(rpe = snapshot.second)
+                }
+            }
+        }
         host.finalizeUndo()
         uiState.update { it.copy(activeInput = null) }
     }
@@ -187,6 +239,7 @@ internal class ProgramBuilderNumpad(
             isBlockSynced(current.dayId, current.slotId)
         if (nextIndex in order.indices && !skipsLockedRpe) {
             val next = order[nextIndex]
+            captureInitialFieldSnapshot(current.dayId, current.slotId, next)
             uiState.update { it.copy(activeInput = current.copy(field = next, isFirstKeystroke = true)) }
             return
         }
@@ -198,8 +251,12 @@ internal class ProgramBuilderNumpad(
             return
         }
         val first = if (isSetsLocked(nextSlot)) SlotField.REPS else SlotField.SETS
+        captureInitialFieldSnapshot(current.dayId, nextSlot.id, first)
         uiState.update {
-            it.copy(activeInput = ActiveInputTarget(current.dayId, nextSlot.id, first, isFirstKeystroke = true))
+            it.copy(
+                activeInput = ActiveInputTarget(current.dayId, nextSlot.id, first, isFirstKeystroke = true),
+                expandedSlotUiKey = nextSlot.uiKey
+            )
         }
     }
 
@@ -248,10 +305,16 @@ internal class ProgramBuilderNumpad(
                 }
                 SlotField.RPE -> {
                     val current = slot.rpe.toFloatOrNull() ?: 8.0f
-                    val newRpe = (current + step).coerceIn(0f, 10f)
+                    val newRpe = (current + step).coerceIn(1.0f, 10.0f)
                     slot.copy(rpe = "%.1f".format(Locale.US, newRpe))
                 }
             }
+        }
+        val active = uiState.value.activeInput
+        if (active != null && active.isFirstKeystroke &&
+            active.dayId == target.dayId && active.slotId == target.slotId && active.field == target.field
+        ) {
+            uiState.update { it.copy(activeInput = it.activeInput?.copy(isFirstKeystroke = false)) }
         }
     }
 }
@@ -262,5 +325,13 @@ internal class ProgramBuilderNumpad(
 internal fun ExerciseSlotDraft.withNormalizedNumbers(): ExerciseSlotDraft = copy(
     sets = sets.ifBlank { "1" },
     reps = reps.ifBlank { "8" },
-    rpe = rpe.ifBlank { "9.0" }
+    rpe = rpe.ifBlank { "9.0" }.let { raw ->
+        val parsed = raw.toFloatOrNull()
+        when {
+            parsed == null -> "9.0"
+            parsed < 1.0f -> "1.0"
+            parsed > 10.0f -> "10.0"
+            else -> raw
+        }
+    }
 )

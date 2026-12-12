@@ -5,10 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
+import com.example.mymenuapp.domain.StarterProgressionStyle
 import com.example.mymenuapp.domain.StarterSplitId
+import com.example.mymenuapp.domain.StarterSplits
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.today
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -16,10 +22,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -42,13 +50,15 @@ sealed class TrainingProgramListEffect {
     data class ShowError(val message: String) : TrainingProgramListEffect()
     data class ShowMessage(val message: String) : TrainingProgramListEffect()
     data class NavigateToEdit(val programId: Long) : TrainingProgramListEffect()
+    object NavigateToToday : TrainingProgramListEffect()
 }
 
 @HiltViewModel
 class TrainingProgramListViewModel @Inject constructor(
     private val repository: TrainingProgramRepository,
     private val programRepository: ProgramRepository,
-    private val timeSource: TimeSource
+    private val timeSource: TimeSource,
+    @Named("ironlog_json") private val json: Json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 ) : ViewModel() {
 
     /** The screen's date comes from the injected clock, not `LocalDate.now()` (K4-02). */
@@ -231,12 +241,19 @@ class TrainingProgramListViewModel @Inject constructor(
                 _uiState.update { it.copy(isCreatingStarter = true) }
                 viewModelScope.launch {
                     try {
-                        val activate = _uiState.value.programs.none { it.program.isActive }
+                        val activate = event.activateAndGoToToday ||
+                            _uiState.value.programs.none { it.program.isActive }
                         val newId = programRepository.createProgramFromStarterSplit(
                             splitId = event.splitId,
                             activate = activate
                         )
-                        _effect.send(TrainingProgramListEffect.NavigateToEdit(newId))
+                        if (event.progressionStyle == StarterProgressionStyle.DOUBLE_PROGRESSION) {
+                            applyDoubleProgressionToStarter(newId, event.splitId)
+                        }
+                        _effect.send(
+                            if (event.activateAndGoToToday) TrainingProgramListEffect.NavigateToToday
+                            else TrainingProgramListEffect.NavigateToEdit(newId)
+                        )
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -251,6 +268,41 @@ class TrainingProgramListViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private suspend fun applyDoubleProgressionToStarter(
+        programId: Long,
+        splitId: StarterSplitId
+    ) {
+        val program = programRepository.getProgramById(programId) ?: return
+        val daysWithSlots = repository.getDaysWithSlotsForProgram(programId).first()
+        if (daysWithSlots.isEmpty()) return
+        val spec = StarterSplits.byId(splitId)
+        val updatedDays = daysWithSlots.mapIndexed { dayIndex, dayWithSlots ->
+            val specDay = spec.days.getOrNull(dayIndex)
+            val updatedSlots = dayWithSlots.slots.mapIndexed { slotIndex, slot ->
+                val specSlot = specDay?.slots?.getOrNull(slotIndex)
+                val targetSets = specSlot?.targetSets ?: 3
+                val increment = ProgressionStrategyParser.smallestIncrementKg(
+                    ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson, json)
+                ) ?: 2.5f
+                val strategy = StarterSplits.doubleProgressionStrategy(
+                    targetReps = slot.targetReps,
+                    incrementKg = increment
+                )
+                slot.copy(
+                    targetSets = targetSets,
+                    targetRpe = strategy.targetRpe,
+                    progressionPreset = ProgressionPreset.DOUBLE_PROGRESSION.name,
+                    progressionStrategyJson = json.encodeToString(
+                        ProgressionStrategy.serializer(),
+                        strategy
+                    )
+                )
+            }
+            dayWithSlots.day to updatedSlots
+        }
+        programRepository.saveFullProgram(program, updatedDays)
     }
 }
 
@@ -267,5 +319,9 @@ sealed class TrainingProgramListEvent {
     data class OnConfirmRenameProgram(val programId: Long, val newName: String) : TrainingProgramListEvent()
     object OnDismissRenameDialog : TrainingProgramListEvent()
     data class OnDuplicateProgram(val programId: Long) : TrainingProgramListEvent()
-    data class OnCreateFromStarterSplit(val splitId: StarterSplitId) : TrainingProgramListEvent()
+    data class OnCreateFromStarterSplit(
+        val splitId: StarterSplitId,
+        val progressionStyle: StarterProgressionStyle = StarterProgressionStyle.BLOCK_SYNC,
+        val activateAndGoToToday: Boolean = false
+    ) : TrainingProgramListEvent()
 }

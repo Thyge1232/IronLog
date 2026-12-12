@@ -286,6 +286,8 @@ class ProgramBuilderViewModel @Inject constructor(
         slotActions.applyNotes(dayId, slotId, notes)
     fun reorderExerciseByKey(fromSlotId: Long, toSlotId: Long) =
         slotActions.reorderExerciseByKey(fromSlotId, toSlotId)
+    fun toggleSlotExpanded(slotUiKey: Long) = slotActions.toggleSlotExpanded(slotUiKey)
+    fun onSlotDragStarted() = slotActions.onSlotDragStarted()
     fun removeExerciseFromDay(dayId: Long, slotId: Long) =
         slotActions.removeExerciseFromDay(dayId, slotId)
 
@@ -296,6 +298,7 @@ class ProgramBuilderViewModel @Inject constructor(
     fun onNumpadInput(value: String) = numpad.onNumpadInput(value)
     fun onNumpadBackspace() = numpad.onNumpadBackspace()
     fun onNumpadDone() = numpad.onNumpadDone()
+    fun cancelActiveInput() = numpad.cancelActiveInput()
     fun onNumpadNext() = numpad.onNumpadNext()
     fun onNumpadContextAdd(target: ActiveInputTarget) = numpad.onNumpadContextAdd(target)
     fun onNumpadContextSub(target: ActiveInputTarget) = numpad.onNumpadContextSub(target)

@@ -11,9 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,18 +31,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogInfoDialog
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.theme.DialogContainer
-import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -57,7 +56,6 @@ internal fun BackoffSetsInfoDialog(
     topReps: String,
     onDismiss: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
     val backoffs = remember(strategy, topWeight, topRpe) {
         if (topWeight != null && topWeight > 0.0) {
             ProgressionEngine.calculatePreviewBackoffs(
@@ -70,62 +68,44 @@ internal fun BackoffSetsInfoDialog(
     val count = backoffs.size.takeIf { it > 0 } ?: strategy.backoffSetCount
     val percent = (strategy.backoffPercentage * 100).roundToInt()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = DialogShape,
-        containerColor = DialogContainer,
-        confirmButton = {
-            IronLogPrimaryButton(
-                text = "Got it",
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                }
-            )
-        },
-        title = {
-            Text(
-                text = "Back-off sets",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.semantics { heading() }
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (backoffs.isEmpty()) {
-                    Text(
-                        "$count × ${formatPercent(percent)} of the top set",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight(650)
-                        )
+    IronLogInfoDialog(
+        title = "Back-off sets",
+        icon = Lucide.Info,
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (backoffs.isEmpty()) {
+                Text(
+                    "$count × ${formatPercent(percent)} of the top set",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight(650)
                     )
-                } else {
-                    // Top set listed first so the tapped number is explained alongside backoffs.
-                    if (topWeight != null && topWeight > 0.0) {
-                        Text(
-                            "Top set   ${formatWeight(topWeight)} kg × $topReps ${formatRpeTarget(topRpe)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    backoffs.forEach {
-                        Text(
-                            "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} ${formatRpeTarget(it.rpe)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
+                )
+            } else {
+                if (topWeight != null && topWeight > 0.0) {
                     Text(
-                        "${backoffs.size + 1} sets: 1 top + ${backoffs.size} back-off${if (backoffs.size == 1) "" else "s"}",
-                        style = MaterialTheme.typography.bodySmall,
+                        "Top set   ${formatWeight(topWeight)} kg × $topReps ${formatRpeTarget(topRpe)}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                backoffs.forEach {
+                    Text(
+                        "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} ${formatRpeTarget(it.rpe)}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${backoffs.size + 1} sets: 1 top + ${backoffs.size} back-off${if (backoffs.size == 1) "" else "s"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-    )
+    }
 }
 
 @Composable
@@ -136,7 +116,9 @@ internal fun SheetFieldCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     locked: Boolean = false,
+    isActive: Boolean = false,
     placeholder: Boolean = false,
+    bringIntoViewRequester: BringIntoViewRequester? = null,
     onSwipeStep: ((Int) -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
@@ -147,13 +129,16 @@ internal fun SheetFieldCell(
     val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
     val colors = MaterialTheme.colorScheme
     val contentColor = if (locked || placeholder) colors.onSurfaceVariant else colors.onSurface
+    val borderColor = if (isActive) colors.primary else colors.outline
+    val borderWidth = if (isActive) 2.dp else 1.dp
 
     Column(
         modifier = modifier
+            .then(if (bringIntoViewRequester != null) Modifier.bringIntoViewRequester(bringIntoViewRequester) else Modifier)
             .heightIn(min = SetRowHeight)
             .clip(shape)
             .background(if (locked) colors.surfaceContainerHighest else Color.Transparent)
-            .then(if (locked) Modifier else Modifier.border(1.dp, colors.outline, shape))
+            .then(if (locked) Modifier else Modifier.border(borderWidth, borderColor, shape))
             .clickable(enabled = !isDragging) { onClick() }
             .semantics {
                 contentDescription = if (locked) {
@@ -208,7 +193,7 @@ internal fun SheetFieldCell(
         ) {
             if (locked) {
                 Icon(
-                    imageVector = Icons.Default.Lock,
+                    imageVector = Lucide.Lock,
                     contentDescription = null,
                     tint = colors.onSurfaceVariant,
                     modifier = Modifier.size(12.dp)
