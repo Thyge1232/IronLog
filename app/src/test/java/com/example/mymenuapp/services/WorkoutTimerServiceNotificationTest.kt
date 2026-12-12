@@ -1,6 +1,7 @@
 package com.example.mymenuapp.services
 
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -18,6 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
@@ -35,28 +38,103 @@ class WorkoutTimerServiceNotificationTest {
     )
 
     @Test
-    fun `rest over shows the next set with open set and plus 30s on the high channel`() {
+    fun `active rest notification sets contentIntent, Up next line, countdown chronometer, and no progress bar`() {
+        val deadline = 1_700_000_090_000L
+        val notification = buildNotification(
+            context = context,
+            seconds = 90,
+            totalSeconds = 120,
+            nextSet = nextSet(),
+            restEndsAtWallClockMs = deadline,
+        )
+
+        assertEquals(WorkoutTimerService.CHANNEL_ID, notification.channelId)
+        assertEquals(
+            "Resting · Bench Press",
+            notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        )
+        assertEquals(
+            "Up next: Set 2 · 85 kg × 8 @ 7",
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        )
+        assertNotNull("contentIntent must be set during active rest", notification.contentIntent)
+        assertFalse(notification.extras.containsKey(NotificationCompat.EXTRA_PROGRESS_MAX))
+        assertFalse(notification.extras.containsKey(NotificationCompat.EXTRA_PROGRESS))
+        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(notification.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertEquals(deadline, notification.`when`)
+        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
+        assertEquals(Notification.CATEGORY_STOPWATCH, notification.category)
+        assertEquals(listOf("+30s", "Skip rest"), notification.actions.map { it.title.toString() })
+
+        val addIntent = shadowOf(notification.actions[0].actionIntent)
+        val skipIntent = shadowOf(notification.actions[1].actionIntent)
+        assertTrue("notification +30s must use broadcast PendingIntent", addIntent.isBroadcastIntent)
+        assertTrue("notification Skip rest must use broadcast PendingIntent", skipIntent.isBroadcastIntent)
+        assertEquals(WorkoutTimerActionReceiver.ACTION_ADD_30S, addIntent.savedIntent.action)
+        assertEquals(WorkoutTimerActionReceiver.ACTION_SKIP, skipIntent.savedIntent.action)
+    }
+
+    @Test
+    fun `active rest without next set shows Resting and Rest with contentIntent`() {
+        val notification = buildNotification(context, 30, 120, null)
+
+        assertEquals(
+            "Resting",
+            notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        )
+        assertEquals(
+            "Rest",
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        )
+        assertNotNull(notification.contentIntent)
+        assertFalse(notification.extras.containsKey(NotificationCompat.EXTRA_PROGRESS_MAX))
+    }
+
+    @Test
+    fun `rest over shows Go next set on v2 channel with overtime chronometer, timeout, autoCancel, and openSet intent`() {
+        val expiredAt = 1_700_000_000_000L
         val notification = buildNotification(
             context = context,
             seconds = 0,
             totalSeconds = 120,
             nextSet = nextSet(),
+            restEndsAtWallClockMs = expiredAt,
         )
 
+        assertEquals(WorkoutTimerService.DONE_CHANNEL_ID_V2, notification.channelId)
         assertEquals(
-            "Go: Bench Press · back-off 2 · 85 × 8 @ 7",
-            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-        )
-        assertEquals(
-            "Rest over",
+            "Rest over — Bench Press",
             notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
         )
-        assertEquals(WorkoutTimerService.DONE_CHANNEL_ID, notification.channelId)
+        assertEquals(
+            "Go: Set 2 · 85 kg × 8 @ 7",
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        )
+        assertNotNull("contentIntent must be set on Rest over", notification.contentIntent)
+        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertFalse(notification.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertEquals(expiredAt, notification.`when`)
+        assertEquals(WorkoutTimerService.DONE_TIMEOUT_MS, notification.timeoutAfter)
+        assertTrue((notification.flags and Notification.FLAG_AUTO_CANCEL) != 0)
+        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
         assertEquals(listOf("Open set", "+30s"), notification.actions.map { it.title.toString() })
+
+        val openSetShadow = shadowOf(notification.contentIntent)
+        val openSetIntent = openSetShadow.savedIntent
+        assertTrue(
+            "openSet must include SINGLE_TOP",
+            (openSetIntent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0
+        )
+        assertTrue(
+            "openSet must include CLEAR_TOP",
+            (openSetIntent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP) != 0
+        )
+        assertTrue(openSetIntent.getBooleanExtra(MainActivity.EXTRA_FOCUS_ACTIVE_WORKOUT, false))
     }
 
     @Test
-    fun `rest over without a next set only says rest over`() {
+    fun `rest over without a next set only says Rest over`() {
         val notification = buildNotification(context, 0, 120, null)
 
         assertEquals(
@@ -68,60 +146,53 @@ class WorkoutTimerServiceNotificationTest {
     }
 
     @Test
-    fun `an active rest shows progress and skip rest`() {
-        val notification = buildNotification(context, 30, 120, null)
-
-        assertEquals(WorkoutTimerService.CHANNEL_ID, notification.channelId)
-        assertEquals(120, notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS_MAX, -1))
-        assertEquals(90, notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS, -1))
-        assertFalse(
-            notification.extras.getBoolean(NotificationCompat.EXTRA_PROGRESS_INDETERMINATE, true)
-        )
-        assertEquals(listOf("+30s", "Skip rest"), notification.actions.map { it.title.toString() })
-        val addIntent = shadowOf(notification.actions[0].actionIntent)
-        val skipIntent = shadowOf(notification.actions[1].actionIntent)
-        assertTrue("notification +30s must use broadcast PendingIntent", addIntent.isBroadcastIntent)
-        assertTrue("notification Skip rest must use broadcast PendingIntent", skipIntent.isBroadcastIntent)
-        assertEquals(WorkoutTimerActionReceiver.ACTION_ADD_30S, addIntent.savedIntent.action)
-        assertEquals(WorkoutTimerActionReceiver.ACTION_SKIP, skipIntent.savedIntent.action)
+    fun `next set formatting always uses Locale US decimal dot under da-DK locale`() {
+        val original = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("da-DK"))
+        try {
+            val notification = buildNotification(
+                context = context,
+                seconds = 60,
+                totalSeconds = 120,
+                nextSet = NextSetInfo(
+                    exerciseName = "Romanian Deadlift",
+                    setNumber = 3,
+                    isBackoff = false,
+                    weightKg = 102.5,
+                    reps = 6,
+                    rpe = 8.5f,
+                ),
+            )
+            val text = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+            assertEquals("Up next: Set 3 · 102.5 kg × 6 @ 8.5", text)
+            assertFalse(text.contains(','))
+        } finally {
+            Locale.setDefault(original)
+        }
     }
 
     @Test
-    fun `an active rest counts down with the system chronometer and shows on the lock screen`() {
-        val deadline = 1_700_000_090_000L
-        val notification = buildNotification(context, 90, 120, null, deadline)
-
-        assertEquals(
-            "Rest",
-            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
-        )
-        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertTrue(notification.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
-        assertEquals(deadline, notification.`when`)
-        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
-        assertEquals(Notification.CATEGORY_STOPWATCH, notification.category)
-
-        val extended = buildNotification(context, 120, 150, null, deadline + 30_000L)
-        assertEquals(deadline + 30_000L, extended.`when`)
-    }
-
-    @Test
-    fun `rest over is public on the lock screen without a chronometer`() {
-        val notification = buildNotification(context, 0, 120, nextSet(), 1_700_000_000_000L)
-
-        assertFalse(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
-        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
-    }
-
-    @Test
-    fun `the finished rest channel is high importance and the countdown channel is kept`() {
-        createNotificationChannels(context)
+    fun `v2 done channel has null sound and vibration disabled, and legacy done channel is deleted`() {
         val manager = context.getSystemService(NotificationManager::class.java)
-
-        assertEquals(
-            NotificationManager.IMPORTANCE_HIGH,
-            manager.getNotificationChannel(WorkoutTimerService.DONE_CHANNEL_ID).importance
+        manager.createNotificationChannel(
+            NotificationChannel(
+                WorkoutTimerService.LEGACY_DONE_CHANNEL_ID,
+                "Legacy Rest over",
+                NotificationManager.IMPORTANCE_HIGH
+            )
         )
+
+        createNotificationChannels(context)
+
+        assertNull(
+            "legacy done channel must be deleted",
+            manager.getNotificationChannel(WorkoutTimerService.LEGACY_DONE_CHANNEL_ID)
+        )
+        val doneV2 = manager.getNotificationChannel(WorkoutTimerService.DONE_CHANNEL_ID_V2)
+        assertNotNull(doneV2)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, doneV2.importance)
+        assertNull(doneV2.sound)
+        assertFalse(doneV2.shouldVibrate())
         assertEquals(
             NotificationManager.IMPORTANCE_LOW,
             manager.getNotificationChannel(WorkoutTimerService.CHANNEL_ID).importance
@@ -158,7 +229,7 @@ class WorkoutTimerServiceNotificationTest {
     @Test
     fun `the start intent's extras become the next set`() {
         val intent = Intent(context, WorkoutTimerService::class.java).apply {
-            action = "ACTION_START"
+            action = WorkoutTimerService.ACTION_START
             putExtra(WorkoutTimerService.EXTRA_EXERCISE, "Back Squat")
             putExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 2)
             putExtra(WorkoutTimerService.EXTRA_IS_BACKOFF, true)

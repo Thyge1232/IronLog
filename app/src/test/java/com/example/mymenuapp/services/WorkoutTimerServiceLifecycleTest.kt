@@ -1,5 +1,6 @@
 package com.example.mymenuapp.services
 
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -20,11 +21,15 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -47,6 +52,7 @@ class WorkoutTimerServiceLifecycleTest {
         override fun wallClockMs(): Long = nowMs
     }
 
+    private lateinit var context: Context
     private lateinit var service: WorkoutTimerService
     private lateinit var timerManager: TimerManager
     private lateinit var audioManager: AudioManager
@@ -55,7 +61,7 @@ class WorkoutTimerServiceLifecycleTest {
 
     @Before
     fun setUp() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = mockk<UserPreferencesRepository>(relaxed = true)
         every { prefs.getTimerDeadline() } returns flowOf(null)
         every { prefs.userPreferencesFlow } returns flowOf(
@@ -85,6 +91,14 @@ class WorkoutTimerServiceLifecycleTest {
 
     private fun setPrivate(name: String, value: Any?) {
         WorkoutTimerService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
+    }
+
+    private fun markInjectedAndCreate() {
+        WorkoutTimerService::class.java.superclass
+            .getDeclaredField("injected")
+            .apply { isAccessible = true }
+            .setBoolean(service, true)
+        service.onCreate()
     }
 
     private fun finishRest() {
@@ -179,7 +193,7 @@ class WorkoutTimerServiceLifecycleTest {
     @Test
     fun `onStartCommand with ACTION_START when timer is not running stops foreground and self immediately`() {
         val intent = Intent(service, WorkoutTimerService::class.java).apply {
-            action = "ACTION_START"
+            action = WorkoutTimerService.ACTION_START
             putExtra("SECONDS", 60)
         }
         val result = service.onStartCommand(intent, 0, 1)
@@ -201,11 +215,7 @@ class WorkoutTimerServiceLifecycleTest {
 
     @Test
     fun `collector path without beep ducks audio for full window and releases focus without tone`() {
-        WorkoutTimerService::class.java.superclass
-            .getDeclaredField("injected")
-            .apply { isAccessible = true }
-            .setBoolean(service, true)
-        service.onCreate()
+        markInjectedAndCreate()
         timerManager.startTimer(1)
         clock.nowMs = 1_000L
         timerManager.tick()
@@ -218,6 +228,158 @@ class WorkoutTimerServiceLifecycleTest {
 
         shadowOf(Looper.getMainLooper()).idleFor(1200, TimeUnit.MILLISECONDS)
         assertNotNull(shadowOf(audioManager).lastAbandonedAudioFocusRequest)
+    }
+
+    @Test
+    fun `rest expiry detaches foreground and onDestroy preserves ID 143`() {
+        markInjectedAndCreate()
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val shadowManager = shadowOf(notificationManager)
+
+        timerManager.startTimer(1)
+        clock.nowMs = 1_000L
+        timerManager.tick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNotNull("ID 143 must be posted on expiry", shadowManager.getNotification(143))
+
+        shadowOf(Looper.getMainLooper()).idleFor(WorkoutTimerService.FINISH_LINGER_MS, TimeUnit.MILLISECONDS)
+        assertTrue(shadowOf(service).isForegroundStopped)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertNotNull("ID 143 must remain after STOP_FOREGROUND_DETACH", shadowManager.getNotification(143))
+
+        service.onDestroy()
+        assertNotNull("onDestroy must never remove detached ID 143", shadowManager.getNotification(143))
+    }
+
+    @Test
+    fun `expiry waits for active beepJob before detaching and stopping`() {
+        markInjectedAndCreate()
+        val scope = WorkoutTimerService::class.java.getDeclaredField("serviceScope")
+            .apply { isAccessible = true }.get(service) as CoroutineScope
+        val beepGate = CompletableDeferred<Unit>()
+        val pendingBeep: Job = scope.launch { beepGate.await() }
+        setPrivate("beepJob", pendingBeep)
+
+        timerManager.startTimer(1)
+        clock.nowMs = 1_000L
+        timerManager.tick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        shadowOf(Looper.getMainLooper()).idleFor(WorkoutTimerService.FINISH_LINGER_MS, TimeUnit.MILLISECONDS)
+        assertFalse("service must wait for beepJob.join() before stopSelf", shadowOf(service).isStoppedBySelf)
+
+        beepGate.complete(Unit)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(shadowOf(service).isForegroundStopped)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test
+    fun `120s countdown posts notification once at start, zero times during ticks, and once at expiry`() {
+        markInjectedAndCreate()
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val shadowManager = shadowOf(notificationManager)
+
+        timerManager.startTimer(120)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull("ID 142 must be posted at start", shadowManager.getNotification(142))
+
+        // Clear ID 142 to prove the 119 intermediate 1s ticks emit zero notify() calls.
+        notificationManager.cancel(142)
+        assertNull(shadowManager.getNotification(142))
+
+        for (sec in 1..119) {
+            clock.nowMs = sec * 1_000L
+            timerManager.tick()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertNull("tick $sec must not spam notify()", shadowManager.getNotification(142))
+        }
+
+        clock.nowMs = 120_000L
+        timerManager.tick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull("ID 143 must be posted on expiry", shadowManager.getNotification(143))
+    }
+
+    @Test
+    fun `ACTION_ADD_30S after expiry cancels ID 143 and restarts WorkoutTimerService with ACTION_START`() {
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        notificationManager.notify(
+            WorkoutTimerService.DONE_NOTIFICATION_ID,
+            buildNotification(context, 0, 120, null)
+        )
+        assertNotNull(shadowOf(notificationManager).getNotification(WorkoutTimerService.DONE_NOTIFICATION_ID))
+
+        val startedIntents = mutableListOf<Intent>()
+        val receiver = WorkoutTimerActionReceiver().apply {
+            timerManager = this@WorkoutTimerServiceLifecycleTest.timerManager
+            serviceStarter = TimerForegroundServiceStarter { _, intent -> startedIntents += intent }
+        }
+
+        receiver.onReceive(
+            context,
+            Intent(context, WorkoutTimerActionReceiver::class.java).apply {
+                action = WorkoutTimerActionReceiver.ACTION_ADD_30S
+            }
+        )
+
+        assertTrue(timerManager.timerState.value.isRunning)
+        assertEquals(30, timerManager.timerState.value.secondsRemaining)
+        assertNull(
+            "ID 143 must be cancelled on +30s restart",
+            shadowOf(notificationManager).getNotification(WorkoutTimerService.DONE_NOTIFICATION_ID)
+        )
+        assertEquals(1, startedIntents.size)
+        assertEquals(WorkoutTimerService.ACTION_START, startedIntents.single().action)
+    }
+
+    @Test
+    fun `ACTION_ADD_30S while timer is running extends timer without restarting FGS`() {
+        timerManager.startTimer(60)
+        val startedIntents = mutableListOf<Intent>()
+        val receiver = WorkoutTimerActionReceiver().apply {
+            timerManager = this@WorkoutTimerServiceLifecycleTest.timerManager
+            serviceStarter = TimerForegroundServiceStarter { _, intent -> startedIntents += intent }
+        }
+
+        receiver.onReceive(
+            context,
+            Intent(context, WorkoutTimerActionReceiver::class.java).apply {
+                action = WorkoutTimerActionReceiver.ACTION_ADD_30S
+            }
+        )
+
+        assertTrue(timerManager.timerState.value.isRunning)
+        assertEquals(90, timerManager.timerState.value.secondsRemaining)
+        assertTrue(startedIntents.isEmpty())
+    }
+
+    @Test
+    fun `ACTION_SKIP and dismissFinishedNotification cancel ID 143`() {
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        notificationManager.notify(
+            WorkoutTimerService.DONE_NOTIFICATION_ID,
+            buildNotification(context, 0, 120, null)
+        )
+        val receiver = WorkoutTimerActionReceiver().apply {
+            timerManager = this@WorkoutTimerServiceLifecycleTest.timerManager
+        }
+
+        receiver.onReceive(
+            context,
+            Intent(context, WorkoutTimerActionReceiver::class.java).apply {
+                action = WorkoutTimerActionReceiver.ACTION_SKIP
+            }
+        )
+        assertNull(shadowOf(notificationManager).getNotification(WorkoutTimerService.DONE_NOTIFICATION_ID))
+
+        notificationManager.notify(
+            WorkoutTimerService.DONE_NOTIFICATION_ID,
+            buildNotification(context, 0, 120, null)
+        )
+        WorkoutTimerService.dismissFinishedNotification(context)
+        assertNull(shadowOf(notificationManager).getNotification(WorkoutTimerService.DONE_NOTIFICATION_ID))
     }
 
     @Test

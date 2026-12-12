@@ -10,6 +10,7 @@ internal class FinishedRestNotification(
     private val scope: CoroutineScope,
     private val lingerMs: Long,
     private val isRunning: () -> Boolean,
+    private val awaitBeforeTeardown: suspend () -> Unit = {},
     private val tearDown: () -> Unit,
 ) {
     private val lock = Any()
@@ -22,6 +23,7 @@ internal class FinishedRestNotification(
             val attempt = ++generation
             teardownJob = scope.launch {
                 delay(lingerMs)
+                awaitBeforeTeardown()
                 synchronized(lock) {
                     if (attempt == generation && !isRunning()) tearDown()
                 }
