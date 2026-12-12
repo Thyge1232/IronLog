@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -564,17 +565,33 @@ internal fun SectionHeader(
     modifier: Modifier = Modifier,
     stacked: Boolean = false
 ) {
-    // Over standardtekst eller smalle kort deler titel og caption ikke plads: caption klippedes ved 1,3 (B10-16).
-    if (stacked || LocalDensity.current.fontScale > 1f) {
-        Column(modifier = modifier.fillMaxWidth()) {
+    val isMultiPane = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
+    val stackedContent: @Composable (Modifier) -> Unit = { m ->
+        Column(modifier = m.fillMaxWidth()) {
             SectionTitle(title)
             SectionCaption(
                 caption = caption,
                 modifier = Modifier.padding(top = 4.dp)
             )
         }
-    } else {
-        Row(
+    }
+    // Over standardtekst eller smalle kort deler titel og caption ikke plads: caption klippedes ved 1,3 (B10-16).
+    when {
+        stacked || LocalDensity.current.fontScale > 1f -> stackedContent(modifier)
+        isMultiPane -> BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            if (maxWidth < 360.dp) {
+                stackedContent(Modifier)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SectionTitle(title = title, modifier = Modifier.weight(1f).alignByBaseline())
+                    SectionCaption(caption = caption, modifier = Modifier.alignByBaseline())
+                }
+            }
+        }
+        else -> Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -619,7 +636,8 @@ private fun KeyLiftsCard(
     onUnlockRelativeStrength: () -> Unit = onOpenBodyweightSheet
 ) {
     val hasBodyweight = bodyweightKg != null && bodyweightKg > 0.0
-    val stackControls = LocalDensity.current.fontScale >= 1.3f
+    val isMultiPane = rememberWindowWidthDp() >= MultiPaneMinWidthBreakpoint
+    val fontScale = LocalDensity.current.fontScale
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val titleColumn: @Composable (Modifier) -> Unit = { m ->
@@ -667,23 +685,32 @@ private fun KeyLiftsCard(
                     }
                 }
             }
-            if (stackControls) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    titleColumn(Modifier.fillMaxWidth())
-                    controlsRow()
+            val headerBlock: @Composable (Boolean) -> Unit = { stack ->
+                if (stack) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        titleColumn(Modifier.fillMaxWidth())
+                        controlsRow()
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        titleColumn(Modifier.weight(1f))
+                        controlsRow()
+                    }
+                }
+            }
+            if (isMultiPane) {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    headerBlock(fontScale >= 1.3f || maxWidth < 360.dp)
                 }
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    titleColumn(Modifier.weight(1f))
-                    controlsRow()
-                }
+                headerBlock(fontScale >= 1.3f)
             }
             if (rows.isEmpty()) {
                 EmptySectionText("No key lifts yet")

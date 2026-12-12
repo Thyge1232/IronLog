@@ -291,6 +291,7 @@ fun ProgramBuilderScreen(
             exerciseRestSeconds = exerciseRestSeconds,
             defaultRestTimerSeconds = defaultRestTimerSeconds,
             onApplyStarterSplit = viewModel::applyStarterSplit,
+            showVolumeCard = !isMultiPane,
             modifier = contentModifier
         )
     }
@@ -361,7 +362,8 @@ fun ProgramBuilderContent(
     onSetExerciseRestSeconds: (Long, Int) -> Unit = { _, _ -> },
     exerciseRestSeconds: Map<Long, Int> = emptyMap(),
     defaultRestTimerSeconds: Int = 180,
-    onApplyStarterSplit: (StarterSplitId) -> Unit = {}
+    onApplyStarterSplit: (StarterSplitId) -> Unit = {},
+    showVolumeCard: Boolean = true
 ) {
     val resolvedVolumeSummary = volumeSummary ?: run {
         val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
@@ -398,7 +400,7 @@ fun ProgramBuilderContent(
     val isCompactEditMode = uiState.expandedSlotUiKey != null && uiState.activeInput != null
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
     // "empty_days" cannot coexist with exercise cards, so it is not counted in the offset.
-    val exerciseCardOffset = if (isCompactEditMode) 0 else 1 + if (hasExercises) 1 else 0
+    val exerciseCardOffset = if (isCompactEditMode) 0 else 1 + if (showVolumeCard && hasExercises) 1 else 0
     LaunchedEffect(uiState.activeInput?.dayId, uiState.activeInput?.slotId) {
         val targetSlotId = uiState.activeInput?.slotId ?: return@LaunchedEffect
         val cardIdx = exerciseCardIndex(
@@ -525,7 +527,7 @@ fun ProgramBuilderContent(
                     }
                 }
 
-                if (hasExercises && !isCompactEditMode) {
+                if (showVolumeCard && hasExercises && !isCompactEditMode) {
                     item(key = "volume_card", contentType = "volume_card") {
                         VolumeRotationCard(
                             summary = resolvedVolumeSummary,
