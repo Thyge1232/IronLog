@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SEC-01, Android 11 and lower: fullBackupContent governs cloud backup and device transfer
-     together, and an <include> list is a whitelist, so the same paths are excluded here.
-     The pre-restore copies hold a full JSON dump of the database. -->
+<!-- SEC-01, Android 11 and lower: mirror 5-domain cloud exclusion in <full-backup-content>. -->
 <full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
     <exclude domain="database" path="." />
-    <exclude domain="file" path="datastore/" />
-    <exclude domain="file" path="pre-restore/" />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
 </full-backup-content>

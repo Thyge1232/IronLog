@@ -12,6 +12,10 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TimerManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -42,9 +46,17 @@ class BackupTooNewException(val fileDbVersion: Int, val appDbVersion: Int) :
 /** A safety copy kept from before a restore; [fileName] is what [BackupRepository.importPreRestoreCopy] accepts. */
 data class PreRestoreCopy(val fileName: String, val exportedAtMillis: Long)
 
-data class BackupCounts(val workouts: Int, val programs: Int)
+data class BackupCounts(
+    val workouts: Int,
+    val programs: Int,
+    val latestWorkoutDate: LocalDate? = null
+)
 
-data class RestorePreviewCounts(val backup: BackupCounts, val onPhone: BackupCounts)
+data class RestorePreviewCounts(
+    val backup: BackupCounts,
+    val onPhone: BackupCounts,
+    val backupExportedAtMillis: Long? = null
+)
 
 @Singleton
 class BackupRepository internal constructor(
@@ -71,12 +83,28 @@ class BackupRepository internal constructor(
     }
     private val backupDao by lazy { db.backupDao() }
     private val ioMutex = Mutex()
+    private val _onDatabaseRestored = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val onDatabaseRestored: SharedFlow<Unit> = _onDatabaseRestored.asSharedFlow()
 
     private val currentDbVersion: Int get() = db.openHelper.readableDatabase.version
+
+    /** Passively checkpoints WAL off Main so D2D transfers and exports see committed pages. */
+    suspend fun checkpointWal() = withContext(ioDispatcher) {
+        checkpointWalInternal()
+    }
+
+    private fun checkpointWalInternal() {
+        runCatchingCancellable {
+            db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(PASSIVE)").use { cursor ->
+                cursor.moveToFirst()
+            }
+        }
+    }
 
     suspend fun exportBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
         ioMutex.withLock {
             runCatchingCancellable {
+                checkpointWalInternal()
                 val text = json.encodeToString(BackupPayload.serializer(), buildPayload())
                 // BK-01: "wt" truncates; "w" leaves the tail of a longer previous export.
                 context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
@@ -132,17 +160,21 @@ class BackupRepository internal constructor(
             val payload = json.decodeFromString(BackupPayload.serializer(), text)
             if (payload.hasNoContent()) return@runCatchingCancellable null
             val onPhone = db.withTransaction {
+                val workouts = backupDao.getAllWorkouts()
                 BackupCounts(
-                    workouts = backupDao.getAllWorkouts().size,
-                    programs = backupDao.getAllPrograms().size
+                    workouts = workouts.size,
+                    programs = backupDao.getAllPrograms().size,
+                    latestWorkoutDate = workouts.maxOfOrNull { it.scheduledDate }
                 )
             }
             RestorePreviewCounts(
                 backup = BackupCounts(
                     workouts = payload.workouts.size,
-                    programs = payload.programs.size
+                    programs = payload.programs.size,
+                    latestWorkoutDate = payload.workouts.maxOfOrNull { it.scheduledDate }
                 ),
-                onPhone = onPhone
+                onPhone = onPhone,
+                backupExportedAtMillis = payload.exportedAtMillis.takeIf { it > 0L }
             )
         }.getOrNull()
     }
@@ -284,7 +316,7 @@ class BackupRepository internal constructor(
     private fun String.exportedAtMillis(): Long =
         removePrefix(PRE_RESTORE_PREFIX).removeSuffix(".json").toLongOrNull() ?: 0L
 
-    private suspend fun restore(payload: BackupPayload) {
+    private suspend fun restore(payload: BackupPayload) = withContext(NonCancellable) {
         timerManager?.stopTimer()
         val p = payload
 
@@ -311,6 +343,8 @@ class BackupRepository internal constructor(
             // settings write rolls the tables back instead of leaving a half restore (R1-DATA-03).
             userPrefsRepository.importSnapshot(p.preferences)
         }
+        checkpointWalInternal()
+        _onDatabaseRestored.tryEmit(Unit)
     }
 
     private companion object {

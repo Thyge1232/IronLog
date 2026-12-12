@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SEC-01, Android 12+: cloud backup is not a data path for IronLog. The database, DataStore and
-     the pre-restore copies (full JSON dumps of the database) stay off Google's servers; the app's
-     own "Restore from file" goes through SAF and writes its safety copy on this phone. -->
+<!-- SEC-01, Android 12+: 0 cloud backup; D2D transfers DB + DataStore without volatile .db-shm. -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
         <exclude domain="database" path="." />
-        <exclude domain="file" path="datastore/" />
-        <exclude domain="file" path="pre-restore/" />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
     </cloud-backup>
     <device-transfer>
+        <include domain="root" path="." />
+        <include domain="file" path="." />
         <include domain="database" path="." />
-        <include domain="file" path="datastore/" />
-        <include domain="file" path="pre-restore/" />
+        <include domain="sharedpref" path="." />
+        <exclude domain="database" path="ironlog_database.db-shm" />
     </device-transfer>
 </data-extraction-rules>
