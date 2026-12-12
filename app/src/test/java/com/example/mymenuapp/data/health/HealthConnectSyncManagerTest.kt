@@ -61,6 +61,11 @@ class HealthConnectSyncManagerTest {
         assertTrue("android.permission.health.READ_WEIGHT" in permissions)
         assertTrue("android.permission.health.WRITE_WEIGHT" in permissions)
 
+        val queriedPackages = manifest.elements("queries")
+            .flatMap { it.elements("package") }
+            .map { it.getAttribute("android:name") }
+        assertTrue(HealthConnectSyncManager.HEALTH_CONNECT_PACKAGE in queriedPackages)
+
         val application = manifest.elements("application").single()
         assertEquals("@xml/locales_config", application.getAttribute("android:localeConfig"))
 

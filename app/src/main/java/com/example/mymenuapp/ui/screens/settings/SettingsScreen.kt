@@ -341,7 +341,7 @@ fun SettingsScreen(
                                 showHealthConnectDialog = true
                             } else {
                                 val intent = viewModel.buildHealthConnectPermissionsIntent()
-                                    ?.takeIf { it.action != null }
+                                    .takeIf { it.action != null }
                                     ?.apply {
                                         if (context.findActivity() == null) {
                                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -453,21 +453,6 @@ internal fun notificationSettingsIntent(context: Context): Intent {
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
         }
     }
-
-    if (showHealthConnectDialog) {
-        IronLogInfoDialog(
-            title = "Health Connect",
-            body = "Health Connect is not available on this device. IronLog keeps all workout and bodyweight data 100% offline on your device.",
-            icon = Lucide.Shield,
-            onDismiss = { showHealthConnectDialog = false }
-        )
-    }
-}
-
-internal fun healthConnectSubtitle(availability: HealthConnectAvailability): String = when (availability) {
-    HealthConnectAvailability.AVAILABLE_FRAMEWORK,
-    HealthConnectAvailability.AVAILABLE_APK -> "On-device sync · 100% offline"
-    HealthConnectAvailability.UNAVAILABLE -> "Unavailable on this device · 100% offline"
 }
 
 private fun turnOnTimerNotifications(

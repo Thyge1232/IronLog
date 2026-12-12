@@ -46,12 +46,12 @@ class SettingsViewModel @Inject constructor(
         override fun elapsedRealtimeMs(): Long = 0L
         override fun wallClockMs(): Long = System.currentTimeMillis()
     },
-    private val healthConnectSyncManager: HealthConnectSyncManager? = null
+    private val healthConnectSyncManager: HealthConnectSyncManager
 ) : ViewModel() {
 
     private val _timerNotificationsEnabled = MutableStateFlow(true)
     private val _healthConnectAvailability = MutableStateFlow(
-        healthConnectSyncManager?.checkAvailability() ?: HealthConnectAvailability.UNAVAILABLE
+        healthConnectSyncManager.checkAvailability()
     )
 
     fun nowMillis(): Long = timeSource.wallClockMs()
@@ -129,11 +129,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun refreshHealthConnectAvailability() {
-        healthConnectSyncManager?.let {
-            _healthConnectAvailability.value = it.checkAvailability()
-        }
+        _healthConnectAvailability.value = healthConnectSyncManager.checkAvailability()
     }
 
-    fun buildHealthConnectPermissionsIntent(): Intent? =
-        healthConnectSyncManager?.buildPermissionsSettingsIntent(_healthConnectAvailability.value)
+    fun buildHealthConnectPermissionsIntent(): Intent =
+        healthConnectSyncManager.buildPermissionsSettingsIntent(_healthConnectAvailability.value)
 }
