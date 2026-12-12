@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -76,7 +79,7 @@ internal fun IronLogTextInputDialog(
     val haptic = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
     val initialTrimmed = remember(initialValue) { initialValue.trim() }
-    var fieldValue by rememberSaveable(initialValue, stateSaver = TextFieldValue.Saver) {
+    var fieldValue by remember(initialValue) {
         mutableStateOf(
             TextFieldValue(
                 text = initialValue,
@@ -94,11 +97,13 @@ internal fun IronLogTextInputDialog(
         }
     }
 
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        modifier = modifier.then(if (border != null) Modifier.border(border, DialogShape) else Modifier),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = modifier
+            .padding(horizontal = 24.dp)
+            .widthIn(min = 280.dp, max = 560.dp)
+            .then(if (border != null) Modifier.border(border, DialogShape) else Modifier),
         shape = DialogShape,
         containerColor = DialogContainer,
         title = {
@@ -109,6 +114,9 @@ internal fun IronLogTextInputDialog(
             )
         },
         text = {
+            LaunchedEffect(Unit) {
+                runCatching { focusRequester.requestFocus() }
+            }
             IronLogTextField(
                 value = fieldValue,
                 onValueChange = { fieldValue = it },

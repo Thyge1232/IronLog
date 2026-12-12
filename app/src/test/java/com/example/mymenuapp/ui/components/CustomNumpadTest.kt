@@ -136,7 +136,17 @@ class CustomNumpadTest {
                     echoHeight = NumpadEchoHeight
                     fontScale = LocalDensity.current.fontScale
                     Surface(color = MaterialTheme.colorScheme.background) {
-                        CustomNumpad(config = defaultConfig())
+                        CustomNumpad(
+                        config = NumpadConfig(
+                            echoLabel = "KG",
+                            echoValue = "102.5",
+                            echoContext = "Bench Press · Set 2",
+                            onKeyPress = {},
+                            onBackspace = {},
+                            onNext = {},
+                            onDone = {}
+                        )
+                    )
                     }
                 }
             }
@@ -662,7 +672,17 @@ class SetRowAndStatusTest {
                 timerSize = IronLogTimerValue.fontSize.value
                 digitSize = IronLogNumpadDigit.fontSize.value
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    CustomNumpad(config = defaultConfig())
+                    CustomNumpad(
+                        config = NumpadConfig(
+                            echoLabel = "KG",
+                            echoValue = "102.5",
+                            echoContext = "Bench Press · Set 2",
+                            onKeyPress = {},
+                            onBackspace = {},
+                            onNext = {},
+                            onDone = {}
+                        )
+                    )
                 }
             }
         }
