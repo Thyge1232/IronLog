@@ -47,6 +47,44 @@ val designRules = listOf(
         ),
         exemptPaths = listOf("ui/theme/"),
         baseline = "design-rules-grid-baseline.txt"
+    ),
+    DesignRule(
+        id = "DIALOG-ironlog-only",
+        why = "Dialogs outside ui/components/ bypass IronLogConfirmDialog/IronLogDialogs tokens, " +
+            "button ordering and DialogShape (28dp).",
+        pattern = Regex("""\b(?:AlertDialog|DatePickerDialog)\s*\("""),
+        exemptPaths = listOf(
+            "ui/components/IronLogConfirmDialog.kt",
+            "ui/components/IronLogDialogs.kt"
+        ),
+        baseline = "design-rules-dialog-baseline.txt"
+    ),
+    DesignRule(
+        id = "SNACKBAR-ironlog-only",
+        why = "Snackbars outside ui/components/IronLogSnackbar.kt miss SnackbarContainer, action " +
+            "contrast and bottom-bar inset handling.",
+        pattern = Regex("""\bSnackbar(?:Host)?\s*\("""),
+        exemptPaths = listOf(
+            "ui/components/IronLogSnackbar.kt",
+            "test/screenshots/"
+        ),
+        baseline = "design-rules-snackbar-baseline.txt"
+    ),
+    DesignRule(
+        id = "SHAPE-tokens-only",
+        why = "Raw RoundedCornerShape(N.dp / percent = ...) outside ui/theme/ fragments the " +
+            "five-step shape scale; use InputShape/ActionShape/GroupShape/PillShape or grouped*Shape.",
+        pattern = Regex("""\bRoundedCornerShape\s*\(\s*(?:\d+\.dp|percent\s*=)"""),
+        exemptPaths = listOf("ui/theme/"),
+        baseline = "design-rules-shape-baseline.txt"
+    ),
+    DesignRule(
+        id = "ICON-lucide-only",
+        why = "Material Icons outside Lucide fragment stroke weight and icon vocabulary; migrate " +
+            "to Lucide icons.",
+        pattern = Regex("""androidx\.compose\.material\.icons"""),
+        exemptPaths = emptyList(),
+        baseline = "design-rules-icon-baseline.txt"
     )
 )
 

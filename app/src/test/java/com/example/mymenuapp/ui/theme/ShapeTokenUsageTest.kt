@@ -87,4 +87,54 @@ class ShapeTokenUsageTest {
             brandSelector.contains(".height(SecondaryActionHeight)")
         )
     }
+
+    @Test
+    fun `groupedVerticalCardShape rounds outer edges only`() {
+        assertEquals(RoundedCornerShape(CardCornerRadius), groupedVerticalCardShape(0, 1))
+        assertEquals(RoundedCornerShape(CardCornerRadius), groupedVerticalCardShape(0, 0))
+        assertEquals(
+            RoundedCornerShape(
+                topStart = CardCornerRadius,
+                topEnd = CardCornerRadius,
+                bottomEnd = ChipCornerRadius,
+                bottomStart = ChipCornerRadius
+            ),
+            groupedVerticalCardShape(0, 3)
+        )
+        assertEquals(RoundedCornerShape(ChipCornerRadius), groupedVerticalCardShape(1, 3))
+        assertEquals(
+            RoundedCornerShape(
+                topStart = ChipCornerRadius,
+                topEnd = ChipCornerRadius,
+                bottomEnd = CardCornerRadius,
+                bottomStart = CardCornerRadius
+            ),
+            groupedVerticalCardShape(2, 3)
+        )
+    }
+
+    @Test
+    fun `groupedHorizontalItemShape rounds start and end outer edges only`() {
+        assertEquals(RoundedCornerShape(CardCornerRadius), groupedHorizontalItemShape(0, 1))
+        assertEquals(RoundedCornerShape(CardCornerRadius), groupedHorizontalItemShape(0, 0))
+        assertEquals(
+            RoundedCornerShape(
+                topStart = CardCornerRadius,
+                bottomStart = CardCornerRadius,
+                topEnd = ChipCornerRadius,
+                bottomEnd = ChipCornerRadius
+            ),
+            groupedHorizontalItemShape(0, 3)
+        )
+        assertEquals(RoundedCornerShape(ChipCornerRadius), groupedHorizontalItemShape(1, 3))
+        assertEquals(
+            RoundedCornerShape(
+                topStart = ChipCornerRadius,
+                bottomStart = ChipCornerRadius,
+                topEnd = CardCornerRadius,
+                bottomEnd = CardCornerRadius
+            ),
+            groupedHorizontalItemShape(2, 3)
+        )
+    }
 }
