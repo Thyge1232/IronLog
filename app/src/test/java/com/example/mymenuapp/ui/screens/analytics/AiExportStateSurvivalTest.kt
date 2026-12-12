@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.repository.AiExportRepository
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -73,7 +74,7 @@ class AiExportStateSurvivalTest {
         coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns emptyList()
         coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
-        return AiExportViewModel(
+        val repository = AiExportRepository(
             analyticsRepository = analyticsRepository,
             exerciseRepository = exerciseRepository,
             userPrefsRepository = userPrefsRepository,
@@ -84,11 +85,14 @@ class AiExportStateSurvivalTest {
             programDao = programDao,
             workoutDao = workoutDao,
             db = db,
-            savedStateHandle = handle,
             context = context,
             ioDispatcher = testDispatcher,
             defaultDispatcher = testDispatcher,
             timeSource = timeSource
+        )
+        return AiExportViewModel(
+            repository = repository,
+            savedStateHandle = handle
         )
     }
 

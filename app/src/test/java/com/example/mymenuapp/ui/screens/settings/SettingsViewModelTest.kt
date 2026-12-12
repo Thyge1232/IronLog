@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.settings
 
+import com.example.mymenuapp.data.health.HealthConnectAvailability
+import com.example.mymenuapp.data.health.HealthConnectSyncManager
 import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
@@ -47,6 +49,20 @@ class SettingsViewModelTest {
         return repo
     }
 
+    private fun defaultHealthConnectManager(): HealthConnectSyncManager =
+        mockk<HealthConnectSyncManager>(relaxed = true).apply {
+            every { checkAvailability() } returns HealthConnectAvailability.AVAILABLE_FRAMEWORK
+        }
+
+    private fun createViewModel(
+        repo: UserPreferencesRepository,
+        hcManager: HealthConnectSyncManager = defaultHealthConnectManager()
+    ): SettingsViewModel = SettingsViewModel(
+        userPrefsRepository = repo,
+        ioDispatcher = testDispatcher,
+        healthConnectSyncManager = hcManager
+    )
+
     @Test
     fun `uiState reflects preferences and the last backup time`() = runTest(testDispatcher) {
         val repo = repository(
@@ -68,7 +84,7 @@ class SettingsViewModelTest {
             backupAt = 1_700_000_000_000L,
             askedNotificationPermission = true
         )
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
@@ -87,7 +103,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `uiState keeps null backup time when no backup exists`() = runTest(testDispatcher) {
-        val vm = SettingsViewModel(repository(prefs(), null), testDispatcher)
+        val vm = createViewModel(repository(prefs(), null))
         backgroundScope.launch { vm.uiState.collect {} }
         advanceUntilIdle()
 
@@ -97,7 +113,7 @@ class SettingsViewModelTest {
     @Test
     fun `setRestTimerSeconds delegates to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
         vm.setRestTimerSeconds(120)
         coVerify { repo.setRestTimerSeconds(120) }
     }
@@ -105,7 +121,7 @@ class SettingsViewModelTest {
     @Test
     fun `setThemeMode delegates to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
         vm.setThemeMode(ThemeMode.LIGHT)
         coVerify { repo.setThemeMode(ThemeMode.LIGHT) }
     }
@@ -113,7 +129,7 @@ class SettingsViewModelTest {
     @Test
     fun `setTimerSoundEnabled delegates to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
         vm.setTimerSoundEnabled(false)
         coVerify { repo.setTimerSoundEnabled(false) }
     }
@@ -121,7 +137,7 @@ class SettingsViewModelTest {
     @Test
     fun `setTimerBeepEnabled delegates to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
         vm.setTimerBeepEnabled(true)
         coVerify { repo.setTimerBeepEnabled(true) }
     }
@@ -129,7 +145,7 @@ class SettingsViewModelTest {
     @Test
     fun `setTimerVibrateEnabled delegates to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
         vm.setTimerVibrateEnabled(false)
         coVerify { repo.setTimerVibrateEnabled(false) }
     }
@@ -137,7 +153,7 @@ class SettingsViewModelTest {
     @Test
     fun `setKeepScreenAwakeDuringWorkout delegates to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
         vm.setKeepScreenAwakeDuringWorkout(true)
         coVerify { repo.setKeepScreenAwakeDuringWorkout(true) }
     }
@@ -145,7 +161,7 @@ class SettingsViewModelTest {
     @Test
     fun `plate toggles delegate to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
 
         vm.setPlate25KgEnabled(true)
         vm.setPlate125KgEnabled(false)
@@ -157,7 +173,7 @@ class SettingsViewModelTest {
     @Test
     fun `setPostPeakStraightSetsDropPct delegates to the repository`() = runTest(testDispatcher) {
         val repo = repository(prefs(), null)
-        val vm = SettingsViewModel(repo, testDispatcher)
+        val vm = createViewModel(repo)
 
         vm.setPostPeakStraightSetsDropPct(5)
 
@@ -168,7 +184,7 @@ class SettingsViewModelTest {
     fun `updateTimerNotificationsEnabled updates uiState and markNotificationPermissionAsked persists`() =
         runTest(testDispatcher) {
             val repo = repository(prefs(), null)
-            val vm = SettingsViewModel(repo, testDispatcher)
+            val vm = createViewModel(repo)
             backgroundScope.launch { vm.uiState.collect {} }
             advanceUntilIdle()
 
@@ -178,5 +194,26 @@ class SettingsViewModelTest {
 
             vm.markNotificationPermissionAsked()
             coVerify { repo.setAskedNotificationPermission(true) }
+        }
+
+    @Test
+    fun `uiState reflects HealthConnectSyncManager availability and refresh updates it`() =
+        runTest(testDispatcher) {
+            val repo = repository(prefs(), null)
+            val hcManager = mockk<HealthConnectSyncManager>()
+            every { hcManager.checkAvailability() } returnsMany listOf(
+                HealthConnectAvailability.UNAVAILABLE,
+                HealthConnectAvailability.AVAILABLE_FRAMEWORK
+            )
+            val vm = createViewModel(repo, hcManager)
+            backgroundScope.launch { vm.uiState.collect {} }
+            advanceUntilIdle()
+
+            assertEquals(HealthConnectAvailability.UNAVAILABLE, vm.uiState.value.healthConnectAvailability)
+
+            vm.refreshHealthConnectAvailability()
+            advanceUntilIdle()
+
+            assertEquals(HealthConnectAvailability.AVAILABLE_FRAMEWORK, vm.uiState.value.healthConnectAvailability)
         }
 }

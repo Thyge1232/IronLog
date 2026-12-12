@@ -19,6 +19,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.repository.AiExportRepository
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -137,11 +138,23 @@ class AiExportViewModelTest {
         every { userPrefsRepository.aiImportUndoJson } returns flowOf(storedImportUndoJson)
         every { context.cacheDir } returns temporaryFolder.root
 
-        viewModel = AiExportViewModel(
-            analyticsRepository, exerciseRepository, userPrefsRepository, engine,
-            trainingProgramRepository, loggingRepository, targetRepository, programDao,
-            workoutDao, db, savedState, context, testDispatcher, testDispatcher, timeSource
+        val repository = AiExportRepository(
+            analyticsRepository = analyticsRepository,
+            exerciseRepository = exerciseRepository,
+            userPrefsRepository = userPrefsRepository,
+            promptEngine = engine,
+            trainingProgramRepository = trainingProgramRepository,
+            loggingRepository = loggingRepository,
+            targetRepository = targetRepository,
+            programDao = programDao,
+            workoutDao = workoutDao,
+            db = db,
+            context = context,
+            ioDispatcher = testDispatcher,
+            defaultDispatcher = testDispatcher,
+            timeSource = timeSource
         )
+        viewModel = AiExportViewModel(repository, savedState)
     }
 
     @Before
@@ -1810,11 +1823,23 @@ class AiExportCsvFileProviderTest {
         every { analyticsRepository.exportWorkoutDataFlow(any(), any(), any()) } returns
             flowOf(listOf(loggedSet))
 
-        viewModel = AiExportViewModel(
-            analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
-            trainingProgramRepository, loggingRepository, targetRepository, programDao,
-            workoutDao, db, SavedStateHandle(), context, testDispatcher, testDispatcher, timeSource
+        val repository = AiExportRepository(
+            analyticsRepository = analyticsRepository,
+            exerciseRepository = exerciseRepository,
+            userPrefsRepository = userPrefsRepository,
+            promptEngine = promptEngine,
+            trainingProgramRepository = trainingProgramRepository,
+            loggingRepository = loggingRepository,
+            targetRepository = targetRepository,
+            programDao = programDao,
+            workoutDao = workoutDao,
+            db = db,
+            context = context,
+            ioDispatcher = testDispatcher,
+            defaultDispatcher = testDispatcher,
+            timeSource = timeSource
         )
+        viewModel = AiExportViewModel(repository, SavedStateHandle())
     }
 
     @Test

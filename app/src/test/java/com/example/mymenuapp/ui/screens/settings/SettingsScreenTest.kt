@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.health.HealthConnectAvailability
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -137,5 +138,17 @@ class SettingsScreenTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("IronLog 1.0 (1)"))
         compose.onNodeWithText("IronLog 1.0 (1)").assertExists()
         assertFalse(settingsVersionLabel("1.0").contains("closed test", ignoreCase = true))
+    }
+
+    @Test
+    fun `health connect row displays offline subtitle and opens info dialog when unavailable`() {
+        mount(SettingsUiState(healthConnectAvailability = HealthConnectAvailability.UNAVAILABLE))
+
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Health Connect"))
+        compose.onNodeWithText("Health Connect").assertExists()
+        compose.onNodeWithText("Unavailable on this device · 100% offline").assertExists()
+
+        compose.onNodeWithText("Health Connect").performClick()
+        compose.onNodeWithText("Got it").assertExists()
     }
 }

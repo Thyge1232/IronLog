@@ -1,7 +1,10 @@
 package com.example.mymenuapp.ui.screens.settings
 
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mymenuapp.data.health.HealthConnectAvailability
+import com.example.mymenuapp.data.health.HealthConnectSyncManager
 import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
@@ -31,7 +34,8 @@ data class SettingsUiState(
     /** Epoch millis when the last JSON backup succeeded, or null if never (B2). */
     val lastBackupAt: Long? = null,
     val areTimerNotificationsEnabled: Boolean = true,
-    val askedNotificationPermission: Boolean = false
+    val askedNotificationPermission: Boolean = false,
+    val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.AVAILABLE_FRAMEWORK
 )
 
 @HiltViewModel
@@ -41,10 +45,14 @@ class SettingsViewModel @Inject constructor(
     private val timeSource: TimeSource = object : TimeSource {
         override fun elapsedRealtimeMs(): Long = 0L
         override fun wallClockMs(): Long = System.currentTimeMillis()
-    }
+    },
+    private val healthConnectSyncManager: HealthConnectSyncManager
 ) : ViewModel() {
 
     private val _timerNotificationsEnabled = MutableStateFlow(true)
+    private val _healthConnectAvailability = MutableStateFlow(
+        healthConnectSyncManager.checkAvailability()
+    )
 
     fun nowMillis(): Long = timeSource.wallClockMs()
 
@@ -52,8 +60,9 @@ class SettingsViewModel @Inject constructor(
         userPrefsRepository.userPreferencesFlow,
         userPrefsRepository.lastBackupAt,
         userPrefsRepository.askedNotificationPermission,
-        _timerNotificationsEnabled
-    ) { prefs, lastBackup, askedPermission, notificationsEnabled ->
+        _timerNotificationsEnabled,
+        _healthConnectAvailability
+    ) { prefs, lastBackup, askedPermission, notificationsEnabled, healthConnectAvailability ->
         SettingsUiState(
             restTimerSeconds = prefs.restTimerSeconds,
             isTimerSoundEnabled = prefs.isTimerSoundEnabled,
@@ -66,7 +75,8 @@ class SettingsViewModel @Inject constructor(
             themeMode = prefs.themeMode,
             lastBackupAt = lastBackup,
             areTimerNotificationsEnabled = notificationsEnabled,
-            askedNotificationPermission = askedPermission
+            askedNotificationPermission = askedPermission,
+            healthConnectAvailability = healthConnectAvailability
         )
     }.stateIn(
         scope = viewModelScope,
@@ -117,4 +127,11 @@ class SettingsViewModel @Inject constructor(
     fun markNotificationPermissionAsked() = viewModelScope.launch {
         withContext(ioDispatcher) { userPrefsRepository.setAskedNotificationPermission(true) }
     }
+
+    fun refreshHealthConnectAvailability() {
+        _healthConnectAvailability.value = healthConnectSyncManager.checkAvailability()
+    }
+
+    fun buildHealthConnectPermissionsIntent(): Intent =
+        healthConnectSyncManager.buildPermissionsSettingsIntent(_healthConnectAvailability.value)
 }
