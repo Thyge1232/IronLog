@@ -1,9 +1,11 @@
 package com.example.mymenuapp.nav
 
 import android.content.Context
+import com.example.mymenuapp.PendingDeepLinkHolder
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.domain.UndoActionDispatcher
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -19,11 +21,13 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** LOGIC-007: et preset uden for passet starter ét nedtælling; standarden i Settings står urørt. */
+/** LOGIC-007 / AP-06 / AP-07 / AP-24: timer, tværfane-undo og AI-kladde i rammens ViewModel. */
 class ScaffoldTimerViewModelTest {
 
     private class FakeTimeSource : TimeSource {
@@ -56,10 +60,19 @@ class ScaffoldTimerViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private fun createViewModel(manager: TimerManager): ScaffoldTimerViewModel =
+        ScaffoldTimerViewModel(
+            timerManager = manager,
+            userPrefsRepository = prefs,
+            context = mockk<Context>(relaxed = true),
+            undoActionDispatcher = UndoActionDispatcher(dispatcher),
+            pendingDeepLinkHolder = PendingDeepLinkHolder()
+        )
+
     @Test
     fun `preset paa en anden fane starter kun nedtaellingen`() = runTest {
         val manager = TimerManager(prefs, FakeTimeSource(), dispatcher)
-        val viewModel = ScaffoldTimerViewModel(manager, prefs, mockk<Context>(relaxed = true))
+        val viewModel = createViewModel(manager)
 
         viewModel.selectRestPreset(120)
 
@@ -68,5 +81,56 @@ class ScaffoldTimerViewModelTest {
         coVerify(exactly = 0) { prefs.setRestTimerSeconds(any()) }
         // The fake clock never moves, so a running countdown would tick forever under runTest.
         manager.stopTimer()
+    }
+
+    @Test
+    fun `hurtigjustering af koerende timer tilfoejer og traekker fra`() = runTest {
+        val manager = TimerManager(prefs, FakeTimeSource(), dispatcher)
+        val viewModel = createViewModel(manager)
+
+        viewModel.selectRestPreset(60)
+        viewModel.adjustTimer(15)
+        assertEquals(75, manager.timerState.value.secondsRemaining)
+
+        viewModel.adjustTimer(-15)
+        assertEquals(60, manager.timerState.value.secondsRemaining)
+
+        viewModel.adjustTimer(-60)
+        assertFalse(manager.timerState.value.isRunning)
+    }
+
+    @Test
+    fun `undoActionDispatcher eksekverer undo og dismiss uafhaengigt`() = runTest {
+        val manager = TimerManager(prefs, FakeTimeSource(), dispatcher)
+        val viewModel = createViewModel(manager)
+        var undone = false
+        var dismissed = false
+
+        val firstId = viewModel.undoActionDispatcher.postUndo(
+            message = "Exercise deleted",
+            onUndo = { undone = true },
+            onDismissed = { dismissed = true }
+        )
+        viewModel.undoActionDispatcher.performUndo(firstId)
+        assertTrue(undone)
+        assertFalse(dismissed)
+
+        val secondId = viewModel.undoActionDispatcher.postUndo(
+            message = "Workout deleted",
+            onUndo = { },
+            onDismissed = { dismissed = true }
+        )
+        viewModel.undoActionDispatcher.dismiss(secondId)
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun `ai coach kladde gemmes og konsumeres een gang`() = runTest {
+        val manager = TimerManager(prefs, FakeTimeSource(), dispatcher)
+        val viewModel = createViewModel(manager)
+
+        viewModel.saveAiCoachDraft("""{"actions":[]}""")
+        assertEquals("""{"actions":[]}""", viewModel.consumeAiCoachDraft())
+        assertNull(viewModel.consumeAiCoachDraft())
     }
 }

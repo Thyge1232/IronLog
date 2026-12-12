@@ -8,11 +8,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,7 +47,7 @@ class RestTimerBarLayoutTest {
 
     private var fontScaleInComposition = 0f
 
-    private fun showAtFontScale(fontScale: Float) {
+    private fun showAtFontScale(fontScale: Float, onQuickAdjust: ((Int) -> Unit)? = null) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
@@ -59,7 +66,8 @@ class RestTimerBarLayoutTest {
                                 selectedDuration = 150,
                                 onPresetSelected = {},
                                 onAdd30 = {},
-                                onSkip = {}
+                                onSkip = {},
+                                onQuickAdjust = onQuickAdjust
                             )
                         }
                     }
@@ -117,6 +125,41 @@ class RestTimerBarLayoutTest {
     fun `Skip har fuld tekst og 48dp target ved fontScale 2_0 paa 360dp`() {
         showAtFontScale(2f)
         assertSkipNotClipped()
+    }
+
+    @Test
+    fun `preset menuen viser hurtigjustering naar timer koerer`() {
+        val deltas = mutableListOf<Int>()
+        showAtFontScale(2f, onQuickAdjust = { deltas += it })
+        compose.onAllNodesWithText("2:30 ▾").assertCountEquals(1).onFirst().performClick()
+        compose.onAllNodesWithText("-15s").assertCountEquals(1).onFirst().performClick()
+        compose.onAllNodesWithText("+15s").assertCountEquals(1).onFirst().performClick()
+        assertEquals(listOf(-15, 15), deltas)
+    }
+
+    @Test
+    fun `topBarTimerPill har mindst 48dp target, Role_Button og beskrivende label`() {
+        var clicked = 0
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    TimerPillBadge(secondsRemaining = 102, onClick = { clicked++ })
+                }
+            }
+        }
+        val expectedDesc = "Rest timer, 1 minute 42 seconds remaining. Tap to show timer controls"
+        val pill = compose.onAllNodesWithContentDescription(expectedDesc)
+            .assertCountEquals(1)
+            .onFirst()
+        val bounds = pill.getUnclippedBoundsInRoot()
+        assertTrue("TopBarTimerPill bredde ${bounds.width} < 48dp", bounds.width >= 48.dp)
+        assertTrue("TopBarTimerPill hoejde ${bounds.height} < 48dp", bounds.height >= 48.dp)
+        assertEquals(
+            Role.Button,
+            pill.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role)
+        )
+        pill.performClick()
+        assertEquals(1, clicked)
     }
 
     private fun assertSkipNotClipped() {

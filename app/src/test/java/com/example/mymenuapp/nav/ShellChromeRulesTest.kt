@@ -1,11 +1,14 @@
 package com.example.mymenuapp.nav
 
+import android.os.Build
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.PendingDeepLink
+import com.example.mymenuapp.ShortcutTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
@@ -18,24 +21,15 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
-/** UX-003, UX-004, UX-005, UX-006, UX-011, UI-002: skallens regler uden rendering. */
+/** UX-003, UX-004, UX-005, UX-006, UX-011, UI-002, AP-12, AP-19, AP-28: skallens regler uden rendering. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class ShellChromeRulesTest {
 
     @Test
-    fun `bundnav skjules i ovelsesvalget fra builderen`() {
+    fun `bundnav skjules i ovelsesvalget og i ProgramOverview`() {
+        assertTrue(Screen.ProgramOverview::class in bottomNavHiddenScreens)
         assertFalse(
-            bottomNavVisible(
-                isOnStandaloneScreen = false,
-                isOnEditExercise = false,
-                isOnBuilderGraph = true,
-                builderNavHidden = false,
-                isExerciseCardExpanded = false,
-                isExerciseSelection = true
-            )
-        )
-        assertTrue(
             bottomNavVisible(
                 isOnStandaloneScreen = false,
                 isOnEditExercise = false,
@@ -45,6 +39,91 @@ class ShellChromeRulesTest {
                 isExerciseSelection = false
             )
         )
+        assertFalse(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isOnBuilderGraph = false,
+                builderNavHidden = false,
+                isExerciseCardExpanded = false,
+                isExerciseSelection = true
+            )
+        )
+        assertTrue(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isOnBuilderGraph = false,
+                builderNavHidden = false,
+                isExerciseCardExpanded = false,
+                isExerciseSelection = false
+            )
+        )
+    }
+
+    @Test
+    fun `bundnav ved udfoldet kort foelger effectiveViewportHeight og numpad`() {
+        assertEquals(873.dp, effectiveViewportHeightDp(873.dp, 1.0f))
+        assertEquals(582.dp, effectiveViewportHeightDp(873.dp, 1.5f))
+        assertEquals(873.dp, effectiveViewportHeightDp(873.dp, 0.85f))
+
+        // 873dp @ 1.0x (>= 620dp) og lukket numpad -> bundnav forbliver synlig
+        assertTrue(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = false,
+                effectiveViewportHeight = effectiveViewportHeightDp(873.dp, 1.0f)
+            )
+        )
+        // Aaben numpad skjuler altid bundnav ved udfoldet kort
+        assertFalse(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = true,
+                effectiveViewportHeight = effectiveViewportHeightDp(873.dp, 1.0f)
+            )
+        )
+        // 873dp @ 1.5x (582dp < 620dp) skjuler bundnav ved udfoldet kort
+        assertFalse(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = false,
+                effectiveViewportHeight = effectiveViewportHeightDp(873.dp, 1.5f)
+            )
+        )
+        // Graensevaerdi paa 620dp vs 619dp
+        assertTrue(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = false,
+                effectiveViewportHeight = 620.dp
+            )
+        )
+        assertFalse(
+            bottomNavVisible(
+                isOnStandaloneScreen = false,
+                isOnEditExercise = false,
+                isExerciseCardExpanded = true,
+                isNumpadOpen = false,
+                effectiveViewportHeight = 619.dp
+            )
+        )
+    }
+
+    @Test
+    fun `haze er kun aktiv paa ikke-log-skaerme fra API 31`() {
+        assertTrue(shouldUseBottomNavHaze(showBottomBar = true, onLog = false, sdkInt = Build.VERSION_CODES.S))
+        assertFalse(shouldUseBottomNavHaze(showBottomBar = true, onLog = true, sdkInt = Build.VERSION_CODES.S))
+        assertFalse(shouldUseBottomNavHaze(showBottomBar = true, onLog = false, sdkInt = Build.VERSION_CODES.R))
+        assertFalse(shouldUseBottomNavHaze(showBottomBar = false, onLog = false, sdkInt = Build.VERSION_CODES.S))
     }
 
     @Test
@@ -61,6 +140,67 @@ class ShellChromeRulesTest {
         )
         assertFalse(appChromeVisible(isSessionFinished = true))
         assertTrue(appChromeVisible(isSessionFinished = false))
+    }
+
+    @Test
+    fun `pending deep link beskytter aktivt pas ved ai coach import`() {
+        val importLink = PendingDeepLink.AiCoachImport("""{"actions":[]}""")
+        assertEquals(
+            DeepLinkOutcome.DeferAiCoachImport("""{"actions":[]}"""),
+            resolveDeepLinkOutcome(importLink, hasActiveWorkout = true, loggedSetCount = 2)
+        )
+        assertEquals(
+            DeepLinkOutcome.NavigateToAiExport("""{"actions":[]}"""),
+            resolveDeepLinkOutcome(importLink, hasActiveWorkout = true, loggedSetCount = 0)
+        )
+        assertEquals(
+            DeepLinkOutcome.NavigateToAiExport("""{"actions":[]}"""),
+            resolveDeepLinkOutcome(importLink, hasActiveWorkout = false, loggedSetCount = 3)
+        )
+        assertEquals(
+            DeepLinkOutcome.FocusWorkout,
+            resolveDeepLinkOutcome(PendingDeepLink.FocusActiveWorkout, hasActiveWorkout = false, loggedSetCount = 0)
+        )
+        assertEquals(
+            DeepLinkOutcome.NavigateToShortcut(ShortcutTarget.LOG_BODYWEIGHT),
+            resolveDeepLinkOutcome(
+                PendingDeepLink.Shortcut(ShortcutTarget.LOG_BODYWEIGHT),
+                hasActiveWorkout = true,
+                loggedSetCount = 2
+            )
+        )
+    }
+
+    @Test
+    fun `notifikations-rationale vises kun paa API 33 plus uden tilladelse naar OS ber om rationale`() {
+        assertTrue(
+            shouldPromptNotificationRationale(
+                sdkInt = Build.VERSION_CODES.TIRAMISU,
+                hasPermission = false,
+                shouldShowRationale = true
+            )
+        )
+        assertFalse(
+            shouldPromptNotificationRationale(
+                sdkInt = Build.VERSION_CODES.TIRAMISU,
+                hasPermission = true,
+                shouldShowRationale = true
+            )
+        )
+        assertFalse(
+            shouldPromptNotificationRationale(
+                sdkInt = Build.VERSION_CODES.S,
+                hasPermission = false,
+                shouldShowRationale = true
+            )
+        )
+        assertFalse(
+            shouldPromptNotificationRationale(
+                sdkInt = Build.VERSION_CODES.TIRAMISU,
+                hasPermission = false,
+                shouldShowRationale = false
+            )
+        )
     }
 
     @Test
