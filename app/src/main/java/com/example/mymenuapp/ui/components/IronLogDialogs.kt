@@ -323,3 +323,72 @@ internal fun IronLogDatePickerDialog(
         }
     }
 }
+
+/** Tre-valgs dialog (primær, sekundær og tertiær afvisning) så ingen handling gemmes i dismiss (UX-026). */
+@Composable
+internal fun IronLogChoiceDialog(
+    title: String,
+    body: String,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    secondaryLabel: String,
+    onSecondary: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissLabel: String = "Cancel",
+    onDismissRequest: () -> Unit = onDismiss
+) {
+    val haptic = LocalHapticFeedback.current
+    val border = CardDefaultBorder
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier.then(if (border != null) Modifier.border(border, DialogShape) else Modifier),
+        shape = DialogShape,
+        containerColor = DialogContainer,
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight(650),
+                modifier = Modifier.semantics { heading() }
+            )
+        },
+        text = { Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        confirmButton = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IronLogPrimaryButton(
+                    text = primaryLabel,
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onPrimary()
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                IronLogSecondaryButton(
+                    text = secondaryLabel,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSecondary()
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                IronLogTertiaryButton(
+                    text = dismissLabel,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onDismiss()
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    )
+}

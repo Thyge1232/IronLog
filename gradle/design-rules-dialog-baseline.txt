@@ -1,4 +1,1 @@
-# DIALOG-ironlog-only ratchet — faldende antal er grønt; loftet sænkes af designRules, ny fil har baseline 0.
-ui/screens/analytics/LogBodyweightSheet.kt:1
-ui/screens/training/exercises/library/EditExerciseScreen.kt:1
-ui/screens/training/log/WorkoutCalendarContent.kt:1
+# DIALOG-ironlog-only ratchet — loftet er nu 0 (håndhæves uden baseline i design-rules.gradle.kts).

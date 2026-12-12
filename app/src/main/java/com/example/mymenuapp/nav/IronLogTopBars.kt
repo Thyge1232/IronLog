@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,9 +30,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.EllipsisVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
@@ -176,7 +175,7 @@ internal fun WorkoutLogTopBar(
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
-                                Icons.Default.MoreVert,
+                                Lucide.EllipsisVertical,
                                 contentDescription = "More options",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(22.dp)
@@ -213,7 +212,7 @@ internal fun WorkoutLogTopBar(
                                 text = { Text("Weekly muscle targets") },
                                 leadingIcon = {
                                     Icon(
-                                        Icons.Default.Tune,
+                                        Lucide.SlidersHorizontal,
                                         null,
                                         modifier = Modifier.size(18.dp)
                                     )

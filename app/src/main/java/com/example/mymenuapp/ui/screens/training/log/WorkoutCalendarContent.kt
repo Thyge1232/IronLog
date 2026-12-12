@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -22,14 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -39,8 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,19 +40,12 @@ import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Undo2
 import com.example.mymenuapp.data.models.DayLabel
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.graphics.Color
+import com.example.mymenuapp.ui.components.IronLogDatePickerDialog
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.WindowLayoutMode
 import com.example.mymenuapp.ui.components.WorkoutPageSkeleton
 import com.example.mymenuapp.ui.components.rememberWindowLayoutMode
-import com.example.mymenuapp.ui.theme.DialogShape
-import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.components.CustomNumpad
@@ -70,9 +54,7 @@ import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.StateFlow
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -537,82 +519,16 @@ internal fun numpadEchoContext(input: ActiveInputTarget, exercises: List<Exercis
     }
 }
 
-// DatePicker reads its grid locale from LocalConfiguration and its title from LocalContext.
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JumpToDateDialog(
     initialDate: LocalDate,
     onPick: (LocalDate) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val englishConfiguration = remember(configuration) {
-        Configuration(configuration).apply { setLocale(Locale.ENGLISH) }
-    }
-    val englishContext = remember(context, englishConfiguration) {
-        context.createConfigurationContext(englishConfiguration)
-    }
-
-    CompositionLocalProvider(
-        LocalConfiguration provides englishConfiguration,
-        LocalContext provides englishContext
-    ) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = initialDate.toEpochDay() * MILLIS_PER_DAY
-        )
-        val haptic = LocalHapticFeedback.current
-        DatePickerDialog(
-            onDismissRequest = {
-                haptic.perform(TouchRole.TICK)
-                onDismiss()
-            },
-            shape = DialogShape,
-            confirmButton = {
-                IronLogPrimaryButton(
-                    text = "Jump",
-                    onClick = {
-                        val millis = state.selectedDateMillis
-                        if (millis == null) {
-                            haptic.perform(TouchRole.TICK)
-                            onDismiss()
-                        } else {
-                            // UTC, ikke systemzonen: DatePicker returnerer UTC-midnat.
-                            haptic.perform(TouchRole.COMMIT)
-                            onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
-                        }
-                    },
-                    height = SecondaryActionHeight,
-                    shape = PillShape
-                )
-            },
-            dismissButton = {
-                IronLogTertiaryButton(
-                    text = "Cancel",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onDismiss()
-                    },
-                    height = SecondaryActionHeight,
-                    shape = PillShape,
-                    border = BorderStroke(0.dp, Color.Transparent),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-            }
-        ) {
-            // Provided again inside: the dialog's own window re-provides both locals, so the outer
-            // override reaches only the state, not the title and headline (verified on device).
-            CompositionLocalProvider(
-                LocalConfiguration provides englishConfiguration,
-                LocalContext provides englishContext
-            ) {
-                DatePicker(state = state)
-            }
-        }
-    }
+    IronLogDatePickerDialog(
+        initialDate = initialDate,
+        onConfirm = onPick,
+        onDismiss = onDismiss,
+        confirmLabel = "Jump"
+    )
 }
-
-private const val MILLIS_PER_DAY = 86_400_000L

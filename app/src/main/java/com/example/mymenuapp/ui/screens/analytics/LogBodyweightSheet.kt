@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -25,8 +24,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,9 +33,7 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +54,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -98,6 +92,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogDatePickerDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
@@ -105,7 +100,6 @@ import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatSignedDecimal
 import com.example.mymenuapp.ui.theme.ControlOutline
-import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.GroupShape
 import com.example.mymenuapp.ui.theme.IronLogTextFieldShape
 import com.example.mymenuapp.ui.theme.PillShape
@@ -470,14 +464,6 @@ fun LogBodyweightSheet(
         }
     }
     if (showDatePicker) {
-        val context = LocalContext.current
-        val configuration = LocalConfiguration.current
-        val englishConfiguration = remember(configuration) {
-            Configuration(configuration).apply { setLocale(Locale.ENGLISH) }
-        }
-        val englishContext = remember(context, englishConfiguration) {
-            context.createConfigurationContext(englishConfiguration)
-        }
         val todayMillis = dateToPickerMillis(today)
         val selectableDates = remember(todayMillis, today.year) {
             object : SelectableDates {
@@ -485,60 +471,20 @@ fun LogBodyweightSheet(
                 override fun isSelectableYear(year: Int): Boolean = year <= today.year
             }
         }
-        val draft = rememberDatePickerState(
-            initialSelectedDateMillis = dateToPickerMillis(date),
-            selectableDates = selectableDates
-        )
-        CompositionLocalProvider(
-            LocalConfiguration provides englishConfiguration,
-            LocalContext provides englishContext
-        ) {
-            DatePickerDialog(
-                onDismissRequest = {
-                    haptic.perform(TouchRole.TICK)
-                    showDatePicker = false
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            draft.selectedDateMillis?.let { ms ->
-                                val picked = pickerMillisToDate(ms)
-                                if (!picked.isAfter(today)) {
-                                    val diff = ChronoUnit.DAYS.between(date, picked).toInt()
-                                    if (diff != 0) {
-                                        onDateChange(diff)
-                                    }
-                                }
-                            }
-                            showDatePicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("OK", fontWeight = FontWeight(650))
+        IronLogDatePickerDialog(
+            initialDate = date,
+            selectableDates = selectableDates,
+            onConfirm = { picked ->
+                if (!picked.isAfter(today)) {
+                    val diff = ChronoUnit.DAYS.between(date, picked).toInt()
+                    if (diff != 0) {
+                        onDateChange(diff)
                     }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            showDatePicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("Cancel")
-                    }
-                },
-                shape = DialogShape
-            ) {
-                CompositionLocalProvider(
-                    LocalConfiguration provides englishConfiguration,
-                    LocalContext provides englishContext
-                ) {
-                    DatePicker(state = draft)
                 }
-            }
-        }
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false }
+        )
     }
 }
 
