@@ -218,6 +218,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnFill = CardContainer
     val fillPath = remember { Path() }
+    val underDash = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) }
 
     Canvas(
         modifier = modifier
@@ -282,7 +283,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                         cornerRadius = radius,
                         style = Stroke(
                             width = 1.5.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+                            pathEffect = underDash
                         )
                     )
                 }

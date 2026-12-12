@@ -127,7 +127,8 @@ internal fun ProgressionSheet(
 
     val isCustomDirty = customExpanded &&
         currentPreset != ProgressionPreset.DOUBLE_PROGRESSION &&
-        customStrategy != initialCustomStrategy
+        customStrategy.copy(smallestIncrementKg = initialCustomStrategy.smallestIncrementKg) !=
+        initialCustomStrategy
     val isCustomDirtyNow by rememberUpdatedState(isCustomDirty)
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -237,7 +238,9 @@ internal fun ProgressionSheet(
                 onToggleCustom = { customExpanded = !customExpanded },
                 onApplyShortcut = { shortcut ->
                     onSelectPreset(shortcut)
-                    onDismiss()
+                    if (shortcut != ProgressionPreset.DOUBLE_PROGRESSION) {
+                        onDismiss()
+                    }
                 },
                 onApplyCustom = {
                     val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), customStrategy)
