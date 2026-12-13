@@ -9,43 +9,25 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.composables.icons.lucide.Calendar
-import com.composables.icons.lucide.ChevronDown
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Undo2
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.components.IronLogDatePickerDialog
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.WindowLayoutMode
 import com.example.mymenuapp.ui.components.WorkoutPageSkeleton
 import com.example.mymenuapp.ui.components.rememberWindowLayoutMode
-import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.components.CustomNumpad
@@ -55,19 +37,12 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Pages the pager composes on each side of the visible one; their dates must be preloaded too. */
 internal const val PAGER_BEYOND_VIEWPORT_COUNT = 1
 
 /** UX-009: fallback done-label; aktivt sæt viser "Log ✓" eller "Update" via numpadDoneLabel. */
 internal const val NUMPAD_DONE_LABEL = "Update"
-
-private val CALENDAR_MONTH_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("MMM yyyy", Locale.ENGLISH)
-private val CALENDAR_CHIP_DAY_FORMAT: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 
 internal fun numpadDoneLabel(canQuickLog: Boolean): String =
     if (canQuickLog) "Log ✓" else "Update"
@@ -117,7 +92,6 @@ fun WorkoutCalendarContent(
     isDeloadWeek: Boolean = false,
     weekAdvanceLabel: String? = null,
     onAdvanceWeek: () -> Unit = {},
-    hideDateChrome: Boolean = false,
     hasProgram: Boolean = true,
     hasWorkoutHistory: Boolean = true,
     nextUpDayName: String? = null,
@@ -144,86 +118,9 @@ fun WorkoutCalendarContent(
     val partialDates = remember(pageCache, today) { partialDates(pageCache, today) }
     val selectedDate = pageToDate(pagerState.currentPage)
     val settledDate = pageToDate(pagerState.settledPage)
-    var stripToggledWhileExpanded by remember(settledDate, hideDateChrome) { mutableStateOf(false) }
-    val showFullDateChrome = !hideDateChrome || stripToggledWhileExpanded
     Column(modifier = Modifier.fillMaxSize()) {
-        if (hideDateChrome) {
-            val dateChipLabel = if (selectedDate == today) {
-                "Today"
-            } else {
-                selectedDate.format(CALENDAR_CHIP_DAY_FORMAT)
-            }
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ScreenPadding, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IronLogFilterChip(
-                    selected = stripToggledWhileExpanded,
-                    onClick = { stripToggledWhileExpanded = !stripToggledWhileExpanded },
-                    label = { Text(dateChipLabel) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Lucide.Calendar,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        Icon(
-                            imageVector = Lucide.ChevronDown,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                )
-            }
-        }
-        AnimatedVisibility(visible = showFullDateChrome) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IronLogFilterChip(
-                        selected = false,
-                        onClick = onSelectedDateTapped,
-                        label = { Text(selectedDate.format(CALENDAR_MONTH_FORMAT)) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Lucide.Calendar,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Lucide.ChevronDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    )
-                    if (selectedDate != today) {
-                        IronLogFilterChip(
-                            selected = false,
-                            onClick = onGoToToday,
-                            label = { Text("Today") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Lucide.Undo2,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        )
-                    }
-                }
+        // Datostriben og bannerne står fast, også når et øvelseskort er foldet ud (ejer 2026-12-13).
+        Column(modifier = Modifier.fillMaxWidth()) {
                 DateStrip(
                     today = today,
                     selectedDate = selectedDate,
@@ -233,9 +130,8 @@ fun WorkoutCalendarContent(
                     partialDates = partialDates,
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
         }
-        AnimatedVisibility(visible = !hideDateChrome && settledDate in partialDates) {
+        AnimatedVisibility(visible = settledDate in partialDates) {
             val settledSets = pageCache[settledDate]?.exercises.orEmpty().flatMap { it.sets }
             PartialDayBanner(
                 loggedSets = settledSets.count { it.isCompleted },
@@ -243,12 +139,11 @@ fun WorkoutCalendarContent(
                 onFinishWorkout = onFinishWorkout
             )
         }
-        AnimatedVisibility(visible = !hideDateChrome && settledDate == today) {
+        AnimatedVisibility(visible = settledDate == today) {
             RotationVolumeBar(muscleVolumes = muscleVolumes, isDeloadWeek = isDeloadWeek)
         }
         AnimatedVisibility(
-            visible = !hideDateChrome && settledDate == today &&
-                weekAdvanceLabel != null
+            visible = settledDate == today && weekAdvanceLabel != null
         ) {
             // UX-001: påmindelsen bliver stående, indtil ugen er rykket frem.
             weekAdvanceLabel?.let { label ->

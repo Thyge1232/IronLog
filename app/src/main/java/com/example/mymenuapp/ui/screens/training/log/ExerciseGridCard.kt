@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -507,14 +506,12 @@ fun ExerciseGridCard(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .defaultMinSize(minHeight = 48.dp)
                                                 .clip(InputShape)
                                                 .clickable(
                                                     onClickLabel = "Open plate calculator",
                                                     role = Role.Button,
                                                     onClick = { showPlateCalculatorSheet = true }
-                                                )
-                                                .padding(vertical = 4.dp),
+                                                ),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {

@@ -82,6 +82,34 @@ class PostSessionMetricsTest {
     }
 
     @Test
+    fun `a fresh finish asks the metrics before the report`() {
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = true,
+                    activePeriodization = null,
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
+                    onDone = {},
+                    askMetricsFirst = true
+                )
+            }
+        }
+
+        compose.onNodeWithText("Sleep quality").assertExists()
+    }
+
+    @Test
+    fun `the report opens without the sheet unless asked first`() {
+        show()
+
+        compose.onNodeWithText("Sleep quality").assertDoesNotExist()
+    }
+
+    @Test
     fun `the session metrics row opens the sheet`() {
         show()
 

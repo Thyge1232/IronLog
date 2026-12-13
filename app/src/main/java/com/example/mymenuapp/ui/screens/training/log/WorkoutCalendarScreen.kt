@@ -646,7 +646,8 @@ fun WorkoutCalendarScreen(
                 onSurveySaveHandled = viewModel::consumeSurveySaveResult,
                 onDone = { viewModel.dismissSessionSummary() },
                 completedWorkout = uiMeta.completedReportWorkout ?: pageCache[sessionDate]?.workout,
-                isHistoricalReplay = isHistorical
+                isHistoricalReplay = isHistorical,
+                askMetricsFirst = !isHistorical
             )
         } else {
             if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
@@ -690,7 +691,6 @@ fun WorkoutCalendarScreen(
                         isDeloadWeek = uiMeta.activeProgramPeriodization?.blockType == BlockType.DELOAD,
                         weekAdvanceLabel = weekAdvanceLabel,
                         onAdvanceWeek = { showAdvanceConfirm = true },
-                        hideDateChrome = anyExpandedOnSettled,
                         hasProgram = hasProgram,
                         hasWorkoutHistory = recentSessions.isNotEmpty(),
                         nextUpDayName = nextUpDay?.name,

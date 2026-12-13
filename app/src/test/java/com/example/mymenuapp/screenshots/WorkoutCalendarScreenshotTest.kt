@@ -55,7 +55,7 @@ class WorkoutCalendarScreenshotTest {
         cache: Map<LocalDate, WorkoutPageState> = pageCache,
         labels: Map<LocalDate, DayLabel> = emptyMap(),
         volumes: ImmutableList<MuscleVolume> = rotationMuscles,
-        hideChrome: Boolean = false,
+        expandCards: Boolean = false,
         hasProgram: Boolean = true,
         nextUpDayName: String? = null,
         weekAdvanceLabel: String? = null
@@ -67,7 +67,7 @@ class WorkoutCalendarScreenshotTest {
             }
             val expandedStates = remember {
                 mutableStateMapOf<String, Boolean>().apply {
-                    if (hideChrome) {
+                    if (expandCards) {
                         cache[fixedDate]?.exercises?.forEach { put(it.clientId, true) }
                     }
                 }
@@ -107,7 +107,6 @@ class WorkoutCalendarScreenshotTest {
                         onFetchHistoryNotes = { _, _ -> emptyList() },
                         onSetExerciseRestSeconds = { _, _ -> },
                         muscleVolumes = volumes,
-                        hideDateChrome = hideChrome,
                         hasProgram = hasProgram,
                         nextUpDayName = nextUpDayName,
                         weekAdvanceLabel = weekAdvanceLabel
@@ -192,14 +191,14 @@ class WorkoutCalendarScreenshotTest {
     fun `workout calendar expanded light`() = capture(
         "workout-calendar-expanded-light",
         dark = false,
-        hideChrome = true
+        expandCards = true
     )
 
     @Test
     fun `workout calendar expanded dark`() = capture(
         "workout-calendar-expanded-dark",
         dark = true,
-        hideChrome = true
+        expandCards = true
     )
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

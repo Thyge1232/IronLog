@@ -130,7 +130,8 @@ fun PostSessionFlashScreen(
     onSurveySaveHandled: () -> Unit = {},
     /** The finished session as stored, so a reopened sheet shows what was saved (R7:LOGIC-007). */
     completedWorkout: PlannedWorkout? = null,
-    isHistoricalReplay: Boolean = false
+    isHistoricalReplay: Boolean = false,
+    askMetricsFirst: Boolean = false
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(weekAdvancedEvents) {
@@ -144,7 +145,10 @@ fun PostSessionFlashScreen(
         }
     }
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
-    var showMetrics by rememberSaveable { mutableStateOf(false) }
+    // Søvn, stress og RPE spørges før rapporten, når passet lige er afsluttet (ejer 2026-12-13).
+    var showMetrics by rememberSaveable {
+        mutableStateOf(askMetricsFirst && storedSurveyAnswers(completedWorkout) == SurveyAnswers())
+    }
     var showShareCard by rememberSaveable { mutableStateOf(false) }
     // Svarene huskes her, så arket åbner forudfyldt og intet går tabt, hvis gemningen fejler.
     var savedAnswers by rememberSaveable(completedWorkout?.id, stateSaver = SurveyAnswersSaver) {
