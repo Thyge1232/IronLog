@@ -2,6 +2,17 @@
 
 Offline-first Android strength training tracker: log sets, weight, reps, and RPE, track estimated 1RM and weekly muscle volume, and plan periodized training blocks. Everything lives locally on the device with no account, no cloud, and zero network calls (**0 `INTERNET` permissions**).
 
+> **At a glance:** Kotlin · Jetpack Compose (M3 Adaptive) · Room SQLite (**v45**, zero destructive migrations) · Hilt DI · **3,331 tests** (305 suites) · **378 Roborazzi PNG goldens** (0 failing) · **9 design-system gates** · **0 network permissions**
+
+---
+
+## Engineering Highlights
+
+- **Strict offline-first data integrity:** All state resides in local Room SQLite (`version = 45`, `exportSchema = true`, no `fallbackToDestructiveMigration`), paired with SAF JSON backup/restore (with pre-restore snapshot) and zero `INTERNET` permissions.
+- **Clean layered architecture:** Clear separation between Compose UI (`ui/`, `nav/`), pure business logic (`domain/`: progression, e1RM, volume landmarks, warm-up ramps, offline AI report engine), persistence (`data/`: 10 repositories, Health Connect), and foreground services (`services/`).
+- **Automated visual &amp; functional QA:** Every release passes **3,331 unit and screenshot tests** across 305 suites, **378 Roborazzi PNG goldens** (light/dark, large fonts, phone/foldable/tablet), and a custom `verifyDesign` gate enforcing 9 design-system and accessibility rules.
+- **Adaptive layouts &amp; accessibility:** Responsive `NavigationRail` (`≥ 600dp`) and 2-pane layouts (`≥ 720dp`) for foldables/tablets, `48×48dp` touch targets, TalkBack semantics, and verified system font scaling up to `2.0f`.
+
 ---
 
 ## Screenshots
@@ -80,7 +91,6 @@ Offline-first Android strength training tracker: log sets, weight, reps, and RPE
 - **Progress:** Three lenses (*Overview · Volume · Body &amp; Recovery*), key lifts with e1RM sparklines (`kg` / `×BW`), period bests and PRs, interactive charts, and bodyweight tracking.
 - **AI Coach Studio (Offline):** Builds a structured prompt from local training data (Insight / Summary / Raw) for clipboard or share (e.g., ChatGPT/Gemini) and imports validated JSON program patches back, including directly via the Android Sharesheet.
 - **Backup, Widgets &amp; Health Connect:** SAF JSON export and restore with a pre-restore snapshot and local D2D transfer (excluded from cloud backup), offline home-screen widgets (*Next Workout* &amp; *Bodyweight 7d*), and optional local Health Connect sync.
-- **Accessibility &amp; Theme:** Light and dark themes using variable `Roboto Flex` (`tnum`), `48×48dp` touch targets, TalkBack labels, and full support for large system font scaling (`1.3f–2.0f`).
 
 ---
 
@@ -104,7 +114,7 @@ Offline-first Android strength training tracker: log sets, weight, reps, and RPE
   - `services/` — foreground rest timer
 - `app/schemas/` — exported Room schemas (up to v45)
 - `app/src/test/screenshots/` — Roborazzi PNG goldens (378 files)
-- `docs/` — internal handoff (`docs/START-HER.md`), architecture maps (`docs/arkitektur/`), baseline (`docs/baseline.md`), decisions (`docs/redesign/owner_decisions.md`), and README screenshots (`docs/screenshots/`)
+- `docs/` — architecture maps (`docs/arkitektur/`), baseline (`docs/baseline.md`), and README screenshots (`docs/screenshots/`)
 
 ---
 
@@ -121,14 +131,13 @@ adb install -r app/build/outputs/apk/profile/app-profile.apk
 ./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount
 ```
 
-> **Important:** Never uninstall the app to fix a signature mismatch — it wipes the local database. Always create a backup first (*Settings → Backup &amp; Restore*).
+> **Note:** Never uninstall the app on a device with live training data to resolve a signature mismatch — create a backup first (*Settings → Backup &amp; Restore*).
 
 ---
 
-## Further Documentation *(in Danish)*
+## Further Documentation *(internal / in Danish)*
 
-- [docs/START-HER.md](docs/START-HER.md) — current project status and handoff
+- [docs/arkitektur/PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md) — architecture map and data flows
 - [docs/baseline.md](docs/baseline.md) — latest test counts, Room schema version, and golden status
-- [docs/arkitektur/PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md) — detailed architecture map and data flows
 - [DESIGN.md](DESIGN.md) &amp; [PRODUCT.md](PRODUCT.md) — design system, tokens, and product principles
 - [AGENTS.md](AGENTS.md) — project rules and workflows
