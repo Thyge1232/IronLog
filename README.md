@@ -1,31 +1,31 @@
 # IronLog
 
-Offline-first Android-app til styrketræning: log sæt, vægt, reps og RPE, følg estimeret 1RM og ugevolumen pr. muskel, og planlæg periodiserede træningsblokke. Alt data ligger lokalt på telefonen uden konto, sky eller netværkskald (**0 `INTERNET`-tilladelser**).
+Offline-first Android strength training tracker: log sets, weight, reps, and RPE, track estimated 1RM and weekly muscle volume, and plan periodized training blocks. Everything lives locally on the device with no account, no cloud, and zero network calls (**0 `INTERNET` permissions**).
 
 ---
 
-## Skærmbilleder
+## Screenshots
 
-### Træning & logning (mobil)
+### Training &amp; Logging (Phone)
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/today-logging-numpad.png" alt="Aktiv træning med custom numpad" width="240" /><br />
-      <sub><b>Today &amp; numpad</b> (mørkt tema)</sub>
+      <img src="docs/screenshots/today-logging-numpad.png" alt="Active workout with custom numpad" width="240" /><br />
+      <sub><b>Today &amp; numpad</b> (dark theme)</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/today-light-mode.png" alt="Aktiv træning i lyst tema" width="240" /><br />
-      <sub><b>Today</b> (lyst tema)</sub>
+      <img src="docs/screenshots/today-light-mode.png" alt="Active workout in light theme" width="240" /><br />
+      <sub><b>Today</b> (light theme)</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/plate-calculator.png" alt="Skiveberegner" width="240" /><br />
-      <sub><b>Skiveberegner</b> (pr. side)</sub>
+      <img src="docs/screenshots/plate-calculator.png" alt="Plate calculator" width="240" /><br />
+      <sub><b>Plate calculator</b> (per side)</sub>
     </td>
   </tr>
 </table>
 
-### Planlægning, analyse &amp; AI Coach
+### Planning, Analytics &amp; AI Coach
 
 <table>
   <tr>
@@ -35,11 +35,11 @@ Offline-first Android-app til styrketræning: log sæt, vægt, reps og RPE, føl
     </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/volume-cockpit.png" alt="Volume Cockpit" width="240" /><br />
-      <sub><b>Volume Cockpit</b> (periodisering)</sub>
+      <sub><b>Volume Cockpit</b> (periodization)</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/progress-overview.png" alt="Progress Overview" width="240" /><br />
-      <sub><b>Progress</b> (e1RM &amp; PR'er)</sub>
+      <sub><b>Progress</b> (e1RM &amp; PRs)</sub>
     </td>
   </tr>
 </table>
@@ -48,12 +48,12 @@ Offline-first Android-app til styrketræning: log sæt, vægt, reps og RPE, føl
   <tr>
     <td align="center">
       <img src="docs/screenshots/ai-coach-studio.png" alt="AI Coach Studio" width="240" /><br />
-      <sub><b>AI Coach Studio</b> (offline prompt-eksport &amp; JSON-import)</sub>
+      <sub><b>AI Coach Studio</b> (offline prompt export &amp; JSON import)</sub>
     </td>
   </tr>
 </table>
 
-### Adaptive layouts (foldables &amp; tablets)
+### Adaptive Layouts (Foldables &amp; Tablets)
 
 <table>
   <tr>
@@ -68,67 +68,67 @@ Offline-first Android-app til styrketræning: log sæt, vægt, reps og RPE, føl
   </tr>
 </table>
 
-<sub>Skærmbillederne er genereret direkte fra projektets verificerede Roborazzi PNG-goldens (`app/src/test/screenshots/`).</sub>
+<sub>Screenshots are copied directly from the project's verified Roborazzi PNG goldens (`app/src/test/screenshots/`).</sub>
 
 ---
 
-## Funktioner
+## Features
 
-- **Log (Today):** Dagens pas efter programmet med sæt, vægt, reps og RPE, kompakt/landscape numpad (`+2.5`/`-2.5` og auto-advance), klikbar skiveberegner med stangvægt, opvarmningsrampe (`Warm-up`), pausetimer med låseskærms-logning (`✓ Log Set` og API 36 `ProgressStyle`), øvelsesnoter og `1080×1350` delingskort efter endt pas.
-- **Program Builder:** Dage, starter-splits med forhåndsvisning, inline ekspanderbare øvelseskort og progression pr. øvelse eller blokke (`Accumulation → Intensification → Peak → Deload`) inkl. automatisk Post-Peak vægt-drop på Straight Sets (`Off / 5% / 10% / 15%`).
-- **Volume Cockpit:** Hårde sæt pr. muskel mod ugemål, skaleret efter blokuge og rotationslængde, med interaktiv ugescrubbing og 2-pane visning på foldables og tablets (`≥ 720dp`).
-- **Progress:** Tre linser (*Overview · Volume · Body &amp; Recovery*), nøgleløft med e1RM-sparklines (`kg` / `×BW`), periodens bedste sæt og rekorder, interaktive grafer og kropsvægt.
-- **AI Coach Studio (offline):** Bygger en struktureret prompt ud fra lokale træningsdata (Insight / Summary / Raw) til udklipsholder eller deling (fx ChatGPT/Gemini) og importerer validerede JSON-programændringer tilbage inkl. direkte via Android Sharesheet.
-- **Backup, Widgets &amp; Health Connect:** SAF JSON-eksport og gendannelse med pre-restore snapshot og lokal D2D-overførsel (ekskluderet fra cloud-backup), offline hjemmeskærms-widgets (*Next Workout* &amp; *Bodyweight 7d*) og valgfri lokal Health Connect-synkronisering.
-- **Tilgængelighed &amp; tema:** Lyst og mørkt tema med variabel `Roboto Flex` (`tnum`), `48×48dp` trykflader, TalkBack-labels og fuld støtte til stor systemskrift (`1.3f–2.0f`).
+- **Log (Today):** Active workout based on your program with sets, weight, reps, and RPE, compact/landscape custom numpad (`+2.5`/`-2.5` and auto-advance), clickable plate calculator with bar weight, warm-up ramp, rest timer with lockscreen logging (`✓ Log Set` and API 36 `ProgressStyle`), exercise notes, and a `1080×1350` post-session share card.
+- **Program Builder:** Training days, starter splits with preview, inline expandable exercise cards, and per-exercise or block-synced progression (`Accumulation → Intensification → Peak → Deload`), including automatic Post-Peak weight drop on Straight Sets (`Off / 5% / 10% / 15%`).
+- **Volume Cockpit:** Hard sets per muscle group against weekly targets, scaled by block week and rotation length, with interactive week scrubbing and a 2-pane layout on foldables and tablets (`≥ 720dp`).
+- **Progress:** Three lenses (*Overview · Volume · Body &amp; Recovery*), key lifts with e1RM sparklines (`kg` / `×BW`), period bests and PRs, interactive charts, and bodyweight tracking.
+- **AI Coach Studio (Offline):** Builds a structured prompt from local training data (Insight / Summary / Raw) for clipboard or share (e.g., ChatGPT/Gemini) and imports validated JSON program patches back, including directly via the Android Sharesheet.
+- **Backup, Widgets &amp; Health Connect:** SAF JSON export and restore with a pre-restore snapshot and local D2D transfer (excluded from cloud backup), offline home-screen widgets (*Next Workout* &amp; *Bodyweight 7d*), and optional local Health Connect sync.
+- **Accessibility &amp; Theme:** Light and dark themes using variable `Roboto Flex` (`tnum`), `48×48dp` touch targets, TalkBack labels, and full support for large system font scaling (`1.3f–2.0f`).
 
 ---
 
-## Teknologi &amp; arkitektur
+## Tech Stack &amp; Architecture
 
-| Lag | Teknologi / indhold |
+| Layer | Technology / Details |
 |---|---|
 | **UI** | Kotlin, Jetpack Compose (Material 3), Adaptive `NavigationRail` (`≥ 600dp`) &amp; 2-pane (`≥ 720dp`), AppWidgets |
-| **Domain** | Ren forretningslogik i `domain/` (progression, e1RM, volumen, opvarmning, AI-rapport) |
-| **Data** | Room SQLite (`version = 45`, `exportSchema = true`, ingen destruktiv migrering), 10 repositories, SAF backup, Health Connect |
-| **DI &amp; Services** | Hilt, foreground hviletimer-service |
-| **Test &amp; QA** | **3.331 tests** (305 suites), **378 Roborazzi PNG-goldens** (0 røde) og `verifyDesign` (9 design-gates) |
+| **Domain** | Pure business logic in `domain/` (progression, e1RM, volume, warm-up, AI report engine) |
+| **Data** | Room SQLite (`version = 45`, `exportSchema = true`, no destructive migration), 10 repositories, SAF backup, Health Connect |
+| **DI &amp; Services** | Hilt, foreground rest-timer service |
+| **Testing &amp; QA** | **3,331 tests** (305 suites), **378 Roborazzi PNG goldens** (0 failing), and `verifyDesign` (9 design gates) |
 
-### Mappestruktur
+### Project Structure
 
 - `app/src/main/java/com/example/mymenuapp/`
-  - `ui/` — skærme, fælles komponenter, tema og `widgets/`
-  - `nav/` — app-skal, bundnavigation og `NavigationRail`
-  - `domain/` — progression, e1RM, volumen, opvarmning og AI-rapportmotor
-  - `data/` — Room-database (`AppDatabase.kt`), repositories, SAF-backup og `health/`
-  - `services/` — foreground pausetimer
-- `app/schemas/` — eksporterede Room-skemaer (t.o.m. v45)
-- `app/src/test/screenshots/` — Roborazzi PNG-goldens (378 billeder)
-- `docs/` — aktuel overlevering (`docs/START-HER.md`), arkitekturkort (`docs/arkitektur/`), baseline (`docs/baseline.md`), beslutninger (`docs/redesign/owner_decisions.md`) og README-skærmbilleder (`docs/screenshots/`)
+  - `ui/` — screens, shared components, theme, and `widgets/`
+  - `nav/` — app shell, bottom navigation, and `NavigationRail`
+  - `domain/` — progression, e1RM, volume, warm-up, and AI report engine
+  - `data/` — Room database (`AppDatabase.kt`), repositories, SAF backup, and `health/`
+  - `services/` — foreground rest timer
+- `app/schemas/` — exported Room schemas (up to v45)
+- `app/src/test/screenshots/` — Roborazzi PNG goldens (378 files)
+- `docs/` — internal handoff (`docs/START-HER.md`), architecture maps (`docs/arkitektur/`), baseline (`docs/baseline.md`), decisions (`docs/redesign/owner_decisions.md`), and README screenshots (`docs/screenshots/`)
 
 ---
 
-## Byg og installér
+## Build &amp; Install
 
-Kræver Android Studio / JDK og en telefon med Android 9 (API 28) eller nyere.
+Requires Android Studio / JDK and a device running Android 9 (API 28) or newer.
 
 ```bash
-# Hurtig daglig version (R8, debug-signeret)
+# Fast daily build (R8, debug-signed)
 ./gradlew assembleProfile
 adb install -r app/build/outputs/apk/profile/app-profile.apk
 
-# Fuld verifikationsport (unit tests, Roborazzi goldens, 9 design-gates)
+# Full verification gate (unit tests, Roborazzi goldens, 9 design gates)
 ./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount
 ```
 
-> **Vigtigt:** Afinstallér aldrig appen for at løse en signaturfejl — det sletter den lokale database. Tag altid en backup først (*Settings → Backup & Restore*).
+> **Important:** Never uninstall the app to fix a signature mismatch — it wipes the local database. Always create a backup first (*Settings → Backup &amp; Restore*).
 
 ---
 
-## Videre dokumentation
+## Further Documentation *(in Danish)*
 
-- [docs/START-HER.md](docs/START-HER.md) — aktuel projektstatus og overlevering
-- [docs/baseline.md](docs/baseline.md) — nyeste testtal, Room-skemaversion og golden-status
-- [docs/arkitektur/PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md) — detaljeret arkitekturkort og dataflows
-- [DESIGN.md](DESIGN.md) &amp; [PRODUCT.md](PRODUCT.md) — designsystem, tokens og produktprincipper
-- [AGENTS.md](AGENTS.md) — projektregler og arbejdsgange
+- [docs/START-HER.md](docs/START-HER.md) — current project status and handoff
+- [docs/baseline.md](docs/baseline.md) — latest test counts, Room schema version, and golden status
+- [docs/arkitektur/PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md) — detailed architecture map and data flows
+- [DESIGN.md](DESIGN.md) &amp; [PRODUCT.md](PRODUCT.md) — design system, tokens, and product principles
+- [AGENTS.md](AGENTS.md) — project rules and workflows
