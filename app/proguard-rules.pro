@@ -38,4 +38,4 @@
     @javax.inject.Inject <init>(...);
 }
 # Enums (ThemeMode, BlockType, ProgressionPreset, MuscleGroup)
--keepclassmembers enum com.example.mymenuapp.** { *; }
+-keepclassmembers enum com.example.ironlog.** { *; }

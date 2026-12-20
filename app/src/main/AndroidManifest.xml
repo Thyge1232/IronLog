@@ -17,7 +17,7 @@
     </queries>
 
     <application
-        android:name=".MyMenuApp"
+        android:name=".IronLogApp"
         android:allowBackup="@bool/allow_backup"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"

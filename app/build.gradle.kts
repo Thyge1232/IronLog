@@ -17,7 +17,7 @@ ksp {
 apply(from = rootProject.file("gradle/design-rules.gradle.kts"))
 
 android {
-    namespace = "com.example.mymenuapp"
+    namespace = "com.example.ironlog"
     compileSdk = 35
 
     defaultConfig {
@@ -253,7 +253,7 @@ tasks.register("checkDesignSync") {
     description = "DESIGN.md's tokens skal findes i Theme.kt med samme værdi."
     doLast {
         val specFile = rootProject.file("DESIGN.md")
-        val themeFile = rootProject.file("app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt")
+        val themeFile = rootProject.file("app/src/main/java/com/example/ironlog/ui/theme/Theme.kt")
         if (!specFile.exists()) {
             throw GradleException("DESIGN.md mangler — den er spec'en, uden den er design-systemet hjemløst.")
         }
