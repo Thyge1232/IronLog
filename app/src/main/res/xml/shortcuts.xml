@@ -9,7 +9,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.example.ironlog"
-            android:targetClass="com.example.mymenuapp.MainActivity">
+            android:targetClass="com.example.ironlog.MainActivity">
             <extra
                 android:name="EXTRA_SHORTCUT_TARGET"
                 android:value="today" />
@@ -24,7 +24,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.example.ironlog"
-            android:targetClass="com.example.mymenuapp.MainActivity">
+            android:targetClass="com.example.ironlog.MainActivity">
             <extra
                 android:name="EXTRA_SHORTCUT_TARGET"
                 android:value="log_bodyweight" />
@@ -39,7 +39,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.example.ironlog"
-            android:targetClass="com.example.mymenuapp.MainActivity">
+            android:targetClass="com.example.ironlog.MainActivity">
             <extra
                 android:name="EXTRA_SHORTCUT_TARGET"
                 android:value="ai_coach" />

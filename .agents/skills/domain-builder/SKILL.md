@@ -27,7 +27,7 @@ Genbrug først: `Formatters.kt` (`formatWeight` kun til DB-`Double`, `formatComp
 
 - **Float-lighed:** aldrig `==` på vægte; brug `floorToIncrement` med epsilon `1e-9` og `.isFinite()`-guards på beregnings-input.
 - **Coroutines:** genkast altid `CancellationException` i `catch (e: Exception)`. Injicér dispatchers og `TimeSource` (`wallClockMs` til persistering, `elapsedRealtimeMs` til nedtælling).
-- **Room-migrationer:** registrér i `AppDatabase.ALL_MIGRATIONS`, bump `AppDatabase.version`, opdatér skema-JSON i `app/schemas/` (bemærk eksisterende samlefiler som `Migration_39_40.kt` — nye migrationer skrives som `MIGRATION_<fra>_<til>.kt`).
+- **Room-migrationer:** registrér i `AppDatabase.ALL_MIGRATIONS`, bump `AppDatabase.version`, opdatér skema-JSON i `app/schemas/` (bemærk eksisterende samlefiler som `Migration_39_45.kt` — nye migrationer skrives som `Migration_<fra>_<til>.kt`).
 - **SQL-verifikation uden Gradle:** test komplekse SQLite-udtryk med `python -c "import sqlite3; ..."` og citér resultatet i `Konfidens`.
 - **Referencer:** guardrails i `references/domain-guardrails.md`; motorer og dataflow i `references/engines-and-dataflow.md`.
 

@@ -39,8 +39,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-PKG = "app/src/main/java/com/example/mymenuapp"
-TEST_PKG = "app/src/test/java/com/example/mymenuapp"
+PKG = "app/src/main/java/com/example/ironlog"
+TEST_PKG = "app/src/test/java/com/example/ironlog"
 
 # Hvor vi leder efter erklaeringer. UI-laget er med vilje ikke med: en composable
 # der ikke kaldes er et andet problem end en beregning der ikke vises.

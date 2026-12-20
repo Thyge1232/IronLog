@@ -1,0 +1,429 @@
+package com.example.ironlog.ui.screens.training.log
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ironlog.data.models.DayLabel
+import com.example.ironlog.ui.components.IronLogDatePickerDialog
+import com.example.ironlog.ui.components.WindowLayoutMode
+import com.example.ironlog.ui.components.WorkoutPageSkeleton
+import com.example.ironlog.ui.components.rememberWindowLayoutMode
+import com.example.ironlog.ui.theme.TouchRole
+import com.example.ironlog.ui.theme.perform
+import com.example.ironlog.ui.components.CustomNumpad
+import com.example.ironlog.ui.components.NumpadConfig
+import com.example.ironlog.ui.components.formatWeight
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.StateFlow
+import java.time.LocalDate
+
+// Pages the pager composes on each side of the visible one; their dates must be preloaded too.
+internal const val PAGER_BEYOND_VIEWPORT_COUNT = 1
+
+// Fallback done-label; the active set shows \"Log ✓\" or \"Update\" via numpadDoneLabel.
+internal const val NUMPAD_DONE_LABEL = "Update"
+
+internal fun numpadDoneLabel(canQuickLog: Boolean): String =
+    if (canQuickLog) "Log ✓" else "Update"
+
+// Every date the pager currently has composed, centred on the page the lifter is looking at.
+internal fun visibleDatesAround(page: Int, pageToDate: (Int) -> LocalDate): Set<LocalDate> =
+    (-PAGER_BEYOND_VIEWPORT_COUNT..PAGER_BEYOND_VIEWPORT_COUNT)
+        .mapTo(linkedSetOf()) { offset -> pageToDate(page + offset) }
+
+// Page holder for the date strip and swipeable day pages; parameter-only so goldens can render it.
+@OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
+@Composable
+fun WorkoutCalendarContent(
+    today: LocalDate,
+    pagerState: PagerState,
+    pageToDate: (Int) -> LocalDate,
+    dayLabels: Map<LocalDate, DayLabel>,
+    pageCache: Map<LocalDate, WorkoutPageState>,
+    rotationDays: Int,
+    exerciseRestSeconds: Map<Long, Int> = emptyMap(),
+    activeInputFlow: StateFlow<ActiveInputTarget?>,
+    activeFocusTarget: FocusTarget?,
+    expandedStates: SnapshotStateMap<String, Boolean>,
+    isEditingCompletedSession: Boolean,
+    uiCurrentPageDate: LocalDate,
+    onDateSelected: (LocalDate) -> Unit,
+    onSelectedDateTapped: () -> Unit,
+    onBuildScratch: (LocalDate) -> Unit,
+    onImportFromProgram: (LocalDate) -> Unit,
+    onCopyFromHistory: (LocalDate) -> Unit,
+    onGoToToday: () -> Unit,
+    onCellTap: (Long, Long, AdjustType, String) -> Unit,
+    onEmptyAction: (EmptyWorkoutAction) -> Unit,
+    onLogSet: (Long, Boolean, LocalDate) -> Unit,
+    onUpdateSet: (Long, Double, Int, Float?, LocalDate) -> Unit,
+    onSwap: (Long, LocalDate) -> Unit,
+    onAddSet: (Long, LocalDate) -> Unit,
+    onDeleteSet: (Long, LocalDate) -> Unit,
+    onDeleteExercise: (Long, LocalDate) -> Unit,
+    onSaveNotes: (Long, String?, LocalDate) -> Unit,
+    onSavePinnedNotes: ((Long, String?, LocalDate) -> Unit)? = null,
+    onReorder: (List<ExerciseWithSets>, LocalDate) -> Unit,
+    onAddExercise: (LocalDate) -> Unit,
+    onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
+    onSetExerciseRestSeconds: (Long, Int) -> Unit,
+    muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
+    isDeloadWeek: Boolean = false,
+    weekAdvanceLabel: String? = null,
+    onAdvanceWeek: () -> Unit = {},
+    hasProgram: Boolean = true,
+    hasWorkoutHistory: Boolean = true,
+    nextUpDayName: String? = null,
+    nextUpPreview: NextUpPreview? = null,
+    isRestDay: Boolean = false,
+    onFinishWorkout: () -> Unit = {},
+    onStartNextUp: (LocalDate) -> Unit = {},
+    onCreateProgram: () -> Unit = {},
+    onEditExercise: (Long) -> Unit = {},
+    isSwipeLocked: Boolean = false,
+    plate25KgEnabled: Boolean = true,
+    plate125KgEnabled: Boolean = true,
+    checkedWarmupStepsByExercise: Map<Long, Set<Int>> = emptyMap(),
+    onToggleWarmupStep: (Long, Int) -> Unit = { _, _ -> },
+    onStartWarmupRest: (Int) -> Unit = {},
+    onCopyPreviousSet: (Long, PreviousSetUi, LocalDate) -> Unit = { _, _, _ -> },
+    onStartEditCompletedSession: () -> Unit = {},
+    onFinishEditCompletedSession: () -> Unit = {},
+    onOpenWorkoutSummary: (Long) -> Unit = {},
+    onLockedRowTap: (() -> Unit)? = null,
+    deleteModeStates: SnapshotStateMap<String, Boolean>? = null
+) {
+    val haptic = LocalHapticFeedback.current
+    val partialDates = remember(pageCache, today) { partialDates(pageCache, today) }
+    val selectedDate = pageToDate(pagerState.currentPage)
+    val settledDate = pageToDate(pagerState.settledPage)
+    Column(modifier = Modifier.fillMaxSize()) {
+        // The date strip and banners stay fixed even when an exercise card is expanded.
+        Column(modifier = Modifier.fillMaxWidth()) {
+                DateStrip(
+                    today = today,
+                    selectedDate = selectedDate,
+                    dayLabels = dayLabels,
+                    onDateSelected = onDateSelected,
+                    onSelectedDateTapped = onSelectedDateTapped,
+                    partialDates = partialDates,
+                    modifier = Modifier.fillMaxWidth()
+                )
+        }
+        AnimatedVisibility(visible = settledDate in partialDates) {
+            val settledSets = pageCache[settledDate]?.exercises.orEmpty().flatMap { it.sets }
+            PartialDayBanner(
+                loggedSets = settledSets.count { it.isCompleted },
+                totalSets = settledSets.size,
+                onFinishWorkout = onFinishWorkout
+            )
+        }
+        AnimatedVisibility(visible = settledDate == today) {
+            RotationVolumeBar(muscleVolumes = muscleVolumes, isDeloadWeek = isDeloadWeek)
+        }
+        AnimatedVisibility(
+            visible = settledDate == today && weekAdvanceLabel != null
+        ) {
+            // The reminder stays visible until the week is advanced.
+            weekAdvanceLabel?.let { label ->
+                WeekAdvanceReminder(label = label, onClick = onAdvanceWeek)
+            }
+        }
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f),
+            beyondViewportPageCount = PAGER_BEYOND_VIEWPORT_COUNT,
+            userScrollEnabled = !isSwipeLocked
+        ) { page ->
+            val pageDate = pageToDate(page)
+            val ps = pageCache[pageDate] ?: WorkoutPageState.loading(pageDate)
+            val pageIsToday = pageDate == today
+            val pageIsFuture = pageDate.isAfter(today)
+            val displayMode = when {
+                ps.isLoading && ps.exercises.isEmpty() -> "LOADING"
+                ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
+                ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
+                else -> "ACTIVE"
+            }
+            val deleteExercise = remember(onDeleteExercise, pageDate) {
+                { id: Long -> onDeleteExercise(id, pageDate) }
+            }
+            val addSet = remember(onAddSet, pageDate) {
+                { id: Long -> onAddSet(id, pageDate) }
+            }
+            val logSet = remember(onLogSet, pageDate, haptic) {
+                { setId: Long, isCompleted: Boolean ->
+                    onLogSet(setId, isCompleted, pageDate)
+                    if (isCompleted) {
+                        haptic.perform(TouchRole.TOGGLE_ON)
+                    }
+                }
+            }
+            val updateSet = remember(onUpdateSet, pageDate) {
+                { setId: Long, w: Double, r: Int, rpe: Float? ->
+                    onUpdateSet(setId, w, r, rpe, pageDate)
+                }
+            }
+            val deleteSet = remember(onDeleteSet, pageDate) {
+                { setId: Long -> onDeleteSet(setId, pageDate) }
+            }
+            val reorder = remember(onReorder, pageDate) {
+                { list: List<ExerciseWithSets> -> onReorder(list, pageDate) }
+            }
+            val saveNotes = remember(onSaveNotes, pageDate) {
+                { exId: Long, notes: String? -> onSaveNotes(exId, notes, pageDate) }
+            }
+            val savePinnedNotes = remember(onSavePinnedNotes, pageDate) {
+                onSavePinnedNotes?.let { cb ->
+                    { exId: Long, notes: String? -> cb(exId, notes, pageDate) }
+                }
+            }
+
+            AnimatedContent(
+                targetState = displayMode,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "pageContent"
+            ) { mode ->
+                when (mode) {
+                    "LOADING" -> WorkoutPageSkeleton(modifier = Modifier.fillMaxSize())
+
+                    "PAST_EMPTY" -> NoWorkoutContent(
+                        date = pageDate,
+                        isToday = pageIsToday,
+                        isFuture = false,
+                        plannedDayType = dayLabels[pageDate]?.dayType,
+                        rotationDays = rotationDays,
+                        onStart = { onBuildScratch(pageDate) },
+                        onImportFromProgram = { onImportFromProgram(pageDate) },
+                        onCopyFromHistory = { onCopyFromHistory(pageDate) },
+                        onGoToToday = onGoToToday,
+                        hasProgram = hasProgram,
+                        hasWorkoutHistory = hasWorkoutHistory,
+                        nextUpDayName = nextUpDayName,
+                        nextUpPreview = nextUpPreview,
+                        isRestDay = isRestDay,
+                        onStartNextUp = { onStartNextUp(pageDate) },
+                        onCreateProgram = onCreateProgram
+                    )
+
+                    "FUTURE_EMPTY" -> NoWorkoutContent(
+                        date = pageDate,
+                        isToday = pageIsToday,
+                        isFuture = true,
+                        plannedDayType = null,
+                        rotationDays = rotationDays,
+                        onStart = { onBuildScratch(pageDate) },
+                        onImportFromProgram = { onImportFromProgram(pageDate) },
+                        onCopyFromHistory = { onCopyFromHistory(pageDate) },
+                        onGoToToday = onGoToToday,
+                        hasProgram = hasProgram,
+                        hasWorkoutHistory = hasWorkoutHistory,
+                        nextUpDayName = nextUpDayName,
+                        nextUpPreview = nextUpPreview,
+                        isRestDay = isRestDay,
+                        onStartNextUp = { onStartNextUp(pageDate) },
+                        onCreateProgram = onCreateProgram
+                    )
+
+                    "ACTIVE" -> WorkoutSessionScreen(
+                        pageState = ps,
+                        isToday = pageIsToday,
+                        today = today,
+                        activeFocusTarget = activeFocusTarget,
+                        activeInputFlow = activeInputFlow,
+                        onCellTap = onCellTap,
+                        onEmptyAction = onEmptyAction,
+                        onLogSet = logSet,
+                        onUpdateSet = updateSet,
+                        onSwap = { plannedExId -> onSwap(plannedExId, pageDate) },
+                        onAddSet = addSet,
+                        onDeleteSet = deleteSet,
+                        onDeleteExercise = deleteExercise,
+                        onSaveNotes = saveNotes,
+                        onSavePinnedNotes = savePinnedNotes,
+                        onReorder = reorder,
+                        onAddExercise = { onAddExercise(pageDate) },
+                        setsEditable = isEditingCompletedSession && pageDate == uiCurrentPageDate,
+                        expandedStates = expandedStates,
+                        onGoToToday = onGoToToday,
+                        onFetchHistoryNotes = { exId -> onFetchHistoryNotes(exId, pageDate) },
+                        onSetExerciseRestSeconds = onSetExerciseRestSeconds,
+                        exerciseRestSeconds = exerciseRestSeconds,
+                        onEditExercise = onEditExercise,
+                        isCurrentPage = pageDate == uiCurrentPageDate,
+                        plate25KgEnabled = plate25KgEnabled,
+                        plate125KgEnabled = plate125KgEnabled,
+                        checkedWarmupStepsByExercise = checkedWarmupStepsByExercise,
+                        onToggleWarmupStep = onToggleWarmupStep,
+                        onStartWarmupRest = onStartWarmupRest,
+                        onCopyPreviousSet = { setId, prev ->
+                            onCopyPreviousSet(setId, prev, pageDate)
+                        },
+                        onStartEditCompletedSession = onStartEditCompletedSession,
+                        onFinishEditCompletedSession = onFinishEditCompletedSession,
+                        onOpenWorkoutSummary = onOpenWorkoutSummary,
+                        onLockedRowTap = onLockedRowTap,
+                        deleteModeStates = deleteModeStates
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+internal fun NumpadOverlay(
+    viewModel: WorkoutSessionViewModel,
+    currentPageDateState: State<LocalDate>,
+    exercises: List<ExerciseWithSets>,
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
+) {
+    val activeInput by viewModel.activeInput.collectAsStateWithLifecycle()
+    val layoutMode = rememberWindowLayoutMode()
+    val isLandscapeDock = layoutMode == WindowLayoutMode.LandscapeSideDock
+    AnimatedVisibility(
+        visible = activeInput != null,
+        modifier = modifier,
+        enter = slideInVertically(initialOffsetY = { if (isLandscapeDock) 0 else it }),
+        exit = slideOutVertically(targetOffsetY = { if (isLandscapeDock) 0 else it })
+    ) {
+        activeInput?.let { input ->
+            val currentDate = currentPageDateState.value
+            val isSetCompleted = remember(input.exerciseId, input.setId, exercises) {
+                exercises.firstOrNull { it.exercise.id == input.exerciseId }
+                    ?.sets?.firstOrNull { it.id == input.setId }?.isCompleted == true
+            }
+            val pageIsFuture = currentDate.isAfter(today)
+            val canQuickLog = !isSetCompleted && !pageIsFuture
+            val onNextClick = remember(viewModel, currentPageDateState) {
+                {
+                    viewModel.onNumpadNext(currentPageDateState.value)
+                }
+            }
+            val onDoneClick = remember(viewModel, currentPageDateState, canQuickLog) {
+                {
+                    if (canQuickLog) {
+                        viewModel.logActiveSetAndCommit(currentPageDateState.value)
+                    } else {
+                        viewModel.commitActiveInput(currentPageDateState.value)
+                    }
+                }
+            }
+            val echoContext = remember(input.exerciseId, input.setId, exercises) {
+                numpadEchoContext(input, exercises)
+            }
+            CustomNumpad(
+                config = numpadConfigFor(
+                    input = input,
+                    echoContext = echoContext,
+                    onKeyPress = viewModel::onNumpadKey,
+                    onBackspace = viewModel::onNumpadBackspace,
+                    onContextAdd = viewModel::onContextAdd,
+                    onContextSub = viewModel::onContextSub,
+                    onNext = onNextClick,
+                    onDone = onDoneClick,
+                    onCancel = viewModel::clearActiveInput,
+                    isSetCompleted = isSetCompleted,
+                    pageIsFuture = pageIsFuture
+                ),
+                modifier = if (isLandscapeDock) Modifier else Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+// The pad the lifter actually sees, so the fit gate and goldens cannot render a private copy.
+internal fun numpadConfigFor(
+    input: ActiveInputTarget,
+    echoContext: String?,
+    onKeyPress: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onContextAdd: () -> Unit,
+    onContextSub: () -> Unit,
+    onNext: () -> Unit,
+    onDone: () -> Unit,
+    onCancel: () -> Unit,
+    isSetCompleted: Boolean = false,
+    pageIsFuture: Boolean = false
+): NumpadConfig {
+    val contextStep = when (input.type) {
+        AdjustType.WEIGHT -> formatWeight(input.weightIncrement)
+        AdjustType.REPS -> "1"
+        AdjustType.RPE -> "0.5"
+    }
+    val canQuickLog = !isSetCompleted && !pageIsFuture
+    return NumpadConfig(
+        decimalSeparatorEnabled = input.type != AdjustType.REPS,
+        contextStepAdd = "+$contextStep",
+        contextStepSub = "−$contextStep",
+        echoLabel = when (input.type) {
+            AdjustType.WEIGHT -> "KG"
+            AdjustType.REPS -> "REPS"
+            AdjustType.RPE -> "RPE"
+        },
+        echoValue = input.currentValue,
+        isValueSelected = input.isFirstKeystroke,
+        echoContext = echoContext,
+        echoWarning = weightEchoWarning(input),
+        nextLabel = numpadNextLabel(input.type),
+        doneLabel = numpadDoneLabel(canQuickLog),
+        showNextButton = true,
+        showDoneButton = true,
+        onKeyPress = onKeyPress,
+        onBackspace = onBackspace,
+        onContextAdd = onContextAdd,
+        onContextSub = onContextSub,
+        onNext = onNext,
+        onDone = onDone,
+        onCancel = onCancel
+    )
+}
+
+// The set number is the row's position, not the database id.
+internal fun numpadEchoContext(input: ActiveInputTarget, exercises: List<ExerciseWithSets>): String? {
+    val owner = exercises.firstOrNull { it.exercise.id == input.exerciseId }
+    val name = owner?.template?.name
+    val setNumber = owner?.sets?.indexOfFirst { it.id == input.setId }?.plus(1) ?: 0
+    return when {
+        name == null -> null
+        setNumber > 0 -> "$name · Set $setNumber"
+        else -> name
+    }
+}
+
+@Composable
+internal fun JumpToDateDialog(
+    initialDate: LocalDate,
+    onPick: (LocalDate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    IronLogDatePickerDialog(
+        initialDate = initialDate,
+        onConfirm = onPick,
+        onDismiss = onDismiss,
+        confirmLabel = "Jump"
+    )
+}

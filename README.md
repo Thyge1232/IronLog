@@ -106,7 +106,7 @@ Offline-first Android strength training tracker: log sets, weight, reps, and RPE
 
 ### Project Structure
 
-- `app/src/main/java/com/example/mymenuapp/`
+- `app/src/main/java/com/example/ironlog/`
   - `ui/` — screens, shared components, theme, and `widgets/`
   - `nav/` — app shell, bottom navigation, and `NavigationRail`
   - `domain/` — progression, e1RM, volume, warm-up, and AI report engine

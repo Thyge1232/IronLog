@@ -207,8 +207,8 @@ tasks.register("designRules") {
     // Baseline keys are the path under each root; the screenshot tests carry a `test/` prefix so
     // they can never share a key with production code.
     val roots = listOf(
-        file("src/main/java/com/example/mymenuapp") to "",
-        file("src/test/java/com/example/mymenuapp/screenshots") to "test/screenshots/"
+        file("src/main/java/com/example/ironlog") to "",
+        file("src/test/java/com/example/ironlog/screenshots") to "test/screenshots/"
     )
     // Declared so Gradle can skip the task when nothing changed, and re-run when it did.
     roots.forEach { (root, _) -> inputs.dir(root).withPathSensitivity(PathSensitivity.RELATIVE) }
